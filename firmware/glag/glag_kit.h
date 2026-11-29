@@ -1467,7 +1467,7 @@ static void kit_trip(chan *c, int ch, int n, float step_s, float vel)
  * Each has its tempo in mind: two-step at 65 (130 felt), drill at 70 (140), jungle at 85 (170),
  * downtempo at 85 in sixteenths (unit 2), house at 120, thrash at 95 (190), reggaeton's dembow and
  * cumbia at 95, jazz at 70 (a ride swung in triplets, 140 felt), IDM at 90 (glitch: ratchets
- * and skipped slots). Swing delays the off slots. ---- */
+ * and skipped slots), city pop's boogie at 110 and disco at 118 (unit 2). Swing delays the off slots. ---- */
 typedef struct { const char *k, *s, *h; float swing; uint8_t unit, glitch; } kit_groove;
 static const kit_groove KG[GL_NGROOVE - 1] = {
 	{"x.........o.....x.....o...o.....", "....x.......x.......x.......x..g",
@@ -1490,6 +1490,10 @@ static const kit_groove KG[GL_NGROOVE - 1] = {
 	 "o...o.o.o...o.o.o...o.o.o...o.o.", 0.67f, 2, 0},   /* jazz 70 (140) */
 	{"x..x.....x.x..x...x.....x..x....", "......x.....g..x.......xg...s...",
 	 "oooo..o.o..ooo.oo.o..oooo.o.ooo.", 0.00f, 1, 1},   /* idm 90 */
+	{"x.....x.x.......x.....x.x.......", "....x.......x.......x.......x..g",
+	 "o.o.o.o.o.o.o.o.o.o.o.o.o.o.O.o.", 0.06f, 2, 0},   /* city pop 110: a live band's boogie, the kick on 1, the and of 2 and 3 */
+	{"x...x...x...x...x...x...x...x...", "....x.......x.......x.......x...",
+	 "g.O.g.O.g.O.g.O.g.O.g.O.g.O.g.O.", 0.00f, 2, 0},   /* disco 118: four on the floor, the open hat on every off beat */
 };
 static void kit_slot(chan *c, int ch, char e, int lane, float vel, float t_s, float h, int lean)
 {

@@ -975,8 +975,41 @@ static const prog_step PG_CLICHE2[] = {
 	{0, 3, {0, 3, 7}, C9, 2}, {0, 4, {0, 3, 7, 11}, C9, 2}, {0, 4, {0, 3, 7, 10}, C9, 2}, {0, 4, {0, 3, 7, 9}, C9, 2},
 	{5, 4, {0, 3, 7, 10}, C9, 2}, {7, 4, {0, 4, 7, 10}, CB9, 2},
 	{0, 4, {0, 3, 7, 10}, C9 | C11, 4}, {8, 4, {0, 4, 7, 11}, C9, 4}, {5, 4, {0, 3, 7, 10}, C9, 2}, {7, 3, {0, 4, 7}, C9, 2}};
-static const struct { const prog_step *s; uint8_t n; } PROGS[8] = {
-	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10}};
+/* ---- city pop (155 on): the progressions of Japan's late-70s and 80s city pop, as the players and
+ * the theory books name them; the chords as written in countless songs, no one's song in them ---- */
+/* 9 the royal road (oudou shinkou): IVmaj7, V7, iii7, vi7, the progression Yumi Arai brought in */
+static const prog_step PG_ROYAL[] = {
+	{5, 4, {0, 4, 7, 11}, C9, 2}, {7, 4, {0, 4, 7, 10}, C9 | C13, 2}, {4, 4, {0, 3, 7, 10}, C11, 2}, {9, 4, {0, 3, 7, 10}, C9, 2}};
+/* 10 the Just the Two of Us progression (marusa shinkou): IVmaj7, III7, vi7, then v7 and I7 turning
+ * back to IV */
+static const prog_step PG_MARUSA[] = {
+	{5, 4, {0, 4, 7, 11}, C9, 2}, {4, 4, {0, 4, 7, 10}, CB9, 2}, {9, 4, {0, 3, 7, 10}, C9 | C11, 2},
+	{7, 4, {0, 3, 7, 10}, C9, 1}, {0, 4, {0, 4, 7, 10}, C9 | C13, 1}};
+/* 11 the turnaround: Imaj9, VI7 with its flat ninth, ii9, V13 */
+static const prog_step PG_TURN[] = {
+	{0, 4, {0, 4, 7, 11}, C9, 2}, {9, 4, {0, 4, 7, 10}, CB9, 2}, {2, 4, {0, 3, 7, 10}, C9 | C11, 2}, {7, 4, {0, 4, 7, 10}, C9 | C13, 2}};
+/* 12 the Dorian vamp: i m9 and IV9, two bars each, a funk band's night drive */
+static const prog_step PG_VAMP[] = {
+	{0, 4, {0, 3, 7, 10}, C9 | C11, 2}, {5, 4, {0, 4, 7, 10}, C9 | C13, 2}};
+/* 13 the coast: Imaj7 with its sharp eleventh and bVIImaj7 (bright, borrowed), then IVmaj7 and a
+ * suspended V */
+static const prog_step PG_COAST[] = {
+	{0, 4, {0, 4, 7, 11}, C9 | CS11, 2}, {10, 4, {0, 4, 7, 11}, C9, 2}, {5, 4, {0, 4, 7, 11}, C9 | C13, 2}, {7, 4, {0, 5, 7, 10}, C9, 2}};
+/* 14 the ballad: Imaj7, iii7, IVmaj7, then the minor iv (the wistful one), iii7, VI7, ii9, V13 */
+static const prog_step PG_LETTER[] = {
+	{0, 4, {0, 4, 7, 11}, C9, 2}, {4, 4, {0, 3, 7, 10}, C11, 2}, {5, 4, {0, 4, 7, 11}, C9, 2}, {5, 4, {0, 3, 7, 9}, C9, 2},
+	{4, 4, {0, 3, 7, 10}, C9, 1}, {9, 4, {0, 4, 7, 10}, CB9, 1}, {2, 4, {0, 3, 7, 10}, C9 | C11, 2}, {7, 4, {0, 4, 7, 10}, C9 | C13, 2}};
+/* 15 the fall: IVmaj7, iii7, VI7, ii7, V7 suspended, Imaj7, each pulled to the next by a fifth */
+static const prog_step PG_FALL[] = {
+	{5, 4, {0, 4, 7, 11}, C9, 2}, {4, 4, {0, 3, 7, 10}, C11, 2}, {9, 4, {0, 4, 7, 10}, CB9, 2},
+	{2, 4, {0, 3, 7, 10}, C9, 2}, {7, 4, {0, 5, 7, 10}, C9, 2}, {0, 4, {0, 4, 7, 11}, C9 | C13, 2}};
+/* 16 the minor circle: iv m9, bVII13, bIIImaj7, bVImaj7, ii half-diminished, V7 flat nine, i m9 */
+static const prog_step PG_CIRCLE[] = {
+	{5, 4, {0, 3, 7, 10}, C9, 2}, {10, 4, {0, 4, 7, 10}, C9 | C13, 2}, {3, 4, {0, 4, 7, 11}, C9, 2}, {8, 4, {0, 4, 7, 11}, C9 | CS11, 2},
+	{2, 4, {0, 3, 6, 10}, 0, 1}, {7, 4, {0, 4, 7, 10}, CB9, 1}, {0, 4, {0, 3, 7, 10}, C9 | C11, 2}};
+static const struct { const prog_step *s; uint8_t n; } PROGS[16] = {
+	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
+	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7}};
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }
@@ -984,6 +1017,8 @@ static int prog_eff(void) { return ph_style && prog_x == 5 ? 8 : prog_x; }
 /* the noir pieces (138 on) and their progressions */
 static const uint8_t PIECE_PROG[7] = {4, 1, 3, 2, 7, 6, 5};
 static int prog_len(void) { return prog_x ? PROGS[prog_eff() - 1].n : 1; }
+/* the step of the piece's progression playing now (-1: none) */
+int gl_prog_step(void) { return prog_x ? (int)(prog_i % prog_len()) : -1; }
 static int prog_bars_of(void) { return prog_x ? PROGS[prog_eff() - 1].s[prog_i % PROGS[prog_eff() - 1].n].bars : 4; }
 static void prog_chord(void)
 {

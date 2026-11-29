@@ -101,7 +101,7 @@ enum { GL_SP_REVERB, GL_SP_SHIMMER, GL_SP_ECHO, GL_SP_FLAGS, GL_SP_KIT, GL_NSP =
 #define GL_NIVL 5
 /* on a Kit channel the same bits, and bit 5, are its groove (0 euclidean, then GL_NGROOVE - 1 more) */
 #define GL_CHX_GRV(x) (((x) >> 2) & 15u)
-#define GL_NGROOVE 11
+#define GL_NGROOVE 13
 extern const char *const GL_REVERB_NAME[GR_COUNT];
 extern const char *const GL_SHIMMER_NAME[GS_COUNT];
 extern const char *const GL_ECHO_NAME[GL_NECHO];
@@ -174,6 +174,8 @@ void gl_room_noir(float room, float echo);
 /* audition: the noir songs' shaped envelopes (the leads' long notes, the drones and brushes
  * breathing in slow contours); off by default */
 void gl_env_shape(int on);
+/* the step of the piece's progression playing now (-1: the piece has none) */
+int gl_prog_step(void);
 void gl_phrase_style(int st);         /* audition: the noir side's phrasing, 0 A (as first written), 1 B (after the listening notes) */          /* audition only (the instrument page): these channels stay under MIDI, their sequencers resting */
 void gl_cho_share(int m);            /* audition only: one chorus for the Strings and the Kit (1 Juno, 2 the Kit's) */
 void gl_rv_drift(int mode);          /* audition only: the Hall's lines drifting (1 grow/shrink, 2 diverge, 3 grow, 4 shrink) */
@@ -322,7 +324,7 @@ extern uint8_t gl_scope_on;
 
 /* ---- pieces ---- */
 #ifdef GL_DEMO_PIECES
-#define GL_NPIECES 155                  /* an audition build: a hundred and two more (five of them labs), fourteen on the light voices, thirteen late rooms, ten space pieces */
+#define GL_NPIECES 163                  /* an audition build: a hundred and two more (five of them labs), fourteen on the light voices, thirteen late rooms, ten space pieces, eight city pop */
 #elif defined(GL_TEST_PIECES)
 #define GL_NPIECES 20                   /* the CPU test build: the sixteen and the four heaviest auditions */
 #else

@@ -502,7 +502,9 @@ static void chord_next(void)
 }
 
 static inline int in_chord(int pc) { return (chord_mask >> pc) & 1; }
-static inline int in_scale(int pc) { return (scale_mask >> pc) & 1; }
+/* (the city pop pieces' loops take the progression's notes, mel_mask: a borrowed chord's own in place
+ * of the scale's that would rub against it; every other piece the scale as it was) */
+static inline int in_scale(int pc) { return ((prog_x >= 9 ? mel_mask : scale_mask) >> pc) & 1; }
 
 /* a melodic note in lo..hi: a chord tone with probability cb, else any scale tone;
  * mostly near the last note, never the same note twice */
@@ -6394,6 +6396,53 @@ static const recipe PIECES[GL_NPIECES] = {
 	/* the CPU test build: the four heaviest audition pieces, as 17 to 20 */
 	R_SHIFTED_METAL, R_WAREHOUSE, R_STRING_DRUM_MASS, R_HARPSI_DRILL,
 #endif
+	/* ---- city pop (155 to 162): Japan's late-70s and 80s city pop, wistful and breezy: a live
+	 * band's drums (the Kit's city pop boogie, or disco), a fingered bass writing its own line on
+	 * every chord (the Funk at its warm end), a Rhodes or the DX7's electric piano comping the
+	 * progression with its ninths and thirteenths, a pad, a sax, a Juno's arpeggio or a synth lead
+	 * (no Strings: with the Kit past the budget, the preset rule would have swapped them out); each on one of the genre's progressions (glag_new2.h, 9 on), the loops taking its
+	 * chords' notes; a short plate of a room (a 0.4 share of the usual decay) and a lighter echo
+	 * (0.75); bright, never shrill ---- */
+	/* a Friday walk at dusk: the royal road (IVmaj7, V7, iii7, vi7), the boogie, a fingered bass, a Rhodes, a pad; E, 112 */
+	{"Shibuya, 5 PM", {GV_KIT, GV_FUNK, GV_RHODES, GV_PAD},
+	 {{55, 45, 35, 50, 0, 8, 50, 20, 62}, {60, 40, 35, 50, 0, 8, 50, 25, 62},
+	  {45, 40, 65, 50, 15, 40, 58, 35, 60}, {35, 35, 80, 50, 15, 50, 42, 40, 48}},
+	 {92, 25, 42, 52, 4, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* the Just the Two of Us progression (IVmaj7, III7, vi7, v7, I7), late on the expressway: the boogie, the bass, the DX7's piano, a sax; D-flat, 100 */
+	{"Night Cruising", {GV_KIT, GV_FUNK, GV_EP, GV_SAX},
+	 {{55, 45, 35, 50, 0, 8, 50, 20, 62}, {55, 40, 40, 50, 0, 8, 50, 20, 62},
+	  {45, 50, 55, 55, 25, 45, 60, 45, 72}, {45, 35, 70, 50, 30, 45, 42, 40, 56}},
+	 {80, 30, 45, 50, 1, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* windows down on the coast road: Imaj7 with its sharp eleventh and a borrowed bVIImaj7, then IVmaj7 and a suspended V; disco drums, a slapped bass, a Juno's arpeggio, a pad; A, 116 */
+	{"Coastline Drive", {GV_KIT, GV_FUNK, GV_SEQ, GV_PAD},
+	 {{55, 45, 35, 50, 0, 8, 50, 20, 62}, {65, 45, 30, 50, 0, 8, 50, 45, 60},
+	  {80, 40, 25, 75, 35, 30, 60, 10, 56}, {35, 35, 80, 50, 15, 50, 42, 40, 48}},
+	 {96, 30, 40, 52, 9, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {48, 0, 0, 0}, 0},
+	/* the last train home: a Dorian vamp (i m9, IV9), the boogie, the bass busier, a Rhodes, a soft synth lead; C-sharp Dorian, 108 */
+	{"Midnight Platform", {GV_KIT, GV_FUNK, GV_RHODES, GV_GLOW},
+	 {{55, 45, 35, 50, 0, 8, 50, 20, 62}, {70, 40, 35, 50, 0, 8, 50, 30, 60},
+	  {50, 40, 60, 50, 15, 40, 58, 40, 58}, {60, 35, 60, 75, 35, 45, 40, 40, 100}},
+	 {88, 30, 42, 50, 1, 1, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* a summer ballad: Imaj7, iii7, IVmaj7 and then the minor iv (the wistful turn), iii7, VI7, ii9, V13; slow drums, a round bass, the DX7's piano, vibes; F, 80 */
+	{"Summer Letter", {GV_KIT, GV_BASS, GV_EP, GV_VIBES},
+	 {{45, 40, 40, 50, 0, 10, 50, 15, 62}, {40, 30, 80, 50, 0, 15, 50, 25, 60},
+	  {40, 45, 65, 55, 25, 50, 60, 45, 72}, {45, 40, 70, 50, 25, 45, 42, 40, 76}},
+	 {60, 30, 48, 48, 5, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+	/* poolside in the afternoon: the turnaround (Imaj9, VI7, ii9, V13), the boogie, the bass, a Rhodes, a soft open trumpet; B-flat, 104 */
+	{"Pool Light", {GV_KIT, GV_FUNK, GV_RHODES, GV_TRUMPET},
+	 {{55, 45, 35, 50, 0, 8, 50, 20, 62}, {60, 40, 35, 50, 0, 8, 50, 20, 68},
+	  {45, 40, 65, 50, 15, 40, 58, 35, 58}, {45, 30, 70, 50, 30, 45, 45, 0, 62}},
+	 {84, 30, 42, 50, 10, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* Saturday in the city: the fall (IVmaj7, iii7, VI7, ii7, V7 suspended, Imaj7), disco drums, the bass, the DX7's piano, a brass swell; G, 120 */
+	{"Tokyo Weekend", {GV_KIT, GV_FUNK, GV_EP, GV_SWELL},
+	 {{55, 45, 35, 50, 0, 8, 50, 20, 62}, {65, 45, 30, 50, 0, 8, 50, 40, 60},
+	  {60, 50, 35, 55, 25, 40, 60, 45, 72}, {40, 30, 70, 50, 15, 50, 55, 30, 46}},
+	 {100, 30, 40, 52, 7, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {48, 0, 0, 0}, 0},
+	/* the neon fading: the minor circle (iv m9, bVII13, bIIImaj7, bVImaj7, ii half-diminished, V7, i m9), the boogie, the bass, the DX7's piano, a pad; A minor, 96 */
+	{"Last Train Glow", {GV_KIT, GV_FUNK, GV_EP, GV_PAD},
+	 {{55, 45, 35, 50, 0, 8, 50, 20, 62}, {55, 40, 40, 50, 0, 8, 50, 20, 62},
+	  {45, 50, 55, 55, 25, 45, 60, 45, 72}, {35, 35, 80, 50, 15, 50, 42, 40, 48}},
+	 {76, 30, 45, 50, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
 };
 
 const char *gl_piece_name(int i) { return PIECES[(unsigned)i < GL_NPIECES ? i : 0].name; }
@@ -6475,8 +6524,11 @@ void gl_piece(int i, gl_patch *out)
 	/* (and the noir side its progressions, 138 on) */
 	prog_x = (unsigned)(i - 138) < 7u ? PIECE_PROG[i - 138] : 0;
 	ph_piece = (unsigned)(i - 138) < 7u ? (uint8_t)(i - 137) : 0;
-	room_x = ph_piece ? room_noir : 1.0f;
-	echo_x = ph_piece ? echo_noir : 1.0f;
+	/* (city pop, 155 on: its progression; a short plate of a room and a lighter echo) */
+	if ((unsigned)(i - 155) < 8u)
+		prog_x = (uint8_t)(9 + (i - 155));
+	room_x = ph_piece ? room_noir : (unsigned)(i - 155) < 8u ? 0.4f : 1.0f;
+	echo_x = ph_piece ? echo_noir : (unsigned)(i - 155) < 8u ? 0.75f : 1.0f;
 	esh_pc = (unsigned)(i - 132) < 13u;
 	/* (the space pieces, 145 on: a progression, perhaps, and their tide) */
 	tide_x = 0;

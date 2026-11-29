@@ -1,0 +1,276 @@
+<title>Glag City Pop</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: an LP sleeve: a sunset-stripe header, then the record (a now-playing strip and eight tracks), then the liner notes (the plan) */
+:root {
+  --bg: #eef7f8; --paper: #ffffff; --ink: #13304a; --muted: #557086; --line: #cfe2e7;
+  --coral: #e85d4a; --coral-soft: #fde4de; --aqua: #138f92; --aqua-soft: #d5f1ef; --sun1: #ffb36b; --sun2: #f27a5e; --sun3: #d9577a;
+  --display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Helvetica Neue", sans-serif;
+  --body: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1828; --paper: #14233a; --ink: #e8f0f6; --muted: #93a8bb; --line: #243753;
+  --coral: #ff8a70; --coral-soft: #3a2230; --aqua: #4fd1c5; --aqua-soft: #12343c; --sun1: #ffb36b; --sun2: #ff7f66; --sun3: #e25b86; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1828; --paper: #14233a; --ink: #e8f0f6; --muted: #93a8bb; --line: #243753;
+  --coral: #ff8a70; --coral-soft: #3a2230; --aqua: #4fd1c5; --aqua-soft: #12343c; --sun1: #ffb36b; --sun2: #ff7f66; --sun3: #e25b86; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body) }
+.wrap { max-width: 900px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 26px }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.12; text-wrap: balance }
+h1 { font-size: clamp(2.2rem, 7vw, 3.6rem); font-weight: 900; letter-spacing: -0.01em }
+h2 { font-size: 1.5rem; font-weight: 900 }
+h3 { font-size: 1.05rem; font-weight: 700 }
+p { margin: 0; max-width: 66ch }
+.muted { color: var(--muted) }
+.eyebrow { font: 500 0.74rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--coral) }
+button, select { font: 600 0.95rem var(--body); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; cursor: pointer }
+button:hover { border-color: var(--coral) }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px }
+button.primary { background: var(--coral); border-color: var(--coral); color: #fff }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+label { font-size: 0.9rem; color: var(--muted); display: flex; gap: 6px; align-items: center }
+
+/* the sleeve */
+.sleeve { display: grid; grid-template-columns: 140px 1fr; gap: 22px; align-items: center }
+@media (max-width: 560px) { .sleeve { grid-template-columns: 1fr } .sun { width: 110px } }
+.sun { width: 140px; aspect-ratio: 1; max-width: 100%; border-radius: 50%;
+  background: repeating-linear-gradient(180deg, transparent 0 9px, var(--bg) 9px 12px), linear-gradient(180deg, var(--sun1), var(--sun2) 55%, var(--sun3));
+  -webkit-mask: linear-gradient(180deg, #000 0 100%); mask: linear-gradient(180deg, #000 0 100%) }
+.jp { font: 700 1rem var(--display); color: var(--aqua); letter-spacing: 0.2em }
+
+/* now playing */
+.now { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: grid; gap: 12px }
+.now .t { font: 900 1.6rem var(--display) }
+.now .m { font: 500 0.9rem var(--mono); color: var(--muted) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font: 500 0.82rem var(--mono); padding: 4px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); transition: background .3s, color .3s }
+.chip.on { background: var(--coral); border-color: var(--coral); color: #fff }
+.meter { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden }
+.meter > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--aqua), var(--coral)); transition: width .15s }
+.prog { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden }
+.prog > i { display: block; height: 100%; width: 0; background: var(--aqua) }
+
+/* the tracks */
+.tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+@media (max-width: 680px) { .tracks { grid-template-columns: 1fr } }
+.trk { text-align: left; border-radius: 14px; padding: 14px 16px; display: grid; gap: 6px; background: var(--paper) }
+.trk[aria-pressed="true"] { border-color: var(--coral); box-shadow: inset 4px 0 0 var(--coral) }
+.trk .n { font: 500 0.75rem var(--mono); color: var(--coral) }
+.trk .t { font: 900 1.12rem var(--display) }
+.trk .d { font-weight: 400; font-size: 0.9rem; color: var(--muted) }
+.trk .k { font: 500 0.78rem var(--mono); color: var(--aqua) }
+
+/* the liner notes */
+.notes { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 16px }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.92rem }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 600 0.74rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted) }
+td:first-child { font-weight: 600; white-space: nowrap }
+.src { font-size: 0.85rem; color: var(--muted) }
+.src a { color: var(--aqua) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+
+<div class="wrap">
+  <header class="sleeve">
+    <div class="sun" role="img" aria-label="A striped sunset sun"></div>
+    <div style="display:grid;gap:10px;min-width:0">
+      <span class="jp" lang="ja">シティ・ポップ</span>
+      <h1>Glag City Pop</h1>
+      <p class="muted">Eight pieces after Japan's late-70s and 80s city pop: wistful, breezy, the chords full of ninths and thirteenths over a live band's boogie. Each one plays itself in the engine, from Glag's own instruments, never the same twice.</p>
+      <div class="row">
+        <button class="primary" type="button" id="play">Play the album</button>
+        <button type="button" id="next">Next track</button>
+        <label for="len">Each track <select id="len"><option value="120">2 min</option><option value="180" selected>3 min</option><option value="300">5 min</option></select></label>
+        <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+      </div>
+    </div>
+  </header>
+
+  <section class="now" aria-live="polite">
+    <span class="eyebrow">Now playing</span>
+    <div class="t" id="nowT">Press Play the album, or a track</div>
+    <div class="m" id="nowM">Sound starts when you press a button.</div>
+    <div class="chips" id="nowChips"></div>
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+  </section>
+
+  <section style="display:grid;gap:12px" aria-labelledby="h-tracks">
+    <span class="eyebrow">Side A and B</span>
+    <h2 id="h-tracks">The tracks</h2>
+    <div class="tracks" id="tracks"></div>
+    <p class="muted" style="font-size:.9rem">Picking a track plays on from it in order. Each track fades in, plays for the length you choose and fades out. The levels are matched from measured loudness.</p>
+  </section>
+
+  <section class="notes" aria-labelledby="h-plan">
+    <span class="eyebrow">Liner notes · the plan</span>
+    <h2 id="h-plan">What makes city pop, and how Glag plays it</h2>
+    <p>City pop is the polished, urban pop of Japan's late 1970s and 80s: Tatsuro Yamashita, Mariya Takeuchi, Anri, Taeko Ohnuki, Miki Matsubara, Hiroshi Sato. It borrowed American soft rock, funk, disco and jazz fusion and dressed them in a bright, airy, slightly melancholy shine. Its harmony is jazz's: seventh chords everywhere, with ninths, elevenths and thirteenths on top. Its band is a tight rhythm section with an electric piano at the centre.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Ingredient</th><th>In the records</th><th>In Glag</th></tr></thead>
+      <tbody>
+        <tr><td>Drums</td><td>A tight live kit or a LinnDrum: kick and backbeat snare, eighth-note hats, often disco's four on the floor</td><td>The Kit, with two new grooves: a city pop boogie at 110 (kick on 1, the and of 2, and 3) and disco at 118 (four on the floor, open hat on every off beat). Kept dry and a little back.</td></tr>
+        <tr><td>Bass</td><td>Busy fingered or slapped electric bass, octaves and sixteenths</td><td>The Funk bass at its warm, fingered end, writing a fresh bar of sixteenths on every chord (root, octave, fifth, seventh, ghosts)</td></tr>
+        <tr><td>Keys</td><td>The Fender Rhodes, then the Yamaha DX7's glassy electric piano</td><td>The Rhodes comping the chords, or the EP (Glag's FM electric piano, after the DX7)</td></tr>
+        <tr><td>Colour</td><td>String pads, horn stabs, a sax solo, a Juno's arpeggio, a soft synth lead</td><td>A pad, the brass Swell, the Sax, the Seq arpeggiator, the Glow lead, a soft trumpet, vibes. No Strings: with the full kit they cost more than the device can spend</td></tr>
+        <tr><td>Space</td><td>Bright plate reverb, a short slap or eighth-note echo</td><td>A short room (its decay at 0.4 of the usual, about 2 to 3 seconds) and a lighter echo, set only for these pieces</td></tr>
+        <tr><td>Tempo</td><td>Mostly mid-tempo grooves, ballads slower</td><td>80 to 120 bpm</td></tr>
+      </tbody>
+    </table></div>
+    <h3>The progressions</h3>
+    <p>Each piece walks one of the genre's progressions, the way the noir songs do. The instruments' loops take their notes from the chord playing, so a borrowed chord (the III7 in the Just the Two of Us progression, say) never rubs against the melody.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Name</th><th>Chords (in Roman numerals)</th><th>Why it works</th></tr></thead>
+      <tbody>
+        <tr><td>The royal road (王道進行)</td><td>IVmaj7 · V7 · iii7 · vi7</td><td>Japanese pop's signature: it starts away from home, leans in, then falls to the sad relative, never quite landing. Yumi Arai brought it into city pop.</td></tr>
+        <tr><td>Just the Two of Us (丸サ進行)</td><td>IVmaj7 · III7 · vi7 · v7 · I7</td><td>The III7 is borrowed and pulls hard to vi; the minor v7 and I7 turn back to IV. Bittersweet and smooth.</td></tr>
+        <tr><td>The turnaround</td><td>Imaj9 · VI7(♭9) · ii9 · V13</td><td>Jazz's I–vi–ii–V with the vi made a dominant: every chord pulls to the next by a fifth.</td></tr>
+        <tr><td>The Dorian vamp</td><td>i m9 · IV9</td><td>Two chords for a funk band to ride: minor, but the IV9 keeps a light on.</td></tr>
+        <tr><td>The coast</td><td>Imaj7(♯11) · ♭VIImaj7 · IVmaj7 · V7sus4</td><td>The borrowed ♭VII and the sharp eleventh float; the suspended V never quite resolves.</td></tr>
+        <tr><td>The ballad</td><td>Imaj7 · iii7 · IVmaj7 · iv m6 · iii7 · VI7 · ii9 · V13</td><td>The minor iv right after the major IV is the wistful turn, a smile that remembers something.</td></tr>
+        <tr><td>The fall</td><td>IVmaj7 · iii7 · VI7 · ii7 · V7sus4 · Imaj7</td><td>Each chord a fifth above the next, falling home through secondary dominants.</td></tr>
+        <tr><td>The minor circle</td><td>iv m9 · ♭VII13 · ♭IIImaj7 · ♭VImaj7 · iiø7 · V7(♭9) · i m9</td><td>Round the circle of fifths in minor, through the bright relative major and back: neon in the rain.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="src">Sources: <a href="https://en.wikipedia.org/wiki/Royal_road_progression">Royal road progression (Wikipedia)</a> · <a href="https://www.gearnews.com/?p=263140">Gearnews on the DX7 in city pop</a> · <a href="https://www.melodigging.com/genre/city-pop">Melodigging: city pop</a>. No song's melody or arrangement is copied: these are the genre's common chords, played by Glag's own loops.</p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  /* the album: piece numbers in the engine, its progression (root above the key, notes above the root, colours, bars), the key */
+  const C9 = 2, C11 = 5, CS11 = 6, C13 = 9, CB9 = 1;
+  const MAJ7 = [0, 4, 7, 11], DOM = [0, 4, 7, 10], MIN7 = [0, 3, 7, 10], SUS = [0, 5, 7, 10];
+  const TRACKS = [
+    { i: 155, t: "Shibuya, 5 PM", d: "A Friday walk at dusk: the boogie, a fingered bass, a Rhodes, a pad.", key: 4, mode: "major", bpm: 112, L: -25.2,
+      p: [[5, MAJ7, [C9]], [7, DOM, [C9, C13]], [4, MIN7, [C11]], [9, MIN7, [C9]]], pn: "the royal road" },
+    { i: 156, t: "Night Cruising", d: "Late on the expressway: the boogie, the bass, the DX7's piano, a sax.", key: 1, mode: "major", bpm: 100, L: -24.7,
+      p: [[5, MAJ7, [C9]], [4, DOM, [CB9]], [9, MIN7, [C9, C11]], [7, MIN7, [C9]], [0, DOM, [C9, C13]]], pn: "Just the Two of Us" },
+    { i: 157, t: "Coastline Drive", d: "Windows down on the coast road: disco drums, a slapped bass, a Juno's arpeggio, a pad.", key: 9, mode: "major", bpm: 116, L: -24.7,
+      p: [[0, MAJ7, [C9, CS11]], [10, MAJ7, [C9]], [5, MAJ7, [C9, C13]], [7, SUS, [C9]]], pn: "the coast" },
+    { i: 158, t: "Midnight Platform", d: "The last train home: a Dorian vamp, the bass busier, a Rhodes, a soft synth lead.", key: 1, mode: "Dorian", bpm: 108, L: -25.0,
+      p: [[0, MIN7, [C9, C11]], [5, DOM, [C9, C13]]], pn: "the Dorian vamp" },
+    { i: 159, t: "Summer Letter", d: "A summer ballad with the wistful minor iv: slow drums, a round bass, the DX7's piano, vibes.", key: 5, mode: "major", bpm: 80, L: -24.9,
+      p: [[0, MAJ7, [C9]], [4, MIN7, [C11]], [5, MAJ7, [C9]], [5, [0, 3, 7, 9], [C9]], [4, MIN7, [C9]], [9, DOM, [CB9]], [2, MIN7, [C9, C11]], [7, DOM, [C9, C13]]], pn: "the ballad" },
+    { i: 160, t: "Pool Light", d: "Poolside in the afternoon: the boogie, the bass, a Rhodes, a soft open trumpet.", key: 10, mode: "major", bpm: 104, L: -24.4,
+      p: [[0, MAJ7, [C9]], [9, DOM, [CB9]], [2, MIN7, [C9, C11]], [7, DOM, [C9, C13]]], pn: "the turnaround" },
+    { i: 161, t: "Tokyo Weekend", d: "Saturday in the city: disco drums, the bass, the DX7's piano, a brass swell.", key: 7, mode: "major", bpm: 120, L: -24.5,
+      p: [[5, MAJ7, [C9]], [4, MIN7, [C11]], [9, DOM, [CB9]], [2, MIN7, [C9]], [7, SUS, [C9]], [0, MAJ7, [C9, C13]]], pn: "the fall" },
+    { i: 162, t: "Last Train Glow", d: "The neon fading: the minor circle, the boogie, the bass, the DX7's piano, a pad.", key: 9, mode: "minor", bpm: 96, L: -24.9,
+      p: [[5, MIN7, [C9]], [10, DOM, [C9, C13]], [3, MAJ7, [C9]], [8, MAJ7, [C9, CS11]], [2, [0, 3, 6, 10], []], [7, DOM, [CB9]], [0, MIN7, [C9, C11]]], pn: "the minor circle" },
+  ];
+  /* chord names, spelled from the key */
+  const SH = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], FL = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+  const FLATK = new Set([1, 3, 5, 8, 10]), LET = ["C","D","E","F","G","A","B"], LPC = [0,2,4,5,7,9,11], DEGOF = [0,1,1,2,2,3,3,4,5,5,6,6];
+  const kname = (k) => (FLATK.has(k) ? FL : SH)[k];
+  function root(k, r) { const L = (LET.indexOf(kname(k)[0]) + DEGOF[r]) % 7, pc = (k + r) % 12; let d = ((pc - LPC[L]) % 12 + 12) % 12; if (d > 6) d -= 12; return d > 1 || d < -1 ? kname(pc) : LET[L] + (d === 1 ? "♯" : d === -1 ? "♭" : ""); }
+  function qual(iv, cols) {
+    const k = iv.join(","), c = new Set(cols);
+    if (k === "0,4,7,11") return c.has(C13) ? "maj13" : c.has(C9) ? (c.has(CS11) ? "maj9(♯11)" : "maj9") : "maj7";
+    if (k === "0,3,7,10") return c.has(C11) && c.has(C9) ? "m11" : c.has(C11) ? "m7(11)" : c.has(C9) ? "m9" : "m7";
+    if (k === "0,4,7,10") return c.has(CB9) ? "7(♭9)" : c.has(C13) ? "13" : c.has(C9) ? "9" : "7";
+    if (k === "0,5,7,10") return "9sus4";
+    if (k === "0,3,7,9") return "m6";
+    if (k === "0,3,6,10") return "m7♭5";
+    return "";
+  }
+  const chordsOf = (T) => T.p.map(([r, iv, cols]) => root(T.key, r) + qual(iv, cols));
+
+  /* the engine in a worklet */
+  class LabCore {
+    constructor(o) { this.w = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
+      this.ratio = 48000 / (typeof sampleRate !== "undefined" && sampleRate > 0 ? sampleRate : 48000); this.frames = 0; this.sent = 0; this.pk = 0; this.g = 1; this.gt = 1; this.gs = 0; }
+    cmd(m) { const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
+      else if (m.t === "fade") { this.gt = m.to; this.gs = Math.abs(m.to - this.g) / Math.max(1, m.secs * (typeof sampleRate !== "undefined" ? sampleRate : 48000)); if (m.secs <= 0) this.g = m.to; } }
+    run(L, R) {
+      const w = this.w, ratio = this.ratio, need = Math.ceil(this.pos + L.length * ratio) + 2;
+      while (this.n < need) { const a = new Float32Array(w.memory.buffer, w.lab_render(48), 96); for (let i = 0; i < 96; i++) this.fifo[(this.r + this.n * 2 + i) & 4095] = a[i]; this.n += 48; this.frames += 48; }
+      for (let i = 0; i < L.length; i++) {
+        const k = Math.floor(this.pos), fr = this.pos - k, i0 = (this.r + 2 * k) & 4095, i1 = (this.r + 2 * k + 2) & 4095;
+        L[i] = this.fifo[i0] + (this.fifo[i1] - this.fifo[i0]) * fr; R[i] = this.fifo[(i0 + 1) & 4095] + (this.fifo[(i1 + 1) & 4095] - this.fifo[(i0 + 1) & 4095]) * fr;
+        this.pos += ratio;
+        if (this.g !== this.gt) this.g = this.g < this.gt ? Math.min(this.gt, this.g + this.gs) : Math.max(this.gt, this.g - this.gs);
+        L[i] *= this.g; R[i] *= this.g; const a = Math.abs(L[i]) + Math.abs(R[i]); if (a > this.pk) this.pk = a;
+      }
+      const adv = Math.floor(this.pos); this.r = (this.r + 2 * adv) & 4095; this.n -= adv; this.pos -= adv;
+      if (this.frames - this.sent < 2400) return null;
+      this.sent = this.frames; const pk = this.pk; this.pk = 0;
+      return { t: "st", glow: pk * 2, step: w.lab_prog_step ? w.lab_prog_step() : -1 };
+    }
+  }
+  const WORKLET = LabCore.toString() + `
+class LabNode extends AudioWorkletProcessor {
+  constructor(o) { super(); this.core = new LabCore(o.processorOptions); this.port.onmessage = (e) => this.core.cmd(e.data); }
+  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m); return true; }
+}
+registerProcessor("glag-citypop", LabNode);`;
+  let wasm = null, ctx = null, port = null;
+  const send = (...calls) => { if (port) port.postMessage({ t: "call", calls }); };
+  fetch("glag_lab.wasm").then((r) => r.arrayBuffer()).then((b) => { wasm = b; }).catch(() => { $("nowM").textContent = "The engine didn't load. Reload the page to try again."; });
+  async function boot() {
+    if (ctx) { if (ctx.state !== "running") await ctx.resume(); return true; }
+    if (!wasm) { $("nowM").textContent = "The engine is still loading. Try again in a moment."; return false; }
+    try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
+    const opt = { wasm: wasm.slice(0), seed: (Math.random() * 4294967295) >>> 0 };
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+      const node = new AudioWorkletNode(ctx, "glag-citypop", { numberOfOutputs: 1, outputChannelCount: [2], processorOptions: opt });
+      node.port.onmessage = (e) => { if (e.data.t === "st") onSt(e.data); }; node.connect(ctx.destination); port = node.port;
+    } catch (err) {
+      const core = new LabCore(opt), sp = ctx.createScriptProcessor(1024, 0, 2);
+      sp.onaudioprocess = (e) => { const m = core.run(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); if (m) onSt(m); };
+      sp.connect(ctx.destination); port = { postMessage: (m) => core.cmd(m) };
+    }
+    send(["lab_volume", +$("vol").value]);
+    return true;
+  }
+  function onSt(m) {
+    $("meter").style.width = Math.round(Math.min(1, m.glow) * 100) + "%";
+    [...$("nowChips").children].forEach((c, k) => c.classList.toggle("on", k === m.step));
+  }
+
+  /* the album */
+  const alb = { on: false, idx: 0, t0: 0, timer: 0, seed: 1 };
+  const gainOf = (T) => Math.pow(10, Math.max(-4, Math.min(4, -24.4 - T.L)) / 20);
+  const box = $("tracks");
+  TRACKS.forEach((T, k) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "trk"; b.setAttribute("aria-pressed", "false");
+    b.innerHTML = '<span class="n">' + (k < 4 ? "A" : "B") + (k % 4 + 1) + '</span><span class="t">' + T.t + '</span><span class="d">' + T.d + '</span><span class="k">' + kname(T.key) + " " + T.mode + " · " + T.bpm + " bpm · " + T.pn + "</span>";
+    b.addEventListener("click", () => playFrom(k)); box.appendChild(b);
+  });
+  function show(k) {
+    const T = TRACKS[k];
+    $("nowT").textContent = T.t;
+    $("nowM").textContent = kname(T.key) + " " + T.mode + " · " + T.bpm + " bpm · " + T.pn;
+    $("nowChips").innerHTML = chordsOf(T).map((c) => '<span class="chip">' + c + "</span>").join("");
+    [...box.children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === k)));
+  }
+  function track(first) {
+    clearTimeout(alb.timer);
+    const T = TRACKS[alb.idx], len = +$("len").value;
+    const go = () => {
+      alb.seed = (Math.random() * 4294967295) >>> 0;
+      send(["lab_piece", T.i, alb.seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
+      port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(T), secs: 3 });
+      alb.t0 = performance.now(); show(alb.idx);
+      alb.timer = setTimeout(() => { port.postMessage({ t: "fade", to: 0, secs: 5 }); alb.timer = setTimeout(() => { alb.idx = (alb.idx + 1) % TRACKS.length; track(true); }, 5300); }, len * 1000);
+    };
+    if (first) go(); else { port.postMessage({ t: "fade", to: 0, secs: 1.2 }); alb.timer = setTimeout(go, 1300); }
+  }
+  async function playFrom(k) { if (!(await boot())) return; const was = alb.on; alb.on = true; alb.idx = k; $("play").textContent = "Stop"; track(!was); }
+  function stop() { clearTimeout(alb.timer); alb.on = false; $("play").textContent = "Play the album"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); $("nowM").textContent = "Stopped. Press Play to carry on from this track."; }
+  $("play").addEventListener("click", () => alb.on ? stop() : playFrom(alb.idx));
+  $("next").addEventListener("click", () => playFrom((alb.idx + (alb.on ? 1 : 0)) % TRACKS.length));
+  $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
+  setInterval(() => { if (!alb.on) return; const len = +$("len").value * 1000; $("progBar").style.width = Math.min(100, (performance.now() - alb.t0) / len * 100) + "%"; }, 500);
+  show(0);
+  $("nowT").textContent = "Press Play the album, or a track";
+})();
+</script>
