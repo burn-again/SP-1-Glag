@@ -114,6 +114,10 @@ static float flog2(float x)
 static inline float expmap(float v, float lo, float hi) { return lo * fexp2(v * flog2(hi / lo)); }
 /* a phase increment per sub-block for `hz`, at the current speed */
 static inline uint32_t sub_inc(float hz, float spd) { return hz_inc48(hz * spd) * GL_SUB; }
+/* (the same for a phase the control layer moves, once every opt_ctl_n sub-blocks: before, those moved
+ * a sub-block's step per tick, so with the control layer at 2 ms every vibrato and sway ran at half
+ * its rate, 5.1 Hz heard as 2.55) */
+#define ctl_inc(hz, spd) (sub_inc((hz), (spd)) * (uint32_t)opt_ctl_n)
 
 /* ================================================================ random */
 
@@ -1779,7 +1783,7 @@ static void strings_control(chan *c, int ch, float sdt, float tone, float len)
 	const float att = 0.12f + 0.55f * len, rel = 0.8f + 2.2f * len;
 	static const float GAIN[4] = {0.0f, 0.6f, 0.5f, 1.0f};
 	if (m == 2)
-		c->lfo2 += sub_inc(0.37f + 0.3f * chr, speed);   /* the pulse width's sway */
+		c->lfo2 += ctl_inc(0.37f + 0.3f * chr, speed);   /* the pulse width's sway */
 	for (int k = 0; k < 3; k++) {
 		nvoice *v = &c->v[k];
 		if (!playing && v->stage != ST_IDLE)
@@ -2580,7 +2584,7 @@ static void chan_control(chan *c, int ch, float dt)
 		 * (LENGTH: 1.5 to 5 s). One saw a side, the Juno's chorus swaying them. */
 		const float chr = P.ch[ch][CP_CHAR];
 		const float gate = 0.1f + 0.7f * len, rel = 1.5f + 3.5f * len;
-		c->lfo1 += sub_inc(0.5f + 0.35f * chr, speed);
+		c->lfo1 += ctl_inc(0.5f + 0.35f * chr, speed);
 		float depth = (0.0012f + 0.0026f * chr) * sin_u(c->lfo1);
 		for (int i = 0; i < 3; i++) {
 			nvoice *v = &c->v[i];
@@ -2644,7 +2648,7 @@ static void chan_control(chan *c, int ch, float dt)
 		int nv = 2 + stepped(P.ch[ch][CP_ACTIVITY], 2);   /* 2 or 3 voices breathing */
 		float cycle = sw ? 6.0f + 24.0f * len : 4.0f + 26.0f * len;
 		if (an)
-			c->lfo1 += sub_inc(0.37f, speed);
+			c->lfo1 += ctl_inc(0.37f, speed);
 		float ratio = sw ? 1.0f : (chr < 0.5f ? 1.0f : 2.0f);
 		float detune = sw ? 0.0f : 0.12f * chr;
 		float spread = fexp2((4.0f + 14.0f * chr) * (1.0f / 1200.0f));   /* swell's second carrier */
@@ -2893,7 +2897,7 @@ static void chan_control(chan *c, int ch, float dt)
 		float fe = v->stage == ST_REL ? v->env : v->t < 0.08f ? v->t * (1.0f / 0.08f) :
 		           0.6f + 0.4f * fexp2(-(v->t - 0.08f) * 3.6f);
 		float late = clampf((v->t - 0.8f) * (1.0f / 1.5f), 0.0f, 1.0f);
-		c->lfo1 += sub_inc(4.8f, speed);
+		c->lfo1 += ctl_inc(4.8f, speed);
 		float vib = 1.0f + 0.0018f * late * (v->stage == ST_REL ? 0.0f : 1.0f) * sin_u(c->lfo1);
 		float hz = mtof(c->glide_note) * speed * pbend * vib;
 		v->ic = hz_inc(hz * 1.0017f);
@@ -3097,8 +3101,8 @@ static void chan_control(chan *c, int ch, float dt)
 		if (!frozen)
 			c->swell += (want - c->swell) * (1.0f - dcoef(6.0f, sdt));
 		float period = expmap(1.0f - P.ch[ch][CP_ACTIVITY], 12.0f, 80.0f);
-		c->lfo1 += sub_inc(1.0f / period, speed);
-		c->lfo2 += sub_inc(0.61f / period, speed);
+		c->lfo1 += ctl_inc(1.0f / period, speed);
+		c->lfo2 += ctl_inc(0.61f / period, speed);
 		float breath = 1.0f - len * 0.6f * (0.5f - 0.5f * sin_u(c->lfo2));
 		for (int k = 0; k < 2; k++) {
 			nvoice *v = &c->v[k];
@@ -4791,10 +4795,10 @@ static void control(float dt)
 			speed = 1.0f;
 	}
 	gl_speed = speed;
-	lfo_vib += sub_inc(5.1f, speed);
-	lfo_trem += sub_inc(7.3f, speed);
-	lfo_arc1 += sub_inc(1.0f / 170.0f, speed);
-	lfo_arc2 += sub_inc(1.0f / 47.0f, speed);
+	lfo_vib += ctl_inc(5.1f, speed);
+	lfo_trem += ctl_inc(7.3f, speed);
+	lfo_arc1 += ctl_inc(1.0f / 170.0f, speed);
+	lfo_arc2 += ctl_inc(1.0f / 47.0f, speed);
 
 	/* the arc: a slow tide between sparse and full, as deep as MOTION */
 	arc = P.g[GP_MOTION] * (0.65f * sin_u(lfo_arc1) + 0.35f * sin_u(lfo_arc2));
