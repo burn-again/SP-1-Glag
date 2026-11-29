@@ -176,6 +176,8 @@ void gl_room_noir(float room, float echo);
 void gl_env_shape(int on);
 /* the step of the piece's progression playing now (-1: the piece has none) */
 int gl_prog_step(void);
+/* audition: city pop's version B (slower, sparser, other basses, four song-informed progressions) */
+void gl_citypop_style(int b);
 void gl_phrase_style(int st);         /* audition: the noir side's phrasing, 0 A (as first written), 1 B (after the listening notes) */          /* audition only (the instrument page): these channels stay under MIDI, their sequencers resting */
 void gl_cho_share(int m);            /* audition only: one chorus for the Strings and the Kit (1 Juno, 2 the Kit's) */
 void gl_rv_drift(int mode);          /* audition only: the Hall's lines drifting (1 grow/shrink, 2 diverge, 3 grow, 4 shrink) */

@@ -6445,6 +6445,59 @@ static const recipe PIECES[GL_NPIECES] = {
 	 {76, 30, 45, 50, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
 };
 
+#ifdef GL_DEMO_PIECES
+/* city pop, version B (gl_citypop_style 1): slower, sparser, mellow and laid back; the Funk bass
+ * on one only (the round bass, the upright or the pizzicato elsewhere); four after particular
+ * songs' chord sheets (PG_TWOFIVE after Plastic Love, PG_TECHNO after YMO, PG_DIMBALLAD the
+ * diminished ballad, PG_WALKDOWN a laid-back boogie). Each with its progression (CPB_PROG) */
+static uint8_t cp_style;
+void gl_citypop_style(int b) { cp_style = (uint8_t)(b != 0); }
+static const uint8_t CPB_PROG[8] = {17, 10, 18, 20, 14, 19, 15, 16};
+static const recipe CPB[8] = {
+	/* after Plastic Love's moves (the 2-5-3-6, the IV7, a borrowed bVII): the boogie laid back, the round bass, a Rhodes, vibes; F, 92 */
+	{"Shibuya, 5 PM", {GV_KIT, GV_BASS, GV_RHODES, GV_VIBES},
+	 {{35, 40, 35, 50, 0, 8, 50, 15, 56}, {35, 30, 80, 50, 0, 12, 50, 25, 50},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 62}, {30, 40, 75, 50, 25, 50, 42, 40, 80}},
+	 {72, 30, 45, 50, 5, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* the Just the Two of Us progression, slower: soft downtempo drums, the upright, the DX7's piano, a sax with room around it; D-flat, 86 */
+	{"Night Cruising", {GV_KIT, GV_UPRIGHT, GV_EP, GV_SAX},
+	 {{35, 40, 35, 50, 0, 10, 50, 15, 54}, {30, 30, 85, 50, 0, 18, 50, 10, 100},
+	  {35, 50, 60, 55, 25, 50, 60, 45, 66}, {30, 35, 75, 50, 30, 50, 42, 35, 56}},
+	 {66, 30, 45, 50, 1, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+	/* after YMO: a rhythm box, a sub bass, the Seq's pentatonic arpeggio and a Glow over bVImaj13, bVII, i; E-flat minor pentatonic, 96 */
+	{"Coastline Drive", {GV_PULSE, GV_BASS, GV_SEQ, GV_GLOW},
+	 {{40, 40, 30, 50, 0, 8, 50, 70, 62}, {40, 30, 75, 50, 0, 12, 50, 20, 48},
+	  {55, 35, 30, 75, 35, 35, 62, 10, 70}, {35, 35, 65, 75, 35, 50, 38, 40, 100}},
+	 {76, 30, 42, 50, 3, 7, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {0, 0, 0, 0}, 0},
+	/* a laid-back boogie walking down (IVmaj7, iii7, ii9, Imaj9), the one Funk bass, played soft, a Rhodes, a brass swell; C-sharp, 94 */
+	{"Midnight Platform", {GV_KIT, GV_FUNK, GV_RHODES, GV_SWELL},
+	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {35, 35, 40, 50, 0, 8, 50, 15, 60},
+	  {40, 40, 65, 50, 15, 45, 58, 35, 62}, {35, 30, 70, 50, 15, 50, 45, 30, 44}},
+	 {74, 30, 45, 50, 1, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* Summer Letter auditioned: the same ballad with brushes for the drums and the upright for the bass; F, 80 */
+	{"Summer Letter", {GV_BRUSH, GV_UPRIGHT, GV_EP, GV_VIBES},
+	 {{45, 25, 55, 50, 0, 30, 50, 15, 85}, {35, 30, 85, 50, 0, 18, 50, 10, 100},
+	  {40, 45, 65, 55, 25, 50, 60, 45, 72}, {45, 40, 70, 50, 25, 45, 42, 40, 76}},
+	 {60, 30, 48, 48, 5, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {0, 0, 0, 0}, 0},
+	/* the diminished ballad (Imaj7, #i dim7, ii9, V13, iii7, biii dim7, ii9, V7sus): slow drums, the upright, a Rhodes, a soft trumpet; B-flat, 82 */
+	{"Pool Light", {GV_KIT, GV_UPRIGHT, GV_RHODES, GV_TRUMPET},
+	 {{30, 40, 40, 50, 0, 10, 50, 15, 52}, {30, 30, 85, 50, 0, 18, 50, 10, 100},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 62}, {30, 30, 75, 50, 30, 50, 45, 0, 60}},
+	 {62, 30, 45, 50, 10, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+	/* the fall, unhurried: the boogie laid back, a pizzicato bass, the DX7's piano, a brass swell; G, 100 */
+	{"Tokyo Weekend", {GV_KIT, GV_PIZZ, GV_EP, GV_SWELL},
+	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {40, 30, 55, 25, 0, 12, 50, 30, 85},
+	  {40, 50, 55, 55, 25, 45, 60, 45, 68}, {35, 30, 70, 50, 15, 50, 55, 30, 44}},
+	 {80, 30, 42, 50, 7, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* the minor circle slower: soft downtempo drums, the round bass, the DX7's piano, a pad; A minor, 84 */
+	{"Last Train Glow", {GV_KIT, GV_BASS, GV_EP, GV_PAD},
+	 {{35, 40, 35, 50, 0, 10, 50, 15, 54}, {35, 30, 80, 50, 0, 12, 50, 25, 50},
+	  {35, 50, 60, 55, 25, 50, 60, 45, 80}, {30, 35, 80, 50, 15, 50, 42, 40, 46}},
+	 {64, 30, 45, 50, 9, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+};
+#else
+void gl_citypop_style(int b) { (void)b; }
+#endif
 const char *gl_piece_name(int i) { return PIECES[(unsigned)i < GL_NPIECES ? i : 0].name; }
 
 void gl_piece_macro(int i, uint8_t *steps, float *period_s)
@@ -6519,6 +6572,10 @@ void gl_piece(int i, gl_patch *out)
 {
 	const recipe *r = &PIECES[(unsigned)i < GL_NPIECES ? i : 0];
 #ifdef GL_DEMO_PIECES
+	if (cp_style && (unsigned)(i - 155) < 8u)
+		r = &CPB[i - 155];                    /* (city pop, version B) */
+#endif
+#ifdef GL_DEMO_PIECES
 	/* (audition: the twelve scale pieces carry their scale, 106 on) */
 	scale_x = (unsigned)(i - 106) < GL_NXSCALES ? (uint8_t)(i - 105) : 0;
 	/* (and the noir side its progressions, 138 on) */
@@ -6526,7 +6583,7 @@ void gl_piece(int i, gl_patch *out)
 	ph_piece = (unsigned)(i - 138) < 7u ? (uint8_t)(i - 137) : 0;
 	/* (city pop, 155 on: its progression; a short plate of a room and a lighter echo) */
 	if ((unsigned)(i - 155) < 8u)
-		prog_x = (uint8_t)(9 + (i - 155));
+		prog_x = cp_style ? CPB_PROG[i - 155] : (uint8_t)(9 + (i - 155));
 	room_x = ph_piece ? room_noir : (unsigned)(i - 155) < 8u ? 0.4f : 1.0f;
 	echo_x = ph_piece ? echo_noir : (unsigned)(i - 155) < 8u ? 0.75f : 1.0f;
 	esh_pc = (unsigned)(i - 132) < 13u;

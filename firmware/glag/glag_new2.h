@@ -1007,9 +1007,30 @@ static const prog_step PG_FALL[] = {
 static const prog_step PG_CIRCLE[] = {
 	{5, 4, {0, 3, 7, 10}, C9, 2}, {10, 4, {0, 4, 7, 10}, C9 | C13, 2}, {3, 4, {0, 4, 7, 11}, C9, 2}, {8, 4, {0, 4, 7, 11}, C9 | CS11, 2},
 	{2, 4, {0, 3, 6, 10}, 0, 1}, {7, 4, {0, 4, 7, 10}, CB9, 1}, {0, 4, {0, 3, 7, 10}, C9 | C11, 2}};
-static const struct { const prog_step *s; uint8_t n; } PROGS[16] = {
+/* ---- city pop, version B (gl_citypop_style): after the chord sheets of particular songs, their
+ * moves and colours, no song's sequence ---- */
+/* 17 after Plastic Love's moves: the 2-5-3-6 (ii9, V9, iii7, vi9), then the IV made a dominant
+ * seventh, a borrowed bVIImaj7, iii7 and VI7 leading back to ii */
+static const prog_step PG_TWOFIVE[] = {
+	{2, 4, {0, 3, 7, 10}, C9, 2}, {7, 4, {0, 4, 7, 10}, C9, 2}, {4, 4, {0, 3, 7, 10}, C11, 2}, {9, 4, {0, 3, 7, 10}, C9, 2},
+	{5, 4, {0, 4, 7, 10}, C9, 2}, {10, 4, {0, 4, 7, 11}, C9, 2}, {4, 4, {0, 3, 7, 10}, C9, 1}, {9, 4, {0, 4, 7, 10}, CB9, 1}};
+/* 18 after YMO and Sakamoto: a minor pentatonic over bVImaj13, a plain bVII and the minor home held
+ * (in a minor key: the melody's pentatonic set by the piece's mode) */
+static const prog_step PG_TECHNO[] = {
+	{8, 4, {0, 4, 7, 11}, C9 | C13, 2}, {10, 3, {0, 4, 7}, C9, 2}, {0, 4, {0, 3, 7, 10}, C9 | C11, 4}};
+/* 19 the diminished ballad (city pop's jazz: passing diminished chords): Imaj7, #i dim7, ii9, V13,
+ * iii7, biii dim7, ii9, V7 suspended */
+static const prog_step PG_DIMBALLAD[] = {
+	{0, 4, {0, 4, 7, 11}, C9, 2}, {1, 4, {0, 3, 6, 9}, 0, 2}, {2, 4, {0, 3, 7, 10}, C9, 2}, {7, 4, {0, 4, 7, 10}, C9 | C13, 2},
+	{4, 4, {0, 3, 7, 10}, C11, 2}, {3, 4, {0, 3, 6, 9}, 0, 2}, {2, 4, {0, 3, 7, 10}, C9 | C11, 2}, {7, 4, {0, 5, 7, 10}, C9, 2}};
+/* 20 the walk down (a boogie's IVmaj7, iii7, ii9, Imaj9, stepping home), as in 80s city pop's
+ * laid-back grooves */
+static const prog_step PG_WALKDOWN[] = {
+	{5, 4, {0, 4, 7, 11}, C9, 2}, {4, 4, {0, 3, 7, 10}, C11, 2}, {2, 4, {0, 3, 7, 10}, C9, 2}, {0, 4, {0, 4, 7, 11}, C9 | C13, 2}};
+static const struct { const prog_step *s; uint8_t n; } PROGS[20] = {
 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
-	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7}};
+	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
+	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4}};
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }
