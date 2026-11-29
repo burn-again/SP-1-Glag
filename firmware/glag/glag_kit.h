@@ -1751,6 +1751,22 @@ static void kit_step(chan *c, int ch, uint32_t step)
 			}
 			float hv = (j || (s16 & 1) ? 0.55f : 0.75f) * (0.85f + 0.12f * ku());
 			char ek = g->k[sl], es = g->s[sl], eh = g->h[sl];
+			if (cp2_on && j == 0) {
+				/* City Pop II: small changes between bars (the fourth's kick pushed onto the and of 4, the
+				 * second's and of 3 left out), a chorus's hats opened on the and of 4, a section's
+				 * first downbeat marked */
+				const int b4 = (int)((step >> 4) & 3u);
+				if (b4 == 3 && s16 == 14 && ek == '.' && ku() < 0.5f)
+					ek = 'o';
+				else if (b4 == 1 && s16 == 10 && ek == 'x' && ku() < 0.4f)
+					ek = '.';
+				if (cp2_open && eh != '.' && (s16 == 14 || (s16 == 6 && b4 == 3)))
+					eh = 'O';
+				if (cp2_crash && s16 == 0) {
+					eh = 'O';
+					cp2_crash = 0;
+				}
+			}
 			if (ek == 'x' && phrase == 0 && j == 0)
 				ek = 'X';
 			kit_slot(c, ch, ek, 0, 0.8f * (0.85f + 0.12f * ku()), t_s, h, lean);
@@ -1800,7 +1816,7 @@ static void kit_step(chan *c, int ch, uint32_t step)
 	if (phrase == 0)
 		kit_hat_mute = 0;
 	if (!lean && phrase == 48) {                       /* the fourth bar: will this phrase end in a fill, and which */
-		kit_fill_t = (uint8_t)((form_fill || kr2() < (0.05f + 0.05f * h) * KT[KT_TOM_FILL] * KTB[KT_FILL_RATE]) ? kit_fill_pick(ch) : 0);
+		kit_fill_t = (uint8_t)((form_fill || cp2_fill || kr2() < (0.05f + 0.05f * h) * KT[KT_TOM_FILL] * KTB[KT_FILL_RATE]) ? kit_fill_pick(ch) : 0);
 		if (kit_fill_t && KD.drop_bar >= 3)
 			KD.drop_mask = 0;                          /* (a fill and a dropout don't share the bar) */
 		if (kit_fill_t == 11 || kit_fill_t == 17) {    /* the hat fills take the whole bar */

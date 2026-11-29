@@ -1069,10 +1069,66 @@ static const prog_step PG_DIMBALLAD[] = {
  * laid-back grooves */
 static const prog_step PG_WALKDOWN[] = {
 	{5, 4, {0, 4, 7, 11}, C9, 2}, {4, 4, {0, 3, 7, 10}, C11, 2}, {2, 4, {0, 3, 7, 10}, C9, 2}, {0, 4, {0, 4, 7, 11}, C9 | C13, 2}};
-static const struct { const prog_step *s; uint8_t n; } PROGS[20] = {
+/* ---- City Pop II: the guide's progressions (as starting points, its own words: Imaj9-vi9-ii9-V13;
+ * the secondary dominants travelling; IVmaj9-III7-vi9-ii9; the borrowed minor iv; the Just the Two
+ * of Us family extended; its blueprint in A), pre-choruses climbing to the chorus, bridges on
+ * borrowed chords, the minor and Dorian ones, and the last chord left ringing. Lengths in whole
+ * bars, fitting the sections (four or eight) ---- */
+#define MJ7 {0, 4, 7, 11}
+#define DM7 {0, 4, 7, 10}
+#define MN7 {0, 3, 7, 10}
+/* 21 sophisticated: Imaj9, vi9, ii9, V13 */
+static const prog_step PG_SOPH[] = {{0, 4, MJ7, C9, 1}, {9, 4, MN7, C9, 1}, {2, 4, MN7, C9, 1}, {7, 4, DM7, C9 | C13, 1}};
+/* 22 travelling: Imaj9, VII7(b9), iii9, VI7, ii9, V13 */
+static const prog_step PG_TRAVEL[] = {{0, 4, MJ7, C9, 2}, {11, 4, DM7, CB9, 1}, {4, 4, MN7, C9, 1}, {9, 4, DM7, 0, 1}, {2, 4, MN7, C9, 1}, {7, 4, DM7, C9 | C13, 2}};
+/* 23 wistful: IVmaj9, III7(b9), vi9, ii9 */
+static const prog_step PG_WIST[] = {{5, 4, MJ7, C9, 1}, {4, 4, DM7, CB9, 1}, {9, 4, MN7, C9, 1}, {2, 4, MN7, C9, 1}};
+/* 24 the interchange: Imaj9, IVmaj9, iv m6, Imaj9 */
+static const prog_step PG_INTER[] = {{0, 4, MJ7, C9, 1}, {5, 4, MJ7, C9, 1}, {5, 4, {0, 3, 7, 9}, C9, 1}, {0, 4, MJ7, C9 | C13, 1}};
+/* 25 the Just the Two of Us family: IVmaj9, III7(b9), vi9, ii9, V13, Imaj9 */
+static const prog_step PG_JTTOX[] = {{5, 4, MJ7, C9, 1}, {4, 4, DM7, CB9, 1}, {9, 4, MN7, C9, 1}, {2, 4, MN7, C9, 1}, {7, 4, DM7, C9 | C13, 2}, {0, 4, MJ7, C9, 2}};
+/* 26 the guide's blueprint: Imaj9, III7(b9), vi9, II13, ii9, V13, Imaj9, vi7 */
+static const prog_step PG_RECIPE[] = {{0, 4, MJ7, C9, 1}, {4, 4, DM7, CB9, 1}, {9, 4, MN7, C9, 1}, {2, 4, DM7, C9 | C13, 1},
+                                      {2, 4, MN7, C9, 1}, {7, 4, DM7, C9 | C13, 1}, {0, 4, MJ7, C9, 1}, {9, 4, MN7, 0, 1}};
+/* 27 a pre-chorus climbing: ii9, iii7, IVmaj9, V9sus4 */
+static const prog_step PG_PRE1[] = {{2, 4, MN7, C9, 1}, {4, 4, MN7, C11, 1}, {5, 4, MJ7, C9, 1}, {7, 4, {0, 5, 7, 10}, C9, 1}};
+/* 28 a chain of dominants: iii7, VI7(b9), ii9, V7(b9) */
+static const prog_step PG_PRE2[] = {{4, 4, MN7, C11, 1}, {9, 4, DM7, CB9, 1}, {2, 4, MN7, C9, 1}, {7, 4, DM7, CB9, 1}};
+/* 29 the diminished passing: IVmaj9, #iv dim7, V13, V9sus4 */
+static const prog_step PG_PRE3[] = {{5, 4, MJ7, C9, 1}, {6, 4, {0, 3, 6, 9}, 0, 1}, {7, 4, DM7, C13, 1}, {7, 4, {0, 5, 7, 10}, C9, 1}};
+/* 30 a bridge on borrowed chords: bVImaj9, bVII9, iii7, VI7(b9) */
+static const prog_step PG_BR1[] = {{8, 4, MJ7, C9, 2}, {10, 4, DM7, C9, 2}, {4, 4, MN7, C11, 2}, {9, 4, DM7, CB9, 2}};
+/* 31 the minor iv and an altered dominant: iv m9, bVII13, bIIImaj9, V7(#5 #9) */
+static const prog_step PG_BR2[] = {{5, 4, MN7, C9, 2}, {10, 4, DM7, C9 | C13, 2}, {3, 4, MJ7, C9, 2}, {7, 4, {0, 4, 8, 10}, (1u << 3), 2}};
+/* 32 minor: i m11, iv m9, bVII13, bIIImaj9 */
+static const prog_step PG_MINV[] = {{0, 4, MN7, C9 | C11, 1}, {5, 4, MN7, C9, 1}, {10, 4, DM7, C9 | C13, 1}, {3, 4, MJ7, C9, 1}};
+/* 33 minor chorus: bVImaj9, bVII9, v m7, i m9 */
+static const prog_step PG_MINC[] = {{8, 4, MJ7, C9, 1}, {10, 4, DM7, C9, 1}, {7, 4, MN7, C11, 1}, {0, 4, MN7, C9, 1}};
+/* 34 minor pre-chorus: ii half-diminished, V7(b9) */
+static const prog_step PG_MINP[] = {{2, 4, {0, 3, 6, 10}, 0, 2}, {7, 4, DM7, CB9, 2}};
+/* 35, 36 the last chord left ringing: Imaj9(13), i m11 */
+static const prog_step PG_HOME[] = {{0, 4, MJ7, C9 | C13, 4}};
+static const prog_step PG_HOMEM[] = {{0, 4, MN7, C9 | C11, 4}};
+/* 37 a minor ballad: i m9, bVImaj9, iv m9, V7(b9) */
+static const prog_step PG_MINB[] = {{0, 4, MN7, C9, 1}, {8, 4, MJ7, C9, 1}, {5, 4, MN7, C9, 1}, {7, 4, DM7, CB9, 1}};
+/* 38 its chorus: bIIImaj9, bVImaj9(#11), ii half-diminished, V7(b9) */
+static const prog_step PG_MINC2[] = {{3, 4, MJ7, C9, 1}, {8, 4, MJ7, C9 | CS11, 1}, {2, 4, {0, 3, 6, 10}, 0, 1}, {7, 4, DM7, CB9, 1}};
+/* 39 Dorian's chorus, a 2-5-3-6 of the major a tone down: i m9, IV13, ii m11, v m9 */
+static const prog_step PG_DORC[] = {{0, 4, MN7, C9, 1}, {5, 4, DM7, C9 | C13, 1}, {2, 4, MN7, C11, 1}, {7, 4, MN7, C9, 1}};
+/* 40 its pre-chorus: bIIImaj9, IV13, v m11 */
+static const prog_step PG_DORP[] = {{3, 4, MJ7, C9, 1}, {5, 4, DM7, C13, 1}, {7, 4, MN7, C11, 2}};
+/* 41 its bridge: bVImaj9(#11), bVII9, i m9 */
+static const prog_step PG_DORB[] = {{8, 4, MJ7, C9 | CS11, 2}, {10, 4, DM7, C9, 2}, {0, 4, MN7, C9, 4}};
+#undef MJ7
+#undef DM7
+#undef MN7
+static const struct { const prog_step *s; uint8_t n; } PROGS[41] = {
 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
 	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
-	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4}};
+	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4},
+	{PG_SOPH, 4}, {PG_TRAVEL, 6}, {PG_WIST, 4}, {PG_INTER, 4}, {PG_JTTOX, 6}, {PG_RECIPE, 8}, {PG_PRE1, 4}, {PG_PRE2, 4},
+	{PG_PRE3, 4}, {PG_BR1, 4}, {PG_BR2, 4}, {PG_MINV, 4}, {PG_MINC, 4}, {PG_MINP, 2}, {PG_HOME, 1}, {PG_HOMEM, 1},
+	{PG_MINB, 4}, {PG_MINC2, 4}, {PG_DORC, 4}, {PG_DORP, 3}, {PG_DORB, 3}};
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }
@@ -1121,6 +1177,225 @@ static int prog_next_root(void)
 	return (root_pc + PROGS[prog_eff() - 1].s[(prog_i + 1) % L].root) % 12;
 }
 
+/* ================================================================ City Pop II: the song's form */
+/* After the guide to city pop (yours): a song, not a loop; sophisticated parts played with a
+ * relaxed attitude; every instrument a job, entrances and exits rather than blocks, space. An intro
+ * that states the hook (the Rhodes and the lead first, the bass and drums in at its third bar, a
+ * fill), verses kept low and intimate, a pre-chorus climbing on its own chords with the bass out for
+ * half a bar before a pickup, choruses with the hook back (another ending each time), the hats
+ * opened and the lead's phrase ends thrown into the echo, an interlude for the band, a bridge on
+ * borrowed chords with the lead's runs and one bar of 2/4, a break for the drums and bass alone, the
+ * last chorus lifted a step, an outro, and the last chord left ringing on the Rhodes. One stop: the
+ * band hits the last bar's downbeat before a chorus and leaves the lead alone into it. And from the
+ * noir side, the intention: the lead's arc set by the section, its long notes shaped (swelling,
+ * sagging, leaning, fading after their peak), its vibrato late and only on the long ones, room made
+ * for one another, the Rhodes answering ---- */
+enum { F_INTRO, F_VERSE, F_PRE, F_CHORUS, F_INTER, F_BRIDGE, F_BREAK, F_OUTRO, F_RING };
+#define FL_HOOK 1u                                     /* the lead states the hook as it starts */
+#define FL_FILL 2u                                     /* the drums fill into the next */
+#define FL_DROP 4u                                     /* the bass out for its last half bar, then a pickup */
+#define FL_STOP 8u                                     /* the band out after its last bar's downbeat */
+#define FL_THROW 16u                                   /* the lead's phrase ends thrown into the echo */
+#define FL_STAG 32u                                    /* the bass and drums in at its third bar */
+#define FL_ODD 64u                                     /* its last bar cut to 2/4 */
+#define FL_LIFT 128u                                   /* the lead a step higher still */
+typedef struct { uint8_t kind, bars, on, fl; } f2_sec;  /* on: who plays (a bit each: Kit, bass, Rhodes, lead) */
+static const f2_sec F2_SONG[13] = {
+	{F_INTRO, 4, 15, FL_STAG | FL_HOOK | FL_FILL}, {F_VERSE, 8, 15, 0}, {F_PRE, 4, 15, FL_DROP | FL_FILL},
+	{F_CHORUS, 8, 15, FL_HOOK | FL_THROW | FL_FILL}, {F_INTER, 4, 7, 0}, {F_VERSE, 8, 15, 0}, {F_PRE, 4, 15, FL_STOP},
+	{F_CHORUS, 8, 15, FL_HOOK | FL_THROW | FL_FILL}, {F_BRIDGE, 8, 15, FL_FILL | FL_ODD}, {F_BREAK, 4, 3, FL_FILL},
+	{F_CHORUS, 8, 15, FL_HOOK | FL_THROW | FL_LIFT | FL_FILL}, {F_OUTRO, 8, 15, FL_THROW}, {F_RING, 4, 12, 0}};
+static const f2_sec F2_BALLAD[10] = {
+	{F_INTRO, 4, 15, FL_STAG | FL_HOOK | FL_FILL}, {F_VERSE, 8, 15, 0}, {F_CHORUS, 8, 15, FL_HOOK | FL_THROW | FL_FILL},
+	{F_INTER, 4, 7, 0}, {F_VERSE, 8, 15, 0}, {F_CHORUS, 8, 15, FL_HOOK | FL_THROW | FL_FILL}, {F_BRIDGE, 8, 15, FL_STOP},
+	{F_CHORUS, 8, 15, FL_HOOK | FL_THROW | FL_LIFT | FL_FILL}, {F_OUTRO, 4, 15, FL_THROW}, {F_RING, 4, 12, 0}};
+static const struct { const f2_sec *s; uint8_t n, loop; } F2_FORMS[2] = {{F2_SONG, 13, 5}, {F2_BALLAD, 10, 4}};   /* (after the last chord: the second verse again) */
+/* each song: its form; the progressions of its intro, verse, pre-chorus (0: the verse's), chorus,
+ * bridge and last chord; 1 its bass a fretless, 2 disco's octaves */
+static const struct { uint8_t form, p[6], fl; } F2_SONGS[8] = {
+	{0, {25, 26, 27, 25, 30, 35}, 0}, {0, {23, 22, 28, 23, 31, 35}, 0}, {1, {24, 21, 0, 24, 30, 35}, 1}, {0, {9, 11, 29, 9, 31, 35}, 0},
+	{0, {33, 32, 34, 33, 31, 36}, 0}, {0, {13, 20, 27, 13, 30, 35}, 1}, {0, {39, 12, 40, 39, 41, 36}, 2}, {1, {38, 37, 0, 38, 31, 36}, 1}};
+static const uint8_t F2_INT[9] = {45, 50, 62, 88, 30, 95, 30, 40, 20};   /* the lead's arc, by section (a song's singer: present in the verses) */
+static const int8_t F2_REG[9] = {0, -3, -1, 3, 0, 2, 0, 0, -2};          /* and its register */
+static const uint8_t F2_GAIN[9][4] = {                                  /* each channel's gain, percent (Kit, bass, Rhodes, lead) */
+	{85, 90, 95, 90}, {85, 90, 85, 85}, {92, 95, 92, 92}, {100, 100, 100, 100}, {90, 95, 95, 90},
+	{95, 95, 95, 100}, {100, 100, 90, 90}, {85, 90, 95, 90}, {80, 80, 100, 95}};
+static uint8_t f2_s, f2_bar, f2_started, f2_stop;
+static int8_t f2_hk_rh[6], f2_hk_ct[6];
+static uint8_t f2_hk_n, f2_hk_pk, f2_hk_go, f2_newline;   /* (f2_newline: a section without the hook: the lead's own line) */
+static const f2_sec *f2_form(void) { return F2_FORMS[F2_SONGS[cp2_pc & 7u].form].s; }
+static int f2_n(void) { return F2_FORMS[F2_SONGS[cp2_pc & 7u].form].n; }
+static int f2_next(void) { return f2_s + 1 < f2_n() ? f2_s + 1 : F2_FORMS[F2_SONGS[cp2_pc & 7u].form].loop; }
+static int f2_prog_of(int kind)
+{
+	const uint8_t *p = F2_SONGS[cp2_pc & 7u].p;
+	switch (kind) {
+	case F_INTRO: return p[0];
+	case F_PRE: return p[2] ? p[2] : p[1];
+	case F_CHORUS: case F_OUTRO: return p[3];
+	case F_BRIDGE: return p[4];
+	case F_RING: return p[5];
+	default: return p[1];
+	}
+}
+int gl_cp2_section(void) { return cp2_on ? (int)f2_s : -1; }
+static void f2_reset(void)
+{
+	f2_s = f2_bar = f2_started = f2_stop = f2_hk_go = 0;
+	cp2_hook = cp2_fill = cp2_drop = cp2_open = cp2_crash = cp2_throw = 0;
+	for (int c = 0; c < GL_NCH; c++) {
+		cp2_mute[c] = 0;
+		cp2_g[c] = cp2_gt[c] = 1.0f;
+		cp2_thr[c] = 0.0f;
+	}
+	cp2_reg = 0;
+	cp2_p = 0.4f;
+}
+/* the hook: a rhythm and a shape of the piece's own (from its dice), kept for the track */
+static void f2_hook_make(void)
+{
+	static const int8_t HK[6][6] = {{6, 6, 4, 16, 0}, {4, 2, 2, 24, 0}, {3, 1, 4, 24, 0}, {6, 2, 8, 16, 0}, {2, 2, 4, 24, 0}, {4, 4, 8, 16, 0}};
+	const int8_t *r = HK[rndi(6)];
+	int n = 0;
+	while (n < 5 && r[n]) {
+		f2_hk_rh[n] = r[n];
+		n++;
+	}
+	f2_hk_n = (uint8_t)n;
+	const int shape = rndi(4);
+	f2_hk_ct[0] = 0;
+	for (int k = 1; k < n; k++)
+		f2_hk_ct[k] = (int8_t)(shape == 0 ? (k == n - 1 ? 2 : 1) :   /* a question: up, ending a step higher */
+		                       shape == 1 ? (k == 1 ? 2 : -1) :      /* an arch */
+		                       shape == 2 ? ((k & 1) ? 1 : -1) :     /* a turn */
+		                       (k == 1 ? 0 : k == 2 ? 2 : -1));     /* a note again, then up and down */
+	int pre = 0, k = 0;
+	while (k < n - 1 && r[k] < 12)
+		pre += r[k++];
+	f2_hk_pk = (uint8_t)(k > 0 && pre <= 16 && !(pre & 1) ? pre / 2 : 0);   /* (a pickup of up to half a bar) */
+}
+static void f2_quiet(int c)
+{
+	chan *ch = &CH[c];
+	for (int i = 0; i < NV; i++)
+		if (sounding(&ch->v[i]) && !ch->v[i].mnote && ch->v[i].hold > 0.4f)
+			ch->v[i].hold = 0.4f;                       /* (leaving: let go over a moment, not cut) */
+}
+static void f2_wake(int c)
+{
+	chan *ch = &CH[c];
+	ch->lpos[0] = 0;                                   /* (the lead: a phrase afresh; the bass: a new line) */
+	ch->lpos[1] = (uint8_t)(c == 3 ? 255 : 0);
+	ch->lpos[2] = 0;
+	ch->arp_dir = 0;
+	ch->hq_n = ch->hq_i = 0;
+	ch->echo_at = 0.0f;
+	ch->seen_chord = chord_count - 1u;                 /* (the Rhodes: the chord struck as it comes in) */
+}
+/* each bar: the section's last bar readies its fill, the bass's drop, the next section's hook, the
+ * 2/4, the stop; the lead's arc moves toward the section's */
+static void f2_bar_flags(void)
+{
+	const f2_sec *F = f2_form(), *S = &F[f2_s];
+	const int last = f2_bar + 1 >= S->bars;
+	cp2_fill = (uint8_t)(last && (S->fl & FL_FILL));
+	cp2_drop = (uint8_t)(last && (S->fl & FL_DROP));
+	f2_stop = (uint8_t)(last && (S->fl & FL_STOP));
+	d_odd = (uint8_t)(last && (S->fl & FL_ODD) ? 5 : 0);
+	if (last && (F[f2_next()].fl & FL_HOOK))
+		cp2_hook = 1;
+	cp2_p += (0.01f * (float)F2_INT[S->kind] + 0.08f * (rnd() - 0.5f) - cp2_p) * 0.5f;
+}
+static void f2_enter(int s)
+{
+	const f2_sec *S = &f2_form()[s];
+	f2_s = (uint8_t)s;
+	f2_bar = 0;
+	cp2_kind = S->kind;
+	const int px = f2_prog_of(S->kind);
+	if (px && px != prog_x) {                          /* the section's chords (unless pushed in already) */
+		prog_x = (uint8_t)px;
+		prog_i = prog_bars = 0;
+		chord_pending = 0;
+		chord_build();
+	}
+	for (int c = 0; c < GL_NCH; c++) {
+		const uint8_t was = cp2_mute[c];
+		cp2_mute[c] = (uint8_t)(!((S->on >> c) & 1u) || ((S->fl & FL_STAG) && c < 2));
+		if (cp2_mute[c] && !was)
+			f2_quiet(c);
+		else if (!cp2_mute[c] && was)
+			f2_wake(c);
+		cp2_gt[c] = 0.01f * (float)F2_GAIN[S->kind][c];
+	}
+	cp2_reg = (int8_t)(F2_REG[S->kind] + ((S->fl & FL_LIFT) ? 2 : 0));
+	f2_newline = (uint8_t)!(S->fl & FL_HOOK);
+	cp2_throw = (uint8_t)((S->fl & FL_THROW) != 0);
+	cp2_open = cp2_crash = (uint8_t)(S->kind == F_CHORUS || S->kind == F_BRIDGE);
+	f2_bar_flags();
+}
+/* each step of the clock (after the chords' own) */
+static void cp2_tick(void)
+{
+	const int s16 = (int)(step_n & 15u);
+	if (!f2_started) {
+		f2_started = 1;
+		f2_hook_make();
+		f2_enter(0);
+		cp2_hook = (uint8_t)((f2_form()[0].fl & FL_HOOK) != 0);
+		return;
+	}
+	if (s16 == 0) {
+		const f2_sec *S = &f2_form()[f2_s];
+		if (++f2_bar >= S->bars)
+			f2_enter(f2_next());
+		else {
+			if ((S->fl & FL_STAG) && f2_bar == 2)
+				for (int c = 0; c < 2; c++)
+					if (cp2_mute[c] && ((S->on >> c) & 1u)) {
+						cp2_mute[c] = 0;                   /* the intro's third bar: the bass and drums in */
+						f2_wake(c);
+					}
+			f2_bar_flags();
+		}
+	} else if (f2_stop && s16 == 2) {
+		f2_stop = 0;
+		for (int c = 0; c < 3; c++)                        /* the stop: the band out after the downbeat */
+			if (!cp2_mute[c]) {
+				cp2_mute[c] = 1;
+				f2_quiet(c);
+			}
+	}
+}
+/* a chord change due at the next bar: 2 into the next section's chords, 1 the progression's own */
+static int f2_push_due(void)
+{
+	const f2_sec *F = f2_form(), *S = &F[f2_s];
+	if (f2_bar + 1 >= S->bars) {
+		const int np = f2_prog_of(F[f2_next()].kind);
+		if (np && np != prog_x)
+			return 2;
+	}
+	return prog_bars + 1 >= prog_bars_of() ? 1 : 0;
+}
+static void f2_switch_early(void)
+{
+	prog_x = (uint8_t)f2_prog_of(f2_form()[f2_next()].kind);
+	prog_i = prog_bars = 0;
+	chord_pending = 0;
+	chord_build();
+}
+static int f2_next_root(void)
+{
+	const f2_sec *F = f2_form(), *S = &F[f2_s];
+	if (f2_bar + 1 >= S->bars) {
+		const int np = f2_prog_of(F[f2_next()].kind);
+		if (np && np != prog_x)
+			return (root_pc + PROGS[np - 1].s[0].root) % 12;
+	}
+	return prog_next_root();
+}
+
 /* ================================================================ the phrase */
 /* Under a progression the melodic voices (Trumpet, Sax, Cello, Vibes) sing in phrases, as the
  * ballad players do: a motif of three to five notes leaning into a long tone (the chord's third,
@@ -1154,6 +1429,10 @@ static void ph_range(int voice, int base, int *lo, int *hi)
 	const int floor_ = voice == GV_TRUMPET ? 52 : voice == GV_SAX ? 44 : voice == GV_CELLO ? 36 : 53;
 	*lo = l + off < floor_ ? floor_ : l + off;
 	*hi = h + off < *lo + 12 ? *lo + 12 : h + off;
+	if (cp2_on) {                                      /* (City Pop II: the section's register) */
+		*lo += cp2_reg;
+		*hi += cp2_reg;
+	}
 }
 static int mel_step(int note, int k, uint16_t set)
 {
@@ -1559,7 +1838,7 @@ static void phrase_step(chan *c, int ch, uint32_t step, int base)
  *   each piece its own manner (PH_MANNER): how much space, how often glacial, how sparse, and
  *     whether its lead keeps one hook and comes home to it (Pine Lake: the hook returns, and on the
  *     home chord it resolves to the tonic) ---- */
-static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[16] = {
+static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[24] = {
 	{50, 20, 50, 0},   /* (another piece) */
 	{75, 25, 60, 0},   /* Rain Window: pauses between the first notes and the next */
 	{65, 30, 60, 0},   /* Elevator, Paris */
@@ -1578,6 +1857,8 @@ static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[16] = {
 	{55, 20, 55, 0},   /* Pool Light: the trumpet, the cello answering */
 	{45, 15, 50, 0},   /* Tokyo Weekend: the cello */
 	{60, 20, 55, 0},   /* Last Train Glow (the harmonica) */
+	/* City Pop II (its own hook, so none here) */
+	{45, 10, 45, 0}, {45, 10, 45, 0}, {55, 15, 50, 0}, {45, 10, 45, 0}, {45, 10, 45, 0}, {50, 15, 45, 0}, {45, 10, 45, 0}, {55, 15, 50, 0},
 };
 static const int8_t PB_RHY[8][5] = {               /* half-beats */
 	{6, 0}, {2, 6, 0}, {1, 7, 0}, {4, 8, 0},       /* one or two notes */
@@ -1600,6 +1881,15 @@ static const int8_t PD_TOP[PD_NTOP][6] = {{2, 2, 2, 2, 24, 0}, {6, 6, 6, 6, 8, 0
                                           {3, 1, 3, 1, 24, 0}, {6, 2, 6, 2, 16, 0}, {8, 8, 12, 4, 0}, {4, 2, 2, 4, 20, 0},
                                           {3, 1, 2, 2, 24, 0}, {2, 2, 4, 4, 20, 0}};
 static const int8_t PD_HOOK[5] = {6, 6, 4, 16, 0};
+/* City Pop II: a singer's lines, a bar each, four or five notes into a held one (the verses' eighths and
+ * dotted eighths, the choruses' sixteenths and snaps, the outro's few long ones) */
+static const int8_t PC2_LOW[4][7] = {{8, 24, 0}, {4, 4, 24, 0}, {6, 10, 16, 0}, {4, 12, 16, 0}};
+static const int8_t PC2_MID[10][7] = {{4, 4, 4, 4, 16, 0}, {6, 2, 4, 4, 16, 0}, {4, 2, 2, 8, 16, 0}, {2, 2, 4, 8, 16, 0},
+                                      {6, 6, 4, 16, 0}, {4, 4, 8, 16, 0}, {3, 1, 4, 8, 16, 0}, {8, 4, 4, 16, 0},
+                                      {4, 2, 2, 4, 4, 16, 0}, {2, 2, 2, 2, 8, 16, 0}};
+static const int8_t PC2_TOP[10][7] = {{2, 2, 2, 2, 24, 0}, {4, 2, 2, 4, 20, 0}, {2, 2, 4, 4, 20, 0}, {3, 1, 2, 2, 24, 0},
+                                      {4, 4, 4, 4, 16, 0}, {6, 2, 6, 2, 16, 0}, {2, 2, 2, 6, 20, 0}, {3, 1, 4, 4, 20, 0},
+                                      {2, 2, 2, 2, 4, 20, 0}, {3, 1, 2, 2, 4, 20, 0}};
 static const uint8_t PD_OFF[8] = {0, 0, 1, 2, 3, 4, 6, 7};   /* (where after the bar: on 1, the e, the and, the a, 2 ...) */
 /* ---- C: between A and B, on purpose. Each piece's lead moves along an arc over four minutes:
  * sparse at the start, the conversation filling in, a pulling back, the fullest, then a coda. At the
@@ -1609,14 +1899,16 @@ static const uint8_t PD_OFF[8] = {0, 0, 1, 2, 3, 4, 6, 7};   /* (where after the
  * cello) answers in the gap at the next bar with the lead's last notes, lower, and the lead waits a
  * bar for it. More answering the fuller it gets. The brushes follow the arc too: the taps come in
  * as it fills, and at its sparest they fade almost out before coming back */
-static const int8_t C_LEAD[16] = {-1, 0, 0, 0, 1, 0, 2, 1, 3, 3, -1, 3, 3, 2, 3, -1};   /* by piece: the lead's channel */
-static const int8_t C_RESP[16] = {-1, 1, 3, 3, 3, 1, -1, 2, 2, 2, -1, 2, 2, 3, 2, -1};  /* and its responder's (-1 none) */
-static const uint8_t C_FLOOR[16] = {0, 0, 0, 20, 0, 0, 0, 45, 30, 25, 0, 25, 30, 25, 25, 0}; /* (Velvet Doom never quite empty; the hook never long gone; city pop's leads keep singing) */
+static const int8_t C_LEAD[24] = {-1, 0, 0, 0, 1, 0, 2, 1, 3, 3, -1, 3, 3, 2, 3, -1, 3, 3, 3, 3, 3, 3, 3, 3};   /* by piece: the lead's channel */
+static const int8_t C_RESP[24] = {-1, 1, 3, 3, 3, 1, -1, 2, 2, 2, -1, 2, 2, 3, 2, -1, 2, 2, 2, 2, 2, 2, 2, 2};  /* and its responder's (-1 none) */
+static const uint8_t C_FLOOR[24] = {0, 0, 0, 20, 0, 0, 0, 45, 30, 25, 0, 25, 30, 25, 25, 0, 20, 20, 20, 20, 20, 20, 20, 20}; /* (Velvet Doom never quite empty; the hook never long gone; city pop's leads keep singing) */
 static float ph_p = 0.5f;                                    /* the arc, now (0 sparest .. 1 fullest) */
 static struct { int8_t notes[6], rh[6], ct[6]; uint8_t n, pending; } conv;
 static int ph_resp_start;
 static float c_int(void)
 {
+	if (cp2_on)
+		return clampf(cp2_p, 0.0f, 1.0f);              /* (City Pop II: the section sets the arc) */
 	static const float KX[7] = {0.0f, 35.0f, 75.0f, 110.0f, 150.0f, 195.0f, 240.0f};
 	static const float KY[7] = {0.2f, 0.45f, 0.85f, 0.5f, 0.95f, 0.35f, 0.2f};
 	const float bpm = gl_tempo_bpm(P.g[GP_TEMPO]);
@@ -1628,14 +1920,14 @@ static float c_int(void)
 	float x = (t - KX[k - 1]) / (KX[k] - KX[k - 1]);
 	x = x * x * (3.0f - 2.0f * x);
 	const float p = KY[k - 1] + (KY[k] - KY[k - 1]) * x;
-	const int m = ph_piece < 16 ? ph_piece : 0;
+	const int m = ph_piece < 24 ? ph_piece : 0;
 	const float fl = C_FLOOR[m] * 0.01f;
 	return fl + (1.0f - fl) * p;
 }
 static void ph_new_b(chan *c, int vib)
 {
 	int8_t *rh = c->loop[0], *ct = c->loop[1];
-	const int m = ph_piece < 16 ? ph_piece : 0;
+	const int m = ph_piece < 24 ? ph_piece : 0;
 	const float space = PH_MANNER[m].space * 0.01f, glac = PH_MANNER[m].glacial * 0.01f, sparse = PH_MANNER[m].sparse * 0.01f;
 	const int hook = PH_MANNER[m].hook && vib;
 	if (hook && rh[6] > 0)
@@ -1643,6 +1935,8 @@ static void ph_new_b(chan *c, int vib)
 	const int8_t *r;
 	if (hook)
 		r = ph_d ? PD_HOOK : PB_HOOK;
+	else if (cp2_on)                                   /* City Pop II: a singer's lines by the section's arc */
+		r = ph_p < 0.35f ? PC2_LOW[rndi(4)] : ph_p > 0.75f ? PC2_TOP[rndi(10)] : PC2_MID[rndi(10)];
 	else if (ph_d)                                     /* D: the arc decides, in sixteenths */
 		r = ph_p < 0.35f ? PD_LOW[rndi(PD_NLOW)] :
 		    rnd() < (ph_p > 0.62f ? 0.7f : (ph_p - 0.35f) * 2.5f) ? PD_TOP[rndi(PD_NTOP)] : PD_MID[rndi(PD_NMID)];
@@ -1658,7 +1952,7 @@ static void ph_new_b(chan *c, int vib)
 	} else
 		r = rnd() < sparse ? PB_RHY[rndi(4)] : PB_RHY[4 + rndi(4)];
 	int n = 0;
-	while (n < 5 && r[n]) {
+	while (n < (cp2_on ? 6 : 5) && r[n]) {           /* (City Pop II: lines of six) */
 		rh[n] = r[n];
 		n++;
 	}
@@ -1751,7 +2045,7 @@ static void ph_mutate(chan *c)
 static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 {
 	int8_t *rh = c->loop[0], *ct = c->loop[1], *nt = c->loop[2], *on = c->loop[3];
-	const int m = ph_piece < 16 ? ph_piece : 0;
+	const int m = ph_piece < 24 ? ph_piece : 0;
 	const int hook = PH_MANNER[m].hook && vib;
 	const uint16_t set = vib ? (uint16_t)(chord_mask | colour_mask) : mel_mask;
 	const int center = (lo + hi) / 2;
@@ -1800,6 +2094,10 @@ static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 			if (ph_style == 2) {                          /* (C: the breaths with the arc: none near the top, always near the bottom) */
 				space = ph_p > 0.7f ? 0.0f : ph_p < 0.35f ? 1.0f : space * (1.4f - ph_p);
 				glac = ph_p < 0.35f ? glac * 1.5f : ph_p < 0.55f ? glac * 0.5f : 0.0f;
+				if (cp2_on) {                            /* (City Pop II: fewer breaths inside a line, none long) */
+					space *= 0.5f;
+					glac = 0.0f;
+				}
 			}
 			split = gap = 0;
 			if (n >= 2 && !hook && rnd() < space) {
@@ -1807,7 +2105,9 @@ static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 				gap = rnd() < glac ? 8 + rndi(9) : 3 + rndi(5);
 			}
 		}
-		start = part == 1 ? (ph_resp_start ? ph_resp_start : center - 3 + rndi(5)) : (nt[7] > 0 ? nt[7] : center);
+		start = part == 1 ? (ph_resp_start ? ph_resp_start : f2_hk_go ? center - 1 : center - 3 + rndi(5)) : (nt[7] > 0 ? nt[7] : center);
+		if (part == 1)
+			f2_hk_go = 0;                                /* (the hook: from the same note each time) */
 		if (part == 2) {
 			/* the motif again, varied (the hook keeps its shape: whole, cut short, or late) */
 			const float u = hook ? rnd() * 0.7f : rnd();
@@ -1887,10 +2187,26 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 	const int s16 = (int)(step & 15u);
 	uint8_t *part = &c->lpos[0], *pos = &c->lpos[1], *idx = &c->lpos[2], *times = &c->lpos[3];
 	const float act = eff_activity(ch);
-	const int m = ph_piece < 16 ? ph_piece : 0;
+	const int m = ph_piece < 24 ? ph_piece : 0;
 	const int cmode = ph_style == 2 && m > 0;
 	if (cmode)
 		ph_p = c_int();
+	if (cp2_on && cp2_hook && ch == C_LEAD[m] && (s16 == 8 || step_n < 16 || (s16 == 0 && f2_bar == 0))) {   /* (or late: it was resting) */
+		/* City Pop II: the hook, stated as the section comes in (its pickup ahead of the bar) */
+		cp2_hook = 0;
+		for (int k = 0; k < f2_hk_n; k++) {
+			c->loop[0][k] = f2_hk_rh[k];
+			c->loop[1][k] = f2_hk_ct[k];
+		}
+		c->loop[0][6] = (int8_t)f2_hk_n;
+		c->loop[0][9] = (int8_t)f2_hk_pk;
+		*part = 1;
+		*pos = 255;
+		*times = 0;
+		c->arp_dir = 0;
+		c->hq_n = 0;
+		f2_hk_go = 1;
+	}
 	if (cmode && ch == C_RESP[m]) {
 		/* the responder: silent but to answer, at the bar after a call, with the call's own
 		 * rhythm and shape (three notes at most), starting below where the call ended */
@@ -1928,9 +2244,11 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 			c->arp_dir--;
 			return;
 		}
-		if (c->loop[0][6] <= 0)
-			ph_new_b(c, vib);
-		else if (*times >= 2 + rndi(3)) {
+		if (c->loop[0][6] <= 0 || (cp2_on && f2_newline && ch == C_LEAD[m])) {
+			ph_new_b(c, vib);                          /* (City Pop II: a section without the hook, a line of its own) */
+			f2_newline = 0;
+			*times = 0;
+		} else if (*times >= (cp2_on ? 1 + rndi(2) : 2 + rndi(3))) {
 			if (rnd() < 0.5f)
 				ph_mutate(c);                          /* the same idea, changed a little */
 			else
@@ -1942,21 +2260,23 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 	}
 	if (*pos == 255) {
 		const int pk = ph_d && *part != 3 ? c->loop[0][9] : 0;   /* (D: a pickup starts ahead of the bar) */
-		if (s16 != (pk ? 16 - pk : 0))
-			return;
+		if (s16 != (pk ? 16 - pk : 0) && !(cp2_on && !pk && *part >= 2 && s16 == 8))
+			return;                                     /* (City Pop II: the line again, or its answer, from the half bar too) */
 		if (c->hq_n) {                                  /* (C: the lead waiting a bar for its answer) */
 			c->hq_n--;
 			return;
 		}
 		*pos = 0;
 		*idx = 0;
-		c->arp_i = (uint8_t)(pk ? 0 : ph_d ? PD_OFF[rndi(8)] : rnd() < 0.5f ? 0 : 2 * (1 + rndi(2)));
+		c->arp_i = (uint8_t)(pk ? 0 : ph_d ? PD_OFF[rndi(cp2_on ? 5 : 8)] : rnd() < 0.5f ? 0 : 2 * (1 + rndi(2)));
 		if (ph_fit_b(c, *part, lo, hi, vib) < 0) {      /* an answer left out: rest */
 			*part = 0;
 			(*times)++;
 			c->arp_dir = (uint8_t)((1 + rndi(3)) * (1.5f - act) + (PH_MANNER[m].space > 60 ? rndi(2) : 0));
 			if (cmode)
 				c->arp_dir = (uint8_t)((float)c->arp_dir * (1.3f - ph_p));
+			if (cp2_on)
+				c->arp_dir = (uint8_t)rndi(2);             /* (City Pop II: a singer, back soon) */
 			return;
 		}
 	}
@@ -1990,6 +2310,8 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 #endif
 			if (k > 0 && !after_breath)
 				c->hq_vel += 2.0f;
+			if (cp2_on && cp2_throw && last && s32 >= 12)
+				cp2_thr[ch] = 90.0f / bpm;                /* City Pop II: the phrase's end thrown into the echo */
 		} else
 			c->echo_at = 0.02f + 0.06f * rnd();
 #ifdef GL_NOTE_TRACE
@@ -2010,7 +2332,7 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 		}
 		/* C: a call answered: what the lead just played, for its responder, and a bar's wait */
 		if (cmode && ch == C_LEAD[m] && C_RESP[m] >= 0 && *part != 2 && !conv.pending &&
-		    rnd() < (ph_p > 0.75f ? 0.25f : ph_p < 0.3f ? 0.3f : 0.85f)) {   /* (the conversation, most in the middle of the arc) */
+		    rnd() < (cp2_on ? 0.4f : ph_p > 0.75f ? 0.25f : ph_p < 0.3f ? 0.3f : 0.85f)) {   /* (the conversation, most in the middle of the arc; City Pop II's now and then) */
 			conv.n = (uint8_t)n;
 			for (int k = 0; k < n && k < 6; k++) {
 				conv.notes[k] = c->loop[2][k];
@@ -2034,6 +2356,8 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 			                       (PH_MANNER[m].hook ? 2 + rndi(3) : 0));   /* (a hook comes back after a breath) */
 			if (cmode)                                  /* C: near the top a bar at most; at the bottom two to four */
 				c->arp_dir = (uint8_t)(ph_p > 0.7f ? rndi(2) : ph_p < 0.35f ? 2 + rndi(3) : 1 + rndi(2));
+			if (cp2_on)                                 /* (City Pop II: a singer: a breath, at most a bar) */
+				c->arp_dir = (uint8_t)(ph_p > 0.6f ? 0 : rndi(2));
 		}
 		*pos = 255;
 	}
@@ -2194,6 +2518,8 @@ static const uint8_t DB_SPARSE[3] = {0, 1, 2}, DB_MID[5] = {1, 2, 3, 4, 5}, DB_F
 static void dbass_fire(chan *c, int ch, int note, float vel, float gate, float slide_from, float glide)
 {
 	nvoice *v = &c->v[0];
+	if (cp2_on && !cp2_fretless)
+		slide_from = glide = 0.0f;                     /* (City Pop II: a fretted bass doesn't slide) */
 	c->target_note = ivl_note(ch, (float)note);
 	if (slide_from > 0.0f)
 		c->glide_note = ivl_note(ch, slide_from);      /* (from there, gliding) */
@@ -2209,6 +2535,107 @@ static void dbass_fire(chan *c, int ch, int note, float vel, float gate, float s
 	v->hold = gate;
 	c->glow = vel;
 	c->last_note = note;
+}
+/* ---- City Pop II: the bass as the melodic engine (the guide's word): a line a bar through the
+ * chord (up or down its tones, a passing note of the scale now and then), the bar's first on the root
+ * or now and then the chord's third or fifth, its last a step into the next chord's root when the
+ * chord changes (a fretless sliding off it), in rhythms by section; the push met; the drop: out for
+ * half a bar, then three notes up into the next section. lpos[1] the rhythm, [2] its bars left, [3]
+ * the walk (0 up) ---- */
+static const char *const MB_RHY[9] = {
+	"x---x---x---x---",   /* 0 walking quarters (the guide's C E G A) */
+	"x-----x-x---x-g-",   /* 1 */
+	"x--g--x---x-x---",   /* 2 */
+	"x-----x---x---x-",   /* 3 dotted quarters */
+	"x-------x-----x-",   /* 4 a ballad's */
+	"x--x----x-x--x--",   /* 5 busier */
+	"x-----g-x---x---",   /* 6 */
+	"x--x--x-----x-x-",   /* 7 3+3+2 */
+	"x-o-x-o-x-o-x-o-",   /* 8 disco's octaves */
+};
+static const uint8_t MB_SET[9][4] = {{4, 4, 3, 3}, {3, 6, 4, 1}, {0, 1, 2, 7}, {1, 2, 5, 7}, {3, 6, 1, 4}, {0, 5, 7, 2}, {2, 5, 7, 1}, {4, 3, 6, 4}, {4, 4, 4, 4}};
+static void mbass_step(chan *c, int ch, int s16, float st, int base, int root)
+{
+	const int lo = base - 7, hi = base + 9;
+	if (s16 == 0) {
+		c->seen_chord = chord_count;
+		const int pushed = c->lpos[0];
+		c->lpos[0] = 0;
+		if (c->lpos[2])
+			c->lpos[2]--;
+		if (!c->lpos[2]) {
+			int t = MB_SET[cp2_kind % 9u][rndi(4)];
+			if (gl_tempo_bpm(P.g[GP_TEMPO]) < 92.0f && (t == 5 || t == 7))
+				t = 3;                                    /* (a ballad: nothing busy) */
+			if (cp2_disco && cp2_kind != F_BREAK && cp2_kind != F_RING && cp2_kind != F_INTRO)
+				t = 8;
+			c->lpos[1] = (uint8_t)t;
+			c->lpos[2] = 2;
+			c->lpos[3] = (uint8_t)(rnd() < 0.65f ? 0 : 1);
+		}
+		if (pushed)
+			return;                                       /* (the push's root, tied over the bar) */
+	}
+	if (cp2_drop && s16 >= 8) {
+		if (s16 == 8 && c->v[0].hold > 0.02f)
+			c->v[0].hold = 0.02f;                         /* the drop: out for half a bar */
+		if (s16 < 13)
+			return;
+		const int tgt = place(f2_next_root(), (float)base, lo, hi);
+		dbass_fire(c, ch, scale_step(tgt, s16 - 16), 0.66f, st * 0.9f, 0.0f, 0.0f);   /* then up into it */
+		if (s16 == 15)
+			c->hq_dt = 0.06f;
+		return;
+	}
+	const char *L = MB_RHY[c->lpos[1] % 9u];
+	const char e = L[s16];
+	if (e == '-' || e == '.')
+		return;
+	int len = 1, after = 0;
+	while (s16 + len < 16 && L[s16 + len] == '-')
+		len++;
+	for (int j = s16 + 1; j < 16; j++)
+		if (L[j] != '-' && L[j] != '.')
+			after++;
+	const int last = c->last_note > 0 ? c->last_note : root;
+	int note = root;
+	float vel = 0.7f, glide = 0.0f;
+	if (e == 'o') {
+		note = root + 12;
+		vel = 0.55f;
+	} else if (e == 'g') {
+		note = rnd() < 0.5f ? root + 12 : last;
+		vel = 0.45f;
+	} else if (s16 == 0) {
+		const float u = rnd();
+		note = u < 0.84f || cp2_kind == F_CHORUS ? root : place(chord_pc[u < 0.92f ? 1 : 2 % chord_n], (float)root + 4.0f, lo, hi);
+		vel = 0.82f;
+		glide = c->hq_dt;                                 /* (off a step into it: sliding, on a fretless) */
+		c->hq_dt = 0.0f;
+	} else if (!after && f2_push_due()) {
+		const int nx = place(f2_next_root(), (float)last, lo, hi);
+		const float u = rnd();
+		note = u < 0.6f ? nx - 1 : u < 0.85f ? nx + 1 : scale_step(nx, -1);
+		vel = 0.62f;
+		c->hq_dt = 0.07f;
+	} else {
+		const int up = c->lpos[3] == 0;
+		int best = -1;
+		for (int d = 1; d <= 7; d++) {
+			const int x = up ? last + d : last - d;
+			if ((chord_mask >> (((x % 12) + 12) % 12)) & 1u) {
+				best = x;
+				break;
+			}
+		}
+		if (best < lo - 2 || best > hi + 3) {
+			c->lpos[3] ^= 1u;                             /* (at the edge of its range: the other way) */
+			best = place(chord_pc[rndi(chord_n)], (float)last, lo, hi);
+		}
+		note = len <= 2 && rnd() < 0.3f ? scale_step(last, up ? 1 : -1) : best;
+		vel = 0.68f;
+	}
+	dbass_fire(c, ch, note, vel * (0.94f + 0.08f * rnd()), (float)len * st * (e == 'g' || e == 'o' ? 0.5f : 0.92f), 0.0f, glide);
 }
 static void dbass_step(chan *c, int ch, uint32_t step, float act, int base)
 {
@@ -2226,6 +2653,10 @@ static void dbass_step(chan *c, int ch, uint32_t step, float act, int base)
 	}
 	if (s16 && c->lpos[0])
 		return;                                        /* (the rest of a pushed bar: the root held) */
+	if (cp2_on) {
+		mbass_step(c, ch, s16, st, base, root);
+		return;
+	}
 	if (s16 == 0) {
 		c->seen_chord = chord_count;
 		if (c->lpos[2])
@@ -2290,6 +2721,7 @@ static const uint16_t DR_COMP[7] = {
 	0x0081,   /* 1, the a of 2 */
 };
 static const uint8_t DR_SPARSE[3] = {0, 0, 1}, DR_MID[4] = {0, 1, 2, 6}, DR_FULL[4] = {2, 3, 4, 5};
+static const uint8_t F2_DR[9][4] = {{0, 0, 6, 1}, {0, 1, 6, 0}, {1, 2, 3, 6}, {2, 3, 4, 5}, {1, 6, 3, 0}, {1, 3, 6, 2}, {0, 0, 0, 0}, {0, 1, 0, 6}, {7, 7, 7, 7}};   /* (City Pop II, by section; 7 none) */
 static void rhodes_d(chan *c, uint32_t step, float act, int base)
 {
 	const int s16 = (int)(step & 15u);
@@ -2304,7 +2736,7 @@ static void rhodes_d(chan *c, uint32_t step, float act, int base)
 			c->lpos[2]--;
 		if (!c->lpos[2]) {
 			const float a = 0.6f * ph_p + 0.4f * act;
-			c->lpos[1] = a < 0.52f ? DR_SPARSE[rndi(3)] : a < 0.75f ? DR_MID[rndi(4)] : DR_FULL[rndi(4)];
+			c->lpos[1] = cp2_on ? F2_DR[cp2_kind % 9u][rndi(4)] : a < 0.52f ? DR_SPARSE[rndi(3)] : a < 0.75f ? DR_MID[rndi(4)] : DR_FULL[rndi(4)];
 			c->lpos[2] = 2;
 		}
 		if (c->lpos[0]) {
@@ -2318,7 +2750,13 @@ static void rhodes_d(chan *c, uint32_t step, float act, int base)
 			return;
 		}
 	}
-	if ((DR_COMP[c->lpos[1] % 7u] >> s16) & 1u)
+	if (cp2_on && s16 == 15 && !d_push && f2_push_due() && rnd() < 0.5f) {
+		for (int i = 0; i < 4; i++)                    /* City Pop II: a little gap before the chord lands */
+			if (sounding(&c->v[i]) && !c->v[i].mnote)
+				c->v[i].hold = 0.02f * (float)(i + 1);
+		return;
+	}
+	if (c->lpos[1] < 7u && ((DR_COMP[c->lpos[1]] >> s16) & 1u))
 		rhodes_voicing(c, base, 0.36f + 0.12f * rnd(), 0);
 }
 /* ---- D: the harmonica's phrases in sixteenths (in place of ribbon_step's own): the arc's rhythms,
@@ -2329,7 +2767,17 @@ static void rhodes_d(chan *c, uint32_t step, float act, int base)
 static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base)
 {
 	const float st = 15.0f / gl_tempo_bpm(P.g[GP_TEMPO]);
-	(void)ch;
+	int hook = 0;
+	if (cp2_on) {
+		base += cp2_reg;                               /* (City Pop II: the section's register; its hook on the bar) */
+		if (cp2_hook && (step & 15u) == 0u) {
+			cp2_hook = 0;
+			hook = 1;
+			c->hq_i = c->hq_n;
+			c->arp_i = 0;
+			c->lpos[0] = 0;
+		}
+	}
 	if (c->arp_i) {
 		c->arp_i--;
 		return;
@@ -2342,10 +2790,10 @@ static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base)
 			return;
 		}
 		ph_p = c_int();
-		const int8_t *r = ph_p < 0.35f ? PD_LOW[rndi(PD_NLOW)] :
+		const int8_t *r = hook ? f2_hk_rh : ph_p < 0.35f ? PD_LOW[rndi(PD_NLOW)] :
 		                  rnd() < (ph_p > 0.62f ? 0.7f : (ph_p - 0.35f) * 2.5f) ? PD_TOP[rndi(PD_NTOP)] : PD_MID[rndi(PD_NMID)];
 		int n = 0;
-		while (n < 5 && r[n]) {
+		while (n < (hook ? f2_hk_n : 5) && r[n]) {
 			c->loop[1][n] = r[n];
 			n++;
 		}
@@ -2357,7 +2805,9 @@ static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base)
 		for (int k = 0; k < n; k++) {
 			if (k) {
 				int sp;
-				if (r[k - 1] <= 4)
+				if (hook)
+					sp = f2_hk_ct[k];                    /* (the hook's own shape) */
+				else if (r[k - 1] <= 4)
 					sp = turn ? TURN[j++ % 5] : dir;
 				else
 					sp = (cur > base + 5 ? -1 : cur < base - 2 ? 1 : (rnd() < 0.5f ? -1 : 1)) * (rnd() < 0.7f ? 1 : 2);
@@ -2378,7 +2828,7 @@ static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base)
 		int pre = 0, k = 0;
 		while (k < n - 1 && r[k] < 12)
 			pre += r[k++];
-		const int off = k > 0 && pre <= 12 && !(pre & 1) && rnd() < 0.45f ? 16 - pre / 2 : PD_OFF[rndi(8)];
+		const int off = hook ? 0 : k > 0 && pre <= 12 && !(pre & 1) && rnd() < 0.45f ? 16 - pre / 2 : PD_OFF[rndi(8)];
 		c->lpos[1] = 0;
 		if (off > 0) {
 			c->arp_i = (uint8_t)(off - 1);
@@ -2395,6 +2845,8 @@ static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base)
 	tr_nom[ch] = (float)step_n + (half ? 0.5f : 0.0f);
 #endif
 	c->hq_vel = d >= 16 && rnd() < 0.35f ? 1.0f : 0.0f;
+	if (cp2_on && cp2_throw && last && d >= 24)
+		cp2_thr[ch] = 6.0f * st;                       /* City Pop II: the phrase's end thrown into the echo */
 	c->hq_i++;
 	const int t32 = half + d;
 	c->lpos[1] = (uint8_t)(t32 & 1);
@@ -2403,7 +2855,7 @@ static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base)
 static void rhodes_step(chan *c, int ch, uint32_t step, float act, int base)
 {
 	const int s16 = (int)(step & 15u);
-	const int m = ph_piece < 16 ? ph_piece : 0;
+	const int m = ph_piece < 24 ? ph_piece : 0;
 	if (ph_style == 2 && m > 0 && ch == C_RESP[m] && conv.pending && s16 == 0 && c->hq_i >= c->hq_n) {
 		/* C: the Rhodes answers the lead, single notes, the call's last ones an octave or two down,
 		 * a beat apart, a little behind the bar */

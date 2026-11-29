@@ -1,0 +1,358 @@
+<title>Glag City Pop II</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the first album's LP sleeve (same tokens and parts), with a form timeline: a sunset-stripe header, the record (now playing, its form, eight songs), then the liner notes */
+:root {
+  --bg: #eef7f8; --paper: #ffffff; --ink: #13304a; --muted: #557086; --line: #cfe2e7;
+  --coral: #e85d4a; --coral-soft: #fde4de; --aqua: #138f92; --aqua-soft: #d5f1ef; --sun1: #ffb36b; --sun2: #f27a5e; --sun3: #d9577a;
+  --display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Helvetica Neue", sans-serif;
+  --body: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1828; --paper: #14233a; --ink: #e8f0f6; --muted: #93a8bb; --line: #243753;
+  --coral: #ff8a70; --coral-soft: #3a2230; --aqua: #4fd1c5; --aqua-soft: #12343c; --sun1: #ffb36b; --sun2: #ff7f66; --sun3: #e25b86; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1828; --paper: #14233a; --ink: #e8f0f6; --muted: #93a8bb; --line: #243753;
+  --coral: #ff8a70; --coral-soft: #3a2230; --aqua: #4fd1c5; --aqua-soft: #12343c; --sun1: #ffb36b; --sun2: #ff7f66; --sun3: #e25b86; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body) }
+.wrap { max-width: 900px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 26px }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.12; text-wrap: balance }
+h1 { font-size: clamp(2.2rem, 7vw, 3.6rem); font-weight: 900; letter-spacing: -0.01em }
+h2 { font-size: 1.5rem; font-weight: 900 }
+h3 { font-size: 1.05rem; font-weight: 700 }
+p { margin: 0; max-width: 66ch }
+.muted { color: var(--muted) }
+.eyebrow { font: 500 0.74rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--coral) }
+button, select { font: 600 0.95rem var(--body); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; cursor: pointer }
+button:hover { border-color: var(--coral) }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px }
+button.primary { background: var(--coral); border-color: var(--coral); color: #fff }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.ab { display: inline-flex; gap: 0 } .ab button { border-radius: 0 } .ab button:first-child { border-radius: 999px 0 0 999px } .ab button + button { margin-left: -1px } .ab button:last-child { border-radius: 0 999px 999px 0 }
+button[aria-pressed="true"] { background: var(--aqua-soft); border-color: var(--aqua) }
+label { font-size: 0.9rem; color: var(--muted); display: flex; gap: 6px; align-items: center }
+
+/* the sleeve */
+.sleeve { display: grid; grid-template-columns: 140px 1fr; gap: 22px; align-items: center }
+@media (max-width: 560px) { .sleeve { grid-template-columns: 1fr } .sun { width: 110px } }
+.sun { width: 140px; aspect-ratio: 1; max-width: 100%; border-radius: 50%;
+  background: repeating-linear-gradient(180deg, transparent 0 9px, var(--bg) 9px 12px), linear-gradient(180deg, var(--sun1), var(--sun2) 55%, var(--sun3));
+  -webkit-mask: linear-gradient(180deg, #000 0 100%); mask: linear-gradient(180deg, #000 0 100%) }
+.jp { font: 700 1rem var(--display); color: var(--aqua); letter-spacing: 0.2em }
+
+/* now playing */
+.now { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: grid; gap: 12px }
+.now .t { font: 900 1.6rem var(--display) }
+.now .m { font: 500 0.9rem var(--mono); color: var(--muted) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font: 500 0.82rem var(--mono); padding: 4px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); transition: background .3s, color .3s }
+.chip.on { background: var(--coral); border-color: var(--coral); color: #fff }
+.meter { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden }
+.meter > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--aqua), var(--coral)); transition: width .15s }
+.prog { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden }
+.prog > i { display: block; height: 100%; width: 0; background: var(--aqua) }
+
+/* the tracks */
+.tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+@media (max-width: 680px) { .tracks { grid-template-columns: 1fr } }
+.trk { text-align: left; border-radius: 14px; padding: 14px 16px; display: grid; gap: 6px; background: var(--paper) }
+.trk[aria-pressed="true"] { border-color: var(--coral); box-shadow: inset 4px 0 0 var(--coral) }
+.trk .n { font: 500 0.75rem var(--mono); color: var(--coral) }
+.trk .t { font: 900 1.12rem var(--display) }
+.trk .d { font-weight: 400; font-size: 0.9rem; color: var(--muted) }
+.trk .k { font: 500 0.78rem var(--mono); color: var(--aqua) }
+
+/* the liner notes */
+.notes { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 16px }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.92rem }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 600 0.74rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted) }
+td:first-child { font-weight: 600; white-space: nowrap }
+.src { font-size: 0.85rem; color: var(--muted) }
+.src a { color: var(--aqua) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+
+/* the form: a row of sections, each as wide as its bars; the one playing lit */
+.form { display: flex; gap: 2px; width: 100%; min-width: 0 }
+.form .sec { flex: 1 1 0; min-width: 0; height: 30px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; transition: background .3s, color .3s }
+.form .sec b { font: 500 0.66rem var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: clip }
+.form .sec.k3 { background: var(--coral-soft) }
+.form .sec.k5, .form .sec.k0 { background: var(--aqua-soft) }
+.form .sec.on { background: var(--coral); border-color: var(--coral) }
+.form .sec.on b { color: #fff }
+.formkey { display: grid; gap: 12px }
+.fk { display: grid; gap: 6px }
+.fk .m { font: 500 0.82rem var(--mono); color: var(--muted) }
+@media (max-width: 560px) { .form .sec b { font-size: 0.55rem } .form .sec { height: 26px } }
+/* the long-text tables: stacked rows on a phone rather than a sideways scroll */
+@media (max-width: 560px) {
+  table.stack { min-width: 0 }
+  table.stack thead { display: none }
+  table.stack tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+  table.stack td { border: 0; padding: 0 }
+  table.stack td:first-child { white-space: normal }
+  table.stack td[data-l]::before { content: attr(data-l) " "; font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted) }
+}
+</style>
+
+
+<div class="wrap">
+  <header class="sleeve">
+    <div class="sun" role="img" aria-label="A striped sunset sun"></div>
+    <div style="display:grid;gap:10px;min-width:0">
+      <span class="jp" lang="ja">シティ・ポップ II</span>
+      <h1>Glag City Pop II</h1>
+      <p class="muted">Eight songs, not loops. Each has an intro, verses, choruses, a bridge, a break and an ending, and a hook that comes back. A bass plays lines of its own, a Rhodes comps off the beat and answers, and a lead sings with the noir songs' care. Three sources went into it: what the first album taught us, measured; your guide to city pop; and the intention of the noir songs. Everything plays live in the engine, so no two plays are the same.</p>
+      <div class="row">
+        <button class="primary" type="button" id="play">Play the album</button>
+        <button type="button" id="next">Next track</button>
+        <label for="len">Each track <select id="len"><option value="0" selected>The whole song</option><option value="120">2 min</option><option value="180">3 min</option></select></label>
+        <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+      </div>
+    </div>
+  </header>
+
+  <section class="now" aria-live="polite">
+    <span class="eyebrow">Now playing</span>
+    <div class="t" id="nowT">Press Play the album, or a track</div>
+    <div class="m" id="nowM">Sound starts when you press a button.</div>
+    <div class="form" id="nowForm" aria-label="The song's form, the section playing lit"></div>
+    <div class="chips" id="nowChips"></div>
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+  </section>
+
+  <section style="display:grid;gap:12px" aria-labelledby="h-tracks">
+    <span class="eyebrow">Side A and B</span>
+    <h2 id="h-tracks">The songs</h2>
+    <div class="tracks" id="tracks"></div>
+    <p class="muted" style="font-size:.9rem">Picking a song plays on from it in order. With “the whole song” each one plays to its last chord and then the next begins. Levels are matched from measured loudness. The first album is still on its own page, unchanged.</p>
+  </section>
+
+  <section class="notes" aria-labelledby="h-why">
+    <span class="eyebrow">Liner notes · why a second album</span>
+    <h2 id="h-why">From a sound to a song</h2>
+    <p>The first album got the sounds and, by version D, the feel: chords pushed early, leads a steady touch behind the beat, a sixteenth lilt in the hats. Your guide's first point is the one it was missing: <em>the sound is the result of musical decisions, not a preset collection.</em> Those versions were one texture, a progression on a loop, with a lead arcing over it for three minutes. This album is built from decisions. Every part has a job, comes in and goes out, and the song goes somewhere and comes home.</p>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>Idea</th><th>From</th><th>What Glag does</th></tr></thead>
+      <tbody>
+        <tr><td>A song, not a loop</td><td>The guide</td><td>A form per song: intro, verse, pre-chorus, chorus, interlude, verse, pre-chorus, chorus, bridge, break, last chorus, outro, and the last chord ringing (the ballads skip the pre-chorus and the break). Each section has its own progression, who plays, how loud, and how high the lead sings.</td></tr>
+        <tr><td>Entrances and exits, space</td><td>The guide</td><td>The intro starts with the Rhodes and the lead; bass and drums come in at its third bar with a fill. The interlude leaves the lead out. The break is drums and bass alone. The song ends on the Rhodes' last chord, left to ring.</td></tr>
+        <tr><td>A hook that returns</td><td>The guide</td><td>Each song draws its own hook (a rhythm and a shape) and states it in the intro and at every chorus, from the same note, with a different ending each time. The last chorus sings it a step higher. The verses get lines of their own.</td></tr>
+        <tr><td>Chords with a destination</td><td>The guide</td><td>Its progressions (I–vi–ii–V, the travelling secondary dominants, IV–III7–vi, the borrowed minor iv, the Just the Two of Us family, its A-major blueprint), pre-choruses that climb into the chorus, bridges on borrowed chords with an altered dominant.</td></tr>
+        <tr><td>The bass as a melodic engine</td><td>The guide</td><td>A line a bar through the chord: up or down its tones, a passing note now and then, sometimes the chord's third or fifth underneath, and a step into the next chord's root before it changes. Before the first chorus it drops out for half a bar, then runs up into it.</td></tr>
+        <tr><td>Tight, not mechanical</td><td>The guide; album one, measured</td><td>Chords pushed an eighth or a sixteenth early about half the time, with the bass and Rhodes playing the push. Steady hats with a slight sixteenth lilt. The backbeat 3 to 9 ms behind and drifting. The lead about 20 ms behind. Small changes between bars: the fourth bar's kick pushed, a missing kick in the second, opened hats in a chorus.</td></tr>
+        <tr><td>Instrumental conversation</td><td>The guide; the noir songs</td><td>The Rhodes answers the lead in the gaps with its last notes, lower, and leaves a little gap before a chord lands. The lead's phrase ends are thrown into the echo in the choruses and outro.</td></tr>
+        <tr><td>One moment of surprise</td><td>The guide</td><td>The band stops on the last downbeat before one chorus and leaves the lead alone into it, and the bridge ends on a single bar of 2/4. (The odd bars you asked for in D, kept to one.)</td></tr>
+        <tr><td>Intention, inflection, soul</td><td>The noir songs</td><td>The lead's arc set by the section: low and close in a verse, fuller and higher in a chorus, most of all in the bridge, few long notes in the outro. Its long notes shaped (they swell, sag or lean, and the loudest fade after their peak), vibrato late and only on the long ones, breaths inside phrases, room made when the Rhodes speaks. The phrasing is the noir's: a statement, the statement again, an answer.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h3>The form</h3>
+    <p>Each block is a section, its width its length in bars. The one playing lights up above.</p>
+    <div class="formkey" id="formKey"></div>
+
+    <h3>The songs' chords</h3>
+    <div class="tbl"><table id="chordTable" class="stack">
+      <thead><tr><th>Song</th><th>Verse</th><th>Pre-chorus</th><th>Chorus</th><th>Bridge</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+
+    <h3>The guide's checklist, measured</h3>
+    <p>Each song played through its form once (one seed; the numbers move a little from play to play). “Done” means measured in the engine or built in on purpose; “part” means partly; “not here” means Glag can't do it in this setup, and why. I can't listen, so this says what the music does, not how it sounds.</p>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>Item</th><th></th><th>In these eight songs</th></tr></thead>
+      <tbody>
+        <tr><td>A memorable melody</td><td>part</td><td>A hook of each song's own, stated four times; lines of four to six notes into a held one, two to three notes a bar in the verses. Whether it's memorable is for you to say.</td></tr>
+        <tr><td>Voice-leading, inversions, tension</td><td>done</td><td>The Rhodes moves each chord to the nearest notes from the last; the bass plays the chord's third or fifth under it now and then (62–67% of its notes are off the root); secondary dominants, a borrowed minor iv, a diminished passing chord and an altered dominant.</td></tr>
+        <tr><td>Harmonic movement, not a static loop</td><td>done</td><td>Four or five progressions a song; 43–70 chord changes over its length, 39–59% of them pushed early.</td></tr>
+        <tr><td>Identifiable instrumental hooks</td><td>part</td><td>One hook, on the lead. No separate riff on another instrument.</td></tr>
+        <tr><td>Kick and bass interact</td><td>done</td><td>48–79% of the bass notes fall away from the kick (53% in the disco song, where octaves are the point).</td></tr>
+        <tr><td>Hi-hat velocity and articulation</td><td>done</td><td>Eighths accented, sixteenths soft and now and then left out; opened on the and of 4 in the choruses; a section's first downbeat marked.</td></tr>
+        <tr><td>Snare character, ghost notes</td><td>done</td><td>Ghost notes before 3 and 1; the backbeat a few milliseconds behind, drifting.</td></tr>
+        <tr><td>Human, not quantized</td><td>part</td><td>The lead about 20 ms behind (steady); the snare drifting; a sixteenth lilt. The drums are otherwise steady, as the guide's hi-hat advice says.</td></tr>
+        <tr><td>Small variations between sections</td><td>done</td><td>The kick changes from the bar before in 14–41 bars a song; fills into four to seven sections.</td></tr>
+        <tr><td>Each instrument a responsibility</td><td>done</td><td>The drums groove and punctuate, the bass moves the harmony, the Rhodes holds it off the beat (71–83%) and answers, the lead sings.</td></tr>
+        <tr><td>Guitar and keys in different spaces</td><td>not here</td><td>Glag has no guitar voice.</td></tr>
+        <tr><td>Backing vocals that contribute</td><td>not here</td><td>The Choir voice beside the Kit costs more than the device can spend.</td></tr>
+        <tr><td>Brass and strings with purpose</td><td>not here</td><td>The same: Strings and the Kit together are over the budget. One channel each for drums, bass, keys and lead.</td></tr>
+        <tr><td>Space, silence, contrast</td><td>done</td><td>7–11 bars a song with two players or fewer, a stop, the last chord alone; choruses 0.9–2.5 dB louder than verses.</td></tr>
+        <tr><td>A memorable intro and fills</td><td>part</td><td>The intro states the hook on the Rhodes and the lead before the band comes in with a fill; drum fills into sections.</td></tr>
+        <tr><td>Clear, separated instruments</td><td>part</td><td>The lead's register changes by section, above the Rhodes; not measured spectrally.</td></tr>
+        <tr><td>Bass and drums at any level</td><td>not here</td><td>Can't be measured without ears.</td></tr>
+        <tr><td>Reverb without wash</td><td>done</td><td>A short room (0.4 of the usual decay) for all of these songs.</td></tr>
+        <tr><td>Chorus and delay used selectively</td><td>part</td><td>Echo throws only on the lead's phrase ends in the choruses and outro (3–19 a song). No chorus effect.</td></tr>
+        <tr><td>Compression keeps the dynamics</td><td>done</td><td>No compression on these songs; peaks between −7 and −10 dBFS, no clicks found.</td></tr>
+        <tr><td>Width balanced by a strong centre</td><td>part</td><td>Kick and bass in the centre, the Rhodes a little right, the lead a little left.</td></tr>
+        <tr><td>The song develops sonically</td><td>done</td><td>The sections change who plays, the lead's register and density, the hats, the echo.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Of the 22, eleven are done, seven partly done, and four not possible here: guitar, backing vocals, horns and strings, and listening. Those are the instruments the guide leans on most for conversation, so this album gets its conversation from four players: lead, Rhodes, bass and drums.</p>
+    <p class="src">Sources: your guide to the sound of Japanese city pop, and the references it gives: <a href="https://www.japanhouselondon.uk/read-and-watch/city-pop-japans-bubble-era-soundtrack-thats-more-popular-than-ever/">Japan House London</a> · <a href="https://asia-oceania.yamaha.com/en/musical-instruments/keyboards/explore/synth-50th/anecdotes/012.html">Yamaha on Japanese pop and its synthesizers</a> · <a href="https://www.tokyoweekender.com/entertainment/music/a-complete-guide-to-city-pop/">Tokyo Weekender's guide</a> · <a href="https://tokion.jp/en/2023/11/10/interview-satoshi-suzuki/">TOKION, Satoshi Suzuki</a> · <a href="https://kayokyokuplus.blogspot.com/2023/02/mariya-takeuchi-record-day-special_27.html">Mariya Takeuchi's Record Day interview</a>. Timing: <a href="https://www.gmth.de/zeitschrift/artikel/1224.aspx">Ainsworth, Microtiming in Early Funk</a> · <a href="https://www.frontiersin.org/articles/10.3389/fpsyg.2017.01709">Senn et al., Rhythmic Density Affects Listeners' Emotional Response to Microtiming</a>. No song's melody or arrangement is copied: the progressions are the guide's and the genre's common ones, and the melodies come from the engine's dice.</p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  /* the engine's tables (exported from glag_new2.h): the two forms (kind, bars, who plays, flags), each song's form and progressions, the progressions (root above the key, notes, colours, bars) */
+  const FORMS = [[[0,4,15,35],[1,8,15,0],[2,4,15,6],[3,8,15,19],[4,4,7,0],[1,8,15,0],[2,4,15,8],[3,8,15,19],[5,8,15,66],[6,4,3,2],[3,8,15,147],[7,8,15,16],[8,4,12,0]],[[0,4,15,35],[1,8,15,0],[3,8,15,19],[4,4,7,0],[1,8,15,0],[3,8,15,19],[5,8,15,8],[3,8,15,147],[7,4,15,16],[8,4,12,0]]];
+  const SONGS = [{form:0,p:[25,26,27,25,30,35],fl:0},{form:0,p:[23,22,28,23,31,35],fl:0},{form:1,p:[24,21,0,24,30,35],fl:1},{form:0,p:[9,11,29,9,31,35],fl:0},{form:0,p:[33,32,34,33,31,36],fl:0},{form:0,p:[13,20,27,13,30,35],fl:1},{form:0,p:[39,12,40,39,41,36],fl:2},{form:1,p:[38,37,0,38,31,36],fl:1}];
+  const PROGS = {9:[[5,[0,4,7,11],[2],2],[7,[0,4,7,10],[2,9],2],[4,[0,3,7,10],[5],2],[9,[0,3,7,10],[2],2]],11:[[0,[0,4,7,11],[2],2],[9,[0,4,7,10],[1],2],[2,[0,3,7,10],[2,5],2],[7,[0,4,7,10],[2,9],2]],12:[[0,[0,3,7,10],[2,5],2],[5,[0,4,7,10],[2,9],2]],13:[[0,[0,4,7,11],[2,6],2],[10,[0,4,7,11],[2],2],[5,[0,4,7,11],[2,9],2],[7,[0,5,7,10],[2],2]],20:[[5,[0,4,7,11],[2],2],[4,[0,3,7,10],[5],2],[2,[0,3,7,10],[2],2],[0,[0,4,7,11],[2,9],2]],21:[[0,[0,4,7,11],[2],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],1]],22:[[0,[0,4,7,11],[2],2],[11,[0,4,7,10],[1],1],[4,[0,3,7,10],[2],1],[9,[0,4,7,10],[],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],2]],23:[[5,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1]],24:[[0,[0,4,7,11],[2],1],[5,[0,4,7,11],[2],1],[5,[0,3,7,9],[2],1],[0,[0,4,7,11],[2,9],1]],25:[[5,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],2],[0,[0,4,7,11],[2],2]],26:[[0,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,4,7,10],[2,9],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],1],[0,[0,4,7,11],[2],1],[9,[0,3,7,10],[],1]],27:[[2,[0,3,7,10],[2],1],[4,[0,3,7,10],[5],1],[5,[0,4,7,11],[2],1],[7,[0,5,7,10],[2],1]],28:[[4,[0,3,7,10],[5],1],[9,[0,4,7,10],[1],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[1],1]],29:[[5,[0,4,7,11],[2],1],[6,[0,3,6,9],[],1],[7,[0,4,7,10],[9],1],[7,[0,5,7,10],[2],1]],30:[[8,[0,4,7,11],[2],2],[10,[0,4,7,10],[2],2],[4,[0,3,7,10],[5],2],[9,[0,4,7,10],[1],2]],31:[[5,[0,3,7,10],[2],2],[10,[0,4,7,10],[2,9],2],[3,[0,4,7,11],[2],2],[7,[0,4,8,10],[3],2]],32:[[0,[0,3,7,10],[2,5],1],[5,[0,3,7,10],[2],1],[10,[0,4,7,10],[2,9],1],[3,[0,4,7,11],[2],1]],33:[[8,[0,4,7,11],[2],1],[10,[0,4,7,10],[2],1],[7,[0,3,7,10],[5],1],[0,[0,3,7,10],[2],1]],34:[[2,[0,3,6,10],[],2],[7,[0,4,7,10],[1],2]],35:[[0,[0,4,7,11],[2,9],4]],36:[[0,[0,3,7,10],[2,5],4]],37:[[0,[0,3,7,10],[2],1],[8,[0,4,7,11],[2],1],[5,[0,3,7,10],[2],1],[7,[0,4,7,10],[1],1]],38:[[3,[0,4,7,11],[2],1],[8,[0,4,7,11],[2,6],1],[2,[0,3,6,10],[],1],[7,[0,4,7,10],[1],1]],39:[[0,[0,3,7,10],[2],1],[5,[0,4,7,10],[2,9],1],[2,[0,3,7,10],[5],1],[7,[0,3,7,10],[2],1]],40:[[3,[0,4,7,11],[2],1],[5,[0,4,7,10],[9],1],[7,[0,3,7,10],[5],2]],41:[[8,[0,4,7,11],[2,6],2],[10,[0,4,7,10],[2],2],[0,[0,3,7,10],[2],4]]};
+  const KIND = ["Intro", "Verse", "Pre", "Chorus", "Inter", "Bridge", "Break", "Outro", "End"];
+  const KIND_LONG = ["intro", "verse", "pre-chorus", "chorus", "interlude", "bridge", "break", "outro", "the last chord"];
+  const FL_ODD = 64;
+  const TRACKS = [
+    { i: 163, t: "Neon Postcard", d: "The guide's own blueprint for the verses, the Just the Two of Us family in the chorus; a tenor sax, the round bass walking.", key: 9, mode: "major", bpm: 104, L: -22.3 },
+    { i: 164, t: "Seaside Overpass", d: "Secondary dominants travelling in the verses, IV–III7–vi in the chorus; a harmonica, a little quieter than the first album's.", key: 5, mode: "major", bpm: 108, L: -23.0 },
+    { i: 165, t: "Umbrella Season", d: "A ballad: I–vi–ii–V verses, the borrowed minor iv in the chorus; an open trumpet, a fretless sliding into its notes.", key: 3, mode: "major", bpm: 86, L: -22.6 },
+    { i: 166, t: "Glass Elevator", d: "The turnaround in the verses, the royal road in the chorus, a diminished chord climbing between; vibes singing.", key: 2, mode: "major", bpm: 96, L: -22.4 },
+    { i: 167, t: "Midnight Arcade", d: "Minor and bright: i–iv–♭VII–♭III, a ♭VI–♭VII–v–i chorus, an altered dominant in the bridge; a ribbon synth lead.", key: 0, mode: "minor", bpm: 116, L: -23.1 },
+    { i: 168, t: "Harbor at Seven", d: "The walk down in the verses, the coast in the chorus; a cello with its slides, a fretless under it.", key: 7, mode: "major", bpm: 100, L: -22.8 },
+    { i: 169, t: "Mirrorball Weekend", d: "Disco: the Dorian vamp in the verses, a 2–5–3–6 chorus, octaves in the bass, the hats open; a tenor sax.", key: 4, mode: "Dorian", bpm: 120, L: -22.3 },
+    { i: 170, t: "Afterglow, Last Stop", d: "A minor ballad to close: i–♭VI–iv–V, its chorus on ♭III and ♭VI; a muted trumpet, a fretless.", key: 9, mode: "minor", bpm: 84, L: -22.2 },
+  ];
+  const formOf = (k) => FORMS[SONGS[k].form];
+  const formBars = (k) => formOf(k).reduce((a, s) => a + s[1] - (s[3] & FL_ODD ? 0.5 : 0), 0);
+  const songSecs = (k) => formBars(k) * 240 / TRACKS[k].bpm;
+  const progOfKind = (k, kind) => { const p = SONGS[k].p; return kind === 0 ? p[0] : kind === 2 ? (p[2] || p[1]) : kind === 3 || kind === 7 ? p[3] : kind === 5 ? p[4] : kind === 8 ? p[5] : p[1]; };
+  /* chord names, spelled from the key */
+  const SH = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], FLN = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+  const FLATK = new Set([1, 3, 5, 8, 10]), LET = ["C","D","E","F","G","A","B"], LPC = [0,2,4,5,7,9,11], DEGOF = [0,1,1,2,2,3,3,4,5,5,6,6];
+  const kname = (k, minor) => { const rel = minor ? (k + 3) % 12 : k; return (FLATK.has(rel) || (minor && k === 0) ? FLN : SH)[k]; };
+  function root(k, r, minor) { const kn = kname(k, minor), L = (LET.indexOf(kn[0]) + DEGOF[r]) % 7, pc = (k + r) % 12; let d = ((pc - LPC[L]) % 12 + 12) % 12; if (d > 6) d -= 12; return d > 1 || d < -1 ? kname(pc, minor) : LET[L] + (d === 1 ? "♯" : d === -1 ? "♭" : ""); }
+  function qual(iv, cols) {
+    const k = iv.join(","), c = new Set(cols);
+    if (k === "0,4,7,11") return c.has(9) ? "maj13" : c.has(2) ? (c.has(6) ? "maj9(♯11)" : "maj9") : "maj7";
+    if (k === "0,3,7,10") return c.has(5) && c.has(2) ? "m11" : c.has(5) ? "m7(11)" : c.has(2) ? "m9" : "m7";
+    if (k === "0,4,7,10") return c.has(1) ? "7(♭9)" : c.has(9) && c.has(2) ? "13" : c.has(9) ? "7(13)" : c.has(2) ? "9" : "7";
+    if (k === "0,4,8,10") return "7(♯5♯9)";
+    if (k === "0,5,7,10") return "9sus4";
+    if (k === "0,3,7,9") return "m6";
+    if (k === "0,3,6,10") return "m7♭5";
+    if (k === "0,3,6,9") return "°7";
+    return "";
+  }
+  const minorOf = (T) => T.mode !== "major";
+  const chords = (k, prog) => (PROGS[prog] || []).map(([r, iv, cols]) => root(TRACKS[k].key, r, minorOf(TRACKS[k])) + qual(iv, cols));
+
+  /* the engine in a worklet */
+  class LabCore {
+    constructor(o) { this.w = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
+      this.ratio = 48000 / (typeof sampleRate !== "undefined" && sampleRate > 0 ? sampleRate : 48000); this.frames = 0; this.sent = 0; this.pk = 0; this.g = 1; this.gt = 1; this.gs = 0; }
+    cmd(m) { const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
+      else if (m.t === "fade") { this.gt = m.to; this.gs = Math.abs(m.to - this.g) / Math.max(1, m.secs * (typeof sampleRate !== "undefined" ? sampleRate : 48000)); if (m.secs <= 0) this.g = m.to; } }
+    run(L, R) {
+      const w = this.w, ratio = this.ratio, need = Math.ceil(this.pos + L.length * ratio) + 2;
+      while (this.n < need) { const a = new Float32Array(w.memory.buffer, w.lab_render(48), 96); for (let i = 0; i < 96; i++) this.fifo[(this.r + this.n * 2 + i) & 4095] = a[i]; this.n += 48; this.frames += 48; }
+      for (let i = 0; i < L.length; i++) {
+        const k = Math.floor(this.pos), fr = this.pos - k, i0 = (this.r + 2 * k) & 4095, i1 = (this.r + 2 * k + 2) & 4095;
+        L[i] = this.fifo[i0] + (this.fifo[i1] - this.fifo[i0]) * fr; R[i] = this.fifo[(i0 + 1) & 4095] + (this.fifo[(i1 + 1) & 4095] - this.fifo[(i0 + 1) & 4095]) * fr;
+        this.pos += ratio;
+        if (this.g !== this.gt) this.g = this.g < this.gt ? Math.min(this.gt, this.g + this.gs) : Math.max(this.gt, this.g - this.gs);
+        L[i] *= this.g; R[i] *= this.g; const a = Math.abs(L[i]) + Math.abs(R[i]); if (a > this.pk) this.pk = a;
+      }
+      const adv = Math.floor(this.pos); this.r = (this.r + 2 * adv) & 4095; this.n -= adv; this.pos -= adv;
+      if (this.frames - this.sent < 2400) return null;
+      this.sent = this.frames; const pk = this.pk; this.pk = 0;
+      return { t: "st", glow: pk * 2, step: w.lab_prog_step ? w.lab_prog_step() : -1, sec: w.lab_cp2_section ? w.lab_cp2_section() : -1 };
+    }
+  }
+  const WORKLET = LabCore.toString() + `
+class LabNode extends AudioWorkletProcessor {
+  constructor(o) { super(); this.core = new LabCore(o.processorOptions); this.port.onmessage = (e) => this.core.cmd(e.data); }
+  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m); return true; }
+}
+registerProcessor("glag-citypop2", LabNode);`;
+  let wasm = null, ctx = null, port = null;
+  const send = (...calls) => { if (port) port.postMessage({ t: "call", calls }); };
+  fetch("glag_lab.wasm").then((r) => r.arrayBuffer()).then((b) => { wasm = b; }).catch(() => { $("nowM").textContent = "The engine didn't load. Reload the page to try again."; });
+  async function boot() {
+    if (ctx) { if (ctx.state !== "running") await ctx.resume(); return true; }
+    if (!wasm) { $("nowM").textContent = "The engine is still loading. Try again in a moment."; return false; }
+    try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
+    const opt = { wasm: wasm.slice(0), seed: (Math.random() * 4294967295) >>> 0 };
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+      const node = new AudioWorkletNode(ctx, "glag-citypop2", { numberOfOutputs: 1, outputChannelCount: [2], processorOptions: opt });
+      node.port.onmessage = (e) => { if (e.data.t === "st") onSt(e.data); }; node.connect(ctx.destination); port = node.port;
+    } catch (err) {
+      const core = new LabCore(opt), sp = ctx.createScriptProcessor(1024, 0, 2);
+      sp.onaudioprocess = (e) => { const m = core.run(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); if (m) onSt(m); };
+      sp.connect(ctx.destination); port = { postMessage: (m) => core.cmd(m) };
+    }
+    send(["lab_volume", +$("vol").value]);
+    return true;
+  }
+
+  function onSt(m) {
+    $("meter").style.width = Math.round(Math.min(1, m.glow) * 100) + "%";
+    if (m.sec !== alb.sec) { alb.sec = m.sec; showSection(); }
+    [...$("nowChips").children].forEach((c, k) => c.classList.toggle("on", k === m.step));
+  }
+
+  /* the album */
+  const alb = { on: false, idx: 0, t0: 0, timer: 0, seed: 1, sec: -1, len: 0 };
+  const gainOf = (T) => Math.pow(10, Math.max(-4, Math.min(4, -24.4 - T.L)) / 20);
+  const box = $("tracks");
+  const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
+  function list() {
+    box.innerHTML = "";
+    TRACKS.forEach((T, k) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "trk"; b.setAttribute("aria-pressed", String(alb.on && k === alb.idx));
+      b.innerHTML = '<span class="n">' + (k < 4 ? "A" : "B") + (k % 4 + 1) + '</span><span class="t">' + T.t + '</span><span class="d">' + T.d + '</span><span class="k">' + kname(T.key, minorOf(T)) + " " + T.mode + " · " + T.bpm + " bpm · " + mmss(songSecs(k)) + "</span>";
+      b.addEventListener("click", () => playFrom(k)); box.appendChild(b);
+    });
+  }
+  list();
+  function formHTML(k, lit) {
+    return formOf(k).map((s, j) => '<span class="sec k' + s[0] + (j === lit ? " on" : "") + '" style="flex-grow:' + s[1] + '" title="' + KIND_LONG[s[0]] + ", " + s[1] + ' bars"><b>' + KIND[s[0]] + "</b></span>").join("");
+  }
+  function showSection() {
+    const k = alb.idx, T = TRACKS[k], F = formOf(k);
+    $("nowForm").innerHTML = formHTML(k, alb.sec);
+    const s = alb.sec >= 0 && alb.sec < F.length ? F[alb.sec] : F[0];
+    $("nowM").textContent = kname(T.key, minorOf(T)) + " " + T.mode + " · " + T.bpm + " bpm · " + (alb.sec >= 0 ? KIND_LONG[s[0]] : "starting");
+    $("nowChips").innerHTML = chords(k, progOfKind(k, s[0])).map((c) => '<span class="chip">' + c + "</span>").join("");
+  }
+  function show(k) {
+    $("nowT").textContent = TRACKS[k].t;
+    alb.sec = -1; showSection();
+    [...box.children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === k)));
+  }
+  function track(first) {
+    clearTimeout(alb.timer);
+    const T = TRACKS[alb.idx], sel = +$("len").value, len = sel || songSecs(alb.idx);
+    alb.len = len;
+    const go = (same) => {
+      if (!same) alb.seed = (Math.random() * 4294967295) >>> 0;
+      send(["lab_citypop_style", 0], ["lab_phrase_style", 2], ["lab_piece", T.i, alb.seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
+      port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(T), secs: sel ? 3 : 0.05 });
+      alb.t0 = performance.now(); show(alb.idx);
+      const tail = sel ? 5 : 1.5;
+      alb.timer = setTimeout(() => { port.postMessage({ t: "fade", to: 0, secs: tail }); alb.timer = setTimeout(() => { alb.idx = (alb.idx + 1) % TRACKS.length; track(true); }, tail * 1000 + 300); }, len * 1000);
+    };
+    if (first) go(false); else { port.postMessage({ t: "fade", to: 0, secs: 1.2 }); alb.timer = setTimeout(() => go(false), 1300); }
+  }
+  async function playFrom(k) { if (!(await boot())) return; const was = alb.on; alb.on = true; alb.idx = k; $("play").textContent = "Stop"; track(!was); }
+  function stop() { clearTimeout(alb.timer); alb.on = false; $("play").textContent = "Play the album"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); $("nowM").textContent = "Stopped. Press Play to carry on from this song."; }
+  $("play").addEventListener("click", () => alb.on ? stop() : playFrom(alb.idx));
+  $("next").addEventListener("click", () => playFrom((alb.idx + (alb.on ? 1 : 0)) % TRACKS.length));
+  $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
+  setInterval(() => { if (!alb.on) return; $("progBar").style.width = Math.min(100, (performance.now() - alb.t0) / (alb.len * 1000) * 100) + "%"; }, 500);
+  /* the liner notes: the two forms, the songs' chords */
+  $("formKey").innerHTML = [["The songs (six of them)", 0], ["The ballads", 2]].map(([name, k]) =>
+    '<div class="fk"><span class="m">' + name + " · " + formBars(k) + ' bars</span><div class="form">' + formHTML(k, -1) + "</div></div>").join("");
+  $("chordTable").querySelector("tbody").innerHTML = TRACKS.map((T, k) => {
+    const cell = (kind) => { const p = progOfKind(k, kind); return kind === 2 && !SONGS[k].p[2] ? "<span class=\"muted\">none (a ballad)</span>" : chords(k, p).join(" · "); };
+    return "<tr><td>" + T.t + '</td><td data-l="Verse">' + cell(1) + '</td><td data-l="Pre-chorus">' + cell(2) + '</td><td data-l="Chorus">' + cell(3) + '</td><td data-l="Bridge">' + cell(5) + "</td></tr>";
+  }).join("");
+  show(0);
+  $("nowT").textContent = "Press Play the album, or a song";
+})();
+</script>

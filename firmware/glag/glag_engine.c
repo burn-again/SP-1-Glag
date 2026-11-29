@@ -394,6 +394,19 @@ static uint8_t prog_x, prog_i, prog_bars;
  * first bar another may come, d_odd_done how many so far) */
 static uint8_t ph_d, ph_slur_now, d_push, d_odd, d_odd_left, d_rep, d_odd_done;
 static uint16_t d_bar, d_odd_at;
+/* City Pop II (163 on; its song form is glag_new2.h's): cp2_on; each channel's gain from the section
+ * (gliding to cp2_gt) and whether it plays; the drums' fill into the next section, their hats opened,
+ * a section's first downbeat marked; the lead's hook to state, its register, its phrase ends thrown
+ * into the echo (cp2_thr: seconds of a throw left); the bass out for half a bar and a pickup; the
+ * section's kind; the piece's bass a fretless or not, a disco octave line or not; the lead's arc */
+static uint8_t cp2_on, cp2_mute[GL_NCH], cp2_fill, cp2_open, cp2_crash, cp2_hook, cp2_throw, cp2_drop, cp2_kind,
+               cp2_fretless, cp2_disco, cp2_pc;
+static int8_t cp2_reg;
+static float cp2_g[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_gt[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_thr[GL_NCH], cp2_p = 0.5f;
+static void cp2_tick(void);
+static int f2_push_due(void);
+static void f2_switch_early(void);
+static void f2_reset(void);
 #ifdef GL_NOTE_TRACE
 float tr_nom[GL_NCH];                         /* (the test build's: where a waiting phrase note was written, in steps) */
 #endif
@@ -2041,7 +2054,7 @@ static void answer_call(void);
 #include "glag_kit.h"
 /* (the shaped envelopes, glag_new2.h: asked for, and a piece of The Late Rooms) */
 static uint8_t esh_on, esh_pc;
-#define ESH_LIVE (esh_on && esh_pc)
+#define ESH_LIVE ((esh_on || cp2_on) && esh_pc)   /* (City Pop II: always) */
 static float esh_rnd(void);
 static void esh_note(int c, int note, float vel, float hold);
 /* (shaped: each choir breath's own vibrato, as fast as written or slower: its pulse through the
@@ -3115,7 +3128,8 @@ static void chan_control(chan *c, int ch, float dt)
 				v->hold -= sdt;
 				if (v->hold <= 0.0f)
 					v->hold = -1.0f;
-				fvib = 1.0f + 0.007f * clampf((v->t - 0.35f) * 1.6f, 0.0f, 1.0f) * sin_u(lfo_vib);
+				if (!cp2_on || cp2_fretless)
+					fvib = 1.0f + 0.007f * clampf((v->t - 0.35f) * 1.6f, 0.0f, 1.0f) * sin_u(lfo_vib);
 			} else if (v->hold < 0.0f && v->stage == ST_DEC)
 				v->env *= dcoef(0.09f, sdt);
 		} else if (c->target_note >= 0.0f) {
@@ -4721,21 +4735,27 @@ static void clock_step(int play)
 		prog_bars = 0;                        /* the progression: its chord's bars are up */
 		chord_pending = 2;
 	}
-	if (ph_d && prog_x && !d_push && step_n >= 16 && prog_bars + 1 >= prog_bars_of()) {
-		/* D: the change pushed, an eighth early a third of the time, else a sixteenth now and then */
+	if (ph_d && prog_x && !d_push && step_n >= 16 && (cp2_on ? f2_push_due() : prog_bars + 1 >= prog_bars_of())) {
+		/* D: the change pushed, an eighth early a third of the time, else a sixteenth now and then
+		 * (City Pop II: into the next section too, its first chord early) */
 		const int s = (int)(step_n & 15);
 		if ((s == 14 && rnd() < 0.35f) || (s == 15 && rnd() < 0.25f)) {
 			d_push = 1;
-			chord_next();
+			if (cp2_on && f2_push_due() == 2)
+				f2_switch_early();
+			else
+				chord_next();
 		}
 	}
+	if (cp2_on)
+		cp2_tick();                           /* City Pop II: the song's form */
 	if ((step_n & 15) == 0 && chord_pending == 2) {   /* drifted: on the bar */
 		chord_pending = 0;
 		chord_next();
 	}
 	if (play)
 		for (int c = 0; c < GL_NCH; c++)
-			if (!CH[c].fading && !(play == 2 && (CH[c].voice == GV_PULSE || CH[c].voice == GV_KIT))) {
+			if (!CH[c].fading && !cp2_mute[c] && !(play == 2 && (CH[c].voice == GV_PULSE || CH[c].voice == GV_KIT))) {
 				/* its time division: every step, or one in 2, 3 or 4, its patterns spread out */
 				uint32_t dv = GL_CHX_DIV(P.chx[c]) + 1u;
 				if (step_n % dv == 0u) {
@@ -4757,7 +4777,7 @@ static void clock_step(int play)
 		 * most twice, twenty bars apart): 7/8 (the bar's last eighth left out), two of 3/4 (its last
 		 * beat), 5/4 (its last beat played twice), two of 7/8 */
 		const int s = (int)(step_n & 15);
-		if (s == 0) {
+		if (s == 0 && !cp2_on) {                 /* (City Pop II: its form places its one odd bar) */
 			if (d_odd_left)
 				d_odd_left--;
 			if (!d_odd_left) {
@@ -4780,7 +4800,8 @@ static void clock_step(int play)
 		else if (d_odd == 3 && s == 15 && !d_rep) {
 			d_rep = 1;                        /* 5/4 */
 			step_n -= 4;
-		}
+		} else if (d_odd == 5 && s == 7)
+			step_n += 8;                      /* 2/4 (City Pop II's surprise) */
 	}
 	step_n++;
 #ifdef GL_NOTE_TRACE
@@ -4804,6 +4825,7 @@ static void control(float dt)
 		step_acc = 0.0f;
 		d_push = d_odd = d_odd_left = d_rep = d_odd_done = 0;
 		d_bar = d_odd_at = 0;
+		f2_reset();
 		chord_timer = 0.0f;
 		chord_moves = 0;
 		key_off = 0;
@@ -4821,6 +4843,7 @@ static void control(float dt)
 			sp_was[k] = P.space[k];
 		{
 			const uint8_t sx = scale_x, px = prog_x, tx = tide_x, pp = ph_piece, pd = ph_d;   /* (the posted piece's scale, progression, tide and manner, kept across this reset) */
+			const uint8_t c2 = cp2_on, c2f = cp2_fretless, c2d = cp2_disco, c2p = cp2_pc;
 			const float rx = room_x, ex = echo_x;
 			const uint8_t epc = esh_pc;
 			gl_piece(0, &P);
@@ -4829,6 +4852,10 @@ static void control(float dt)
 			tide_x = tx;
 			ph_piece = pp;
 			ph_d = pd;
+			cp2_on = c2;
+			cp2_fretless = c2f;
+			cp2_disco = c2d;
+			cp2_pc = c2p;
 			room_x = rx;
 			echo_x = ex;
 			esh_pc = epc;
@@ -4975,7 +5002,15 @@ static void control(float dt)
 		float l = P.ch[c][CP_LEVEL];
 		const float dg = (duck_mask >> c) & 1u ? -dt / 0.15f : dt / 2.0f;   /* the duck (duck_gov) */
 		duck_g[c] = clampf(duck_g[c] + dg, 0.0f, 1.0f);
-		lvl_ch[c] = l * l * CH[c].fade * w_lvl[c] * duck_g[c] * (1.0f - esh[c].att);
+		if (cp2_on) {
+			/* City Pop II: the section's gain, glided; a phrase end thrown into the echo for a moment */
+			cp2_g[c] += (cp2_gt[c] - cp2_g[c]) * (1.0f - dcoef(0.6f, dt));
+			if (cp2_thr[c] > 0.0f) {
+				cp2_thr[c] -= dt;
+				P.ch[c][CP_ECHO] = cp2_thr[c] > 0.0f ? clampf(Pb.ch[c][CP_ECHO] + 0.45f, 0.0f, 1.0f) : Pb.ch[c][CP_ECHO];
+			}
+		}
+		lvl_ch[c] = l * l * CH[c].fade * w_lvl[c] * duck_g[c] * (1.0f - esh[c].att) * cp2_g[c];
 	}
 
 	/* the space (the patch-dependent parts are in derive()) */
@@ -6559,6 +6594,42 @@ static const recipe PIECES[GL_NPIECES] = {
 	 {{55, 45, 35, 50, 0, 8, 50, 20, 62}, {55, 40, 40, 50, 0, 8, 50, 20, 62},
 	  {45, 50, 55, 55, 25, 45, 60, 45, 72}, {35, 35, 80, 50, 15, 50, 42, 40, 48}},
 	 {76, 30, 45, 50, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* ---- City Pop II (163 on): songs with a form (glag_new2.h): an intro, verses, pre-choruses,
+	 * choruses, a bridge, a break, an outro, the last chord left ringing; the Kit, a bass playing
+	 * lines of its own, a Rhodes, a lead singing with the noir side's inflection. The leads that the
+	 * shaped envelopes take 4 dB under are written 4 dB up ---- */
+	/* the guide's own blueprint for the verse, the Just the Two of Us family for the chorus, a tenor; A, 104 */
+	{"Neon Postcard", {GV_KIT, GV_BASS, GV_RHODES, GV_SAX},
+	 {{45, 40, 35, 50, 0, 8, 50, 15, 56}, {45, 30, 70, 50, 0, 10, 50, 25, 43}, {40, 40, 70, 50, 15, 45, 58, 35, 58}, {45, 30, 75, 50, 25, 50, 42, 55, 76}},
+	 {84, 30, 50, 50, 9, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	/* travelling secondary dominants in the verse, the wistful IV-III7-vi in the chorus, a harmonica; F, 108 */
+	{"Seaside Overpass", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
+	 {{45, 40, 35, 50, 0, 8, 50, 15, 56}, {45, 30, 70, 50, 0, 10, 50, 25, 43}, {40, 40, 70, 50, 15, 45, 58, 35, 58}, {45, 40, 60, 50, 35, 55, 45, 90, 75}},
+	 {88, 30, 50, 50, 5, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	/* a ballad: I-vi-ii-V verses, the borrowed minor iv in the chorus, an open trumpet, a fretless; E-flat, 86 */
+	{"Umbrella Season", {GV_KIT, GV_BASS, GV_RHODES, GV_TRUMPET},
+	 {{40, 40, 40, 50, 0, 10, 50, 15, 56}, {40, 30, 75, 50, 0, 12, 50, 25, 43}, {40, 40, 75, 50, 15, 45, 58, 35, 60}, {45, 30, 75, 50, 30, 50, 45, 0, 78}},
+	 {66, 30, 50, 48, 3, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+	/* the turnaround in the verse, the royal road in the chorus, vibes singing; D, 96 */
+	{"Glass Elevator", {GV_KIT, GV_BASS, GV_RHODES, GV_VIBES},
+	 {{45, 40, 35, 50, 0, 8, 50, 15, 56}, {45, 30, 70, 50, 0, 10, 50, 25, 43}, {40, 40, 70, 50, 15, 45, 58, 35, 58}, {45, 30, 75, 50, 30, 50, 42, 50, 80}},
+	 {76, 30, 50, 48, 2, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	/* minor and synth-bright: i-iv-bVII-bIII, a ribbon lead; C minor, 116 */
+	{"Midnight Arcade", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
+	 {{50, 45, 35, 50, 0, 8, 50, 15, 56}, {50, 35, 65, 50, 0, 10, 50, 25, 43}, {45, 50, 65, 50, 15, 45, 58, 45, 58}, {45, 55, 60, 50, 35, 50, 45, 20, 72}},
+	 {96, 30, 50, 52, 0, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	/* the walk down in the verse, the coast in the chorus, a cello, a fretless; G, 100 */
+	{"Harbor at Seven", {GV_KIT, GV_BASS, GV_RHODES, GV_CELLO},
+	 {{45, 40, 35, 50, 0, 8, 50, 15, 56}, {45, 30, 70, 50, 0, 10, 50, 25, 43}, {40, 40, 70, 50, 15, 45, 58, 35, 58}, {40, 30, 80, 50, 25, 50, 55, 30, 73}},
+	 {80, 30, 50, 50, 7, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	/* disco: the Dorian vamp, a 2-5-3-6 chorus, octaves in the bass, a tenor; E Dorian, 120 */
+	{"Mirrorball Weekend", {GV_KIT, GV_BASS, GV_RHODES, GV_SAX},
+	 {{55, 45, 35, 50, 0, 8, 50, 15, 58}, {55, 35, 60, 50, 0, 8, 50, 25, 43}, {45, 45, 65, 50, 15, 45, 58, 35, 56}, {45, 35, 70, 50, 25, 45, 42, 60, 76}},
+	 {100, 30, 50, 52, 4, 1, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {48, 0, 0, 0}, 0},
+	/* a minor ballad to close: i-bVI-iv-V, a muted trumpet, a fretless; A minor, 84 */
+	{"Afterglow, Last Stop", {GV_KIT, GV_BASS, GV_RHODES, GV_TRUMPET},
+	 {{40, 40, 40, 50, 0, 10, 50, 15, 56}, {40, 30, 75, 50, 0, 12, 50, 25, 43}, {40, 40, 75, 50, 15, 45, 58, 35, 60}, {45, 30, 75, 50, 30, 55, 45, 70, 78}},
+	 {64, 30, 50, 48, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
 };
 
 #ifdef GL_DEMO_PIECES
@@ -6790,9 +6861,25 @@ void gl_piece(int i, gl_patch *out)
 			ph_piece = (uint8_t)(8 + (i - 155));   /* (C, D: the phrase engine's manner, lead and responder) */
 	}
 	ph_d = cp_style == 3 && (unsigned)(i - 155) < 8u;   /* (D: its phrasing, its clock) */
-	room_x = (unsigned)(i - 138) < 7u ? room_noir : (unsigned)(i - 155) < 8u ? 0.4f : 1.0f;
-	echo_x = (unsigned)(i - 138) < 7u ? echo_noir : (unsigned)(i - 155) < 8u ? 0.75f : 1.0f;
-	esh_pc = (unsigned)(i - 132) < 13u;
+	/* (City Pop II, 163 on: D's phrasing and clock, its song form, the manners 16 on) */
+	cp2_on = (unsigned)(i - 163) < 8u;
+	if (cp2_on) {
+		cp2_pc = (uint8_t)(i - 163);
+		prog_x = F2_SONGS[cp2_pc].p[0];      /* (the intro's progression) */
+		cp2_fretless = F2_SONGS[cp2_pc].fl & 1u;
+		cp2_disco = (F2_SONGS[cp2_pc].fl >> 1) & 1u;
+		ph_d = 1;
+		ph_piece = (uint8_t)(16 + (i - 163));
+		f2_reset();
+	} else
+		for (int c = 0; c < GL_NCH; c++) {
+			cp2_g[c] = cp2_gt[c] = 1.0f;
+			cp2_mute[c] = 0;
+			cp2_thr[c] = 0.0f;
+		}
+	room_x = (unsigned)(i - 138) < 7u ? room_noir : (unsigned)(i - 155) < 16u ? 0.4f : 1.0f;
+	echo_x = (unsigned)(i - 138) < 7u ? echo_noir : (unsigned)(i - 155) < 16u ? 0.75f : 1.0f;
+	esh_pc = (unsigned)(i - 132) < 13u || cp2_on;
 	/* (the space pieces, 145 on: a progression, perhaps, and their tide) */
 	tide_x = 0;
 	if ((unsigned)(i - 145) < 10u) {
