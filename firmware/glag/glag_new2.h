@@ -27,6 +27,11 @@
 
 /* (the noir side's phrasing and its arc, defined below; the brushes follow it) */
 static uint8_t ph_style, ph_piece;
+/* city pop's D take (gl_citypop_style 3): its phrases in sixteenths (dotted values, runs and turns,
+ * pickups into the bar, starts on the e and the a), each player a steady touch behind the beat (its
+ * runs nearer it), a phrase's notes slurred (one breath, the pitch gliding to the next), the horns'
+ * and the cello's attack quick for a short note. ph_slur_now: the note being fired is slurred
+ * (both declared in glag_engine.c, with the clock's side of it: the Ribbon is before this file) */
 /* shaped, a lead cut off by its next note lets go over 0.6 s, not in a snap */
 #define ESH_LETGO(t) (ESH_LIVE ? 0.6f : (t))
 static float c_int(void);
@@ -123,6 +128,31 @@ static void esh_note(int c, int note, float vel, float hold);
 static void line_fire(chan *c, int ch, int note, float vel, float hold, float emph)
 {
 	esh_note(ch, note, vel, hold);                  /* (the shaped envelopes, if on: its contour) */
+	if (ph_slur_now) {
+		/* D: slurred from the note sounding, one breath: its pitch glides on to this one */
+		nvoice *w = 0;
+		for (int i = 0; i < 3; i++) {
+			nvoice *u = &c->v[i];
+			if (sounding(u) && !u->mnote && (u->stage == ST_ATT || u->stage == ST_DEC) && (!w || u->t < w->t))
+				w = u;
+		}
+		if (w && (int)(w->note + 0.5f) == note)
+			w = 0;                                      /* (the same note again: tongued, not tied) */
+		if (w) {
+#ifdef GL_NOTE_TRACE
+			note_trace(ch, (float)note, vel, 1);
+#endif
+			const float d = w->note + w->gli - (float)note, lim = c->voice == GV_CELLO ? 7.0f : 4.0f;
+			w->gli = d <= lim && d >= -lim ? d : 0.0f;      /* (a wide one changes clean: no smear across it) */
+			w->note = (float)note;
+			w->hold = hold;
+			w->vel = vel;
+			w->ratio = emph;
+			w->t = w->t < 0.25f ? w->t : 0.25f;      /* (its scoop long gone; the vibrato and the lean anew) */
+			c->glow = vel;
+			return;
+		}
+	}
 	nvoice *same = 0;
 	for (int i = 0; i < 3; i++) {
 		nvoice *v = &c->v[i];
@@ -147,6 +177,7 @@ static void line_fire(chan *c, int ch, int note, float vel, float hold, float em
 		if (!sounding(v))
 			make_room(v);
 		nv_trigger(v, (float)note, vel, emph, 0);   /* (ratio: its emphasis) */
+		v->gli = 0.0f;
 	} else {
 		v->stage = ST_ATT;
 		v->t = 0.0f;
@@ -191,6 +222,13 @@ static inline float kt_dark(float note) { return clampf(fexp2(-(note - 48.0f) * 
  * echo_note, echo_vel, hq_dt its hold, hq_vel its emphasis */
 static void ph_pending(chan *c, int ch, float sdt);
 
+/* D: a short note's attack: quick enough that a sixteenth speaks (as a player tongues it), a long
+ * tone's still the slow swell */
+static inline float d_att(float att, const nvoice *v)
+{
+	const float a = 0.03f + 0.3f * (v->t + (v->hold > 0.0f ? v->hold : 0.0f));
+	return a < att ? a : att;
+}
 /* ---- the horns (Trumpet, Sax): f1 f2 a low-pass's states, fk its coefficient; the trumpet's
  * mute: idx2 menv2 a band's states, fq fb its a and b, idx its gain; hold: seconds left before
  * the breath stops (-1: let go quickly); t: seconds since the note began; ratio its emphasis.
@@ -211,7 +249,7 @@ static void horn_control(chan *c, int ch, float dt)
 		}
 		v->t += sdt;
 		if (v->stage == ST_ATT) {
-			v->env += sdt / att;
+			v->env += sdt / (ph_d ? d_att(att, v) : att);
 			if (v->env >= 1.0f) {
 				v->env = 1.0f;
 				v->stage = ST_DEC;
@@ -231,7 +269,9 @@ static void horn_control(chan *c, int ch, float dt)
 		const float e2 = v->env * v->env;           /* (the swell eased in: no edge on the start) */
 		/* a breath of a scoop into the note; the vibrato only on a note leaned into, late */
 		const float scoop = (tpt ? -0.12f : -0.3f) * fexp2(-v->t * 9.0f);
-		const float hz = mtof(v->note + scoop) * speed * pbend * own_vib(v, i, sdt, tpt ? 0.0016f : 0.0028f);
+		if (v->gli != 0.0f)                           /* (D: a slur, the pitch gliding on: a sax's quick, a trumpet's quicker) */
+			v->gli = v->gli < 0.003f && v->gli > -0.003f ? 0.0f : v->gli * dcoef(tpt ? 0.035f : 0.05f, sdt);
+		const float hz = mtof(v->note + scoop + v->gli) * speed * pbend * own_vib(v, i, sdt, tpt ? 0.0016f : 0.0028f);
 		v->ic = hz_inc(hz);
 		/* the low-pass opens with the breath and never far: one to three harmonics in (TONE),
 		 * fewer as it climbs, and under 0.95 to 2 kHz whatever the note: nothing shrill */
@@ -430,7 +470,7 @@ static void cello_control(chan *c, int ch, float dt)
 		}
 		v->t += sdt;
 		if (v->stage == ST_ATT) {
-			v->env += sdt / att;
+			v->env += sdt / (ph_d ? d_att(att, v) : att);
 			if (v->env >= 1.0f) {
 				v->env = 1.0f;
 				v->stage = ST_DEC;
@@ -451,7 +491,9 @@ static void cello_control(chan *c, int ch, float dt)
 			}
 		}
 		const float e2 = v->env * v->env;
-		const float hz = mtof(v->note) * speed * pbend * own_vib(v, i, sdt, 0.0026f);
+		if (v->gli != 0.0f)                           /* (D: a slur, the finger sliding up the string: a cellist's portamento) */
+			v->gli = v->gli < 0.003f && v->gli > -0.003f ? 0.0f : v->gli * dcoef(0.14f, sdt);
+		const float hz = mtof(v->note + v->gli) * speed * pbend * own_vib(v, i, sdt, 0.0026f);
 		v->ic = hz_inc(hz);
 		/* the low-pass: with the bow's pressure, three to eight harmonics, and fewer as it
 		 * climbs (an octave's worth darker for every two up from C3); never past 2.5 kHz */
@@ -1072,6 +1114,12 @@ static void prog_chord(void)
 	gl_chord_root = (uint8_t)chord_pc[0];
 	chord_count++;
 }
+/* the progression's next chord: its root (a pitch class) */
+static int prog_next_root(void)
+{
+	const int L = PROGS[prog_eff() - 1].n;
+	return (root_pc + PROGS[prog_eff() - 1].s[(prog_i + 1) % L].root) % 12;
+}
 
 /* ================================================================ the phrase */
 /* Under a progression the melodic voices (Trumpet, Sax, Cello, Vibes) sing in phrases, as the
@@ -1422,7 +1470,10 @@ static void ph_pending(chan *c, int ch, float sdt)
 	c->echo_at -= sdt;
 	if (c->echo_at <= 0.0f) {
 		c->echo_at = 0.0f;
-		ph_fire_now(c, ch, (int)c->echo_note, c->echo_vel, c->hq_dt, c->hq_vel);
+		const float e = c->hq_vel;                     /* (its emphasis; 2 more: D, slurred from the note before) */
+		ph_slur_now = (uint8_t)(e >= 2.0f);
+		ph_fire_now(c, ch, (int)c->echo_note, c->echo_vel, c->hq_dt, e >= 2.0f ? e - 2.0f : e);
+		ph_slur_now = 0;
 	}
 }
 static void phrase_step_b(chan *c, int ch, uint32_t step, int base);
@@ -1532,6 +1583,24 @@ static const int8_t PB_RHY[8][5] = {               /* half-beats */
 	{6, 0}, {2, 6, 0}, {1, 7, 0}, {4, 8, 0},       /* one or two notes */
 	{3, 1, 6, 0}, {1, 1, 6, 0}, {2, 2, 8, 0}, {1, 1, 2, 6, 0}};
 static const int8_t PB_HOOK[5] = {2, 2, 4, 8, 0};  /* the hook's rhythm (vibes: up the chord, a step down into its tone) */
+/* ---- D: the rhythms in thirty-seconds (so a dotted sixteenth and its thirty-second can be
+ * written: 3, 1). At the arc's bottom a short note into a long tone; in its middle dotted values and
+ * syncopations (the dotted eighth and its sixteenth, the dotted sixteenth's snap, 3+3+2, the tie over
+ * the beat, an eighths' run); toward the top runs in sixteenths and turns, and the odd groupings
+ * across the bar (dotted eighths three against four, fives, 2+2+3+1 eighths as a bar of 7/8 and
+ * one). The hook: 3+3+2. (Never two notes inside one sixteenth: a 1 only after a 3) ---- */
+#define PD_NLOW 6
+#define PD_NMID 12
+#define PD_NTOP 10
+static const int8_t PD_LOW[PD_NLOW][6] = {{4, 28, 0}, {6, 26, 0}, {12, 20, 0}, {2, 30, 0}, {8, 24, 0}, {3, 1, 28, 0}};
+static const int8_t PD_MID[PD_NMID][6] = {{6, 2, 24, 0}, {4, 2, 2, 24, 0}, {12, 4, 16, 0}, {6, 6, 4, 16, 0},
+                                          {8, 6, 2, 16, 0}, {2, 2, 4, 24, 0}, {4, 8, 4, 16, 0}, {3, 1, 4, 24, 0},
+                                          {4, 4, 4, 4, 16, 0}, {6, 2, 8, 16, 0}, {2, 2, 2, 2, 24, 0}, {3, 1, 6, 2, 20, 0}};
+static const int8_t PD_TOP[PD_NTOP][6] = {{2, 2, 2, 2, 24, 0}, {6, 6, 6, 6, 8, 0}, {2, 2, 2, 6, 16, 0}, {10, 10, 12, 0},
+                                          {3, 1, 3, 1, 24, 0}, {6, 2, 6, 2, 16, 0}, {8, 8, 12, 4, 0}, {4, 2, 2, 4, 20, 0},
+                                          {3, 1, 2, 2, 24, 0}, {2, 2, 4, 4, 20, 0}};
+static const int8_t PD_HOOK[5] = {6, 6, 4, 16, 0};
+static const uint8_t PD_OFF[8] = {0, 0, 1, 2, 3, 4, 6, 7};   /* (where after the bar: on 1, the e, the and, the a, 2 ...) */
 /* ---- C: between A and B, on purpose. Each piece's lead moves along an arc over four minutes:
  * sparse at the start, the conversation filling in, a pulling back, the fullest, then a coda. At the
  * top of the arc it phrases as A did (busier rhythms, few breaths, short rests); at the bottom, as B
@@ -1573,7 +1642,10 @@ static void ph_new_b(chan *c, int vib)
 		return;                                        /* the hook is kept */
 	const int8_t *r;
 	if (hook)
-		r = PB_HOOK;
+		r = ph_d ? PD_HOOK : PB_HOOK;
+	else if (ph_d)                                     /* D: the arc decides, in sixteenths */
+		r = ph_p < 0.35f ? PD_LOW[rndi(PD_NLOW)] :
+		    rnd() < (ph_p > 0.62f ? 0.7f : (ph_p - 0.35f) * 2.5f) ? PD_TOP[rndi(PD_NTOP)] : PD_MID[rndi(PD_NMID)];
 	else if (ph_style == 2) {                          /* C: the arc decides */
 		if (ph_p > 0.62f) {
 			static const uint8_t FULL[3] = {0, 2, 4};     /* toward the top: A's fullest rhythms (four and five notes) */
@@ -1591,6 +1663,16 @@ static void ph_new_b(chan *c, int vib)
 		n++;
 	}
 	rh[6] = (int8_t)n;
+	/* D: a pickup (the notes before its first long tone, up to six sixteenths, played ahead of the
+	 * bar so that tone lands on it), about half the time; rh[9] in sixteenths */
+	rh[9] = 0;
+	if (ph_d && !hook) {
+		int pre = 0, k = 0;
+		while (k < n - 1 && rh[k] < 12)
+			pre += rh[k++];
+		if (k > 0 && pre <= 12 && !(pre & 1) && rnd() < 0.45f)
+			rh[9] = (int8_t)(pre / 2);
+	}
 	/* the breath inside it: mostly after the first note */
 	rh[7] = rh[8] = 0;
 	if (n >= 2 && !hook && rnd() < space) {
@@ -1616,6 +1698,20 @@ static void ph_new_b(chan *c, int vib)
 		else
 			ct[k] = -1;
 	}
+	if (ph_d) {
+		/* D: through the short notes a run, up or down the scale (the vibes: the chord), or a
+		 * turn about the note (above it, back, below, back) */
+		const float w = rnd();
+		const int dir = w < 0.45f ? 1 : -1, turn = !vib && w > 0.8f;
+		static const int8_t TURN[5] = {1, -1, -1, 1, 1};
+		int j = 0;
+		for (int k = 1; k < n; k++) {
+			if (rh[k - 1] <= 4)
+				ct[k] = (int8_t)(turn ? TURN[j++ % 5] : dir);
+			else if (ct[k] > 2 || ct[k] < -2)
+				ct[k] = (int8_t)(ct[k] > 0 ? 2 : -2);    /* (an arch's leap kept to two steps: it is slurred) */
+		}
+	}
 }
 /* change it a little between times: one length, or one step */
 static void ph_mutate(chan *c)
@@ -1625,6 +1721,27 @@ static void ph_mutate(chan *c)
 	if (n < 1)
 		return;
 	const int k = rndi(n);
+	if (ph_d) {
+		/* D (in thirty-seconds): two eighths swung to a dotted eighth and a sixteenth, two sixteenths
+		 * to a dotted sixteenth and a thirty-second (where it starts on a sixteenth), or back; else
+		 * a step */
+		int at = 0;
+		for (int i = 0; i < k; i++)
+			at += rh[i];
+		if (k < n - 1 && rh[k] == 4 && rh[k + 1] == 4) {
+			rh[k] = 6;
+			rh[k + 1] = 2;
+		} else if (k < n - 1 && rh[k] == 6 && rh[k + 1] == 2)
+			rh[k] = rh[k + 1] = 4;
+		else if (k < n - 1 && rh[k] == 2 && rh[k + 1] == 2 && !(at & 1)) {
+			rh[k] = 3;
+			rh[k + 1] = 1;
+		} else if (k < n - 1 && rh[k] == 3 && rh[k + 1] == 1)
+			rh[k] = rh[k + 1] = 2;
+		else if (k > 0)
+			ct[k] = (int8_t)(ct[k] + (rnd() < 0.5f ? 1 : -1));
+		return;
+	}
 	if (rnd() < 0.5f && k < n - 1)
 		rh[k] = (int8_t)(rh[k] == 1 ? 2 : rh[k] == 2 ? (rnd() < 0.5f ? 1 : 3) : 2);
 	else if (k > 0)
@@ -1643,6 +1760,7 @@ static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 	const uint16_t homes = (uint16_t)((1u << chord_pc[0]) | (1u << chord_pc[2 % chord_n]));
 	int8_t dur[6], stp[6];
 	int n = 0, split = 0, gap = 0, start, land_up = 0;
+	const int H = ph_d ? 4 : 1;                       /* (lengths a half-beat: D counts thirty-seconds) */
 	uint16_t land = beauty;
 	if (part == 3) {
 		/* the answer: home to the tonic on the home chord (the hook), else one of four */
@@ -1655,7 +1773,7 @@ static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 		static const int8_t AR[3][4] = {{2, 2, 8, 0}, {2, 8, 0, 0}, {8, 0, 0, 0}};
 		const int8_t *r = home ? AR[0] : form == 0 ? AR[rndi(2)] : form == 1 ? AR[1] : AR[2];
 		while (n < 4 && r[n]) {
-			dur[n] = r[n];
+			dur[n] = (int8_t)(r[n] * H);
 			stp[n] = (int8_t)(n == 0 ? 0 : form == 1 ? 1 : -1);
 			n++;
 		}
@@ -1697,7 +1815,7 @@ static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 				/* whole */
 			} else if (u < 0.5f && n > 1) {
 				n = split > 0 ? split : 1;               /* cut short, its last note held */
-				dur[n - 1] = 8;
+				dur[n - 1] = (int8_t)(8 * H);
 				split = 0;
 			} else if (u < 0.7f) {
 				c->arp_i = (uint8_t)(c->arp_i + 4);      /* a beat late */
@@ -1708,7 +1826,7 @@ static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 			} else if (n < 5) {
 				dur[n] = dur[n - 1];                     /* a neighbour leaning into the tone */
 				stp[n] = (int8_t)(rnd() < 0.5f ? 1 : -1);
-				dur[n - 1] = 1;
+				dur[n - 1] = (int8_t)(ph_d ? 2 : 1);     /* (D: a sixteenth) */
 				n++;
 			}
 		}
@@ -1739,19 +1857,20 @@ static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 		sh -= 12;
 	while (mn + sh < lo && mx + sh + 12 <= hi + 2)
 		sh += 12;
-	int acc = 0;
+	int acc = 0;                                       /* (sixteenths; D thirty-seconds, on[12 + k] its half) */
 	for (int k = 0; k < n; k++) {
 		if (split && k == split)
-			acc += 2 * gap;                              /* the breath inside the phrase */
+			acc += (ph_d ? 4 : 2) * gap;                 /* the breath inside the phrase */
 		int x = tmp[k] + sh;
 		while (x > hi)
 			x -= 12;
 		while (x < lo)
 			x += 12;
 		nt[k] = (int8_t)x;
-		on[k] = (int8_t)acc;
+		on[k] = (int8_t)(ph_d ? acc >> 1 : acc);
+		on[12 + k] = (int8_t)(ph_d ? acc & 1 : 0);
 		on[6 + k] = dur[k];
-		acc += 2 * dur[k];
+		acc += ph_d ? dur[k] : 2 * dur[k];
 	}
 	nt[6] = (int8_t)n;
 	if (part == 1)
@@ -1784,7 +1903,8 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 				c->loop[0][k] = conv.rh[k];
 				c->loop[1][k] = conv.ct[k];
 			}
-			c->loop[0][n - 1] = (int8_t)(c->loop[0][n - 1] < 6 ? 6 : c->loop[0][n - 1]);
+			const int six = ph_d ? 24 : 6;
+			c->loop[0][n - 1] = (int8_t)(c->loop[0][n - 1] < six ? six : c->loop[0][n - 1]);
 			c->loop[0][6] = (int8_t)n;
 			*part = 1;
 			*pos = 0;
@@ -1821,7 +1941,8 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 		*pos = 255;
 	}
 	if (*pos == 255) {
-		if (s16 != 0)
+		const int pk = ph_d && *part != 3 ? c->loop[0][9] : 0;   /* (D: a pickup starts ahead of the bar) */
+		if (s16 != (pk ? 16 - pk : 0))
 			return;
 		if (c->hq_n) {                                  /* (C: the lead waiting a bar for its answer) */
 			c->hq_n--;
@@ -1829,7 +1950,7 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 		}
 		*pos = 0;
 		*idx = 0;
-		c->arp_i = (uint8_t)(rnd() < 0.5f ? 0 : 2 * (1 + rndi(2)));
+		c->arp_i = (uint8_t)(pk ? 0 : ph_d ? PD_OFF[rndi(8)] : rnd() < 0.5f ? 0 : 2 * (1 + rndi(2)));
 		if (ph_fit_b(c, *part, lo, hi, vib) < 0) {      /* an answer left out: rest */
 			*part = 0;
 			(*times)++;
@@ -1841,24 +1962,45 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 	}
 	const int n = c->loop[2][6];
 	const int off = c->arp_i;
-	const float hb = 30.0f / gl_tempo_bpm(P.g[GP_TEMPO]);
-	while (*idx < n && (int)*pos == off + c->loop[3][*idx]) {
-		const int k = *idx, dur = c->loop[3][6 + k], last = k == n - 1;
-		const int after_breath = k > 0 && c->loop[3][k] > c->loop[3][k - 1] + 2 * c->loop[3][6 + k - 1];
-		const float hold = (float)dur * hb * (last ? 0.92f : 1.04f);
-		float vel = 0.5f + 0.22f * (float)k / (float)n + (last ? 0.08f : 0.0f) + (after_breath ? 0.05f : 0.0f);
+	const int8_t *on = c->loop[3];
+	const float bpm = gl_tempo_bpm(P.g[GP_TEMPO]);
+	const float us = (ph_d ? 7.5f : 30.0f) / bpm;     /* (a length's seconds: a half-beat; D a thirty-second) */
+	while (*idx < n && (int)*pos == off + on[*idx]) {
+		const int k = *idx, dur = on[6 + k], last = k == n - 1, s32 = ph_d ? dur : 4 * dur;
+		const int after_breath = k > 0 && (ph_d ? 2 * on[k] + on[12 + k] > 2 * on[k - 1] + on[12 + k - 1] + on[6 + k - 1]
+		                                        : on[k] > on[k - 1] + 2 * on[6 + k - 1]);
+		const float hold = (float)dur * us * (last ? 0.92f : ph_d ? 1.2f : 1.04f);
+		float vel = ph_d ? (s32 <= 2 ? 0.44f : s32 <= 6 ? 0.52f : 0.6f) + 0.16f * (float)k / (float)n +   /* (D: a run lighter, a long tone leaned on) */
+		                   (last ? 0.06f : 0.0f) + (after_breath ? 0.05f : 0.0f)
+		                 : 0.5f + 0.22f * (float)k / (float)n + (last ? 0.08f : 0.0f) + (after_breath ? 0.05f : 0.0f);
 		if (*part == 3)
 			vel *= 0.85f;
 		c->echo_note = (float)c->loop[2][k];
 		c->echo_vel = vel * (0.95f + 0.1f * rnd());
 		c->hq_dt = hold;
-		c->hq_vel = dur >= 6 ? 1.0f : 0.0f;
-		c->echo_at = 0.02f + 0.06f * rnd();
+		c->hq_vel = s32 >= 24 ? 1.0f : 0.0f;
+		if (ph_d) {
+			/* D: behind the beat by the player's own steady touch (the sax most), a run nearer it, a
+			 * note on a thirty-second half a sixteenth on; slurred from the note before unless a
+			 * breath came between */
+			const float lb = c->voice == GV_SAX ? 0.03f : c->voice == GV_TRUMPET ? 0.024f : c->voice == GV_CELLO ? 0.02f : 0.01f;
+			c->echo_at = lb * (s32 <= 4 ? 0.45f : 1.0f) + 0.006f * (rnd() - 0.5f) + 0.003f + (on[12 + k] ? 7.5f / bpm : 0.0f);
+#ifdef GL_NOTE_TRACE
+			tr_nom[ch] = (float)step_n + (on[12 + k] ? 0.5f : 0.0f);
+#endif
+			if (k > 0 && !after_breath)
+				c->hq_vel += 2.0f;
+		} else
+			c->echo_at = 0.02f + 0.06f * rnd();
+#ifdef GL_NOTE_TRACE
+		if (!ph_d)
+			tr_nom[ch] = (float)step_n;
+#endif
 		(*idx)++;
 	}
 	if (*pos < 250)
 		(*pos)++;
-	if (*idx >= n && (int)*pos >= off + c->loop[3][n - 1] + 2 * c->loop[3][6 + n - 1]) {
+	if (*idx >= n && (int)*pos >= off + (ph_d ? (2 * on[n - 1] + on[12 + n - 1] + on[6 + n - 1] + 1) / 2 : on[n - 1] + 2 * on[6 + n - 1])) {
 		if (*times == 200) {                            /* (the responder's answer, done) */
 			*part = 0;
 			*times = 0;
@@ -2031,6 +2173,233 @@ static void rhodes_voicing(chan *c, int base, float vel, int damp)
 	c->hq_dt = 0.035f + 0.035f * rnd();
 	c->hq_vel = vel;
 }
+/* ---- D: the bass as a fretless's, in lines after city pop's players: the root and its octave,
+ * the fifth, a ghosted root, the third, a step into the next chord's root; a long note now and then
+ * slid into from a step below, and a vibrato swelling on a held one (bass_control); the chord's
+ * push met (played with it, and not again on the bar). A line a bar, kept two or four. R the root,
+ * r it ghosted, O the octave (o short), F the fifth, T the third, S the root slid into, A a step into
+ * the next chord's root (if it changes on the bar; else the fifth); '-' held, '.' let go.
+ * lpos[0] pushed, lpos[1] the line, lpos[2] its bars left ---- */
+static const char *const DB_LINE[8] = {
+	"S-------------.A",   /* 0 the ballad: a bar's root, a step into the next */
+	"R-------F-----.A",   /* 1 two-feel */
+	"R-----F-------..",   /* 2 the and of 2, held over */
+	"R--r--O---------",   /* 3 3+3, the octave held */
+	"R-----.rO-----.A",   /* 4 the and of 2's ghost, the octave on 3 */
+	"R------rO-----F.",   /* 5 laid back */
+	"R--T--F-O-------",   /* 6 up the chord */
+	"R--r--O-R--r--OA",   /* 7 3+3+2, twice */
+};
+static const uint8_t DB_SPARSE[3] = {0, 1, 2}, DB_MID[5] = {1, 2, 3, 4, 5}, DB_FULL[5] = {3, 4, 5, 6, 7};
+static void dbass_fire(chan *c, int ch, int note, float vel, float gate, float slide_from, float glide)
+{
+	nvoice *v = &c->v[0];
+	c->target_note = ivl_note(ch, (float)note);
+	if (slide_from > 0.0f)
+		c->glide_note = ivl_note(ch, slide_from);      /* (from there, gliding) */
+	else if (glide <= 0.0f || c->glide_note < 0.0f)
+		c->glide_note = c->target_note;                /* (a fretted note: on it at once) */
+	c->hq_t = glide;
+#ifdef GL_NOTE_TRACE
+	if (glide > 0.0f)
+		note_trace(ch, (float)note, vel, 2);          /* (a slide: traced as such, then as a note) */
+#endif
+	nv_trigger(v, (float)note, vel, 0.5f, 0);
+	v->t = 0.0f;
+	v->hold = gate;
+	c->glow = vel;
+	c->last_note = note;
+}
+static void dbass_step(chan *c, int ch, uint32_t step, float act, int base)
+{
+	const int s16 = (int)(step & 15u);
+	const float st = 15.0f / gl_tempo_bpm(P.g[GP_TEMPO]);
+	const int lo = base - 6, hi = base + 6;
+	const int root = place(chord_pc[0], (float)base, lo, hi);
+	if (s16 && c->seen_chord != chord_count) {
+		/* the push: the new root now, held over the bar */
+		c->seen_chord = chord_count;
+		c->lpos[0] = 1;
+		dbass_fire(c, ch, root, 0.82f, (float)(16 - s16 + 6) * st, 0.0f, c->hq_dt);
+		c->hq_dt = 0.0f;
+		return;
+	}
+	if (s16 && c->lpos[0])
+		return;                                        /* (the rest of a pushed bar: the root held) */
+	if (s16 == 0) {
+		c->seen_chord = chord_count;
+		if (c->lpos[2])
+			c->lpos[2]--;
+		if (!c->lpos[2]) {
+			const float a = 0.6f * ph_p + 0.4f * act;
+			c->lpos[1] = a < 0.52f ? DB_SPARSE[rndi(3)] : a < 0.75f ? DB_MID[rndi(5)] : DB_FULL[rndi(5)];
+			c->lpos[2] = (uint8_t)(rnd() < 0.6f ? 2 : 4);
+		}
+	}
+	const char *L = DB_LINE[c->lpos[1] & 7u];
+	const char e = L[s16];
+	if (e == '-' || e == '.')
+		return;
+	if (s16 == 0 && c->lpos[0]) {
+		c->lpos[0] = 0;                                /* (pushed: the root already sounding, tied over) */
+		if (e == 'R' || e == 'S')
+			return;
+	}
+	int len = 1;
+	while (s16 + len < 16 && L[s16 + len] == '-')
+		len++;
+	const int ghost = e == 'r' || e == 'o';
+	const float gate = (float)len * st * (ghost ? 0.5f : 0.92f);
+	int note = root;
+	float vel = 0.82f, from = 0.0f, glide = 0.0f;
+	switch (e) {
+	case 'r': vel = 0.45f; break;
+	case 'O': note = root + 12; vel = 0.7f; break;
+	case 'o': note = root + 12; vel = 0.5f; break;
+	case 'F': note = place((chord_pc[0] + 7) % 12, (float)root + 3.0f, lo, hi + 5); vel = 0.7f; break;
+	case 'T': note = place(chord_pc[1], (float)root + 2.0f, lo, hi + 5); vel = 0.68f; break;
+	case 'S': vel = 0.85f; from = (float)(root - 2); glide = 0.12f; break;
+	case 'A':
+		if (prog_bars + 1 >= prog_bars_of()) {
+			/* a step into the next chord's root, from below (or above), the next note sliding off it */
+			const int nx = place(prog_next_root(), (float)root, lo, hi);
+			note = rnd() < 0.7f ? nx - 1 : nx + 1;
+			c->hq_dt = 0.07f;                          /* (its glide, for the note it leads to) */
+		} else
+			note = place((chord_pc[0] + 7) % 12, (float)root, lo, hi);
+		vel = 0.62f;
+		break;
+	default: break;
+	}
+	if (e != 'A' && c->hq_dt > 0.0f) {
+		glide = c->hq_dt;                              /* (off the step before: sliding into it) */
+		c->hq_dt = 0.0f;
+	}
+	dbass_fire(c, ch, note, vel * (0.94f + 0.08f * rnd()), gate, from, glide);
+}
+/* ---- D: the Rhodes comping in sixteenths, a pattern kept two bars (lpos[1], lpos[2] its bars
+ * left): the chord struck where the arc lets it, off the beat more as it fills; a new chord struck
+ * when it comes, early (pushed) or on the bar, and a pushed one not again on the bar (lpos[0]) ---- */
+static const uint16_t DR_COMP[7] = {
+	0x0001,   /* 1 */
+	0x0401,   /* 1, the and of 3 */
+	0x0404,   /* the and of 1, the and of 3 */
+	0x0841,   /* 1, the and of 2, the a of 3 */
+	0x0408,   /* the a of 1, the and of 3 */
+	0x4040,   /* the and of 2, the and of 4 */
+	0x0081,   /* 1, the a of 2 */
+};
+static const uint8_t DR_SPARSE[3] = {0, 0, 1}, DR_MID[4] = {0, 1, 2, 6}, DR_FULL[4] = {2, 3, 4, 5};
+static void rhodes_d(chan *c, uint32_t step, float act, int base)
+{
+	const int s16 = (int)(step & 15u);
+	if (s16 && c->seen_chord != chord_count) {
+		c->seen_chord = chord_count;                   /* the push: struck with it */
+		c->lpos[0] = 1;
+		rhodes_voicing(c, base, 0.55f + 0.1f * rnd(), 1);
+		return;
+	}
+	if (s16 == 0) {
+		if (c->lpos[2])
+			c->lpos[2]--;
+		if (!c->lpos[2]) {
+			const float a = 0.6f * ph_p + 0.4f * act;
+			c->lpos[1] = a < 0.52f ? DR_SPARSE[rndi(3)] : a < 0.75f ? DR_MID[rndi(4)] : DR_FULL[rndi(4)];
+			c->lpos[2] = 2;
+		}
+		if (c->lpos[0]) {
+			c->lpos[0] = 0;
+			c->seen_chord = chord_count;
+			return;                                    /* (pushed: still ringing) */
+		}
+		if (c->seen_chord != chord_count) {
+			c->seen_chord = chord_count;
+			rhodes_voicing(c, base, 0.55f + 0.12f * rnd(), 1);
+			return;
+		}
+	}
+	if ((DR_COMP[c->lpos[1] % 7u] >> s16) & 1u)
+		rhodes_voicing(c, base, 0.36f + 0.12f * rnd(), 0);
+}
+/* ---- D: the harmonica's phrases in sixteenths (in place of ribbon_step's own): the arc's rhythms,
+ * a pickup ahead of the bar about half the times one fits, else a start on the bar or just after
+ * it; through the short notes a run or a turn, the last note a chord tone; a long one now and then
+ * bent up into from a semitone under (ribbon_control); each note a steady touch behind the beat,
+ * a run's nearer it. loop[1] the lengths, hq the notes, lpos[0] bars of rest to come ---- */
+static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base)
+{
+	const float st = 15.0f / gl_tempo_bpm(P.g[GP_TEMPO]);
+	(void)ch;
+	if (c->arp_i) {
+		c->arp_i--;
+		return;
+	}
+	if (c->hq_i >= c->hq_n) {
+		if ((step & 15u) || !playing)
+			return;
+		if (c->lpos[0]) {
+			c->lpos[0]--;
+			return;
+		}
+		ph_p = c_int();
+		const int8_t *r = ph_p < 0.35f ? PD_LOW[rndi(PD_NLOW)] :
+		                  rnd() < (ph_p > 0.62f ? 0.7f : (ph_p - 0.35f) * 2.5f) ? PD_TOP[rndi(PD_NTOP)] : PD_MID[rndi(PD_NMID)];
+		int n = 0;
+		while (n < 5 && r[n]) {
+			c->loop[1][n] = r[n];
+			n++;
+		}
+		const float w = rnd();
+		const int dir = w < 0.45f ? 1 : -1, turn = w > 0.8f;
+		static const int8_t TURN[5] = {1, -1, -1, 1, 1};
+		const int lo = base - 5, hi = base + 9;
+		int cur = place(chord_pc[rndi(chord_n)], (float)(c->last_note > 0 ? c->last_note : base + 2), lo, hi), j = 0;
+		for (int k = 0; k < n; k++) {
+			if (k) {
+				int sp;
+				if (r[k - 1] <= 4)
+					sp = turn ? TURN[j++ % 5] : dir;
+				else
+					sp = (cur > base + 5 ? -1 : cur < base - 2 ? 1 : (rnd() < 0.5f ? -1 : 1)) * (rnd() < 0.7f ? 1 : 2);
+				cur = scale_step(cur, sp);
+				if (cur > hi + 2)
+					cur -= 12;
+				else if (cur < lo - 2)
+					cur += 12;
+				if (k == n - 1)
+					cur = nearest_chord(cur);           /* the phrase ends on a chord tone */
+			}
+			c->hq[k] = (int8_t)cur;
+		}
+		c->last_note = cur;
+		c->hq_n = (uint8_t)n;
+		c->hq_i = 0;
+		c->lpos[0] = (uint8_t)((ph_p > 0.7f ? rndi(2) : ph_p < 0.35f ? 1 + rndi(3) : rndi(3)) + (act < 0.3f ? 1 : 0));
+		int pre = 0, k = 0;
+		while (k < n - 1 && r[k] < 12)
+			pre += r[k++];
+		const int off = k > 0 && pre <= 12 && !(pre & 1) && rnd() < 0.45f ? 16 - pre / 2 : PD_OFF[rndi(8)];
+		c->lpos[1] = 0;
+		if (off > 0) {
+			c->arp_i = (uint8_t)(off - 1);
+			return;
+		}
+	}
+	/* (lengths in thirty-seconds: lpos[1] this note's half a sixteenth late) */
+	const int d = c->loop[1][c->hq_i], last = c->hq_i + 1 == c->hq_n, half = c->lpos[1];
+	c->echo_note = (float)c->hq[c->hq_i];
+	c->echo_vel = (d <= 2 ? 0.62f : d <= 6 ? 0.7f : 0.8f) * (0.95f + 0.1f * rnd());
+	c->hq_dt = (float)d * st * 0.5f * (last ? 0.9f : 1.05f);
+	c->echo_at = 0.022f * (d <= 4 ? 0.5f : 1.0f) + 0.006f * (rnd() - 0.5f) + 0.003f + (half ? 0.5f * st : 0.0f);
+#ifdef GL_NOTE_TRACE
+	tr_nom[ch] = (float)step_n + (half ? 0.5f : 0.0f);
+#endif
+	c->hq_vel = d >= 16 && rnd() < 0.35f ? 1.0f : 0.0f;
+	c->hq_i++;
+	const int t32 = half + d;
+	c->lpos[1] = (uint8_t)(t32 & 1);
+	c->arp_i = (uint8_t)(t32 / 2 - 1);
+}
 static void rhodes_step(chan *c, int ch, uint32_t step, float act, int base)
 {
 	const int s16 = (int)(step & 15u);
@@ -2051,6 +2420,10 @@ static void rhodes_step(chan *c, int ch, uint32_t step, float act, int base)
 		c->hq_t = 0.08f;
 		c->hq_dt = 60.0f / gl_tempo_bpm(P.g[GP_TEMPO]);
 		c->hq_vel = 0.42f;
+		return;
+	}
+	if (ph_d) {
+		rhodes_d(c, step, act, base);
 		return;
 	}
 	if (s16 == 0 && (c->seen_chord != chord_count || rnd() < 0.15f * act)) {

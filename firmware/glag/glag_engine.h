@@ -101,7 +101,7 @@ enum { GL_SP_REVERB, GL_SP_SHIMMER, GL_SP_ECHO, GL_SP_FLAGS, GL_SP_KIT, GL_NSP =
 #define GL_NIVL 5
 /* on a Kit channel the same bits, and bit 5, are its groove (0 euclidean, then GL_NGROOVE - 1 more) */
 #define GL_CHX_GRV(x) (((x) >> 2) & 15u)
-#define GL_NGROOVE 13
+#define GL_NGROOVE 14
 extern const char *const GL_REVERB_NAME[GR_COUNT];
 extern const char *const GL_SHIMMER_NAME[GS_COUNT];
 extern const char *const GL_ECHO_NAME[GL_NECHO];

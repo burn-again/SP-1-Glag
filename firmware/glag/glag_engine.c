@@ -227,6 +227,7 @@ typedef struct {
 	float f1, f2, fk, fq;
 	uint8_t mnote;                 /* the MIDI note it is playing, + 1 (0: none) */
 	float sfade;                   /* taken by the budget: fading out (1 .. 0; 0 not taken) */
+	float gli;                     /* (city pop D: a slur's glide, semitones still to go to the note) */
 } nvoice;
 enum { ST_IDLE, ST_ATT, ST_DEC, ST_REL };
 
@@ -386,6 +387,16 @@ static uint8_t chord_pending;
  * the chord in it, the bars it has had; and under it, the melody's notes (the scale with the
  * chord's own in place of their neighbours) and the chord's colour tones */
 static uint8_t prog_x, prog_i, prog_bars;
+/* city pop's D take (glag_new2.h has its phrasing): ph_d on; ph_slur_now the note being fired is
+ * slurred. Its clock: a chord pushed ahead of the bar (d_push: this bar is its first), and in the
+ * middle of a track now and then a bar of 7/8, one of 5/4 or two of 3/4 (d_odd the kind, d_odd_left
+ * bars of it left, d_rep the 5/4's beat played twice, d_bar bars since the start, d_odd_at the
+ * first bar another may come, d_odd_done how many so far) */
+static uint8_t ph_d, ph_slur_now, d_push, d_odd, d_odd_left, d_rep, d_odd_done;
+static uint16_t d_bar, d_odd_at;
+#ifdef GL_NOTE_TRACE
+float tr_nom[GL_NCH];                         /* (the test build's: where a waiting phrase note was written, in steps) */
+#endif
 /* audition: a space piece's tide (glag_new2.h): which (0 none), and each channel's activity under it */
 static uint8_t tide_x;
 static float tide_a[4] = {1.0f, 1.0f, 1.0f, 1.0f};
@@ -771,10 +782,16 @@ static float eff_tone(int ch)
 
 static int chan_of(const nvoice *v);
 static float ivl_note(int ch, float note);
+#ifdef GL_NOTE_TRACE
+void note_trace(int ch, float note, float vel, int kind);   /* (a test build's hook: each note as it starts; kind 1 a slur, 2 a slide) */
+#endif
 static void nv_trigger(nvoice *v, float note, float vel, float ratio, int side)
 {
 	if (thin_cap > 0 && thin_note(v, vel))
 		return;                                   /* (audition: thinned) */
+#ifdef GL_NOTE_TRACE
+	note_trace(chan_of(v), note, vel, 0);
+#endif
 	v->note = ivl_note(chan_of(v), note);
 	v->mnote = 0;                  /* (MIDI tags its own notes after this) */
 	v->sfade = 0.0f;               /* (taken and fading: a new note keeps it) */
@@ -1862,6 +1879,9 @@ static void ribbon_blow(chan *c, int ch, int note, float vel, float gate)
 	} else {
 		if (!sounding(v))
 			make_room_w(v, 4);
+#ifdef GL_NOTE_TRACE
+		note_trace(chan_of(v), (float)note, vel, 0);
+#endif
 		v->note = n;
 		v->vel = vel;
 		v->stage = ST_ATT;
@@ -1872,6 +1892,7 @@ static void ribbon_blow(chan *c, int ch, int note, float vel, float gate)
 	c->glide_note = n + 0.18f;                   /* blown hard: a touch sharp for an instant */
 	c->glow = vel;
 }
+static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base);   /* (city pop D: glag_new2.h) */
 static void ribbon_step(chan *c, int ch, uint32_t step, float act, int base)
 {
 	const float step_s = 15.0f / gl_tempo_bpm(P.g[GP_TEMPO]);
@@ -1900,6 +1921,10 @@ static void ribbon_step(chan *c, int ch, uint32_t step, float act, int base)
 			v->hold = every ? (float)every * step_s * 0.9f : 64.0f * step_s;
 		}
 		c->glow = 0.8f;
+		return;
+	}
+	if (ph_d) {
+		ribbon_step_d(c, ch, step, act, base);
 		return;
 	}
 	if (c->arp_i) {
@@ -1940,7 +1965,23 @@ static void ribbon_control(chan *c, int ch, float sdt, float tone, float len)
 	const float chr = P.ch[ch][CP_CHAR];
 	const float att = 0.05f + 0.12f * len, rel = 0.25f + 0.8f * len;
 	static const float GAIN[4] = {0.0f, 0.8f, 0.38f, 0.18f};
-	c->glide_note += (c->target_note - c->glide_note) * (1.0f - dcoef(0.06f, sdt));
+	if (ph_d && c->echo_at > 0.0f) {
+		/* city pop D: a note waiting its moment behind the beat; a long one now and then bent up into */
+		c->echo_at -= sdt;
+		if (c->echo_at <= 0.0f) {
+			c->echo_at = 0.0f;
+			ribbon_blow(c, ch, (int)c->echo_note, c->echo_vel, c->hq_dt);
+			c->hq_t = 0.0f;
+			if (c->hq_vel > 0.5f) {
+				c->glide_note = c->target_note - 1.0f;
+				c->hq_t = 0.16f;
+#ifdef GL_NOTE_TRACE
+				note_trace(ch, c->echo_note, c->echo_vel, 2);
+#endif
+			}
+		}
+	}
+	c->glide_note += (c->target_note - c->glide_note) * (1.0f - dcoef(ph_d && c->hq_t > 0.0f ? c->hq_t : 0.06f, sdt));
 	for (int k = 0; k < (m == 3 ? 3 : 1); k++) {
 		nvoice *v = &c->v[k];
 		if (v->stage == ST_IDLE && v->amp == 0.0f) {
@@ -1971,8 +2012,8 @@ static void ribbon_control(chan *c, int ch, float sdt, float tone, float len)
 		}
 		v->t += sdt;
 		float e = v->env;
-		float late = clampf((v->t - 0.9f) * (1.0f / 1.2f), 0.0f, 1.0f) * (v->stage == ST_REL ? 0.0f : 1.0f);
-		float vib = 1.0f + 0.0015f * late * sin_u(lfo_vib + (uint32_t)k * 0x30000000u);
+		float late = (ph_d ? clampf((v->t - 0.45f) * 1.25f, 0.0f, 1.0f) : clampf((v->t - 0.9f) * (1.0f / 1.2f), 0.0f, 1.0f)) * (v->stage == ST_REL ? 0.0f : 1.0f);
+		float vib = 1.0f + (ph_d ? 0.0035f : 0.0015f) * late * sin_u(lfo_vib + (uint32_t)k * 0x30000000u);   /* (D: a throat vibrato, sooner and deeper) */
 		float note = m == 3 ? v->note : c->glide_note;
 		float hz = mtof(note) * speed * pbend * vib;
 		if (m == 1) {
@@ -2062,6 +2103,10 @@ static void chan_step(chan *c, int ch, uint32_t step)
 		upright_step(c, ch, step, act, base);
 		break;
 	case GV_BASS: {
+		if (ph_d && prog_x) {
+			dbass_step(c, ch, step, act, base);   /* city pop D: a fretless's lines */
+			break;
+		}
 		int bar = (step & 15) == 0;
 		int every = act < 0.25f ? 64 : act < 0.5f ? 32 : act < 0.75f ? 16 : 8;
 		if ((bar && ((step % (uint32_t)every) == 0 || c->seen_chord != chord_count)) || c->target_note < 0.0f) {
@@ -3059,7 +3104,21 @@ static void chan_control(chan *c, int ch, float dt)
 		break;
 	case GV_BASS: {
 		nvoice *v = &c->v[0];
-		if (c->target_note >= 0.0f) {
+		float fvib = 1.0f;
+		if (ph_d && prog_x) {
+			/* city pop D, the fretless: a slide only where the line asks (hq_t its time), a note let go
+			 * when its length is up, and on a held one a vibrato swelling in after 0.35 s */
+			if (c->target_note >= 0.0f)
+				c->glide_note = c->hq_t > 0.0f ? c->glide_note + (c->target_note - c->glide_note) * (1.0f - dcoef(c->hq_t, sdt)) : c->target_note;
+			v->t += sdt;
+			if (v->hold > 0.0f) {
+				v->hold -= sdt;
+				if (v->hold <= 0.0f)
+					v->hold = -1.0f;
+				fvib = 1.0f + 0.007f * clampf((v->t - 0.35f) * 1.6f, 0.0f, 1.0f) * sin_u(lfo_vib);
+			} else if (v->hold < 0.0f && v->stage == ST_DEC)
+				v->env *= dcoef(0.09f, sdt);
+		} else if (c->target_note >= 0.0f) {
 			float g = 0.02f + 1.5f * P.ch[ch][CP_CHAR];          /* glide time */
 			c->glide_note += (c->target_note - c->glide_note) * (1.0f - dcoef(g * 0.3f, sdt));
 		}
@@ -3081,7 +3140,7 @@ static void chan_control(chan *c, int ch, float dt)
 		/* TONE: the sub-octave fades out and a little self-modulation (grit) comes in */
 		ramp(v, a, (0.05f + 0.6f * tone) * IDX_SCALE);
 		v->ratio = 1.0f - tone;                                /* sub mix */
-		float hz = mtof(c->glide_note < 0.0f ? (float)base : c->glide_note) * speed * pbend;
+		float hz = mtof(c->glide_note < 0.0f ? (float)base : c->glide_note) * speed * pbend * fvib;
 		v->ic = hz_inc(hz);
 		v->im = hz_inc(hz * 0.5f);
 		break;
@@ -4638,9 +4697,15 @@ static void lite_update(void)
 
 /* one sixteenth of the clock: the bar's chord, every channel's step (play: 1; 2, the crank's,
  * leaves the drums out: they add little to a frozen space and a tap on a hat is only a click) */
+#ifdef GL_NOTE_TRACE
+uint8_t tr_in_clock;                          /* (the test build's: a note traced inside the clock's step) */
+#endif
 static void clock_step(int play)
 {
 	blk_since_step = 0;
+#ifdef GL_NOTE_TRACE
+	tr_in_clock = 1;
+#endif
 #ifdef GL_PROF
 	if (notes_fired - chk_nf0 > chk.step_notes_max)
 		chk.step_notes_max = notes_fired - chk_nf0;     /* (the step before's, crank included) */
@@ -4649,9 +4714,20 @@ static void clock_step(int play)
 	step_nf0 = notes_fired;
 	if ((step_n & 15) == 0 && tide_x)
 		tide_bar();
-	if ((step_n & 15) == 0 && prog_x && step_n && ++prog_bars >= prog_bars_of()) {
+	if ((step_n & 15) == 0 && d_push) {       /* (D: the chord came early; this bar is its first) */
+		d_push = 0;
+		prog_bars = 0;
+	} else if ((step_n & 15) == 0 && prog_x && step_n && ++prog_bars >= prog_bars_of()) {
 		prog_bars = 0;                        /* the progression: its chord's bars are up */
 		chord_pending = 2;
+	}
+	if (ph_d && prog_x && !d_push && step_n >= 16 && prog_bars + 1 >= prog_bars_of()) {
+		/* D: the change pushed, an eighth early a third of the time, else a sixteenth now and then */
+		const int s = (int)(step_n & 15);
+		if ((s == 14 && rnd() < 0.35f) || (s == 15 && rnd() < 0.25f)) {
+			d_push = 1;
+			chord_next();
+		}
 	}
 	if ((step_n & 15) == 0 && chord_pending == 2) {   /* drifted: on the bar */
 		chord_pending = 0;
@@ -4676,7 +4752,40 @@ static void clock_step(int play)
 	answer_tick();                            /* (Answer: nothing while none is waiting) */
 	if ((step_n & 15u) == 0u)
 		arp_bar();                            /* arp mode on or off: on the bar */
+	if (ph_d && play == 1) {
+		/* D: the odd bars, between a minute and three in, on a phrase's fourth bar, now and then (at
+		 * most twice, twenty bars apart): 7/8 (the bar's last eighth left out), two of 3/4 (its last
+		 * beat), 5/4 (its last beat played twice), two of 7/8 */
+		const int s = (int)(step_n & 15);
+		if (s == 0) {
+			if (d_odd_left)
+				d_odd_left--;
+			if (!d_odd_left) {
+				d_odd = 0;
+				if ((d_bar & 3u) == 3u && d_bar >= 23 && d_bar <= 75 && d_odd_done < 2 && d_bar >= d_odd_at && rnd() < 0.22f) {
+					static const uint8_t BARS[4] = {1, 2, 1, 2};
+					d_odd = (uint8_t)(1 + rndi(4));
+					d_odd_left = BARS[d_odd - 1];
+					d_odd_done++;
+					d_odd_at = (uint16_t)(d_bar + 20);
+				}
+			}
+			d_rep = 0;
+			d_bar++;
+		}
+		if ((d_odd == 1 || d_odd == 4) && s == 13)
+			step_n += 2;                      /* 7/8 */
+		else if (d_odd == 2 && s == 11)
+			step_n += 4;                      /* 3/4 */
+		else if (d_odd == 3 && s == 15 && !d_rep) {
+			d_rep = 1;                        /* 5/4 */
+			step_n -= 4;
+		}
+	}
 	step_n++;
+#ifdef GL_NOTE_TRACE
+	tr_in_clock = 0;
+#endif
 }
 
 static void control(float dt)
@@ -4693,6 +4802,8 @@ static void control(float dt)
 		rng = cmd_fresh_seed ? cmd_fresh_seed : 0x9E3779B9u;
 		step_n = 0;
 		step_acc = 0.0f;
+		d_push = d_odd = d_odd_left = d_rep = d_odd_done = 0;
+		d_bar = d_odd_at = 0;
 		chord_timer = 0.0f;
 		chord_moves = 0;
 		key_off = 0;
@@ -4709,7 +4820,7 @@ static void control(float dt)
 		for (int k = 0; k < GL_NSP; k++)
 			sp_was[k] = P.space[k];
 		{
-			const uint8_t sx = scale_x, px = prog_x, tx = tide_x, pp = ph_piece;   /* (the posted piece's scale, progression, tide and manner, kept across this reset) */
+			const uint8_t sx = scale_x, px = prog_x, tx = tide_x, pp = ph_piece, pd = ph_d;   /* (the posted piece's scale, progression, tide and manner, kept across this reset) */
 			const float rx = room_x, ex = echo_x;
 			const uint8_t epc = esh_pc;
 			gl_piece(0, &P);
@@ -4717,6 +4828,7 @@ static void control(float dt)
 			prog_x = px;
 			tide_x = tx;
 			ph_piece = pp;
+			ph_d = pd;
 			room_x = rx;
 			echo_x = ex;
 			esh_pc = epc;
@@ -6455,7 +6567,7 @@ static const recipe PIECES[GL_NPIECES] = {
  * songs' chord sheets (PG_TWOFIVE after Plastic Love, PG_TECHNO after YMO, PG_DIMBALLAD the
  * diminished ballad, PG_WALKDOWN a laid-back boogie). Each with its progression (CPB_PROG) */
 static uint8_t cp_style;
-void gl_citypop_style(int b) { cp_style = (uint8_t)(b < 0 ? 0 : b > 2 ? 2 : b); }   /* 0 A, 1 B, 2 C */
+void gl_citypop_style(int b) { cp_style = (uint8_t)(b < 0 ? 0 : b > 3 ? 3 : b); }   /* 0 A, 1 B, 2 C, 3 D */
 static const uint8_t CPB_PROG[8] = {17, 10, 18, 20, 14, 19, 15, 16};
 /* city pop's C take (gl_citypop_style 2): A's keys and progressions, soulful leads phrasing as the
  * noir side's do (the phrase engine, its manners 8 on: breaths, emphasis vibrato late on the long
@@ -6476,7 +6588,7 @@ static const recipe CPC[8] = {
 	/* the coast, a harmonica singing over it, a Rhodes; the boogie soft, the round bass; A, 100 */
 	{"Coastline Drive", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
 	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {35, 30, 80, 50, 0, 12, 50, 25, 50},
-	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 40, 60, 50, 35, 55, 45, 90, 100}},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 40, 60, 50, 35, 55, 45, 90, 75}},
 	 {80, 30, 50, 50, 9, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
 	/* the Dorian vamp, a breathy tenor, a Rhodes answering, the one Funk bass played soft; C-sharp Dorian, 96 */
 	{"Midnight Platform", {GV_KIT, GV_FUNK, GV_RHODES, GV_SAX},
@@ -6493,17 +6605,56 @@ static const recipe CPC[8] = {
 	 {{35, 40, 35, 50, 0, 10, 50, 15, 54}, {30, 30, 85, 50, 0, 18, 50, 10, 100},
 	  {45, 30, 75, 50, 30, 50, 45, 0, 62}, {30, 30, 80, 50, 15, 50, 60, 30, 56}},
 	 {70, 30, 50, 50, 10, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
-	/* the fall, a cello singing the lead, a Rhodes answering; the boogie soft, the pizzicato bass; G, 100 */
-	{"Tokyo Weekend", {GV_KIT, GV_PIZZ, GV_RHODES, GV_CELLO},
-	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {40, 30, 55, 25, 0, 12, 50, 30, 85},
+	/* the fall, a cello singing the lead, a Rhodes answering; the boogie soft, the round bass sliding
+	 * between its roots (a fretless's glide, in place of the pizzicato); G, 100 */
+	{"Tokyo Weekend", {GV_KIT, GV_BASS, GV_RHODES, GV_CELLO},
+	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {40, 30, 75, 50, 0, 12, 50, 45, 52},
 	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {40, 30, 80, 50, 25, 50, 55, 30, 58}},
 	 {80, 30, 50, 50, 7, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
 	/* the minor circle, a harmonica in the rain, a Rhodes; downtempo drums, the round bass; A minor, 88 */
 	{"Last Train Glow", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
 	 {{35, 40, 35, 50, 0, 10, 50, 15, 54}, {35, 30, 80, 50, 0, 12, 50, 25, 50},
-	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 40, 60, 50, 35, 55, 45, 90, 100}},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 40, 60, 50, 35, 55, 45, 90, 75}},
 	 {68, 30, 50, 50, 9, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
 };
+/* city pop's D take (gl_citypop_style 3): C's songs, keys, tempos and leads, played less on the
+ * grid: the leads in sixteenths (dotted values, runs, turns, pickups, starts off the beat), each a
+ * steady touch behind the beat and slurred; the chords pushed ahead of the bar now and then, the
+ * bass and the Rhodes playing the push; the bass a fretless's lines (sliding, a vibrato on a held
+ * note), the Rhodes comping off the beat; the Kit's D groove (ghosts, sixteenth hats with a lilt, the
+ * backbeat laid back); in the middle of each track a bar or two of 7/8, 5/4 or 3/4 */
+#define KD {40, 40, 35, 50, 0, 8, 50, 15, 56}       /* (the Kit, as C's: soft) */
+#define BD {45, 30, 70, 50, 0, 10, 50, 25, 43}       /* (the fretless; 4 dB under C's round bass, as it plays more) */
+#define RD {40, 40, 70, 50, 15, 45, 58, 35, 58}      /* (the Rhodes, comping) */
+static const recipe CPD[8] = {
+	{"Shibuya, 5 PM", {GV_KIT, GV_BASS, GV_RHODES, GV_SAX},
+	 {KD, BD, RD, {45, 30, 75, 50, 25, 50, 42, 55, 60}},
+	 {76, 30, 50, 50, 4, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Night Cruising", {GV_KIT, GV_BASS, GV_RHODES, GV_TRUMPET},
+	 {KD, BD, RD, {45, 30, 75, 50, 30, 50, 45, 20, 62}},
+	 {70, 30, 50, 50, 1, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Coastline Drive", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
+	 {KD, BD, RD, {45, 40, 60, 50, 35, 55, 45, 90, 75}},
+	 {80, 30, 50, 50, 9, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Midnight Platform", {GV_KIT, GV_BASS, GV_RHODES, GV_SAX},
+	 {KD, BD, RD, {45, 30, 75, 50, 25, 50, 42, 65, 60}},
+	 {76, 30, 50, 50, 1, 1, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Summer Letter", {GV_KIT, GV_BASS, GV_RHODES, GV_VIBES},
+	 {KD, BD, RD, {45, 30, 75, 50, 30, 50, 42, 50, 80}},
+	 {60, 30, 50, 48, 5, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Pool Light", {GV_KIT, GV_BASS, GV_TRUMPET, GV_CELLO},
+	 {KD, BD, {45, 30, 75, 50, 30, 50, 45, 0, 62}, {30, 30, 80, 50, 15, 50, 60, 30, 68}},
+	 {70, 30, 50, 50, 10, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Tokyo Weekend", {GV_KIT, GV_BASS, GV_RHODES, GV_CELLO},
+	 {KD, BD, RD, {40, 30, 80, 50, 25, 50, 55, 30, 58}},
+	 {80, 30, 50, 50, 7, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Last Train Glow", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
+	 {KD, BD, RD, {45, 40, 60, 50, 35, 55, 45, 90, 75}},
+	 {68, 30, 50, 50, 9, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+};
+#undef KD
+#undef BD
+#undef RD
 static const recipe CPB[8] = {
 	/* after Plastic Love's moves (the 2-5-3-6, the IV7, a borrowed bVII): the boogie laid back, the round bass, a Rhodes, vibes; F, 92 */
 	{"Shibuya, 5 PM", {GV_KIT, GV_BASS, GV_RHODES, GV_VIBES},
@@ -6624,7 +6775,7 @@ void gl_piece(int i, gl_patch *out)
 	const recipe *r = &PIECES[(unsigned)i < GL_NPIECES ? i : 0];
 #ifdef GL_DEMO_PIECES
 	if (cp_style && (unsigned)(i - 155) < 8u)
-		r = cp_style == 2 ? &CPC[i - 155] : &CPB[i - 155];   /* (city pop, version B or C) */
+		r = cp_style == 3 ? &CPD[i - 155] : cp_style == 2 ? &CPC[i - 155] : &CPB[i - 155];   /* (city pop, version B, C or D) */
 #endif
 #ifdef GL_DEMO_PIECES
 	/* (audition: the twelve scale pieces carry their scale, 106 on) */
@@ -6635,9 +6786,10 @@ void gl_piece(int i, gl_patch *out)
 	/* (city pop, 155 on: its progression; a short plate of a room and a lighter echo) */
 	if ((unsigned)(i - 155) < 8u) {
 		prog_x = cp_style == 1 ? CPB_PROG[i - 155] : (uint8_t)(9 + (i - 155));
-		if (cp_style == 2)
-			ph_piece = (uint8_t)(8 + (i - 155));   /* (C: the phrase engine's manner, lead and responder) */
+		if (cp_style >= 2)
+			ph_piece = (uint8_t)(8 + (i - 155));   /* (C, D: the phrase engine's manner, lead and responder) */
 	}
+	ph_d = cp_style == 3 && (unsigned)(i - 155) < 8u;   /* (D: its phrasing, its clock) */
 	room_x = (unsigned)(i - 138) < 7u ? room_noir : (unsigned)(i - 155) < 8u ? 0.4f : 1.0f;
 	echo_x = (unsigned)(i - 138) < 7u ? echo_noir : (unsigned)(i - 155) < 8u ? 0.75f : 1.0f;
 	esh_pc = (unsigned)(i - 132) < 13u;

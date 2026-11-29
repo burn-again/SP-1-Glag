@@ -1333,8 +1333,14 @@ static void kit_hold(chan *c, int lane, int on)
 }
 
 /* a hit a moment from now (off the grid: the odd slots, swing, triplets) */
+#ifdef GL_KIT_TRACE
+void kit_trace(int ch, int lane, float vel, float t_s);   /* (a test build's hook: each hit as it is placed) */
+#endif
 static void kit_later(chan *c, int ch, int lane, float vel, float t_s)
 {
+#ifdef GL_KIT_TRACE
+	kit_trace(ch, lane, vel, t_s);
+#endif
 	if (t_s <= 0.0005f) {
 		kit_fire(c, ch, lane, vel);
 		return;
@@ -1490,10 +1496,14 @@ static const kit_groove KG[GL_NGROOVE - 1] = {
 	 "o...o.o.o...o.o.o...o.o.o...o.o.", 0.67f, 2, 0},   /* jazz 70 (140) */
 	{"x..x.....x.x..x...x.....x..x....", "......x.....g..x.......xg...s...",
 	 "oooo..o.o..ooo.oo.o..oooo.o.ooo.", 0.00f, 1, 1},   /* idm 90 */
-	{"x.....x.x.......x.....x.x.......", "....x.......x.......x.......x..g",
-	 "o.o.o.o.o.o.o.o.o.o.o.o.o.o.O.o.", 0.06f, 2, 0},   /* city pop 110: a live band's boogie, the kick on 1, the and of 2 and 3 */
-	{"x...x...x...x...x...x...x...x...", "....x.......x.......x.......x...",
-	 "g.O.g.O.g.O.g.O.g.O.g.O.g.O.g.O.", 0.00f, 2, 0},   /* disco 118: four on the floor, the open hat on every off beat */
+	{"x...........x...x...............", "........x...............x.....g.",
+	 "o...o...o...o...o...o...o...O...", 0.06f, 2, 0},   /* city pop 110: a live band's boogie, the kick on 1, the and of 2 and 3 */
+	{"x.......x.......x.......x.......", "........x...............x.......",
+	 "g...O...g...O...g...O...g...O...", 0.00f, 2, 0},   /* disco 118: four on the floor, the open hat on every off beat */
+	/* (those two were first written a sixteenth to a character, as two bars: read a bar to the string,
+	 * they played double time, the snare on every and) */
+	{"x.............x.....x...........", "........x.....g.........x.....g.",
+	 "o.g.o.g.o.g.o.g.o.g.o.g.o.g.O.g.", 0.22f, 2, 0},   /* city pop D: the kick on 1, the a of 2 and the and of 3, ghosts before 3 and 1, the hats in sixteenths (every other one soft, now and then left out), a sixteenths' lilt (57 %); the backbeat a touch behind (kit_step) */
 };
 static void kit_slot(chan *c, int ch, char e, int lane, float vel, float t_s, float h, int lean)
 {
@@ -1746,11 +1756,15 @@ static void kit_step(chan *c, int ch, uint32_t step)
 			kit_slot(c, ch, ek, 0, 0.8f * (0.85f + 0.12f * ku()), t_s, h, lean);
 			if (es == 'x' && phrase >= 56 && ku() < 0.35f * KT[KT_S_SQUASH])
 				es = 's';                                 /* the phrase's end: now and then squashed */
-			kit_slot(c, ch, es, 1, 0.85f, t_s, h, lean);
+			/* (city pop D: the backbeat a little behind, 3 to 9 ms and drifting slowly, not fixed (a fixed
+			 * snare delay bothers expert listeners more than a drummer's own; Senn et al. 2017); the
+			 * hats steady, a hair loose) */
+			const int lazy = gv == GL_NGROOVE - 1;
+			kit_slot(c, ch, es, 1, 0.85f, t_s + (lazy && es != '.' ? 0.006f + 0.003f * sin_u(lfo_arc2) : 0.0f), h, lean);
 			if (eh == 't')
 				kit_trip(c, ch, 3, step_s * (g->unit == 1 ? 0.5f : 1.0f), hv);
 			else
-				kit_slot(c, ch, eh, 2, hv, t_s, h, lean);
+				kit_slot(c, ch, eh, 2, hv, t_s + (lazy && eh != '.' ? 0.001f + 0.0015f * ku() : 0.0f), h, lean);
 		}
 	} else {
 		/* euclidean rings */
