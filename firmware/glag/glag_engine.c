@@ -27,6 +27,8 @@ static inline float sin_u(uint32_t ph) { return SIN[ph >> TBL_SHIFT]; }   /* ful
  * coefficients just below 1 come out right (a decay must not stop or grow). */
 static float fexp2(float x)
 {
+	if (x < -125.0f)
+		return 0.0f;                            /* (below 2^-125 the exponent would wrap: the shaped envelopes' room, long unused, went NaN) */
 	int i = (int)(x + (x >= 0.0f ? 0.5f : -0.5f));
 	float y = (x - (float)i) * 0.69314718f;
 	float p = 1.0f + y * (1.0f + y * (0.5f + y * (0.16666667f + y * (0.04166667f + y * 0.00833333f))));
@@ -141,7 +143,8 @@ const char *const GL_VOICE_NAME[GV_COUNT] = {"Pad", "Bells", "Bass", "Piano", "M
                                              "Ribbon", "Funk", "Harp", "Harpsichord", "Kit",
                                              "Lite Kit", "Perc", "Organ", "Music Box", "Breath",
                                              "Chip", "Choir", "Koto", "Grains",
-                                             "Trumpet", "Timpani", "Sax", "Cello", "Upright", "Haze", "Vibes", "Brushes", "Rhodes"};
+                                             "Trumpet", "Timpani", "Sax", "Cello", "Upright", "Haze", "Vibes", "Brushes", "Rhodes",
+                                             "Guitar", "Prophet"};
 const char *const GL_MODE_NAME[GL_NMODES] = {"Ionian", "Dorian", "Phrygian", "Lydian",
                                              "Mixolydian", "Aeolian", "Pent maj", "Pent min"};
 static const uint16_t MODE_POOL[GL_NMODES] = {
@@ -245,12 +248,14 @@ static const float PAD_FACTOR[NV] = {1.0f, 1.31f, 1.62f, 1.93f};   /* unequal br
 static const uint8_t STEREO[GV_COUNT] = {1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1,
                                         0, 0, 1, 1, 1,
                                         1, 0, 1, 1, 0, 0, 1, 1, 1,     /* lite kit .. grains */
-                                        0, 0, 0, 0, 0, 1, 1, 1, 1};   /* trumpet .. rhodes */
+                                        0, 0, 0, 0, 0, 1, 1, 1, 1,    /* trumpet .. rhodes */
+                                        1, 1};                        /* guitar, prophet */
 static const float SPREAD[GV_COUNT] = {0.3f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.25f, 0.0f, 0.25f,
                                        0.35f, 0.0f, 0.0f, 0.0f, 0.3f, 0.3f, 0.2f, 0.35f, 0.0f, 0.0f, 0.4f,
                                        0.0f, 0.0f, 0.35f, 0.25f, 0.5f,
                                        0.3f, 0.0f, 0.4f, 0.25f, 0.0f, 0.0f, 0.35f, 0.3f, 0.45f,
-                                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.3f, 0.25f, 0.3f};
+                                       0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.3f, 0.25f, 0.3f,
+                                       0.25f, 0.4f};
 
 /* the kit (glag_kit.h): a snare (also the roll's), and each sound's state */
 typedef struct { float x1, y1, x2, y2, e1, e2, drop, dk, b, bk, n, nk, hp, l1, l2, lpk, nl, drive, lo; } kit_snare;
@@ -401,6 +406,11 @@ static uint16_t d_bar, d_odd_at;
  * section's kind; the piece's bass a fretless or not, a disco octave line or not; the lead's arc */
 static uint8_t cp2_on, cp2_mute[GL_NCH], cp2_fill, cp2_open, cp2_crash, cp2_hook, cp2_throw, cp2_drop, cp2_kind,
                cp2_fretless, cp2_disco, cp2_pc;
+/* (its B: cp2_b on; the drums' adventure (a bridge, a break); the Rhodes played muted; the tempo's
+ * give (a ritardando into the bridge's end and the last bars), glided to cp2_tkt) */
+static uint8_t cp2_b, cp2_adv, cp2_epm;
+static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
+void gl_cp2_style(int b) { cp2_b = (uint8_t)(b != 0); }
 static int8_t cp2_reg;
 static float cp2_g[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_gt[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_thr[GL_NCH], cp2_p = 0.5f;
 static void cp2_tick(void);
@@ -577,14 +587,16 @@ static int place(int pc, float from, int lo, int hi)
 static const uint8_t PLUCK[GV_COUNT] = {0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0,
                                        0, 0, 1, 1, 1,
                                        1, 1, 0, 1, 0, 1, 0, 1, 0,
-                                       0, 1, 0, 0, 1, 0, 1, 0, 1};
+                                       0, 1, 0, 0, 1, 0, 1, 0, 1,
+                                       1, 0};
 #ifndef GLOW_HOME
 #define GLOW_HOME 69                       /* glow: A4, as it began (its top is cut instead) */
 #endif
 static const uint8_t HOME[GV_COUNT] = {57, 72, 38, 64, 72, 45, 72, 72, 67, 57, 60, 33, 67, 79, 64, 36, 57, GLOW_HOME, 55, 57,
                                       67, 40, 62, 60, 36,
                                       36, 60, 57, 72, 67, 67, 57, 62, 60,
-                                      60, 41, 57, 50, 36, 60, 62, 36, 57};
+                                      60, 41, 57, 50, 36, 60, 62, 36, 57,
+                                      57, 57};
 
 /* ---- the channel macro: a slow random glide pushing each voice's own controls around ----
  * Per voice, how far the macro moves:   tone  char  trem  oct   len   act */
@@ -632,6 +644,8 @@ static const uint8_t MW[GV_COUNT][6] = {
 	{50, 70,  0,  0, 50, 40},   /* vibes: the motor, the pedal (no leaps) */
 	{40, 60,  0,  0, 40, 40},   /* brushes: the ride, the taps */
 	{50, 60,  0,  0, 40, 30},   /* rhodes: the bark, the tremolo */
+	{50, 50,  0,  0, 40, 40},   /* guitar: the pick's brightness, the chorus */
+	{60, 50, 20,  0, 40, 20},   /* prophet: the filter, the detune */
 };
 /* arp mode (glag_play.h): whether a channel is being played by it, and the held voices' short
  * envelope while it is */
@@ -866,7 +880,8 @@ const uint8_t GL_VCOST[GV_COUNT] = {
 	30, 2, 8, 22,                         /* strings glow seq super */
 	4, 3, 10, 11, 29,                     /* ribbon funk harp harpsichord kit */
 	6, 2, 3, 2, 2, 2, 4, 4, 2,            /* (estimates, not measured) lite kit perc organ music-box breath chip choir koto grains */
-	2, 2, 2, 3, 1, 2, 2, 1, 3             /* (estimates) trumpet timpani sax cello upright haze vibes brushes rhodes */
+	2, 2, 2, 3, 1, 2, 2, 1, 3,            /* (estimates) trumpet timpani sax cello upright haze vibes brushes rhodes */
+	4, 3                                  /* (estimates: their render loops timed on the host against the Sax's, three notes each) guitar prophet */
 };
 static float duck_g[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};
 static uint8_t duck_mask, duck_order[GL_NCH], duck_n, duck_strike[GL_NCH];
@@ -1010,6 +1025,8 @@ static int nslots(int voice)
 	case GV_UPRIGHT: return 2;
 	case GV_VIBES: return 4;
 	case GV_RHODES: return 4;
+	case GV_GUITAR: return 0;                 /* (not FM: outside the budget) */
+	case GV_PROPHET: return 0;
 	case GV_BRUSH: return 0;                  /* drums: outside the budget */
 	default: return 3;
 	}
@@ -2100,6 +2117,12 @@ static void chan_step(chan *c, int ch, uint32_t step)
 	case GV_RHODES:
 		rhodes_step(c, ch, step, act, base);
 		break;
+	case GV_GUITAR:
+		guitar_step(c, ch, step, act, base);
+		break;
+	case GV_PROPHET:
+		prophet_step(c, ch, step, act, base);
+		break;
 	case GV_TIMPANI:
 		timp_step(c, ch, step, act, base);
 		break;
@@ -2191,7 +2214,7 @@ static void chan_step(chan *c, int ch, uint32_t step)
 		static const float PMAX[GV_COUNT] = {0, 0, 0, 0.14f, 0.2f, 0, 0.28f, 0.07f, 0,
 		                                     0, 0.14f, 0, 0, 0.07f, 0.08f, 0, 0, 0.12f, 0, 0, 0, 0, 0, 0, 0,
 		                                     0, 0.22f, 0, 0.14f, 0.06f, 0.24f, 0, 0.2f, 0,
-		                                     0, 0, 0, 0, 0, 0, 0, 0, 0};
+		                                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 		float p = act * act * PMAX[c->voice];
 		if (c->voice == GV_GLOW && (step & 15u) == 0u)
 			c->arp_dir = (uint8_t)((c->arp_dir + 1u) & 3u);   /* full macro: a bar each at 0, -1, -2, -1 octaves */
@@ -3339,6 +3362,12 @@ static void chan_control(chan *c, int ch, float dt)
 	case GV_RHODES:
 		rhodes_control(c, ch, dt);
 		break;
+	case GV_GUITAR:
+		guitar_control(c, ch, dt);
+		break;
+	case GV_PROPHET:
+		prophet_control(c, ch, dt);
+		break;
 	case GV_KALIMBA:
 	default:
 		break;
@@ -4184,6 +4213,12 @@ static int chan_render(chan *c, float *A, float *B)
 	case GV_RHODES:
 		any = rhodes_render(c, A, B);
 		break;
+	case GV_GUITAR:
+		any = guitar_render(c, A, B);
+		break;
+	case GV_PROPHET:
+		any = prophet_render(c, A, B);
+		break;
 	case GV_KALIMBA:
 	case GV_HARP:
 	case GV_HARPSI:
@@ -4843,7 +4878,7 @@ static void control(float dt)
 			sp_was[k] = P.space[k];
 		{
 			const uint8_t sx = scale_x, px = prog_x, tx = tide_x, pp = ph_piece, pd = ph_d;   /* (the posted piece's scale, progression, tide and manner, kept across this reset) */
-			const uint8_t c2 = cp2_on, c2f = cp2_fretless, c2d = cp2_disco, c2p = cp2_pc;
+			const uint8_t c2 = cp2_on, c2f = cp2_fretless, c2d = cp2_disco, c2p = cp2_pc, c2m = cp2_epm;
 			const float rx = room_x, ex = echo_x;
 			const uint8_t epc = esh_pc;
 			gl_piece(0, &P);
@@ -4856,6 +4891,7 @@ static void control(float dt)
 			cp2_fretless = c2f;
 			cp2_disco = c2d;
 			cp2_pc = c2p;
+			cp2_epm = c2m;
 			room_x = rx;
 			echo_x = ex;
 			esh_pc = epc;
@@ -4979,7 +5015,9 @@ static void control(float dt)
 	}
 
 	/* the clock: sixteenths, slowed with everything else */
-	step_acc += dt * speed * bpm * (4.0f / 60.0f);
+	if (cp2_on)                               /* (City Pop II's B: its tempo giving a little, and back) */
+		cp2_tk += (cp2_tkt - cp2_tk) * (1.0f - dcoef(2.5f, dt));
+	step_acc += dt * speed * bpm * cp2_tk * (4.0f / 60.0f);
 	gl_beat = (float)(step_n & 3) * 0.25f + step_acc * 0.25f;
 	while (step_acc >= 1.0f) {
 		step_acc -= 1.0f;
@@ -6726,6 +6764,51 @@ static const recipe CPD[8] = {
 #undef KD
 #undef BD
 #undef RD
+/* City Pop II's B (gl_cp2_style 1): sit back. The same songs and chords, slower (8 to 10 bpm), the
+ * voices varied: a clean electric guitar (broken chords, a muted chop, answers), a Prophet-style
+ * polysynth (held chords, voice-led, a brassy swell into a chorus, a solo voice answering), the Rhodes
+ * held far back or played muted, brushes and the upright on half of them; the noir side's space
+ * between phrases and its conversation (the answer on the next beat, under the lead's last note);
+ * verses in half time on the Kit, its adventure in a bridge and a break; the tempo giving a little into
+ * the bridge's end and at the close */
+#define BR2 {45, 30, 55, 50, 0, 25, 52, 45, 56}     /* (brushes) */
+#define UP2 {30, 30, 85, 50, 0, 18, 50, 10, 100}    /* (the upright) */
+#define GT2 {40, 45, 50, 50, 25, 35, 62, 40, 60}    /* (the guitar, right of centre) */
+#define PR2 {40, 35, 60, 50, 15, 50, 40, 40, 52}    /* (the Prophet, left of centre) */
+#define KB2 {40, 40, 35, 50, 0, 8, 50, 15, 56}      /* (the Kit, soft) */
+#define BB2 {40, 30, 70, 50, 0, 10, 50, 25, 43}     /* (the round bass) */
+static const recipe CP2B[8] = {
+	{"Neon Postcard", {GV_KIT, GV_BASS, GV_GUITAR, GV_SAX},
+	 {KB2, BB2, GT2, {45, 30, 75, 50, 25, 50, 42, 55, 76}},
+	 {76, 30, 50, 50, 9, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Seaside Overpass", {GV_BRUSH, GV_UPRIGHT, GV_PROPHET, GV_RIBBON},
+	 {BR2, UP2, PR2, {45, 40, 60, 50, 35, 55, 45, 90, 75}},
+	 {78, 30, 50, 50, 5, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {0, 0, 0, 0}, 0},
+	{"Umbrella Season", {GV_BRUSH, GV_BASS, GV_RHODES, GV_TRUMPET},
+	 {BR2, {35, 30, 75, 50, 0, 12, 50, 25, 43}, {35, 35, 80, 50, 15, 45, 58, 35, 58}, {45, 30, 75, 50, 30, 50, 45, 0, 78}},
+	 {58, 30, 52, 48, 3, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {0, 0, 0, 0}, 0},
+	{"Glass Elevator", {GV_KIT, GV_UPRIGHT, GV_PROPHET, GV_VIBES},
+	 {KB2, UP2, PR2, {45, 30, 75, 50, 30, 50, 42, 50, 80}},
+	 {68, 30, 50, 48, 2, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Midnight Arcade", {GV_KIT, GV_UPRIGHT, GV_PROPHET, GV_RIBBON},
+	 {{45, 45, 35, 50, 0, 8, 50, 15, 56}, UP2, {45, 50, 45, 50, 15, 45, 40, 50, 54}, {45, 55, 60, 50, 35, 50, 45, 20, 72}},
+	 {84, 30, 50, 52, 0, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Harbor at Seven", {GV_BRUSH, GV_BASS, GV_GUITAR, GV_CELLO},
+	 {BR2, BB2, GT2, {40, 30, 80, 50, 25, 50, 55, 30, 73}},
+	 {70, 30, 50, 50, 7, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {0, 0, 0, 0}, 0},
+	{"Mirrorball Weekend", {GV_KIT, GV_BASS, GV_GUITAR, GV_SAX},
+	 {{50, 45, 35, 50, 0, 8, 50, 15, 58}, {50, 35, 60, 50, 0, 8, 50, 25, 43}, {45, 50, 40, 50, 20, 30, 62, 45, 60}, {45, 35, 70, 50, 25, 45, 42, 60, 76}},
+	 {92, 30, 50, 52, 4, 1, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {48, 0, 0, 0}, 0},
+	{"Afterglow, Last Stop", {GV_BRUSH, GV_UPRIGHT, GV_RHODES, GV_TRUMPET},
+	 {BR2, UP2, {40, 30, 40, 50, 20, 40, 58, 25, 62}, {45, 30, 75, 50, 30, 55, 45, 70, 78}},
+	 {56, 30, 52, 48, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {0, 0, 0, 0}, 0},
+};
+#undef BR2
+#undef UP2
+#undef GT2
+#undef PR2
+#undef KB2
+#undef BB2
 static const recipe CPB[8] = {
 	/* after Plastic Love's moves (the 2-5-3-6, the IV7, a borrowed bVII): the boogie laid back, the round bass, a Rhodes, vibes; F, 92 */
 	{"Shibuya, 5 PM", {GV_KIT, GV_BASS, GV_RHODES, GV_VIBES},
@@ -6845,6 +6928,8 @@ void gl_piece(int i, gl_patch *out)
 {
 	const recipe *r = &PIECES[(unsigned)i < GL_NPIECES ? i : 0];
 #ifdef GL_DEMO_PIECES
+	if (cp2_b && (unsigned)(i - 163) < 8u)
+		r = &CP2B[i - 163];                       /* (City Pop II, its B) */
 	if (cp_style && (unsigned)(i - 155) < 8u)
 		r = cp_style == 3 ? &CPD[i - 155] : cp_style == 2 ? &CPC[i - 155] : &CPB[i - 155];   /* (city pop, version B, C or D) */
 #endif
@@ -6868,8 +6953,11 @@ void gl_piece(int i, gl_patch *out)
 		prog_x = F2_SONGS[cp2_pc].p[0];      /* (the intro's progression) */
 		cp2_fretless = F2_SONGS[cp2_pc].fl & 1u;
 		cp2_disco = (F2_SONGS[cp2_pc].fl >> 1) & 1u;
+		cp2_epm = (uint8_t)(cp2_b && cp2_pc == 7);   /* (B's last song: the e-piano muted) */
+		if (cp2_b)
+			cp2_fretless = (uint8_t)(cp2_pc == 2 || cp2_pc == 5);
 		ph_d = 1;
-		ph_piece = (uint8_t)(16 + (i - 163));
+		ph_piece = (uint8_t)((cp2_b ? 24 : 16) + (i - 163));
 		f2_reset();
 	} else
 		for (int c = 0; c < GL_NCH; c++) {
@@ -6877,6 +6965,10 @@ void gl_piece(int i, gl_patch *out)
 			cp2_mute[c] = 0;
 			cp2_thr[c] = 0.0f;
 		}
+	if (!cp2_on) {
+		cp2_tk = cp2_tkt = 1.0f;
+		cp2_adv = cp2_epm = 0;
+	}
 	room_x = (unsigned)(i - 138) < 7u ? room_noir : (unsigned)(i - 155) < 16u ? 0.4f : 1.0f;
 	echo_x = (unsigned)(i - 138) < 7u ? echo_noir : (unsigned)(i - 155) < 16u ? 0.75f : 1.0f;
 	esh_pc = (unsigned)(i - 132) < 13u || cp2_on;

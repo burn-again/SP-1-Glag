@@ -110,6 +110,7 @@ EXPORT void lab_env_shape(int on) { gl_env_shape(on); }
 EXPORT int lab_prog_step(void) { return gl_prog_step(); }
 EXPORT void lab_citypop_style(int b) { gl_citypop_style(b); }
 EXPORT int lab_cp2_section(void) { return gl_cp2_section(); }
+EXPORT void lab_cp2_style(int b) { gl_cp2_style(b); }
 EXPORT float lab_glow(int c) { return gl_glow[c & 3]; }
 EXPORT float lab_beat(void) { return gl_beat; }
 EXPORT int lab_ducked(void) { return gl_ducked(); }

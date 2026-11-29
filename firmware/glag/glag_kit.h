@@ -1766,6 +1766,16 @@ static void kit_step(chan *c, int ch, uint32_t step)
 					eh = 'O';
 					cp2_crash = 0;
 				}
+				if (cp2_adv) {
+					/* B's adventure (a bridge, a break): kicks on the off sixteenths, a fill every other
+					 * bar's last beat, the hats in triplets now and then */
+					if (ek == '.' && (s16 & 1) && ku() < 0.16f)
+						ek = 'o';
+					if (s16 == 12 && (b4 & 1) && ku() < 0.6f)
+						kit_fill(c, ch, kit_fill_pick(ch), step_s);
+					else if (s16 == 8 && ku() < 0.25f)
+						kit_trip(c, ch, 3, step_s, hv);
+				}
 			}
 			if (ek == 'x' && phrase == 0 && j == 0)
 				ek = 'X';

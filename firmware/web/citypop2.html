@@ -112,6 +112,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
         <button class="primary" type="button" id="play">Play the album</button>
         <button type="button" id="next">Next track</button>
         <label for="len">Each track <select id="len"><option value="0" selected>The whole song</option><option value="120">2 min</option><option value="180">3 min</option></select></label>
+        <span class="ab" role="group" aria-label="Version"><button type="button" id="vA" aria-pressed="true">A · the songs</button><button type="button" id="vB" aria-pressed="false">B · sit back</button></span>
         <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
       </div>
     </div>
@@ -152,6 +153,22 @@ td:first-child { font-weight: 600; white-space: nowrap }
         <tr><td>Intention, inflection, soul</td><td>The noir songs</td><td>The lead's arc set by the section: low and close in a verse, fuller and higher in a chorus, most of all in the bridge, few long notes in the outro. Its long notes shaped (they swell, sag or lean, and the loudest fade after their peak), vibrato late and only on the long ones, breaths inside phrases, room made when the Rhodes speaks. The phrasing is the noir's: a statement, the statement again, an answer.</td></tr>
       </tbody>
     </table></div>
+
+    <h3>Version B: sit back</h3>
+    <p>B asks how the voices could vary, and how far the songs could relax: sparser, slower between phrases, the way the noir side's Pine Lake sits back, with more of its call and response, fewer strums, and the drums let loose now and then. Same songs, same chords and form; switching A and B replays the song from its start with the same dice.</p>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>Question</th><th>A</th><th>B</th></tr></thead>
+      <tbody>
+        <tr><td>Voices</td><td>The Kit, a bass, a Rhodes and a lead on every song.</td><td>The Kit on four songs and brushes on four (Pine Lake's way). Two new voices: a clean electric guitar (three songs) and a Prophet-style polysynth (three). A muted e-piano on one, a Rhodes held far back on another, the upright on four.</td></tr>
+        <tr><td>Space</td><td>The lead 1.85 notes a bar in the verses; keys 5.5.</td><td>The lead 0.89 notes a bar, resting between phrases as the noir leads do; keys 3.0. Tempos 8–10 bpm slower; a song about 3:21 against 3:02.</td></tr>
+        <tr><td>The strums</td><td>The Rhodes' chords rolled, two or three a bar in a chorus.</td><td>The guitar chops once a bar at most, on the and of 4, and picks its broken chords in half notes. The Rhodes strikes a chord, not a roll. The muted e-piano leaves some bars on one chord.</td></tr>
+        <tr><td>Call and response</td><td>7.9 answered calls a song, the answer at the next bar.</td><td>12.4 a song, the answer on the next beat, under the lead's last note. The guitar answers with single notes, the Prophet with a solo voice above its chords, the Rhodes lower. The harmonica songs hand their phrases over too.</td></tr>
+        <tr><td>Drums</td><td>About 20 Kit hits a bar throughout.</td><td>Verses in half time (about 15 a bar), then an adventure in the bridge and the break (21–23 a bar): kicks on the off sixteenths, a fill every other bar, hats in triplets now and then. The brushes get busier there.</td></tr>
+        <tr><td>Time</td><td>One bar of 2/4 at the bridge's end.</td><td>No odd bar. The tempo gives instead: about 10% slower into the bridge's last bar and through the outro's last two, then back.</td></tr>
+        <tr><td>The noir</td><td>The leads' long notes shaped.</td><td>That, and the Prophet's chords shaped as the noir drones are (a contour per chord, a little fade after its peak). Each chord is moved voice by voice, common tones held.</td></tr>
+      </tbody>
+    </table></div>
+    <p>Found while measuring B: the engine's fast exponential wrapped around below 2<sup>−125</sup>. After about two minutes with no keyboard for a lead to make room for, the shaped envelopes' “room” went to NaN and silenced the song. It's fixed for everything, and every other piece renders exactly as before.</p>
 
     <h3>The form</h3>
     <p>Each block is a section, its width its length in bars. The one playing lights up above.</p>
@@ -207,7 +224,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
   const KIND = ["Intro", "Verse", "Pre", "Chorus", "Inter", "Bridge", "Break", "Outro", "End"];
   const KIND_LONG = ["intro", "verse", "pre-chorus", "chorus", "interlude", "bridge", "break", "outro", "the last chord"];
   const FL_ODD = 64;
-  const TRACKS = [
+  const TRACKS_A = [
     { i: 163, t: "Neon Postcard", d: "The guide's own blueprint for the verses, the Just the Two of Us family in the chorus; a tenor sax, the round bass walking.", key: 9, mode: "major", bpm: 104, L: -22.3 },
     { i: 164, t: "Seaside Overpass", d: "Secondary dominants travelling in the verses, IV–III7–vi in the chorus; a harmonica, a little quieter than the first album's.", key: 5, mode: "major", bpm: 108, L: -23.0 },
     { i: 165, t: "Umbrella Season", d: "A ballad: I–vi–ii–V verses, the borrowed minor iv in the chorus; an open trumpet, a fretless sliding into its notes.", key: 3, mode: "major", bpm: 86, L: -22.6 },
@@ -217,9 +234,21 @@ td:first-child { font-weight: 600; white-space: nowrap }
     { i: 169, t: "Mirrorball Weekend", d: "Disco: the Dorian vamp in the verses, a 2–5–3–6 chorus, octaves in the bass, the hats open; a tenor sax.", key: 4, mode: "Dorian", bpm: 120, L: -22.3 },
     { i: 170, t: "Afterglow, Last Stop", d: "A minor ballad to close: i–♭VI–iv–V, its chorus on ♭III and ♭VI; a muted trumpet, a fretless.", key: 9, mode: "minor", bpm: 84, L: -22.2 },
   ];
+  /* B: sit back (other voices, the noir's space and conversation) */
+  const TRACKS_B = [
+    { d: "Sat back: a clean guitar's broken chords and a muted chop, answering the tenor; the verses in half time, the round bass.", bpm: 96, L: -24.9 },
+    { d: "Brushes and the upright under a Prophet's held chords; the harmonica calls, the synth's solo voice answers.", bpm: 98, L: -24.9 },
+    { d: "Brushes, the fretless, a Rhodes held far back, answering the open trumpet.", bpm: 78, L: -23.6 },
+    { d: "The Prophet's chords and the upright; vibes singing, the synth answering; the Kit in half time in the verses.", bpm: 88, L: -25.0 },
+    { d: "The upright, the Prophet's brass swelling into each chorus; the ribbon lead answered by the synth.", bpm: 104, L: -23.8 },
+    { d: "Brushes, the fretless, a guitar's broken chords and single-note answers to the cello.", bpm: 90, L: -25.3 },
+    { d: "Disco, slower and looser: the guitar's chop on the and of 4, octaves in the bass, the drums' adventure in the bridge.", bpm: 112, L: -24.7 },
+    { d: "Brushes, the upright and a muted e-piano on the off-beats; the Harmon trumpet answered.", bpm: 76, L: -23.3 },
+  ].map((c, k) => Object.assign({}, TRACKS_A[k], c));
+  const TR = () => alb.b ? TRACKS_B : TRACKS_A;
   const formOf = (k) => FORMS[SONGS[k].form];
-  const formBars = (k) => formOf(k).reduce((a, s) => a + s[1] - (s[3] & FL_ODD ? 0.5 : 0), 0);
-  const songSecs = (k) => formBars(k) * 240 / TRACKS[k].bpm;
+  const formBars = (k) => formOf(k).reduce((a, s) => a + s[1] - (s[3] & FL_ODD && !alb.b ? 0.5 : 0), 0);   /* (B has no 2/4 bar) */
+  const songSecs = (k) => formBars(k) * 240 / TR()[k].bpm;
   const progOfKind = (k, kind) => { const p = SONGS[k].p; return kind === 0 ? p[0] : kind === 2 ? (p[2] || p[1]) : kind === 3 || kind === 7 ? p[3] : kind === 5 ? p[4] : kind === 8 ? p[5] : p[1]; };
   /* chord names, spelled from the key */
   const SH = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], FLN = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
@@ -239,7 +268,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
     return "";
   }
   const minorOf = (T) => T.mode !== "major";
-  const chords = (k, prog) => (PROGS[prog] || []).map(([r, iv, cols]) => root(TRACKS[k].key, r, minorOf(TRACKS[k])) + qual(iv, cols));
+  const chords = (k, prog) => (PROGS[prog] || []).map(([r, iv, cols]) => root(TRACKS_A[k].key, r, minorOf(TRACKS_A[k])) + qual(iv, cols));
 
   /* the engine in a worklet */
   class LabCore {
@@ -297,13 +326,13 @@ registerProcessor("glag-citypop2", LabNode);`;
   }
 
   /* the album */
-  const alb = { on: false, idx: 0, t0: 0, timer: 0, seed: 1, sec: -1, len: 0 };
+  const alb = { on: false, idx: 0, t0: 0, timer: 0, seed: 1, sec: -1, len: 0, b: 0 };
   const gainOf = (T) => Math.pow(10, Math.max(-4, Math.min(4, -24.4 - T.L)) / 20);
   const box = $("tracks");
   const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
   function list() {
     box.innerHTML = "";
-    TRACKS.forEach((T, k) => {
+    TR().forEach((T, k) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "trk"; b.setAttribute("aria-pressed", String(alb.on && k === alb.idx));
       b.innerHTML = '<span class="n">' + (k < 4 ? "A" : "B") + (k % 4 + 1) + '</span><span class="t">' + T.t + '</span><span class="d">' + T.d + '</span><span class="k">' + kname(T.key, minorOf(T)) + " " + T.mode + " · " + T.bpm + " bpm · " + mmss(songSecs(k)) + "</span>";
       b.addEventListener("click", () => playFrom(k)); box.appendChild(b);
@@ -314,41 +343,49 @@ registerProcessor("glag-citypop2", LabNode);`;
     return formOf(k).map((s, j) => '<span class="sec k' + s[0] + (j === lit ? " on" : "") + '" style="flex-grow:' + s[1] + '" title="' + KIND_LONG[s[0]] + ", " + s[1] + ' bars"><b>' + KIND[s[0]] + "</b></span>").join("");
   }
   function showSection() {
-    const k = alb.idx, T = TRACKS[k], F = formOf(k);
+    const k = alb.idx, T = TR()[k], F = formOf(k);
     $("nowForm").innerHTML = formHTML(k, alb.sec);
     const s = alb.sec >= 0 && alb.sec < F.length ? F[alb.sec] : F[0];
     $("nowM").textContent = kname(T.key, minorOf(T)) + " " + T.mode + " · " + T.bpm + " bpm · " + (alb.sec >= 0 ? KIND_LONG[s[0]] : "starting");
     $("nowChips").innerHTML = chords(k, progOfKind(k, s[0])).map((c) => '<span class="chip">' + c + "</span>").join("");
   }
   function show(k) {
-    $("nowT").textContent = TRACKS[k].t;
+    $("nowT").textContent = TR()[k].t + (alb.b ? "  (B)" : "  (A)");
     alb.sec = -1; showSection();
     [...box.children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === k)));
   }
   function track(first) {
     clearTimeout(alb.timer);
-    const T = TRACKS[alb.idx], sel = +$("len").value, len = sel || songSecs(alb.idx);
+    const T = TR()[alb.idx], sel = +$("len").value, len = sel || songSecs(alb.idx);
     alb.len = len;
     const go = (same) => {
       if (!same) alb.seed = (Math.random() * 4294967295) >>> 0;
-      send(["lab_citypop_style", 0], ["lab_phrase_style", 2], ["lab_piece", T.i, alb.seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
+      send(["lab_citypop_style", 0], ["lab_cp2_style", alb.b], ["lab_phrase_style", 2], ["lab_piece", T.i, alb.seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
       port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(T), secs: sel ? 3 : 0.05 });
       alb.t0 = performance.now(); show(alb.idx);
       const tail = sel ? 5 : 1.5;
-      alb.timer = setTimeout(() => { port.postMessage({ t: "fade", to: 0, secs: tail }); alb.timer = setTimeout(() => { alb.idx = (alb.idx + 1) % TRACKS.length; track(true); }, tail * 1000 + 300); }, len * 1000);
+      alb.timer = setTimeout(() => { port.postMessage({ t: "fade", to: 0, secs: tail }); alb.timer = setTimeout(() => { alb.idx = (alb.idx + 1) % TR().length; track(true); }, tail * 1000 + 300); }, len * 1000);
     };
-    if (first) go(false); else { port.postMessage({ t: "fade", to: 0, secs: 1.2 }); alb.timer = setTimeout(() => go(false), 1300); }
+    if (first === "same") { port.postMessage({ t: "fade", to: 0, secs: 0.3 }); alb.timer = setTimeout(() => go(true), 350); }
+    else if (first) go(false); else { port.postMessage({ t: "fade", to: 0, secs: 1.2 }); alb.timer = setTimeout(() => go(false), 1300); }
   }
   async function playFrom(k) { if (!(await boot())) return; const was = alb.on; alb.on = true; alb.idx = k; $("play").textContent = "Stop"; track(!was); }
   function stop() { clearTimeout(alb.timer); alb.on = false; $("play").textContent = "Play the album"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); $("nowM").textContent = "Stopped. Press Play to carry on from this song."; }
   $("play").addEventListener("click", () => alb.on ? stop() : playFrom(alb.idx));
-  $("next").addEventListener("click", () => playFrom((alb.idx + (alb.on ? 1 : 0)) % TRACKS.length));
+  $("next").addEventListener("click", () => playFrom((alb.idx + (alb.on ? 1 : 0)) % TR().length));
+  /* A/B: the same song again from its start, with the same dice, in the other version */
+  function setVer(b) {
+    alb.b = b; ["vA", "vB"].forEach((id, k) => $(id).setAttribute("aria-pressed", String(k === b)));
+    list(); show(alb.idx); if (!alb.on) $("nowT").textContent = "Press Play the album, or a song";
+    if (alb.on && port) track("same");
+  }
+  $("vA").addEventListener("click", () => setVer(0)); $("vB").addEventListener("click", () => setVer(1));
   $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
   setInterval(() => { if (!alb.on) return; $("progBar").style.width = Math.min(100, (performance.now() - alb.t0) / (alb.len * 1000) * 100) + "%"; }, 500);
   /* the liner notes: the two forms, the songs' chords */
   $("formKey").innerHTML = [["The songs (six of them)", 0], ["The ballads", 2]].map(([name, k]) =>
     '<div class="fk"><span class="m">' + name + " · " + formBars(k) + ' bars</span><div class="form">' + formHTML(k, -1) + "</div></div>").join("");
-  $("chordTable").querySelector("tbody").innerHTML = TRACKS.map((T, k) => {
+  $("chordTable").querySelector("tbody").innerHTML = TRACKS_A.map((T, k) => {
     const cell = (kind) => { const p = progOfKind(k, kind); return kind === 2 && !SONGS[k].p[2] ? "<span class=\"muted\">none (a ballad)</span>" : chords(k, p).join(" · "); };
     return "<tr><td>" + T.t + '</td><td data-l="Verse">' + cell(1) + '</td><td data-l="Pre-chorus">' + cell(2) + '</td><td data-l="Chorus">' + cell(3) + '</td><td data-l="Bridge">' + cell(5) + "</td></tr>";
   }).join("");
