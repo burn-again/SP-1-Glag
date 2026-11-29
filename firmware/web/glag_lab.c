@@ -114,6 +114,8 @@ EXPORT void lab_cp2_style(int b) { gl_cp2_style(b); }
 EXPORT int lab_cp2_nsec(void) { return gl_cp2_nsec(); }
 EXPORT int lab_cp2_kind(int s) { return gl_cp2_kind(s); }
 EXPORT int lab_cp2_bars(int s) { return gl_cp2_bars(s); }
+EXPORT void lab_cp2_demo(int k, int v) { gl_cp2_demo(k, v); }
+EXPORT int lab_cp2_key(void) { return gl_cp2_key(); }
 EXPORT float lab_glow(int c) { return gl_glow[c & 3]; }
 EXPORT float lab_beat(void) { return gl_beat; }
 EXPORT int lab_ducked(void) { return gl_ducked(); }

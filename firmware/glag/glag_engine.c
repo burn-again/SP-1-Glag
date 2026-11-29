@@ -412,7 +412,9 @@ static uint8_t cp2_b, cp2_adv, cp2_epm;
 static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
 /* (its C: cp2_c on (with B's ways under it); the space's wetness glided to cp2_wett (the drifts into
  * the echo and reverb); the master compressor set by C (cp2_comp, to undo it)) */
-static uint8_t cp2_c, cp2_glue;   /* (cp2_glue: C+, the glue between the moments; C as first made without it) */
+static uint8_t cp2_c, cp2_glue;
+static int cp2_key;                       /* (C+'s key change: semitones above the piece's key) */
+static float filt_tgt;                    /* (the DJ filter's target, below; C+'s filter sweep moves it) */   /* (cp2_glue: C+, the glue between the moments; C as first made without it) */
 #ifdef GL_DEMO_PIECES
 static uint8_t cp2_comp;
 #endif
@@ -421,6 +423,7 @@ void gl_cp2_style(int b) { cp2_b = (uint8_t)(b >= 1); cp2_c = (uint8_t)(b >= 2);
 static int8_t cp2_reg;
 static float cp2_g[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_gt[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_thr[GL_NCH], cp2_p = 0.5f;
 static void cp2_tick(void);
+static void f2_unison(int ch, int note, float vel, float hold);
 static int f2_push_due(void);
 static void f2_switch_early(void);
 static void f2_reset(void);
@@ -471,7 +474,7 @@ static uint8_t rv_hold;                    /* the reverb held: frozen, or its ho
 static void harmony_update(void)
 {
 	int mode = stepped(P.g[GP_MODE], GL_NMODES);
-	int root = (stepped(P.g[GP_ROOT], 12) + key_off + 24) % 12;
+	int root = (stepped(P.g[GP_ROOT], 12) + key_off + cp2_key + 24) % 12;
 	if (mode_swap && !scale_x) {
 		/* the relative major / minor: the same notes, another home. Where each mode sits in its
 		 * major scale (Ionian .. Aeolian; the pentatonics as major and minor) */
@@ -1907,6 +1910,7 @@ static void strings_control(chan *c, int ch, float sdt, float tone, float len)
  * the chord in three FM-brass voices, voice-led, held, re-blown on the bar or half bar */
 static void ribbon_blow(chan *c, int ch, int note, float vel, float gate)
 {
+	f2_unison(ch, note, vel, gate);                /* (C+'s unison line: the bass and the comping voice with it) */
 	nvoice *v = &c->v[0];
 	float n = ivl_note(ch, (float)note);
 	if (alt_m[GV_RIBBON] == 2) {

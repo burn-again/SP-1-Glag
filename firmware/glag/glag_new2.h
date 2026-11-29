@@ -1125,13 +1125,15 @@ static const prog_step PG_DORB[] = {{8, 4, MJ7, C9 | CS11, 2}, {10, 4, DM7, C9, 
 #undef MJ7
 #undef DM7
 #undef MN7
-static const struct { const prog_step *s; uint8_t n; } PROGS[41] = {
+/* 42 (C+'s key change) ii m9 and V7(b9) of the key a whole step up: from the old key, iii and VI */
+static const prog_step PG_KEYUP[] = {{4, 4, {0, 3, 7, 10}, 1u << 2, 1}, {9, 4, {0, 4, 7, 10}, 1u << 1, 1}};   /* (C9, CB9) */
+static const struct { const prog_step *s; uint8_t n; } PROGS[42] = {
 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
 	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
 	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4},
 	{PG_SOPH, 4}, {PG_TRAVEL, 6}, {PG_WIST, 4}, {PG_INTER, 4}, {PG_JTTOX, 6}, {PG_RECIPE, 8}, {PG_PRE1, 4}, {PG_PRE2, 4},
 	{PG_PRE3, 4}, {PG_BR1, 4}, {PG_BR2, 4}, {PG_MINV, 4}, {PG_MINC, 4}, {PG_MINP, 2}, {PG_HOME, 1}, {PG_HOMEM, 1},
-	{PG_MINB, 4}, {PG_MINC2, 4}, {PG_DORC, 4}, {PG_DORP, 3}, {PG_DORB, 3}};
+	{PG_MINB, 4}, {PG_MINC2, 4}, {PG_DORC, 4}, {PG_DORP, 3}, {PG_DORB, 3}, {PG_KEYUP, 2}};
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }
@@ -1196,12 +1198,14 @@ static int prog_next_root(void)
 enum { F_INTRO, F_VERSE, F_PRE, F_CHORUS, F_INTER, F_BRIDGE, F_BREAK, F_OUTRO, F_RING,
        F_DRIFT, F_BUILD, F_PAUSE, F_STOPM, F_TALK, F_DRUMS,
        F_VAMP, F_BSOLO, F_DSOLO, F_CSOLO, F_ARP, F_O34, F_O54, F_O78, F_WASH,
-       F_TRADE, F_RIT, F_DUB, F_KIME, F_NK };
+       F_TRADE, F_RIT, F_DUB, F_KIME, F_KEY, F_FILT, F_UNI, F_CASC, F_NK };
 /* (C's: a drift, a build, a pause (no longer used); the moments' stop-time, talk, drums; the glue
  * after a moment: the half-time vamp, a bass solo, a drum solo, the comping voice's solo, an
  * arpeggio rising and falling, four bars of 3/4, 5/4 or 7/8, the echo and reverb washing in; the
  * lead and the comping voice trading phrases, the band slowing down, dub (stabs and backbeats thrown
- * into the echo), kime (the band hitting the hook's rhythm with the lead)) */
+ * into the echo), kime (the band hitting the hook's rhythm with the lead); the key changing up a
+ * step, the band under the master filter's sweep, the unison line, the cascade (a descending arpeggio
+ * over a drone, into the echo)) */
 #define FL_HOOK 1u                                     /* the lead states the hook as it starts */
 #define FL_FILL 2u                                     /* the drums fill into the next */
 #define FL_DROP 4u                                     /* the bass out for its last half bar, then a pickup */
@@ -1212,6 +1216,7 @@ enum { F_INTRO, F_VERSE, F_PRE, F_CHORUS, F_INTER, F_BRIDGE, F_BREAK, F_OUTRO, F
 #define FL_LIFT 128u                                   /* the lead a step higher still */
 #define FL_EXIT 256u                                   /* (C) the drums leave with a fill into the reverb */
 #define FL_HALFK 512u                                  /* (C) after a vamp: the Kit stays on in half time, softly */
+#define FL_ACC 1024u                                   /* (C+) the arpeggio speeding up, then slowing into the drift */
 typedef struct { uint8_t kind, bars, on; uint16_t fl; } f2_sec;  /* on: who plays (a bit each: Kit, bass, Rhodes, lead) */
 static const f2_sec F2_SONG[13] = {
 	{F_INTRO, 4, 15, FL_STAG | FL_HOOK | FL_FILL}, {F_VERSE, 8, 15, 0}, {F_PRE, 4, 15, FL_DROP | FL_FILL},
@@ -1228,16 +1233,17 @@ static const struct { const f2_sec *s; uint8_t n, loop; } F2_FORMS[2] = {{F2_SON
 static const struct { uint8_t form, p[6], fl; } F2_SONGS[8] = {
 	{0, {25, 26, 27, 25, 30, 35}, 0}, {0, {23, 22, 28, 23, 31, 35}, 0}, {1, {24, 21, 0, 24, 30, 35}, 1}, {0, {9, 11, 29, 9, 31, 35}, 0},
 	{0, {33, 32, 34, 33, 31, 36}, 0}, {0, {13, 20, 27, 13, 30, 35}, 1}, {0, {39, 12, 40, 39, 41, 36}, 2}, {1, {38, 37, 0, 38, 31, 36}, 1}};
-static const uint8_t F2_INT[F_NK] = {45, 50, 62, 88, 30, 95, 30, 40, 20, 16, 45, 10, 80, 58, 45, 30, 10, 10, 10, 10, 45, 45, 45, 18, 55, 25, 10, 75};   /* the lead's arc, by section (a song's singer: present in the verses) */
-static const uint8_t F2_INT_B[F_NK] = {32, 40, 50, 68, 20, 78, 20, 26, 14, 16, 45, 10, 80, 58, 45, 30, 10, 10, 10, 10, 45, 45, 45, 18, 55, 25, 10, 75}; /* (B: sitting back, the noir's lower arc; C's drift, build, pause and moments) */
-static const int8_t F2_REG[F_NK] = {0, -3, -1, 3, 0, 2, 0, 0, -2, -2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, 0, 0, 0, 2};          /* and its register */
+static const uint8_t F2_INT[F_NK] = {45, 50, 62, 88, 30, 95, 30, 40, 20, 16, 45, 10, 80, 58, 45, 30, 10, 10, 10, 10, 45, 45, 45, 18, 55, 25, 10, 75, 20, 50, 85, 10};   /* the lead's arc, by section (a song's singer: present in the verses) */
+static const uint8_t F2_INT_B[F_NK] = {32, 40, 50, 68, 20, 78, 20, 26, 14, 16, 45, 10, 80, 58, 45, 30, 10, 10, 10, 10, 45, 45, 45, 18, 55, 25, 10, 75, 20, 50, 85, 10}; /* (B: sitting back, the noir's lower arc; C's drift, build, pause and moments) */
+static const int8_t F2_REG[F_NK] = {0, -3, -1, 3, 0, 2, 0, 0, -2, -2, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, 0, 0, 0, 2, 0, 0, 1, 0};          /* and its register */
 static const uint8_t F2_GAIN[F_NK][4] = {                               /* each channel's gain, percent (Kit, bass, Rhodes, lead) */
 	{85, 90, 95, 90}, {85, 90, 85, 85}, {92, 95, 92, 92}, {100, 100, 100, 100}, {90, 95, 95, 90},
 	{95, 95, 95, 100}, {100, 100, 90, 90}, {85, 90, 95, 90}, {80, 80, 100, 95},
 	{50, 62, 72, 78}, {60, 72, 80, 82}, {70, 70, 70, 70}, {100, 100, 100, 100}, {92, 95, 98, 100}, {100, 100, 92, 92},   /* (C: the drifts well under the moments) */
 	{85, 92, 92, 80}, {62, 108, 58, 60}, {105, 58, 60, 60}, {68, 80, 105, 60}, {85, 85, 95, 60},   /* (the glue) */
 	{95, 95, 95, 92}, {95, 95, 95, 92}, {95, 95, 95, 92}, {40, 62, 80, 72},
-	{70, 85, 95, 95}, {85, 90, 90, 80}, {80, 85, 92, 60}, {100, 100, 100, 100}};
+	{70, 85, 95, 95}, {85, 90, 90, 80}, {80, 85, 92, 60}, {100, 100, 100, 100},
+	{95, 95, 95, 60}, {95, 95, 95, 92}, {70, 100, 95, 100}, {50, 85, 95, 60}};
 /* ---- C: drifts and moments, the form drawn each play: a drift (the Prophet's chords, the bass's long
  * notes, the lead's few, all into the echo and a longer reverb, no drums, the tempo easing), a build
  * (brushes, the band climbing on the pre-chorus's chords, the bass's pickup), a moment of city pop
@@ -1251,7 +1257,9 @@ static const uint8_t F2_GAIN[F_NK][4] = {                               /* each 
  * moments and shorter drifts) ---- */
 static f2_sec f2_cform[16];
 static uint8_t f2_cn;
-static uint8_t f2_mv[2], f2_mchx, f2_epm0;             /* (C: the moments' Kit and comping voice, as the recipe set them) */
+static uint8_t f2_mv[2], f2_mchx, f2_epm0, f2_demo, f2_demov;   /* (f2_demo: C+'s example of one glue, its kind) */
+void gl_cp2_demo(int kind, int variant) { f2_demo = (uint8_t)((unsigned)kind < F_NK ? kind : 0); f2_demov = (uint8_t)variant; }
+int gl_cp2_key(void) { return cp2_key; }             /* (C: the moments' Kit and comping voice, as the recipe set them) */
 static float f2_mp[2][GL_NCP];
 static void f2_c_make(void)
 {
@@ -1279,6 +1287,30 @@ static void f2_c_make(void)
 		ord[nm] = 0;
 	}
 	static const uint8_t DR[3] = {8, 6, 6}, DRB[2] = {6, 4}, BU[3] = {4, 4, 4}, BUB[2] = {4, 2};
+	static const f2_sec GLUE[15] = {{F_VAMP, 4, 15, FL_THROW}, {F_BSOLO, 4, 7, FL_FILL | FL_EXIT}, {F_DSOLO, 2, 3, FL_EXIT},
+	                                {F_CSOLO, 4, 7, FL_FILL | FL_EXIT}, {F_ARP, 3, 7, FL_EXIT}, {F_O34, 4, 15, FL_THROW | FL_FILL | FL_EXIT},
+	                                {F_WASH, 2, 15, FL_THROW}, {F_TRADE, 4, 15, FL_THROW | FL_FILL | FL_EXIT}, {F_RIT, 2, 15, FL_THROW | FL_EXIT},
+	                                {F_DUB, 2, 7, 0}, {F_KIME, 2, 15, FL_HOOK | FL_THROW | FL_EXIT}, {F_KEY, 2, 7, FL_EXIT},
+	                                {F_FILT, 4, 15, FL_THROW | FL_FILL | FL_EXIT}, {F_UNI, 4, 15, FL_HOOK | FL_THROW | FL_FILL | FL_EXIT},
+	                                {F_CASC, 3, 6, FL_THROW}};
+	if (cp2_glue && f2_demo) {
+		/* C+'s example of one glue: a moment (the hook's chorus), the glue, a drift, the last chord */
+		int g = 0;
+		const int kk = f2_demo >= F_O34 && f2_demo <= F_O78 ? F_O34 : f2_demo;
+		while (g < 14 && GLUE[g].kind != kk)
+			g++;
+		f2_sec G = GLUE[g];
+		G.kind = (uint8_t)f2_demo;
+		if (G.kind == F_ARP && f2_demov)
+			G.fl |= FL_ACC;
+		const int vamp = G.kind == F_VAMP;
+		f2_cform[0] = (f2_sec){F_CHORUS, 4, 15, (uint16_t)(FL_HOOK | FL_THROW | FL_FILL | (G.kind == F_WASH || G.kind == F_CASC ? FL_EXIT : 0))};
+		f2_cform[1] = G;
+		f2_cform[2] = (f2_sec){F_DRIFT, 4, (uint8_t)(vamp ? 15 : 14), (uint16_t)(FL_THROW | (vamp ? FL_HALFK : 0))};
+		f2_cform[3] = (f2_sec){F_RING, 2, 12, 0};
+		f2_cn = 4;
+		return;
+	}
 	if (!cp2_glue) {
 		/* C as first made: a bar's pause between the moments */
 		int n = 0;
@@ -1297,12 +1329,8 @@ static void f2_c_make(void)
 		return;
 	}
 	/* C+: the glue, drawn, none twice; no drum solo straight after the drums' moment */
-	static const f2_sec GLUE[11] = {{F_VAMP, 4, 15, FL_THROW}, {F_BSOLO, 4, 7, FL_FILL | FL_EXIT}, {F_DSOLO, 2, 3, FL_EXIT},
-	                                {F_CSOLO, 4, 7, FL_FILL | FL_EXIT}, {F_ARP, 3, 7, FL_EXIT}, {F_O34, 4, 15, FL_THROW | FL_FILL | FL_EXIT},
-	                                {F_WASH, 2, 15, FL_THROW}, {F_TRADE, 4, 15, FL_THROW | FL_FILL | FL_EXIT}, {F_RIT, 2, 15, FL_THROW | FL_EXIT},
-	                                {F_DUB, 2, 7, 0}, {F_KIME, 2, 15, FL_HOOK | FL_THROW | FL_EXIT}};
-	uint8_t gl[11] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, used[11] = {0};
-	for (int k = 10; k > 0; k--) {
+	uint8_t gl[15] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}, used[15] = {0};
+	for (int k = 14; k > 0; k--) {
 		const int j = rndi(k + 1);
 		const uint8_t t = gl[k];
 		gl[k] = gl[j];
@@ -1328,7 +1356,9 @@ static void f2_c_make(void)
 			f2_sec G = GLUE[g];
 			if (G.kind == F_O34)
 				G.kind = odd;
-			if (G.kind != F_WASH)
+			if (G.kind == F_ARP && rnd() < 0.5f)
+				G.fl |= FL_ACC;                        /* (half the time the arpeggio speeds up, then slows) */
+			if (G.kind != F_WASH && G.kind != F_CASC)
 				f2_cform[n - 1].fl &= (uint16_t)~FL_EXIT;  /* (the drums stay on into the glue) */
 			halfk = G.kind == F_VAMP;
 			f2_cform[n++] = G;
@@ -1347,7 +1377,10 @@ static void f2_c_make(void)
 	const int og = on ? oc[rndi(on)] : 0;
 	if (og != 6)
 		f2_cform[n - 1].fl &= (uint16_t)~FL_EXIT;
-	f2_cform[n++] = GLUE[og];
+	f2_cform[n] = GLUE[og];
+	if (og == 4 && rnd() < 0.5f)
+		f2_cform[n].fl |= FL_ACC;
+	n++;
 	f2_cform[n++] = (f2_sec){F_DRIFT, ballad ? 6 : 8, (uint8_t)(og == 0 ? 15 : 14), (uint16_t)(FL_THROW | (og == 0 ? FL_HALFK : 0))};
 	f2_cform[n++] = (f2_sec){F_RING, 4, 12, 0};
 	f2_cn = (uint8_t)n;
@@ -1357,7 +1390,7 @@ static void f2_c_make(void)
 static float f2_c_answer(void)
 {
 	const int k = cp2_kind;
-	return k == F_TALK || k == F_TRADE ? 1.0f : k == F_CHORUS || k == F_STOPM || k == F_DRUMS ? 0.8f : k == F_BUILD ? 0.6f : 0.3f;
+	return k == F_UNI ? 0.0f : k == F_TALK || k == F_TRADE ? 1.0f : k == F_CHORUS || k == F_STOPM || k == F_DRUMS ? 0.8f : k == F_BUILD ? 0.6f : 0.3f;
 }
 /* C: the drifts' and the moments' voices on the Kit's and the comping channel: brushes and the
  * Prophet, the Kit and the recipe's own */
@@ -1370,7 +1403,7 @@ static void f2_swap(int c, int voice, const float *p, uint8_t chx)
 		P.ch[c][k] = Pb.ch[c][k] = p[k];
 	P.chx[c] = Pb.chx[c] = chx;
 }
-static int f2_glue(int k) { return k >= F_VAMP && k <= F_KIME; }
+static int f2_glue(int k) { return k >= F_VAMP && k <= F_CASC; }
 static int f2_moment(int k) { return k == F_CHORUS || k == F_TALK || k == F_STOPM || k == F_DRUMS; }
 /* C: who plays a section: the moments and the glue the Kit (in half time in the vamp, the solos and
  * after a vamp) and the comping voice (the wash too, its chords held); the drifts and builds the
@@ -1387,13 +1420,37 @@ static void f2_c_voices(const f2_sec *S, int mask)
 	if (mask & 2)
 		f2_swap(2, comp ? f2_mv[1] : GV_PROPHET, comp ? f2_mp[1] : PRP, 0);
 	if ((mask & 1) && P.voice[0] == GV_KIT)
-		P.chx[0] = (k == F_VAMP || k == F_BSOLO || k == F_CSOLO || k == F_TRADE || (S->fl & FL_HALFK)) ? 16 : f2_mchx;   /* (half time: the downtempo groove) */
+		P.chx[0] = (k == F_VAMP || k == F_BSOLO || k == F_CSOLO || k == F_TRADE || k == F_UNI || (S->fl & FL_HALFK)) ? 16 : f2_mchx;   /* (half time: the downtempo groove) */
 }
 static int f2_comp_glue(chan *c, int s16, int lo, int hi, float beat);
-static uint8_t f2_s, f2_bar, f2_started, f2_stop, f2_dub, f2_kmask_n;
+static uint8_t f2_s, f2_bar, f2_started, f2_stop, f2_dub, f2_kmask_n, f2_keyed, f2_kfill, f2_filt;
 static uint16_t f2_kmask;                              /* (C+'s kime: the hook's onsets, sixteenths) */
 static int8_t f2_hk_rh[6], f2_hk_ct[6];
 static uint8_t f2_hk_n, f2_hk_pk, f2_hk_go, f2_newline;   /* (f2_newline: a section without the hook: the lead's own line) */
+/* C+'s key change: up a whole step, once (on the pivot's pushed chord, or the next section's downbeat) */
+static void f2_key_bump(void)
+{
+	if (f2_keyed)
+		return;
+	f2_keyed = 1;
+	cp2_key = (cp2_key + 2) % 12;
+	harmony_update();
+}
+static int f2_pop(uint32_t m)
+{
+	int n = 0;
+	for (; m; m &= m - 1u)
+		n++;
+	return n;
+}
+static uint16_t f2_kime_mask(void);
+/* kime: a hit at s16? and which instrument is loudest on it (0 the Kit, 1 the bass, 2 the comping voice) */
+static int f2_kime_hit(int s16, int *e)
+{
+	const uint16_t m = f2_kime_mask();
+	*e = (f2_pop(m & ((1u << s16) - 1u)) + f2_bar) % 3;
+	return (m >> s16) & 1;
+}
 static uint16_t f2_kime_mask(void)
 {
 	if (f2_kmask_n != f2_hk_n) {
@@ -1420,8 +1477,9 @@ static int f2_prog_of(int kind)
 	case F_CHORUS: case F_OUTRO: return p[3];
 	case F_BRIDGE: case F_DRUMS: return p[4];
 	case F_RING: return p[5];
+	case F_KEY: return 42;                         /* (the pivot into the key a step up) */
 	case F_PAUSE: case F_VAMP: case F_BSOLO: case F_DSOLO: case F_CSOLO: case F_ARP: case F_O34: case F_O54: case F_O78: case F_WASH:
-	case F_TRADE: case F_RIT: case F_DUB: case F_KIME:
+	case F_TRADE: case F_RIT: case F_DUB: case F_KIME: case F_FILT: case F_UNI: case F_CASC:
 		return 0;                                  /* (the chords as they were: the moment's, vamped on) */
 	default: return p[1];
 	}
@@ -1432,7 +1490,8 @@ int gl_cp2_kind(int s) { return cp2_on && f2_started && (unsigned)s < (unsigned)
 int gl_cp2_bars(int s) { return cp2_on && f2_started && (unsigned)s < (unsigned)f2_n() ? (int)f2_form()[s].bars : 0; }
 static void f2_reset(void)
 {
-	f2_s = f2_bar = f2_started = f2_stop = f2_hk_go = f2_kmask_n = 0;
+	f2_s = f2_bar = f2_started = f2_stop = f2_hk_go = f2_kmask_n = f2_keyed = f2_filt = 0;
+	cp2_key = 0;
 	cp2_hook = cp2_fill = cp2_drop = cp2_open = cp2_crash = cp2_throw = 0;
 	for (int c = 0; c < GL_NCH; c++) {
 		cp2_mute[c] = 0;
@@ -1506,9 +1565,10 @@ static void f2_bar_flags(void)
 		const int k = S->kind;
 		const float u = (float)f2_bar / (float)S->bars;   /* (how far through the section) */
 		cp2_tkt = k == F_PAUSE ? 0.86f : k == F_DRIFT ? (f2_s + 2 >= f2_n() && f2_bar + 2 >= S->bars ? 0.88f : 0.93f) : k == F_RING || k == F_WASH ? 0.9f :
-		          k == F_RIT ? (f2_bar ? 0.66f : 0.82f) : 1.0f;   /* (the ritardando: slowing a quarter, then the drift picks up) */
+		          k == F_RIT ? (f2_bar ? 0.66f : 0.82f) : k == F_CASC ? 0.95f : 1.0f;   /* (the ritardando: slowing a quarter, then the drift picks up) */
 		cp2_wett = k == F_DRIFT || k == F_PAUSE || k == F_RING ? 1.0f : k == F_BUILD ? 0.6f - 0.5f * u :
-		           k == F_WASH || k == F_DUB ? 1.8f : k == F_VAMP ? 0.15f + 0.6f * u : k == F_ARP ? 0.2f + 0.8f * u : f2_glue(k) ? 0.2f + 0.3f * u : 0.0f;
+		           k == F_WASH || k == F_DUB ? 1.8f : k == F_CASC ? 1.6f : k == F_VAMP ? 0.15f + 0.6f * u : k == F_ARP ? 0.2f + 0.8f * u :
+		           k == F_UNI ? 0.15f : f2_glue(k) ? 0.2f + 0.3f * u : 0.0f;
 		if (k == F_BUILD)
 			for (int c = 0; c < GL_NCH; c++)
 				cp2_gt[c] = 0.01f * (float)F2_GAIN[F_BUILD][c] * (0.8f + 0.25f * (float)(f2_bar + 1) / (float)S->bars);
@@ -1521,17 +1581,20 @@ static void f2_bar_flags(void)
 			}
 		if (S->fl & FL_HALFK)
 			cp2_gt[0] = (k == F_BUILD ? 0.55f + 0.25f * u : 0.45f);   /* (after a vamp: the Kit on softly, rising in the build) */
-		w_act[0] = k == F_BUILD ? 0.7f + 0.6f * u : k == F_DRUMS ? 1.3f : k == F_DSOLO ? 1.6f : k == F_VAMP ? 0.8f : (S->fl & FL_HALFK) ? 0.6f : 1.0f;
+		w_act[0] = k == F_BUILD ? 0.7f + 0.6f * u : k == F_DRUMS ? 1.3f : k == F_DSOLO ? 1.6f : k == F_VAMP || k == F_UNI ? 0.8f : (S->fl & FL_HALFK) ? 0.6f : 1.0f;
 		w_act[1] = k == F_DRIFT ? 0.35f : k == F_BSOLO ? 1.6f : 1.0f;   /* (the upright, in a drift: few notes; its solo many) */
 		if (k == F_DSOLO)
 			cp2_fill = 1;                              /* (the drum solo: a fill every bar) */
+		if (k == F_UNI && f2_bar == 1)
+			cp2_hook = 1;                              /* (the unison: the hook again at its third bar) */
 		if (cp2_glue) {
-			/* dub: the Kit's backbeats and the comping voice's stabs thrown into the echo */
-			const float ex = k == F_DUB ? 1.0f : -1.0f;
+			/* dub: the Kit's backbeats and the comping voice's stabs thrown into the echo (the cascade its
+			 * arpeggio) */
+			const float ex = k == F_DUB || k == F_CASC ? 1.0f : -1.0f;
 			for (int c = 0; c < 3; c += 2)
 				if (ex > 0.0f || f2_dub)
 					P.ch[c][CP_ECHO] = ex > 0.0f ? 0.95f : Pb.ch[c][CP_ECHO];
-			f2_dub = (uint8_t)(k == F_DUB);
+			f2_dub = (uint8_t)(k == F_DUB || k == F_CASC);
 		}
 		if (k >= F_O34 && k <= F_O78) {
 			d_odd = (uint8_t)(k == F_O34 ? 2 : k == F_O54 ? 3 : 1);   /* (the clock's odd bars: 3/4, 5/4, 7/8) */
@@ -1542,6 +1605,20 @@ static void f2_bar_flags(void)
 static void f2_enter(int s)
 {
 	const f2_sec *S = &f2_form()[s];
+	if (cp2_glue) {
+		if (s > 0 && f2_form()[s - 1].kind == F_KEY && !f2_keyed) {
+			f2_key_bump();                             /* C+: out of the key change, the new key */
+			prog_x = 0;
+		}
+		if (S->kind == F_KEY)
+			f2_keyed = 0;
+		if (S->kind == F_KIME)
+			f2_kfill = (uint8_t)(rnd() < 0.5f);        /* (kime's gaps: 0 a drone, 1 an arpeggio) */
+		if (f2_filt && S->kind != F_FILT) {
+			f2_filt = 0;
+			filt_tgt = P.g[GP_FILTER];                 /* (the filter sweep over) */
+		}
+	}
 	f2_s = (uint8_t)s;
 	f2_bar = 0;
 	cp2_kind = S->kind;
@@ -1631,7 +1708,7 @@ static void cp2_tick(void)
 			f2_c_voices(&f2_form()[f2_next()], 3);
 		/* glue into a drift: the Prophet in halfway through its last bar, swelling under the tails
 		 * (not under the arpeggio or the solo, which play to the end) */
-		if (f2_glue(S->kind) && S->kind != F_ARP && S->kind != F_CSOLO && S->kind != F_KIME && f2_bar + 1 >= S->bars &&
+		if (f2_glue(S->kind) && S->kind != F_ARP && S->kind != F_CSOLO && S->kind != F_KIME && S->kind != F_UNI && f2_bar + 1 >= S->bars &&
 		    s16 == (d_odd == 2 ? 4 : 8) && !d_rep && f2_form()[f2_next()].kind == F_DRIFT)
 			f2_c_voices(&f2_form()[f2_next()], 2);
 		if (S->kind == F_DUB) {
@@ -1640,10 +1717,25 @@ static void cp2_tick(void)
 			cp2_mute[0] = (uint8_t)!hit;
 		}
 		if (S->kind == F_KIME) {
-			/* kime: the band on the hook's onsets with the lead, out between */
-			const int hit = (f2_kime_mask() >> s16) & 1;
-			for (int c = 0; c < 3; c++)
-				cp2_mute[c] = (uint8_t)!hit;
+			/* kime: the band on the hook's onsets with the lead, the loudest of them turning hit by hit
+			 * (the Kit, the bass, the comping voice); the Kit on its own hits and the bar's first. The
+			 * bass and the comping voice choose for themselves (a drone or an arpeggio between) */
+			int e;
+			const int hit = f2_kime_hit(s16, &e);
+			cp2_mute[0] = (uint8_t)!(hit && (e == 0 || !(f2_kime_mask() & ((1u << s16) - 1u))));
+			cp2_mute[1] = cp2_mute[2] = 0;
+		}
+		if (S->kind == F_FILT) {
+			/* the filter sweep: the whole band under the master low-pass, down to ~650 Hz halfway, back */
+			const float pos = ((float)(f2_bar * 16 + s16) + 0.5f) / (float)(S->bars * 16);
+			filt_tgt = 0.5f - 0.3f * sin_u((uint32_t)(pos * 2147483648.0f));
+			f2_filt = 1;
+		}
+		if (S->kind == F_ARP && (S->fl & FL_ACC)) {
+			/* the arpeggio speeding up, a quarter faster at its peak, then slowing under the tempo into
+			 * the drift */
+			const float pos = (float)(f2_bar * 16 + s16) / (float)(S->bars * 16);
+			cp2_tkt = pos < 0.6f ? 1.0f + 0.25f * pos / 0.6f : 1.25f - 0.4f * (pos - 0.6f) / 0.4f;
 		}
 		if (S->kind == F_STOPM) {
 			/* stop-time: the band on 1 and the and of 2 (the and of 3 every other bar), the lead
@@ -1667,6 +1759,8 @@ static int f2_push_due(void)
 }
 static void f2_switch_early(void)
 {
+	if (cp2_glue && f2_form()[f2_s].kind == F_KEY)
+		f2_key_bump();                                 /* (the pushed chord already in the new key) */
 	prog_x = (uint8_t)f2_prog_of(f2_form()[f2_next()].kind);
 	prog_i = prog_bars = 0;
 	chord_pending = 0;
@@ -2039,6 +2133,7 @@ static void ph_fire_now(chan *c, int ch, int note, float vel, float hold, float 
 		c->glow = vel;
 	} else
 		line_fire(c, ch, note, vel, hold, emph);
+	f2_unison(ch, note, vel, hold);                    /* (C+'s unison line: the bass and the comping voice with it) */
 }
 static void ph_pending(chan *c, int ch, float sdt)
 {
@@ -2857,67 +2952,91 @@ static const char *const MB_RHY[10] = {
 static const uint8_t MB_SET[F_NK][4] = {{4, 4, 3, 3}, {3, 6, 4, 1}, {0, 1, 2, 7}, {1, 2, 5, 7}, {3, 6, 1, 4}, {0, 5, 7, 2}, {2, 5, 7, 1}, {4, 3, 6, 4}, {4, 4, 4, 4},
                                         {9, 9, 4, 9}, {0, 1, 3, 7}, {9, 9, 9, 9}, {1, 2, 5, 7}, {3, 6, 1, 4}, {5, 7, 2, 1},
                                         {4, 3, 6, 4}, {5, 7, 1, 2}, {9, 9, 9, 9}, {4, 4, 3, 3}, {0, 0, 3, 0}, {1, 2, 0, 3}, {1, 2, 5, 7}, {1, 2, 0, 3}, {9, 9, 9, 9},
-                                        {4, 3, 6, 4}, {4, 4, 3, 3}, {9, 9, 9, 9}, {9, 9, 9, 9}};
-/* C's bass solo on the upright: eighths and quarters walking the scale up in its register, turning
- * at the edges, the bar's first a chord tone */
+                                        {4, 3, 6, 4}, {4, 4, 3, 3}, {9, 9, 9, 9}, {9, 9, 9, 9},
+                                        {0, 1, 3, 7}, {1, 2, 5, 7}, {9, 9, 9, 9}, {9, 9, 9, 9}};
+/* C's bass solo (the bass guitar's and the upright's), in phrases: a bar's rhythm from a few with
+ * rests in them (a different one each bar), a short shape within a fifth or so from a chord tone
+ * (rising, an arch, falling then up, a turn), its last note held and a question (the chord's fifth, its
+ * seventh or the ninth, reached upward); the last bar two notes, the second the question, held */
+static uint16_t f2_bs_mask;
+static uint8_t f2_bs_ct, f2_bs_j, f2_bs_last;
+static int f2_bs_note(chan *c, int s16, int lo, int hi, int *len)
+{
+	static const uint16_t MO[6] = {0x0015, 0x0049, 0x0150, 0x010D, 0x1051, 0x0154};
+	static const int8_t CT[4][4] = {{1, 1, 2, 1}, {2, 1, -1, -1}, {-1, -1, 3, 1}, {1, -1, 2, -1}};
+	const int bars = f2_form()[f2_s].bars, lastbar = f2_bar + 1 >= bars;
+	if (s16 == 0) {
+		uint8_t m = (uint8_t)rndi(6);
+		if (m == f2_bs_last)
+			m = (uint8_t)((m + 1) % 6);
+		f2_bs_last = m;
+		f2_bs_mask = lastbar ? 0x0011 : MO[m];
+		f2_bs_ct = (uint8_t)rndi(4);
+		f2_bs_j = 0;
+	}
+	if (!((f2_bs_mask >> s16) & 1))
+		return 0;
+	int nx = s16 + 1;
+	while (nx < 16 && !((f2_bs_mask >> nx) & 1))
+		nx++;
+	const int lastn = nx >= 16;
+	*len = lastn ? (lastbar ? 10 : 5) : (nx - s16 > 3 ? 3 : nx - s16);
+	int note;
+	if (f2_bs_j == 0)
+		note = place(chord_pc[rndi(chord_n)], (float)(c->last_note > lo && c->last_note < hi ? c->last_note : (lo + hi) / 2), lo, hi - 5);
+	else
+		note = scale_step(c->last_note, CT[f2_bs_ct][(f2_bs_j - 1) & 3]);
+	if (lastn && f2_bs_j) {
+		/* the question: the fifth, the seventh or the ninth, reached upward */
+		const float u = rnd();
+		const int q = u < 0.4f ? chord_pc[2 % chord_n] : chord_n > 3 && u < 0.7f ? chord_pc[3] : (chord_pc[0] + 2) % 12;
+		int t = place(q, (float)c->last_note + 2.0f, lo, hi);
+		if (t <= c->last_note && t + 12 <= hi)
+			t += 12;
+		note = t;
+	}
+	if (note > hi)
+		note -= 12;
+	if (note < lo)
+		note += 12;
+	f2_bs_j++;
+	return note;
+}
+/* C's bass solo on the upright, in the same phrases */
 static int f2_upright_solo(chan *c, int ch, int b, int base, float beat)
 {
 	if (cp2_c && cp2_kind == F_KIME) {
-		if ((f2_kime_mask() >> b) & 1)                 /* (kime: the root on each of the hook's onsets, the last held) */
-			upright_note(c, ch, place(chord_pc[0], (float)base, base - 5, base + 7), 0.6f, (f2_kime_mask() >> (b + 1) ? 0.4f : 0.25f * (float)(16 - b)) * beat);
+		int e;
+		if (f2_kime_hit(b, &e))                        /* (kime: the root on each of the hook's onsets, loud on its own, the last held) */
+			upright_note(c, ch, place(chord_pc[0], (float)base, base - 5, base + 7), e == 1 ? 0.8f : 0.45f,
+			             (f2_kime_mask() >> (b + 1) ? (f2_kfill ? 0.4f : 0.9f) : 0.25f * (float)(16 - b)) * beat);
 		return 1;
 	}
-	if (cp2_c && (cp2_kind == F_WASH || cp2_kind == F_DUB)) {
+	if (cp2_glue && cp2_kind == F_UNI)
+		return 1;
+	if (cp2_c && (cp2_kind == F_WASH || cp2_kind == F_DUB || cp2_kind == F_CASC)) {
 		if (b == 0)                                    /* (the wash, dub: the root each bar, held) */
 			upright_note(c, ch, place(chord_pc[0], (float)base, base - 5, base + 7), 0.7f, 3.8f * beat);
 		return 1;
 	}
 	if (!cp2_c || cp2_kind != F_BSOLO)
 		return 0;
-	if ((b & 1) || ((b & 3) && rnd() < 0.45f))
-		return 1;
-	int note = b == 0 ? place(chord_pc[rndi(chord_n)], (float)(c->last_note > base ? c->last_note : base + 7), base + 2, base + 14)
-	                  : scale_step(c->last_note, c->lpos[3] ? 1 : -1);
-	if (note > base + 14 || note < base + 2) {
-		c->lpos[3] ^= 1u;
-		note = scale_step(c->last_note, c->lpos[3] ? 1 : -1);
+	int len;
+	const int note = f2_bs_note(c, b, base + 2, base + 14, &len);
+	if (note) {
+		upright_note(c, ch, note, 0.36f + 0.1f * rnd(), 0.23f * (float)len * beat);   /* (softer: up there the upright carries) */
+		c->last_note = note;
 	}
-	upright_note(c, ch, note, 0.36f + 0.1f * rnd(), ((b & 3) ? 0.45f : 0.9f) * beat);   /* (softer: up there the upright carries) */
-	c->last_note = note;
 	return 1;
 }
 /* C's bass solo: up in its register, a rhythm a bar (the busier ones), the line walking the scale
  * from a chord tone, turning at the edges, its bar's last note a step into the next chord's root */
 static void f2_bass_solo(chan *c, int ch, int s16, float st, int base)
 {
-	static const uint8_t RH[3] = {5, 7, 1};
-	if (s16 == 0) {
-		c->lpos[1] = RH[rndi(3)];
-		c->lpos[3] = (uint8_t)(rnd() < 0.5f);
-	}
-	const char *L = MB_RHY[c->lpos[1] % 10u];
-	if (L[s16] == '-' || L[s16] == '.')
-		return;
-	int len = 1, after = 0;
-	while (s16 + len < 16 && L[s16 + len] == '-')
-		len++;
-	for (int j = s16 + 1; j < 16; j++)
-		if (L[j] != '-' && L[j] != '.')
-			after++;
-	const int lo = base + 3, hi = base + 17;
-	int note;
-	if (s16 == 0)
-		note = place(chord_pc[rndi(chord_n)], (float)(c->last_note > lo ? c->last_note : base + 9), lo, hi);
-	else if (!after)
-		note = place(f2_next_root(), (float)c->last_note, lo, hi) + (rnd() < 0.5f ? -1 : 1);
-	else {
-		note = scale_step(c->last_note, c->lpos[3] ? 1 : -1);
-		if (note > hi || note < lo) {
-			c->lpos[3] ^= 1u;
-			note = scale_step(c->last_note, c->lpos[3] ? 1 : -1);
-		}
-	}
-	dbass_fire(c, ch, note, s16 == 0 ? 0.8f : 0.66f + 0.1f * rnd(), st * (float)len * 0.9f, 0.0f, 0.0f);
+	int len;
+	const int note = f2_bs_note(c, s16, base + 3, base + 15, &len);
+	if (note)
+		dbass_fire(c, ch, note, f2_bs_j == 1 ? 0.8f : 0.64f + 0.1f * rnd(), st * (float)len * 0.92f, 0.0f, 0.0f);
 }
 static void mbass_step(chan *c, int ch, int s16, float st, int base, int root)
 {
@@ -2926,10 +3045,19 @@ static void mbass_step(chan *c, int ch, int s16, float st, int base, int root)
 		return;
 	}
 	if (cp2_c && cp2_kind == F_KIME) {
-		if ((f2_kime_mask() >> s16) & 1)               /* (kime: the root on each of the hook's onsets, the last held) */
-			dbass_fire(c, ch, root, s16 ? 0.72f : 0.85f, st * (f2_kime_mask() >> (s16 + 1) ? 1.6f : (float)(16 - s16)), 0.0f, 0.0f);
+		int e;
+		if (f2_kime_hit(s16, &e)) {                    /* (kime: the root on each of the hook's onsets, loud on its own hits; held
+		                                                * to the next with the drone, the last through the bar) */
+			const uint16_t m = f2_kime_mask();
+			int nx = s16 + 1;
+			while (nx < 16 && !((m >> nx) & 1))
+				nx++;
+			dbass_fire(c, ch, root, e == 1 ? 0.92f : 0.52f, st * (nx >= 16 ? (float)(16 - s16) : !f2_kfill ? (float)(nx - s16) : 1.6f), 0.0f, 0.0f);
+		}
 		return;
 	}
+	if (cp2_glue && cp2_kind == F_UNI)
+		return;                                        /* (the unison: the lead's notes, from f2_unison) */
 	const int lo = base - 7, hi = base + 9;
 	if (s16 == 0) {
 		c->seen_chord = chord_count;
@@ -3017,6 +3145,11 @@ static void dbass_step(chan *c, int ch, uint32_t step, float act, int base)
 	const float st = 15.0f / gl_tempo_bpm(P.g[GP_TEMPO]);
 	const int lo = base - 6, hi = base + 6;
 	const int root = place(chord_pc[0], (float)base, lo, hi);
+	const int own = cp2_glue && (cp2_kind == F_BSOLO || cp2_kind == F_KIME || cp2_kind == F_UNI);
+	if (own) {
+		c->seen_chord = chord_count;                   /* (C+'s solo, kime, unison: their own notes, no push) */
+		c->lpos[0] = 0;
+	}
 	if (s16 && c->seen_chord != chord_count) {
 		/* the push: the new root now, held over the bar */
 		c->seen_chord = chord_count;
@@ -3100,15 +3233,18 @@ static const uint8_t DR_SPARSE[3] = {0, 0, 1}, DR_MID[4] = {0, 1, 2, 6}, DR_FULL
 static const uint8_t F2_DR[F_NK][4] = {{0, 0, 6, 1}, {0, 1, 6, 0}, {1, 2, 3, 6}, {2, 3, 4, 5}, {1, 6, 3, 0}, {1, 3, 6, 2}, {0, 0, 0, 0}, {0, 1, 0, 6}, {7, 7, 7, 7},
                                        {0, 0, 0, 0}, {0, 1, 6, 1}, {7, 7, 7, 7}, {8, 8, 8, 8}, {1, 6, 0, 1}, {1, 3, 6, 2},
                                        {0, 1, 6, 0}, {7, 7, 0, 7}, {7, 7, 7, 7}, {7, 7, 7, 7}, {7, 7, 7, 7}, {1, 3, 6, 2}, {1, 3, 6, 2}, {1, 3, 6, 2}, {7, 7, 7, 7},
-                                       {7, 7, 0, 7}, {0, 0, 6, 0}, {7, 7, 7, 7}, {7, 7, 7, 7}};   /* (City Pop II, by section; 7 none, 8 stop-time) */
+                                       {7, 7, 0, 7}, {0, 0, 6, 0}, {7, 7, 7, 7}, {7, 7, 7, 7},
+                                       {1, 6, 3, 2}, {1, 3, 6, 2}, {7, 7, 7, 7}, {7, 7, 7, 7}};   /* (City Pop II, by section; 7 none, 8 stop-time) */
 static const uint8_t F2_DR_B[F_NK][4] = {{0, 0, 0, 6}, {0, 0, 0, 6}, {0, 1, 6, 1}, {1, 2, 6, 0}, {0, 0, 1, 0}, {1, 6, 0, 1}, {0, 0, 0, 0}, {0, 0, 0, 0}, {7, 7, 7, 7},
                                          {0, 0, 0, 0}, {0, 1, 6, 1}, {7, 7, 7, 7}, {8, 8, 8, 8}, {1, 6, 0, 1}, {1, 3, 6, 2},
                                          {0, 1, 6, 0}, {7, 7, 0, 7}, {7, 7, 7, 7}, {7, 7, 7, 7}, {7, 7, 7, 7}, {1, 3, 6, 2}, {1, 3, 6, 2}, {1, 3, 6, 2}, {7, 7, 7, 7},
-                                       {7, 7, 0, 7}, {0, 0, 6, 0}, {7, 7, 7, 7}, {7, 7, 7, 7}};   /* (B: sparser, the chord left ringing) */
+                                       {7, 7, 0, 7}, {0, 0, 6, 0}, {7, 7, 7, 7}, {7, 7, 7, 7},
+                                       {1, 6, 3, 2}, {1, 3, 6, 2}, {7, 7, 7, 7}, {7, 7, 7, 7}};   /* (B: sparser, the chord left ringing) */
 static const uint8_t F2_DR_M[F_NK][4] = {{0, 5, 6, 5}, {5, 6, 0, 5}, {5, 2, 6, 5}, {5, 3, 4, 2}, {0, 5, 0, 6}, {5, 6, 4, 0}, {0, 0, 0, 0}, {0, 5, 0, 6}, {7, 7, 7, 7},
                                          {7, 7, 7, 7}, {5, 6, 0, 5}, {7, 7, 7, 7}, {8, 8, 8, 8}, {5, 6, 0, 5}, {5, 2, 4, 5},
                                          {5, 6, 0, 5}, {7, 7, 5, 7}, {7, 7, 7, 7}, {7, 7, 7, 7}, {7, 7, 7, 7}, {5, 2, 6, 5}, {5, 2, 6, 5}, {5, 2, 6, 5}, {7, 7, 7, 7},
-                                         {7, 7, 5, 7}, {5, 6, 0, 5}, {7, 7, 7, 7}, {7, 7, 7, 7}};   /* (B's muted e-piano: the and of 2 and 4) */
+                                         {7, 7, 5, 7}, {5, 6, 0, 5}, {7, 7, 7, 7}, {7, 7, 7, 7},
+                                         {5, 6, 0, 5}, {5, 2, 6, 5}, {7, 7, 7, 7}, {7, 7, 7, 7}};   /* (B's muted e-piano: the and of 2 and 4) */
 static void rhodes_d(chan *c, uint32_t step, float act, int base)
 {
 	const int s16 = (int)(step & 15u);
@@ -3301,8 +3437,10 @@ static void hand_shape(chan *c, int lo, int hi, int *nt);
 static int f2_comp_glue(chan *c, int s16, int lo, int hi, float beat)
 {
 	const int k = cp2_kind;
-	if (!cp2_c || (k != F_ARP && k != F_CSOLO && k != F_WASH && k != F_DUB && k != F_KIME))
+	if (!cp2_c || (k != F_ARP && k != F_CSOLO && k != F_WASH && k != F_DUB && k != F_KIME && k != F_UNI && k != F_CASC))
 		return 0;
+	if (k == F_UNI)
+		return 1;                                      /* (the unison: it plays the lead's notes, nothing of its own) */
 	int nt[6];
 	if (k == F_WASH) {
 		/* the wash: a long chord slowly rolled on each beat, the off ones softer, into the reverb (a
@@ -3315,13 +3453,43 @@ static int f2_comp_glue(chan *c, int s16, int lo, int hi, float beat)
 		}
 		return 1;
 	}
-	if (k == F_DUB || k == F_KIME) {
-		/* dub: a short chord on 2 and 4, thrown into the echo; kime: a chord on each of the hook's onsets */
-		const int hit = k == F_DUB ? s16 == 4 || s16 == 12 : (f2_kime_mask() >> s16) & 1;
-		const int held = k == F_KIME && !(f2_kime_mask() >> (s16 + 1));   /* (kime's last hit held, ringing through the bar) */
+	if (k == F_DUB) {
+		/* dub: a short chord on 2 and 4, thrown into the echo */
+		if (s16 == 4 || s16 == 12) {
+			hand_shape(c, lo, hi, nt);
+			voice_queue(c, nt, 3, 0.006f, 0.5f, 0.18f, 0);
+		}
+		return 1;
+	}
+	if (k == F_KIME) {
+		/* kime: a chord on each of the hook's onsets, loud on its own hits, soft on the others; between
+		 * them either the chords held (a drone) or a soft arpeggio, a chord tone each eighth */
+		int e;
+		const int hit = f2_kime_hit(s16, &e);
+		const int last = !(f2_kime_mask() >> (s16 + 1));
 		if (hit) {
 			hand_shape(c, lo, hi, nt);
-			voice_queue(c, nt, 3, 0.006f, k == F_KIME ? 0.58f : 0.5f, k == F_DUB ? 0.18f : held ? 2.5f * beat : 0.3f, 0);
+			voice_queue(c, nt, 3, 0.006f, e == 2 ? 0.72f : 0.34f, !f2_kfill ? 1.6f * beat : last ? 2.5f * beat : 0.3f, 0);
+		} else if (f2_kfill && !(s16 & 1) && c->hq_i >= c->hq_n) {
+			hand_shape(c, lo + 5, hi + 5, nt);
+			int a = nt[(s16 >> 1) % 3];
+			voice_queue(c, &a, 1, 0.1f, 0.22f, 0.45f * beat, 0);
+		}
+		return 1;
+	}
+	if (k == F_CASC) {
+		/* the cascade: a descending arpeggio over the bass's drone, two octaves of the chord a bar in
+		 * triplet quarters, thrown into the echo; its last bar slower, four notes */
+		if (s16 == 0) {
+			hand_shape(c, lo, hi, nt);
+			const int lastb = f2_bar + 1 >= f2_form()[f2_s].bars, top = f2_bar ? 12 : 19;
+			int a[6];
+			for (int j = 0; j < 6; j++)
+				a[j] = nt[2 - (j % 3)] + (j < 3 ? top : top - 12);
+			for (int j = 0; j < 6; j++)
+				while (a[j] > hi + 14)
+					a[j] -= 12;
+			voice_queue(c, a, lastb ? 4 : 6, (lastb ? 1.0f : 0.667f) * beat, 0.46f - 0.06f * (float)f2_bar, 1.3f * beat, 0);
 		}
 		return 1;
 	}
@@ -3416,6 +3584,42 @@ static void guitar_pluck(chan *c, int note, float vel, float len, int muted)
 	if (!v->pm)
 		v->pm = 0x9E3779B9u ^ ((uint32_t)note * 2654435761u);
 	c->glow = vel;
+}
+/* C+'s unison line: each of the lead's notes, the bass an octave or two under it, the comping voice an
+ * octave over a low lead or under a high one, together */
+#ifdef GL_NOTE_TRACE
+int uni_calls;                                         /* (a test build's count of the unison's lead notes) */
+#endif
+static void f2_unison(int ch, int note, float vel, float hold)
+{
+	if (!cp2_glue || cp2_kind != F_UNI || ch != 3 || !playing)
+		return;
+#ifdef GL_NOTE_TRACE
+	uni_calls++;
+#endif
+	chan *b = &CH[1], *k = &CH[2];
+	int bn = note, kn = note + (note < 60 ? 12 : -12);
+	while (bn > 50)
+		bn -= 12;
+	while (bn < 36)
+		bn += 12;
+	while (kn > 76)
+		kn -= 12;
+	while (kn < 52)
+		kn += 12;
+	const float h = hold < 0.12f ? 0.12f : hold > 1.5f ? 1.5f : hold;
+	if (!cp2_mute[1] && !b->fading) {
+		if (b->voice == GV_UPRIGHT)
+			upright_note(b, 1, bn, 0.45f + 0.3f * vel, h);
+		else if (b->voice == GV_BASS)
+			dbass_fire(b, 1, bn, 0.55f + 0.3f * vel, h, 0.0f, 0.0f);
+	}
+	if (!cp2_mute[2] && !k->fading) {
+		if (k->voice == GV_GUITAR)
+			guitar_pluck(k, kn, 0.38f + 0.3f * vel, h, 0);
+		else if (k->voice == GV_RHODES)
+			rhodes_strike(k, kn, 0.32f + 0.3f * vel);
+	}
 }
 static void guitar_control(chan *c, int ch, float dt)
 {
@@ -3548,7 +3752,7 @@ static void guitar_step(chan *c, int ch, uint32_t step, float act, int base)
 		}
 		return;
 	}
-	if (kind == F_CHORUS || kind == F_VAMP || kind == F_RIT || (kind >= F_O34 && kind <= F_O78) || (kind < 0 && act > 0.6f)) {
+	if (kind == F_CHORUS || kind == F_VAMP || kind == F_RIT || kind == F_KEY || kind == F_FILT || (kind >= F_O34 && kind <= F_O78) || (kind < 0 && act > 0.6f)) {
 		/* a chorus: the muted chop on the and of 2 and 4, a chord on a new bar's first */
 		if (s16 == 0 && fresh) {
 			hand_shape(c, lo, hi, nt);
