@@ -5027,9 +5027,9 @@ static void control(float dt)
 
 	/* the clock: sixteenths, slowed with everything else */
 	if (cp2_on) {                             /* (City Pop II's B: its tempo giving a little, and back) */
-		cp2_tk += (cp2_tkt - cp2_tk) * (1.0f - dcoef(2.5f, dt));
+		cp2_tk += (cp2_tkt - cp2_tk) * (1.0f - dcoef(cp2_glue ? 6.0f : 2.5f, dt));   /* (C+: the tempo eases more slowly) */
 		if (cp2_c) {                          /* (C: the drifts into the echo and the reverb, the moments dry again) */
-			cp2_wet += (cp2_wett - cp2_wet) * (1.0f - dcoef(3.0f, dt));
+			cp2_wet += (cp2_wett - cp2_wet) * (1.0f - dcoef(cp2_glue ? 5.0f : 3.0f, dt));
 			P.g[GP_REVERB] = clampf(Pb.g[GP_REVERB] + 0.2f * cp2_wet, 0.0f, 1.0f);
 			P.g[GP_DELAY] = clampf(Pb.g[GP_DELAY] + 0.22f * cp2_wet, 0.0f, 1.0f);
 		}
@@ -5059,7 +5059,7 @@ static void control(float dt)
 		duck_g[c] = clampf(duck_g[c] + dg, 0.0f, 1.0f);
 		if (cp2_on) {
 			/* City Pop II: the section's gain, glided; a phrase end thrown into the echo for a moment */
-			cp2_g[c] += (cp2_gt[c] - cp2_g[c]) * (1.0f - dcoef(0.6f, dt));
+			cp2_g[c] += (cp2_gt[c] - cp2_g[c]) * (1.0f - dcoef(cp2_glue ? 2.5f : 0.6f, dt));   /* (C+: the levels glide over a beat or two) */
 			if (cp2_thr[c] > 0.0f) {
 				cp2_thr[c] -= dt;
 				P.ch[c][CP_ECHO] = cp2_thr[c] > 0.0f ? clampf(Pb.ch[c][CP_ECHO] + 0.45f, 0.0f, 1.0f) : Pb.ch[c][CP_ECHO];

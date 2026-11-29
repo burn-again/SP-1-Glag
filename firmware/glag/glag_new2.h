@@ -1216,7 +1216,8 @@ enum { F_INTRO, F_VERSE, F_PRE, F_CHORUS, F_INTER, F_BRIDGE, F_BREAK, F_OUTRO, F
 #define FL_LIFT 128u                                   /* the lead a step higher still */
 #define FL_EXIT 256u                                   /* (C) the drums leave with a fill into the reverb */
 #define FL_HALFK 512u                                  /* (C) after a vamp: the Kit stays on in half time, softly */
-#define FL_ACC 1024u                                   /* (C+) the arpeggio speeding up, then slowing into the drift */
+#define FL_ACC 1024u                                   /* (C+) the arpeggio from slow to its own speed and back */
+#define FL_DISS 2048u                                  /* (C+) a drift after the glue: brushes for two bars, dissolving */
 typedef struct { uint8_t kind, bars, on; uint16_t fl; } f2_sec;  /* on: who plays (a bit each: Kit, bass, Rhodes, lead) */
 static const f2_sec F2_SONG[13] = {
 	{F_INTRO, 4, 15, FL_STAG | FL_HOOK | FL_FILL}, {F_VERSE, 8, 15, 0}, {F_PRE, 4, 15, FL_DROP | FL_FILL},
@@ -1261,6 +1262,10 @@ static uint8_t f2_mv[2], f2_mchx, f2_epm0, f2_demo, f2_demov;   /* (f2_demo: C+'
 void gl_cp2_demo(int kind, int variant) { f2_demo = (uint8_t)((unsigned)kind < F_NK ? kind : 0); f2_demov = (uint8_t)variant; }
 int gl_cp2_key(void) { return cp2_key; }             /* (C: the moments' Kit and comping voice, as the recipe set them) */
 static float f2_mp[2][GL_NCP];
+static int f2_glue(int k);
+static int f2_moment(int k);
+static void f2_c_smooth(void);
+static void f2_c_join(const f2_sec *S, int k, int last, float u);
 static void f2_c_make(void)
 {
 	f2_epm0 = cp2_epm;
@@ -1287,10 +1292,10 @@ static void f2_c_make(void)
 		ord[nm] = 0;
 	}
 	static const uint8_t DR[3] = {8, 6, 6}, DRB[2] = {6, 4}, BU[3] = {4, 4, 4}, BUB[2] = {4, 2};
-	static const f2_sec GLUE[15] = {{F_VAMP, 4, 15, FL_THROW}, {F_BSOLO, 4, 7, FL_FILL | FL_EXIT}, {F_DSOLO, 2, 3, FL_EXIT},
-	                                {F_CSOLO, 4, 7, FL_FILL | FL_EXIT}, {F_ARP, 3, 7, FL_EXIT}, {F_O34, 4, 15, FL_THROW | FL_FILL | FL_EXIT},
+	static const f2_sec GLUE[15] = {{F_VAMP, 4, 15, FL_THROW}, {F_BSOLO, 4, 7, FL_FILL | FL_EXIT}, {F_DSOLO, 3, 3, FL_EXIT},
+	                                {F_CSOLO, 4, 7, FL_FILL | FL_EXIT}, {F_ARP, 3, 7, FL_EXIT}, {F_O34, 5, 15, FL_THROW | FL_FILL | FL_EXIT},
 	                                {F_WASH, 2, 15, FL_THROW}, {F_TRADE, 4, 15, FL_THROW | FL_FILL | FL_EXIT}, {F_RIT, 2, 15, FL_THROW | FL_EXIT},
-	                                {F_DUB, 2, 7, 0}, {F_KIME, 2, 15, FL_HOOK | FL_THROW | FL_EXIT}, {F_KEY, 2, 7, FL_EXIT},
+	                                {F_DUB, 3, 7, 0}, {F_KIME, 2, 15, FL_HOOK | FL_THROW | FL_EXIT}, {F_KEY, 2, 7, FL_EXIT},
 	                                {F_FILT, 4, 15, FL_THROW | FL_FILL | FL_EXIT}, {F_UNI, 4, 15, FL_HOOK | FL_THROW | FL_FILL | FL_EXIT},
 	                                {F_CASC, 3, 6, FL_THROW}};
 	if (cp2_glue && f2_demo) {
@@ -1309,6 +1314,7 @@ static void f2_c_make(void)
 		f2_cform[2] = (f2_sec){F_DRIFT, 4, (uint8_t)(vamp ? 15 : 14), (uint16_t)(FL_THROW | (vamp ? FL_HALFK : 0))};
 		f2_cform[3] = (f2_sec){F_RING, 2, 12, 0};
 		f2_cn = 4;
+		f2_c_smooth();
 		return;
 	}
 	if (!cp2_glue) {
@@ -1384,6 +1390,7 @@ static void f2_c_make(void)
 	f2_cform[n++] = (f2_sec){F_DRIFT, ballad ? 6 : 8, (uint8_t)(og == 0 ? 15 : 14), (uint16_t)(FL_THROW | (og == 0 ? FL_HALFK : 0))};
 	f2_cform[n++] = (f2_sec){F_RING, 4, 12, 0};
 	f2_cn = (uint8_t)n;
+	f2_c_smooth();
 }
 /* C: how often a call is answered: every one in the conversation, most in the other moments and the
  * builds, now and then in a drift (the drifts are for the space) */
@@ -1405,6 +1412,27 @@ static void f2_swap(int c, int voice, const float *p, uint8_t chx)
 }
 static int f2_glue(int k) { return k >= F_VAMP && k <= F_CASC; }
 static int f2_moment(int k) { return k == F_CHORUS || k == F_TALK || k == F_STOPM || k == F_DRUMS; }
+/* C+'s joins, smoothed: no fills or drum exits into or out of the glue (the drums ease down instead),
+ * no fill out of a moment into the glue; a drift after the glue keeps brushes for its first two bars,
+ * dissolving (unless the vamp's Kit stays on) */
+static void f2_c_smooth(void)
+{
+	for (int s = 0; s < f2_cn; s++) {
+		f2_sec *S = &f2_cform[s];
+		const int nx = s + 1 < f2_cn ? f2_cform[s + 1].kind : -1;
+		if (f2_glue(S->kind))
+			S->fl &= (uint16_t)~(FL_EXIT | FL_FILL);
+		if (f2_moment(S->kind)) {
+			S->fl &= (uint16_t)~FL_EXIT;
+			if (f2_glue(nx))
+				S->fl &= (uint16_t)~FL_FILL;
+		}
+		if (S->kind == F_DRIFT && s > 0 && f2_glue(f2_cform[s - 1].kind) && !(S->fl & FL_HALFK)) {
+			S->fl |= FL_DISS;
+			S->on = 15;
+		}
+	}
+}
 /* C: who plays a section: the moments and the glue the Kit (in half time in the vamp, the solos and
  * after a vamp) and the comping voice (the wash too, its chords held); the drifts and builds the
  * brushes and the Prophet. Set on the section's downbeat, and a sixteenth before it so the new voice
@@ -1420,7 +1448,7 @@ static void f2_c_voices(const f2_sec *S, int mask)
 	if (mask & 2)
 		f2_swap(2, comp ? f2_mv[1] : GV_PROPHET, comp ? f2_mp[1] : PRP, 0);
 	if ((mask & 1) && P.voice[0] == GV_KIT)
-		P.chx[0] = (k == F_VAMP || k == F_BSOLO || k == F_CSOLO || k == F_TRADE || k == F_UNI || (S->fl & FL_HALFK)) ? 16 : f2_mchx;   /* (half time: the downtempo groove) */
+		P.chx[0] = ((!cp2_glue && (k == F_VAMP || k == F_BSOLO || k == F_CSOLO || k == F_TRADE || k == F_UNI)) || (S->fl & FL_HALFK)) ? 16 : f2_mchx;   /* (C+: the glue's half time from its second bar) */   /* (half time: the downtempo groove) */
 }
 static int f2_comp_glue(chan *c, int s16, int lo, int hi, float beat);
 static uint8_t f2_s, f2_bar, f2_started, f2_stop, f2_dub, f2_kmask_n, f2_keyed, f2_kfill, f2_filt;
@@ -1570,13 +1598,13 @@ static void f2_bar_flags(void)
 		           k == F_WASH || k == F_DUB ? 1.8f : k == F_CASC ? 1.6f : k == F_VAMP ? 0.15f + 0.6f * u : k == F_ARP ? 0.2f + 0.8f * u :
 		           k == F_UNI ? 0.15f : f2_glue(k) ? 0.2f + 0.3f * u : 0.0f;
 		if (k == F_BUILD)
-			for (int c = 0; c < GL_NCH; c++)
-				cp2_gt[c] = 0.01f * (float)F2_GAIN[F_BUILD][c] * (0.8f + 0.25f * (float)(f2_bar + 1) / (float)S->bars);
+			for (int c = 0; c < GL_NCH; c++)   /* (C+: rising nearer the moment's level by its last bar) */
+				cp2_gt[c] = 0.01f * (float)F2_GAIN[F_BUILD][c] * (cp2_glue ? 0.75f + 0.35f * (float)(f2_bar + 1) / (float)S->bars : 0.8f + 0.25f * (float)(f2_bar + 1) / (float)S->bars);
 		if (f2_glue(k) && k != F_WASH)
 			for (int c = 0; c < GL_NCH; c++) {
 				/* the glue easing out: the vamp bar by bar, the arpeggio to half, the others in their last bar */
-				const float e = k == F_VAMP ? 1.0f - 0.08f * (float)f2_bar : k == F_ARP ? (f2_bar == 0 ? 0.75f : f2_bar == 1 ? 1.0f : 0.55f) :
-				                k == F_RIT ? (f2_bar ? 0.8f : 0.95f) : k == F_KIME ? 1.0f : last ? 0.75f : 1.0f;   /* (the arpeggio up and back down) */
+				const float e = k == F_VAMP ? 1.0f - 0.08f * (float)f2_bar : k == F_ARP ? (f2_bar == 0 ? 0.75f : f2_bar == 1 ? 1.0f : cp2_glue ? 0.7f : 0.55f) :
+				                k == F_RIT ? (f2_bar ? 0.8f : 0.95f) : k == F_KIME ? 1.0f : last ? (cp2_glue ? 0.9f : 0.75f) : 1.0f;   /* (the arpeggio up and back down) */
 				cp2_gt[c] = 0.01f * (float)F2_GAIN[k][c] * e;
 			}
 		if (S->fl & FL_HALFK)
@@ -1584,23 +1612,98 @@ static void f2_bar_flags(void)
 		w_act[0] = k == F_BUILD ? 0.7f + 0.6f * u : k == F_DRUMS ? 1.3f : k == F_DSOLO ? 1.6f : k == F_VAMP || k == F_UNI ? 0.8f : (S->fl & FL_HALFK) ? 0.6f : 1.0f;
 		w_act[1] = k == F_DRIFT ? 0.35f : k == F_BSOLO ? 1.6f : 1.0f;   /* (the upright, in a drift: few notes; its solo many) */
 		if (k == F_DSOLO)
-			cp2_fill = 1;                              /* (the drum solo: a fill every bar) */
+			cp2_fill = (uint8_t)!(cp2_glue && last);   /* (the drum solo: a fill every bar; C+'s last bar easing down instead) */
 		if (k == F_UNI && f2_bar == 1)
 			cp2_hook = 1;                              /* (the unison: the hook again at its third bar) */
+		if (cp2_glue)
+			f2_c_join(S, k, last, u);
 		if (cp2_glue) {
 			/* dub: the Kit's backbeats and the comping voice's stabs thrown into the echo (the cascade its
 			 * arpeggio) */
 			const float ex = k == F_DUB || k == F_CASC ? 1.0f : -1.0f;
 			for (int c = 0; c < 3; c += 2)
 				if (ex > 0.0f || f2_dub)
-					P.ch[c][CP_ECHO] = ex > 0.0f ? 0.95f : Pb.ch[c][CP_ECHO];
+					P.ch[c][CP_ECHO] = ex > 0.0f ? (k == F_DUB && f2_bar == 0 ? 0.6f : 0.95f) : Pb.ch[c][CP_ECHO];
 			f2_dub = (uint8_t)(k == F_DUB || k == F_CASC);
 		}
-		if (k >= F_O34 && k <= F_O78) {
+		if (k >= F_O34 && k <= F_O78 && (!cp2_glue || (f2_bar >= 1 && !last))) {   /* (C+: a bar of 4/4 either side) */
 			d_odd = (uint8_t)(k == F_O34 ? 2 : k == F_O54 ? 3 : 1);   /* (the clock's odd bars: 3/4, 5/4, 7/8) */
 			d_rep = 0;
 		}
 	}
+}
+/* C+'s joins, bar by bar. Into the glue: the moment's last bar resolving (the lead's arc lower, its
+ * phrase end thrown, the echo blooming, the Kit and the comping voice easing, the Kit fading if the
+ * glue has none); the glue's first bar the lead tapering (a glue without it lets it go after that bar),
+ * half time from the glue's second bar. Out of it: the glue's last bar easing (the Kit down, the tails
+ * blooming into the reverb, the bass easing to the drift's level); the drift's first two bars brushes,
+ * dissolving, the bass and the lead swelling in (a lead that sat out the glue back from its second bar,
+ * not on its first beat). Into a moment: the build rising nearer the moment's level, the lead's arc
+ * rising with it, the Kit sliding in on its last two beats */
+static void f2_c_join(const f2_sec *S, int k, int last, float u)
+{
+	const int nx = f2_form()[f2_next()].kind;
+	if (f2_moment(k)) {
+		const float e = 1.0f;                          /* (the build has risen to it) */
+		for (int c = 0; c < GL_NCH; c++)
+			cp2_gt[c] = 0.01f * (float)F2_GAIN[k][c] * e;
+		if (last && f2_glue(nx)) {
+			cp2_throw = 1;
+			cp2_wett = 0.35f;
+			cp2_p += (0.45f - cp2_p) * 0.6f;
+			cp2_gt[0] *= nx == F_WASH || nx == F_CASC ? 0.55f : 0.88f;
+			cp2_gt[2] *= 0.88f;
+		}
+	}
+	if (f2_glue(k)) {
+		if (f2_bar == 0 && k != F_WASH)
+			for (int c = 0; c < 3; c++)
+				cp2_gt[c] = 0.5f * (1.0f + cp2_gt[c]);   /* (its first bar halfway from the moment's levels to its own) */
+		if (!((S->on >> 3) & 1u)) {
+			if (f2_bar == 0) {
+				cp2_gt[3] = 0.4f;                      /* (the lead tapering, its phrase end thrown) */
+				cp2_throw = 1;
+			} else if (!cp2_mute[3]) {
+				cp2_mute[3] = 1;
+				f2_quiet(3);
+			}
+		}
+		if ((k == F_VAMP || k == F_BSOLO || k == F_CSOLO || k == F_TRADE || k == F_UNI) && CH[0].voice == GV_KIT && !(S->fl & FL_HALFK))
+			P.chx[0] = f2_bar ? 16 : f2_mchx;          /* (half time from the second bar) */
+		if (last && nx == F_DRIFT) {
+			cp2_gt[0] = cp2_gt[0] < 0.6f ? cp2_gt[0] : 0.6f;   /* (out: the Kit easing down, the tails blooming) */
+			w_act[0] = 0.75f;
+			cp2_gt[1] = 0.006f * (float)F2_GAIN[F_DRIFT][1];   /* (the bass easing to the drift's first level, so its first note there is soft) */
+			cp2_gt[2] *= 0.92f;
+			cp2_wett = cp2_wett > 0.9f ? cp2_wett : 0.9f;
+		}
+	}
+	if (k == F_DRIFT && f2_s > 0 && f2_glue(f2_form()[f2_s - 1].kind)) {
+		const float e = f2_bar == 0 ? 0.6f : f2_bar == 1 ? 0.8f : 1.0f;   /* (a drift after the glue: the bass and the lead swelling in) */
+		cp2_gt[1] = 0.01f * (float)F2_GAIN[F_DRIFT][1] * e;
+		cp2_gt[3] = 0.01f * (float)F2_GAIN[F_DRIFT][3] * e;
+		if (!((f2_form()[f2_s - 1].on >> 3) & 1u)) {
+			/* the lead out through the glue: back from the drift's second bar, not with a phrase on its
+			 * first beat */
+			if (f2_bar == 0)
+				cp2_mute[3] = 1;
+			else if (f2_bar == 1 && cp2_mute[3]) {
+				cp2_mute[3] = 0;
+				f2_wake(3);
+			}
+		}
+	}
+	if (S->fl & FL_DISS) {
+		if (f2_bar < 2) {
+			cp2_gt[0] = f2_bar ? 0.18f : 0.35f;        /* (the brushes dissolving) */
+			w_act[0] = f2_bar ? 0.4f : 0.5f;
+		} else if (!cp2_mute[0]) {
+			cp2_mute[0] = 1;
+			f2_quiet(0);
+		}
+	}
+	if (k == F_BUILD)
+		cp2_p += ((0.25f + 0.45f * u) - cp2_p) * 0.6f;  /* (the lead's arc rising into the moment) */
 }
 static void f2_enter(int s)
 {
@@ -1632,8 +1735,10 @@ static void f2_enter(int s)
 	for (int c = 0; c < GL_NCH; c++) {
 		const uint8_t was = cp2_mute[c];
 		cp2_mute[c] = (uint8_t)(!((S->on >> c) & 1u) || ((S->fl & FL_STAG) && c < 2));
-		if (cp2_mute[c] && !was)
-			f2_quiet(c);
+		if (cp2_glue && f2_glue(S->kind) && c == 3)
+			cp2_mute[c] = was;                         /* (C+: the lead tapers through the glue's first bar) */
+		if (cp2_mute[c] && !was && !(cp2_glue && f2_glue(S->kind) && c == 2))
+			f2_quiet(c);                               /* (C+: a comping voice leaving into the glue left to ring) */
 		else if (!cp2_mute[c] && was)
 			f2_wake(c);
 		cp2_gt[c] = 0.01f * (float)F2_GAIN[S->kind][c];
@@ -1649,7 +1754,7 @@ static void f2_enter(int s)
 		f2_c_voices(S, 3);
 		cp2_adv = (uint8_t)(k == F_DRUMS || k == F_DSOLO);
 		cp2_open = (uint8_t)(k == F_CHORUS);
-		cp2_crash = (uint8_t)f2_moment(k);
+		cp2_crash = (uint8_t)(cp2_glue ? k == F_CHORUS : f2_moment(k));   /* (C+: a crash only for the hook's chorus) */
 		cp2_epm = (uint8_t)(f2_epm0 && k != F_CSOLO && k != F_WASH);
 	} else if (cp2_b) {
 		/* B: the Kit's verses in half time (its downtempo groove), back to its own in the pre-chorus,
@@ -1711,7 +1816,9 @@ static void cp2_tick(void)
 		if (f2_glue(S->kind) && S->kind != F_ARP && S->kind != F_CSOLO && S->kind != F_KIME && S->kind != F_UNI && f2_bar + 1 >= S->bars &&
 		    s16 == (d_odd == 2 ? 4 : 8) && !d_rep && f2_form()[f2_next()].kind == F_DRIFT)
 			f2_c_voices(&f2_form()[f2_next()], 2);
-		if (S->kind == F_DUB) {
+		if (cp2_glue && S->kind == F_BUILD && f2_bar + 1 >= S->bars && s16 == 8 && f2_moment(f2_form()[f2_next()].kind))
+			f2_c_voices(&f2_form()[f2_next()], 1);       /* C+: the Kit sliding in on the build's last two beats */
+		if (S->kind == F_DUB && f2_bar >= 1) {
 			/* dub: the Kit only on the backbeats (the and of 4 in its last bar), thrown into the echo */
 			const int hit = s16 == 4 || s16 == 12 || (s16 == 14 && f2_bar + 1 >= S->bars);
 			cp2_mute[0] = (uint8_t)!hit;
@@ -1732,10 +1839,10 @@ static void cp2_tick(void)
 			f2_filt = 1;
 		}
 		if (S->kind == F_ARP && (S->fl & FL_ACC)) {
-			/* the arpeggio speeding up, a quarter faster at its peak, then slowing under the tempo into
-			 * the drift */
+			/* the arpeggio from slow to its own speed and back: from about four fifths of the tempo up to
+			 * the tempo halfway, then slowing back down into the drift, never faster than the song */
 			const float pos = (float)(f2_bar * 16 + s16) / (float)(S->bars * 16);
-			cp2_tkt = pos < 0.6f ? 1.0f + 0.25f * pos / 0.6f : 1.25f - 0.4f * (pos - 0.6f) / 0.4f;
+			cp2_tkt = pos < 0.5f ? 0.8f + 0.2f * pos / 0.5f : 1.0f - 0.2f * (pos - 0.5f) / 0.5f;
 		}
 		if (S->kind == F_STOPM) {
 			/* stop-time: the band on 1 and the and of 2 (the and of 3 every other bar), the lead
@@ -2970,6 +3077,8 @@ static int f2_bs_note(chan *c, int s16, int lo, int hi, int *len)
 		if (m == f2_bs_last)
 			m = (uint8_t)((m + 1) % 6);
 		f2_bs_last = m;
+		if (f2_bar == 0)
+			m = (uint8_t)(rnd() < 0.5f ? 2 : 5);       /* (its first phrase starting late, after the moment's last notes) */
 		f2_bs_mask = lastbar ? 0x0011 : MO[m];
 		f2_bs_ct = (uint8_t)rndi(4);
 		f2_bs_j = 0;
@@ -3457,7 +3566,7 @@ static int f2_comp_glue(chan *c, int s16, int lo, int hi, float beat)
 		/* dub: a short chord on 2 and 4, thrown into the echo */
 		if (s16 == 4 || s16 == 12) {
 			hand_shape(c, lo, hi, nt);
-			voice_queue(c, nt, 3, 0.006f, 0.5f, 0.18f, 0);
+			voice_queue(c, nt, 3, 0.006f, f2_bar ? 0.5f : 0.36f, 0.18f, 0);
 		}
 		return 1;
 	}
@@ -3489,7 +3598,7 @@ static int f2_comp_glue(chan *c, int s16, int lo, int hi, float beat)
 			for (int j = 0; j < 6; j++)
 				while (a[j] > hi + 14)
 					a[j] -= 12;
-			voice_queue(c, a, lastb ? 4 : 6, (lastb ? 1.0f : 0.667f) * beat, 0.46f - 0.06f * (float)f2_bar, 1.3f * beat, 0);
+			voice_queue(c, a, lastb ? 4 : 6, (lastb ? 1.0f : 0.667f) * beat, f2_bar == 0 ? 0.34f : lastb ? 0.32f : 0.44f, 1.3f * beat, 0);   /* (in softly, out softly) */
 		}
 		return 1;
 	}
@@ -3536,6 +3645,8 @@ static int f2_comp_glue(chan *c, int s16, int lo, int hi, float beat)
 	voice_queue(c, nt, n, gap, 0.52f + 0.06f * rnd(), b == 3 ? 2.0f * beat : 0.9f * gap + 0.05f, 0);
 	if (b == 1)
 		c->hq_t += 0.5f * beat;                        /* (the answer off the beat) */
+	else if (b == 0 && f2_bar == 0 && cp2_glue)
+		c->hq_t += beat;                               /* (C+: the first phrase on beat 2, after the moment's last note) */
 	return 1;
 }
 /* three notes of the chord for a guitar's or a synth's hands (its third, seventh, and a colour or
@@ -3816,7 +3927,7 @@ static void prophet_control(chan *c, int ch, float dt)
 			continue;
 		}
 		const int solo = v->ratio > 1.5f, brass = !solo && v->ratio > 0.5f;
-		const float att = solo ? 0.04f : brass ? 0.08f + 0.15f * len : (0.2f + 1.1f * len) * (v->ratio > 0.1f ? 0.35f : 1.0f);   /* (ratio 0.25: C's pad from silence, quicker) */
+		const float att = solo ? 0.04f : brass ? 0.08f + 0.15f * len : (0.2f + 1.1f * len) * (v->ratio > 0.1f ? 1.4f : 1.0f);   /* (ratio 0.25: C+'s pad from silence, swelling in slowly) */
 		const float rel = solo ? 0.4f : 0.7f + 1.6f * len;
 		v->t += sdt;
 		if (v->stage == ST_ATT) {
@@ -3917,7 +4028,7 @@ static void prophet_step(chan *c, int ch, uint32_t step, float act, int base)
 	c->seen_chord = chord_count;
 	/* the chord: each of the three voices to its nearest note (a common tone held, not struck again) */
 	const int brass = cp2_on && cp2_kind == F_CHORUS && f2_bar == 0 && s16 == 0;
-	/* (C: the pad coming in from silence, as it does taking over from the comping voice: a quicker swell) */
+	/* (C+: the pad coming in from silence, as it does taking over from the comping voice: a slower, softer swell) */
 	const int quick = cp2_glue && c->v[0].stage == ST_IDLE && c->v[1].stage == ST_IDLE && c->v[2].stage == ST_IDLE;
 	int nt[3];
 	hand_shape(c, base - 4, base + 9, nt);
@@ -3928,7 +4039,7 @@ static void prophet_step(chan *c, int ch, uint32_t step, float act, int base)
 			v->hold = 60.0f;
 			continue;
 		}
-		prophet_note(c, ch, v, nt[i], brass ? 0.85f : 0.62f, 60.0f, brass ? 1.0f : quick ? 0.25f : 0.0f);
+		prophet_note(c, ch, v, nt[i], brass ? 0.85f : quick ? 0.5f : 0.62f, 60.0f, brass ? 1.0f : quick ? 0.25f : 0.0f);
 	}
 }
 static void rhodes_step(chan *c, int ch, uint32_t step, float act, int base)
