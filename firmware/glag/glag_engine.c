@@ -6451,8 +6451,55 @@ static const recipe PIECES[GL_NPIECES] = {
  * songs' chord sheets (PG_TWOFIVE after Plastic Love, PG_TECHNO after YMO, PG_DIMBALLAD the
  * diminished ballad, PG_WALKDOWN a laid-back boogie). Each with its progression (CPB_PROG) */
 static uint8_t cp_style;
-void gl_citypop_style(int b) { cp_style = (uint8_t)(b != 0); }
+void gl_citypop_style(int b) { cp_style = (uint8_t)(b < 0 ? 0 : b > 2 ? 2 : b); }   /* 0 A, 1 B, 2 C */
 static const uint8_t CPB_PROG[8] = {17, 10, 18, 20, 14, 19, 15, 16};
+/* city pop's C take (gl_citypop_style 2): A's keys and progressions, soulful leads phrasing as the
+ * noir side's do (the phrase engine, its manners 8 on: breaths, emphasis vibrato late on the long
+ * tones, the Rhodes answering, the arc over the track), between A's and B's tempos; the Seq, the
+ * brass swell and the DX7's piano gone for a sax, a trumpet, a harmonica (the Ribbon as a reed),
+ * a cello, vibes; the Funk bass on one */
+static const recipe CPC[8] = {
+	/* the royal road, a tenor sax keeping its hook, a Rhodes answering; the boogie soft, the round bass; E, 96 */
+	{"Shibuya, 5 PM", {GV_KIT, GV_BASS, GV_RHODES, GV_SAX},
+	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {35, 30, 80, 50, 0, 12, 50, 25, 50},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 30, 75, 50, 25, 50, 42, 55, 60}},
+	 {76, 30, 50, 50, 4, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* the Just the Two of Us progression, a soft trumpet late at night, a Rhodes answering; downtempo drums, the upright; D-flat, 90 */
+	{"Night Cruising", {GV_KIT, GV_UPRIGHT, GV_RHODES, GV_TRUMPET},
+	 {{35, 40, 35, 50, 0, 10, 50, 15, 54}, {30, 30, 85, 50, 0, 18, 50, 10, 100},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 30, 75, 50, 30, 50, 45, 20, 62}},
+	 {70, 30, 50, 50, 1, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+	/* the coast, a harmonica singing over it, a Rhodes; the boogie soft, the round bass; A, 100 */
+	{"Coastline Drive", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
+	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {35, 30, 80, 50, 0, 12, 50, 25, 50},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 40, 60, 50, 35, 55, 45, 90, 100}},
+	 {80, 30, 50, 50, 9, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* the Dorian vamp, a breathy tenor, a Rhodes answering, the one Funk bass played soft; C-sharp Dorian, 96 */
+	{"Midnight Platform", {GV_KIT, GV_FUNK, GV_RHODES, GV_SAX},
+	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {35, 35, 40, 50, 0, 8, 50, 15, 60},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 30, 75, 50, 25, 50, 42, 65, 60}},
+	 {76, 30, 50, 50, 1, 1, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* the ballad (its minor iv), vibes in phrases with their hook, a Rhodes in place of the DX7's piano, answering; slow drums, the round bass; F, 80 */
+	{"Summer Letter", {GV_KIT, GV_BASS, GV_RHODES, GV_VIBES},
+	 {{45, 40, 40, 50, 0, 10, 50, 15, 62}, {40, 30, 80, 50, 0, 15, 50, 25, 60},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 30, 75, 50, 30, 50, 42, 50, 80}},
+	 {60, 30, 50, 48, 5, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+	/* the turnaround, a soft open trumpet and a cello answering it below; downtempo drums, the upright; B-flat, 90 */
+	{"Pool Light", {GV_KIT, GV_UPRIGHT, GV_TRUMPET, GV_CELLO},
+	 {{35, 40, 35, 50, 0, 10, 50, 15, 54}, {30, 30, 85, 50, 0, 18, 50, 10, 100},
+	  {45, 30, 75, 50, 30, 50, 45, 0, 62}, {30, 30, 80, 50, 15, 50, 60, 30, 56}},
+	 {70, 30, 50, 50, 10, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+	/* the fall, a cello singing the lead, a Rhodes answering; the boogie soft, the pizzicato bass; G, 100 */
+	{"Tokyo Weekend", {GV_KIT, GV_PIZZ, GV_RHODES, GV_CELLO},
+	 {{40, 40, 35, 50, 0, 8, 50, 15, 56}, {40, 30, 55, 25, 0, 12, 50, 30, 85},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {40, 30, 80, 50, 25, 50, 55, 30, 58}},
+	 {80, 30, 50, 50, 7, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {44, 0, 0, 0}, 0},
+	/* the minor circle, a harmonica in the rain, a Rhodes; downtempo drums, the round bass; A minor, 88 */
+	{"Last Train Glow", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
+	 {{35, 40, 35, 50, 0, 10, 50, 15, 54}, {35, 30, 80, 50, 0, 12, 50, 25, 50},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 60}, {45, 40, 60, 50, 35, 55, 45, 90, 100}},
+	 {68, 30, 50, 50, 9, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+};
 static const recipe CPB[8] = {
 	/* after Plastic Love's moves (the 2-5-3-6, the IV7, a borrowed bVII): the boogie laid back, the round bass, a Rhodes, vibes; F, 92 */
 	{"Shibuya, 5 PM", {GV_KIT, GV_BASS, GV_RHODES, GV_VIBES},
@@ -6573,7 +6620,7 @@ void gl_piece(int i, gl_patch *out)
 	const recipe *r = &PIECES[(unsigned)i < GL_NPIECES ? i : 0];
 #ifdef GL_DEMO_PIECES
 	if (cp_style && (unsigned)(i - 155) < 8u)
-		r = &CPB[i - 155];                    /* (city pop, version B) */
+		r = cp_style == 2 ? &CPC[i - 155] : &CPB[i - 155];   /* (city pop, version B or C) */
 #endif
 #ifdef GL_DEMO_PIECES
 	/* (audition: the twelve scale pieces carry their scale, 106 on) */
@@ -6582,10 +6629,13 @@ void gl_piece(int i, gl_patch *out)
 	prog_x = (unsigned)(i - 138) < 7u ? PIECE_PROG[i - 138] : 0;
 	ph_piece = (unsigned)(i - 138) < 7u ? (uint8_t)(i - 137) : 0;
 	/* (city pop, 155 on: its progression; a short plate of a room and a lighter echo) */
-	if ((unsigned)(i - 155) < 8u)
-		prog_x = cp_style ? CPB_PROG[i - 155] : (uint8_t)(9 + (i - 155));
-	room_x = ph_piece ? room_noir : (unsigned)(i - 155) < 8u ? 0.4f : 1.0f;
-	echo_x = ph_piece ? echo_noir : (unsigned)(i - 155) < 8u ? 0.75f : 1.0f;
+	if ((unsigned)(i - 155) < 8u) {
+		prog_x = cp_style == 1 ? CPB_PROG[i - 155] : (uint8_t)(9 + (i - 155));
+		if (cp_style == 2)
+			ph_piece = (uint8_t)(8 + (i - 155));   /* (C: the phrase engine's manner, lead and responder) */
+	}
+	room_x = (unsigned)(i - 138) < 7u ? room_noir : (unsigned)(i - 155) < 8u ? 0.4f : 1.0f;
+	echo_x = (unsigned)(i - 138) < 7u ? echo_noir : (unsigned)(i - 155) < 8u ? 0.75f : 1.0f;
 	esh_pc = (unsigned)(i - 132) < 13u;
 	/* (the space pieces, 145 on: a progression, perhaps, and their tide) */
 	tide_x = 0;

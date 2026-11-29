@@ -32,7 +32,7 @@ button:hover { border-color: var(--coral) }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px }
 button.primary { background: var(--coral); border-color: var(--coral); color: #fff }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
-.ab { display: inline-flex; gap: 0 } .ab button { border-radius: 0 } .ab button:first-child { border-radius: 999px 0 0 999px } .ab button:last-child { border-radius: 0 999px 999px 0; margin-left: -1px }
+.ab { display: inline-flex; gap: 0 } .ab button { border-radius: 0 } .ab button:first-child { border-radius: 999px 0 0 999px } .ab button + button { margin-left: -1px } .ab button:last-child { border-radius: 0 999px 999px 0 }
 button[aria-pressed="true"] { background: var(--aqua-soft); border-color: var(--aqua) }
 label { font-size: 0.9rem; color: var(--muted); display: flex; gap: 6px; align-items: center }
 
@@ -89,7 +89,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
         <button class="primary" type="button" id="play">Play the album</button>
         <button type="button" id="next">Next track</button>
         <label for="len">Each track <select id="len"><option value="120">2 min</option><option value="180" selected>3 min</option><option value="300">5 min</option></select></label>
-        <span class="ab" role="group" aria-label="Version"><button type="button" id="vA" aria-pressed="true">A · as first made</button><button type="button" id="vB" aria-pressed="false">B · slower, sparser</button></span>
+        <span class="ab" role="group" aria-label="Version"><button type="button" id="vA" aria-pressed="true">A · as first made</button><button type="button" id="vB" aria-pressed="false">B · slower, sparser</button><button type="button" id="vC" aria-pressed="false">C · soulful leads</button></span>
         <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
       </div>
     </div>
@@ -152,7 +152,9 @@ td:first-child { font-weight: 600; white-space: nowrap }
         <tr><td>Pool Light</td><td>I Love You So, and city pop’s jazz ballads</td><td>I couldn’t confirm which recording or find its chords; the ballad here leans on the jazz habit city pop is known for, passing diminished chords: Imaj7 · ♯i°7 · ii9 · V13 · iii7 · ♭iii°7 · ii9 · V7sus4.</td></tr>
       </tbody>
     </table></div>
-    <p class="src">Sources: <a href="https://en.wikipedia.org/wiki/Royal_road_progression">Royal road progression (Wikipedia)</a> · <a href="https://hooktheory.com/theorytab/view/mariya-takeuchi/plastic-love">Plastic Love on Hooktheory</a> · <a href="https://www.e-chords.com/fr/keyboards/mariya-takeuchi/plastic-love">Plastic Love chords (e-chords)</a> · <a href="https://wavlake.com/album/b0c2acc1-0f7d-4e93-b806-7f45328fc810">56709 (Telephone Number)</a> · <a href="https://note.com/20012010/n/nd92a38e8567d">Sakamoto’s parallel pentatonics</a> · <a href="https://www.musicradar.com/artists/we-never-wanted-david-bowie-to-write-the-score-it-would-have-been-a-cliche-why-ryuichi-sakamotos-spellbinding-theme-from-merry-christmas-mr-lawrence-remains-so-captivating">MusicRadar on Merry Christmas, Mr. Lawrence</a> · <a href="https://www.Wikipedia.com/wiki/City_pop">City pop (Wikipedia)</a> · <a href="https://www.gearnews.com/?p=263140">Gearnews on the DX7 in city pop</a> · <a href="https://www.melodigging.com/genre/city-pop">Melodigging: city pop</a>. No song's melody or arrangement is copied: these are the genre's common chords, played by Glag's own loops.</p>
+    <h3>Version C: soulful leads</h3>
+    <p>C keeps A's keys and progressions and gives each track a singer: the phrase engine the noir songs use, so the lead plays in phrases with breaths inside them, leans into the long chord tones with a late vibrato, and lets the Rhodes (in Pool Light, a cello) answer in the gaps with its last notes, lower. Over each track the lead moves along an arc, sparse at first, fuller in the middle, then a coda: measured, 12 to 38 notes a minute through a track. The arpeggiator, the brass swell and the DX7's piano are gone; two tenor saxes, two trumpets, two harmonicas (the Ribbon voiced as a reed), a cello and vibes take the leads, with a Rhodes comping under them. Saxophone parts run through a lot of city pop, often tied to its romantic lyrics; the harmonica is a nod to the sound, not something the sources name. The tempos sit between A's and B's (80 to 100 bpm), and the busy Funk bass is on one track again.</p>
+    <p class="src">Sources: <a href="https://en.wikipedia.org/wiki/Royal_road_progression">Royal road progression (Wikipedia)</a> · <a href="https://hooktheory.com/theorytab/view/mariya-takeuchi/plastic-love">Plastic Love on Hooktheory</a> · <a href="https://www.e-chords.com/fr/keyboards/mariya-takeuchi/plastic-love">Plastic Love chords (e-chords)</a> · <a href="https://wavlake.com/album/b0c2acc1-0f7d-4e93-b806-7f45328fc810">56709 (Telephone Number)</a> · <a href="https://note.com/20012010/n/nd92a38e8567d">Sakamoto’s parallel pentatonics</a> · <a href="https://www.musicradar.com/artists/we-never-wanted-david-bowie-to-write-the-score-it-would-have-been-a-cliche-why-ryuichi-sakamotos-spellbinding-theme-from-merry-christmas-mr-lawrence-remains-so-captivating">MusicRadar on Merry Christmas, Mr. Lawrence</a> · <a href="https://www.Wikipedia.com/wiki/City_pop">City pop (Wikipedia)</a> · <a href="https://tvtropes.org/pmwiki/pmwiki.php/Main/CityPop">City pop (TV Tropes) on its saxophone parts</a> · <a href="https://sputnikmusic.com/album/245105/Toshiki-Kadomatsu-SEA-IS-A-LADY/">Kadomatsu, Sea Is a Lady</a> · <a href="https://www.gearnews.com/?p=263140">Gearnews on the DX7 in city pop</a> · <a href="https://www.melodigging.com/genre/city-pop">Melodigging: city pop</a>. No song's melody or arrangement is copied: these are the genre's common chords, played by Glag's own loops.</p>
   </section>
 </div>
 
@@ -200,6 +202,17 @@ td:first-child { font-weight: 600; white-space: nowrap }
     { i: 162, t: "Last Train Glow", d: "The minor circle slower: soft drums, the round bass, the DX7's piano, a pad.", key: 9, mode: "minor", bpm: 84, L: -26.6,
       p: TRACKS[7].p, pn: "the minor circle" },
   ];
+  /* version C: A's keys and progressions, soulful leads phrasing as the noir songs' do, the Rhodes answering */
+  const TRACKS_C = [
+    { i: 155, t: "Shibuya, 5 PM", d: "A tenor sax keeping its hook, a Rhodes answering; the boogie soft, the round bass.", L: -24.7, bpm: 96 },
+    { i: 156, t: "Night Cruising", d: "A soft trumpet late at night, a Rhodes answering; downtempo drums, the upright.", L: -25.2, bpm: 90 },
+    { i: 157, t: "Coastline Drive", d: "A harmonica singing over the coast road, a Rhodes; the boogie soft, the round bass.", L: -25.6, bpm: 100 },
+    { i: 158, t: "Midnight Platform", d: "A breathy tenor over the Dorian vamp, a Rhodes answering, the one Funk bass played soft.", L: -24.6, bpm: 96 },
+    { i: 159, t: "Summer Letter", d: "The ballad with vibes in phrases, their hook coming home, a Rhodes for the DX7's piano.", L: -24.9, bpm: 80 },
+    { i: 160, t: "Pool Light", d: "A soft open trumpet and a cello answering it below; downtempo drums, the upright.", L: -25.2, bpm: 90 },
+    { i: 161, t: "Tokyo Weekend", d: "A cello singing the lead through the fall, a Rhodes answering; the pizzicato bass.", L: -24.8, bpm: 100 },
+    { i: 162, t: "Last Train Glow", d: "A harmonica in the rain over the minor circle, a Rhodes; downtempo drums, the round bass.", L: -26.3, bpm: 88 },
+  ].map((c, k) => Object.assign({}, TRACKS[k], c));
   /* chord names, spelled from the key */
   const SH = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], FL = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const FLATK = new Set([1, 3, 5, 8, 10]), LET = ["C","D","E","F","G","A","B"], LPC = [0,2,4,5,7,9,11], DEGOF = [0,1,1,2,2,3,3,4,5,5,6,6];
@@ -274,7 +287,7 @@ registerProcessor("glag-citypop", LabNode);`;
 
   /* the album */
   const alb = { on: false, idx: 0, t0: 0, timer: 0, seed: 1, b: 0 };
-  const TR = () => alb.b ? TRACKS_B : TRACKS;
+  const TR = () => alb.b === 2 ? TRACKS_C : alb.b ? TRACKS_B : TRACKS;
   const gainOf = (T) => Math.pow(10, Math.max(-4, Math.min(4, -24.4 - T.L)) / 20);
   const box = $("tracks");
   function list() {
@@ -288,7 +301,7 @@ registerProcessor("glag-citypop", LabNode);`;
   list();
   function show(k) {
     const T = TR()[k];
-    $("nowT").textContent = T.t + (alb.b ? "  (B)" : "");
+    $("nowT").textContent = T.t + (alb.b ? "  (" + "ABC"[alb.b] + ")" : "");
     $("nowM").textContent = kname(T.key) + " " + T.mode + " · " + T.bpm + " bpm · " + T.pn;
     $("nowChips").innerHTML = chordsOf(T).map((c) => '<span class="chip">' + c + "</span>").join("");
     [...box.children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === k)));
@@ -298,7 +311,7 @@ registerProcessor("glag-citypop", LabNode);`;
     const T = TR()[alb.idx], len = +$("len").value;
     const go = (same) => {
       if (!same) alb.seed = (Math.random() * 4294967295) >>> 0;
-      send(["lab_citypop_style", alb.b], ["lab_piece", T.i, alb.seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
+      send(["lab_citypop_style", alb.b], ["lab_phrase_style", alb.b === 2 ? 2 : 1], ["lab_piece", T.i, alb.seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
       port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(T), secs: 3 });
       alb.t0 = performance.now(); show(alb.idx);
       alb.timer = setTimeout(() => { port.postMessage({ t: "fade", to: 0, secs: 5 }); alb.timer = setTimeout(() => { alb.idx = (alb.idx + 1) % TR().length; track(true); }, 5300); }, len * 1000);
@@ -311,11 +324,11 @@ registerProcessor("glag-citypop", LabNode);`;
   $("play").addEventListener("click", () => alb.on ? stop() : playFrom(alb.idx));
   /* A/B: the same track again from its start, with the same dice, in the other version */
   function setVer(b) {
-    alb.b = b; $("vA").setAttribute("aria-pressed", String(!b)); $("vB").setAttribute("aria-pressed", String(!!b));
+    alb.b = b; ["vA", "vB", "vC"].forEach((id, k) => $(id).setAttribute("aria-pressed", String(k === b)));
     list(); show(alb.idx); if (!alb.on) $("nowT").textContent = "Press Play the album, or a track";
     if (alb.on && port) track("same");
   }
-  $("vA").addEventListener("click", () => setVer(0)); $("vB").addEventListener("click", () => setVer(1));
+  $("vA").addEventListener("click", () => setVer(0)); $("vB").addEventListener("click", () => setVer(1)); $("vC").addEventListener("click", () => setVer(2));
   $("next").addEventListener("click", () => playFrom((alb.idx + (alb.on ? 1 : 0)) % TRACKS.length));
   $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
   setInterval(() => { if (!alb.on) return; const len = +$("len").value * 1000; $("progBar").style.width = Math.min(100, (performance.now() - alb.t0) / len * 100) + "%"; }, 500);

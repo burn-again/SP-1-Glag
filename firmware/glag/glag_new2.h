@@ -1508,7 +1508,7 @@ static void phrase_step(chan *c, int ch, uint32_t step, int base)
  *   each piece its own manner (PH_MANNER): how much space, how often glacial, how sparse, and
  *     whether its lead keeps one hook and comes home to it (Pine Lake: the hook returns, and on the
  *     home chord it resolves to the tonic) ---- */
-static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[8] = {
+static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[16] = {
 	{50, 20, 50, 0},   /* (another piece) */
 	{75, 25, 60, 0},   /* Rain Window: pauses between the first notes and the next */
 	{65, 30, 60, 0},   /* Elevator, Paris */
@@ -1517,6 +1517,16 @@ static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[8] = {
 	{55, 20, 55, 0},   /* Last Ferry */
 	{60, 25, 60, 0},   /* Under the Wall */
 	{85, 50, 70, 0},   /* Velvet Doom: glacial */
+	/* city pop's C take (155 on, gl_citypop_style 2): the noir side's soul in city pop's keys, a
+	 * little more singing than the noir songs (less space, fewer glacial breaths) */
+	{45, 10, 45, 1},   /* Shibuya, 5 PM: the sax keeps a hook */
+	{55, 15, 55, 0},   /* Night Cruising: the trumpet */
+	{50, 15, 50, 0},   /* Coastline Drive (the harmonica plays its own way) */
+	{50, 15, 50, 0},   /* Midnight Platform: the sax */
+	{45, 10, 45, 1},   /* Summer Letter: the vibes, their hook */
+	{55, 20, 55, 0},   /* Pool Light: the trumpet, the cello answering */
+	{45, 15, 50, 0},   /* Tokyo Weekend: the cello */
+	{60, 20, 55, 0},   /* Last Train Glow (the harmonica) */
 };
 static const int8_t PB_RHY[8][5] = {               /* half-beats */
 	{6, 0}, {2, 6, 0}, {1, 7, 0}, {4, 8, 0},       /* one or two notes */
@@ -1530,9 +1540,9 @@ static const int8_t PB_HOOK[5] = {2, 2, 4, 8, 0};  /* the hook's rhythm (vibes: 
  * cello) answers in the gap at the next bar with the lead's last notes, lower, and the lead waits a
  * bar for it. More answering the fuller it gets. The brushes follow the arc too: the taps come in
  * as it fills, and at its sparest they fade almost out before coming back */
-static const int8_t C_LEAD[8] = {-1, 0, 0, 0, 1, 0, 2, 1};   /* by piece: the lead's channel */
-static const int8_t C_RESP[8] = {-1, 1, 3, 3, 3, 1, -1, 2};  /* and its responder's (-1 none) */
-static const uint8_t C_FLOOR[8] = {0, 0, 0, 20, 0, 0, 0, 45}; /* (Velvet Doom never quite empty; the hook never long gone) */
+static const int8_t C_LEAD[16] = {-1, 0, 0, 0, 1, 0, 2, 1, 3, 3, -1, 3, 3, 2, 3, -1};   /* by piece: the lead's channel */
+static const int8_t C_RESP[16] = {-1, 1, 3, 3, 3, 1, -1, 2, 2, 2, -1, 2, 2, 3, 2, -1};  /* and its responder's (-1 none) */
+static const uint8_t C_FLOOR[16] = {0, 0, 0, 20, 0, 0, 0, 45, 30, 25, 0, 25, 30, 25, 25, 0}; /* (Velvet Doom never quite empty; the hook never long gone; city pop's leads keep singing) */
 static float ph_p = 0.5f;                                    /* the arc, now (0 sparest .. 1 fullest) */
 static struct { int8_t notes[6], rh[6], ct[6]; uint8_t n, pending; } conv;
 static int ph_resp_start;
@@ -1549,14 +1559,14 @@ static float c_int(void)
 	float x = (t - KX[k - 1]) / (KX[k] - KX[k - 1]);
 	x = x * x * (3.0f - 2.0f * x);
 	const float p = KY[k - 1] + (KY[k] - KY[k - 1]) * x;
-	const int m = ph_piece < 8 ? ph_piece : 0;
+	const int m = ph_piece < 16 ? ph_piece : 0;
 	const float fl = C_FLOOR[m] * 0.01f;
 	return fl + (1.0f - fl) * p;
 }
 static void ph_new_b(chan *c, int vib)
 {
 	int8_t *rh = c->loop[0], *ct = c->loop[1];
-	const int m = ph_piece < 8 ? ph_piece : 0;
+	const int m = ph_piece < 16 ? ph_piece : 0;
 	const float space = PH_MANNER[m].space * 0.01f, glac = PH_MANNER[m].glacial * 0.01f, sparse = PH_MANNER[m].sparse * 0.01f;
 	const int hook = PH_MANNER[m].hook && vib;
 	if (hook && rh[6] > 0)
@@ -1624,7 +1634,7 @@ static void ph_mutate(chan *c)
 static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 {
 	int8_t *rh = c->loop[0], *ct = c->loop[1], *nt = c->loop[2], *on = c->loop[3];
-	const int m = ph_piece < 8 ? ph_piece : 0;
+	const int m = ph_piece < 16 ? ph_piece : 0;
 	const int hook = PH_MANNER[m].hook && vib;
 	const uint16_t set = vib ? (uint16_t)(chord_mask | colour_mask) : mel_mask;
 	const int center = (lo + hi) / 2;
@@ -1758,7 +1768,7 @@ static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 	const int s16 = (int)(step & 15u);
 	uint8_t *part = &c->lpos[0], *pos = &c->lpos[1], *idx = &c->lpos[2], *times = &c->lpos[3];
 	const float act = eff_activity(ch);
-	const int m = ph_piece < 8 ? ph_piece : 0;
+	const int m = ph_piece < 16 ? ph_piece : 0;
 	const int cmode = ph_style == 2 && m > 0;
 	if (cmode)
 		ph_p = c_int();
@@ -2024,7 +2034,7 @@ static void rhodes_voicing(chan *c, int base, float vel, int damp)
 static void rhodes_step(chan *c, int ch, uint32_t step, float act, int base)
 {
 	const int s16 = (int)(step & 15u);
-	const int m = ph_piece < 8 ? ph_piece : 0;
+	const int m = ph_piece < 16 ? ph_piece : 0;
 	if (ph_style == 2 && m > 0 && ch == C_RESP[m] && conv.pending && s16 == 0 && c->hq_i >= c->hq_n) {
 		/* C: the Rhodes answers the lead, single notes, the call's last ones an octave or two down,
 		 * a beat apart, a little behind the bar */
