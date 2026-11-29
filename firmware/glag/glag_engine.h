@@ -180,7 +180,10 @@ int gl_prog_step(void);
 /* audition: city pop's version B (slower, sparser, other basses, four song-informed progressions) */
 void gl_citypop_style(int b);
 int gl_cp2_section(void);                /* City Pop II: the section playing (its index in the form), else -1 */
-void gl_cp2_style(int b);                /* City Pop II: 0 A (the songs), 1 B (sit back: other voices, the noir's space) */
+void gl_cp2_style(int b);                /* City Pop II: 0 A (the songs), 1 B (sit back: other voices, the noir's space), 2 C (drifts and moments) */
+int gl_cp2_nsec(void);                   /* City Pop II: its form's sections, and each one's kind and bars (C's is drawn each play) */
+int gl_cp2_kind(int s);
+int gl_cp2_bars(int s);
 void gl_phrase_style(int st);         /* audition: the noir side's phrasing, 0 A (as first written), 1 B (after the listening notes) */          /* audition only (the instrument page): these channels stay under MIDI, their sequencers resting */
 void gl_cho_share(int m);            /* audition only: one chorus for the Strings and the Kit (1 Juno, 2 the Kit's) */
 void gl_rv_drift(int mode);          /* audition only: the Hall's lines drifting (1 grow/shrink, 2 diverge, 3 grow, 4 shrink) */

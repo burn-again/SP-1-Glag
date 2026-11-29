@@ -410,7 +410,14 @@ static uint8_t cp2_on, cp2_mute[GL_NCH], cp2_fill, cp2_open, cp2_crash, cp2_hook
  * give (a ritardando into the bridge's end and the last bars), glided to cp2_tkt) */
 static uint8_t cp2_b, cp2_adv, cp2_epm;
 static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
-void gl_cp2_style(int b) { cp2_b = (uint8_t)(b != 0); }
+/* (its C: cp2_c on (with B's ways under it); the space's wetness glided to cp2_wett (the drifts into
+ * the echo and reverb); the master compressor set by C (cp2_comp, to undo it)) */
+static uint8_t cp2_c;
+#ifdef GL_DEMO_PIECES
+static uint8_t cp2_comp;
+#endif
+static float cp2_wet, cp2_wett;
+void gl_cp2_style(int b) { cp2_b = (uint8_t)(b >= 1); cp2_c = (uint8_t)(b >= 2); }
 static int8_t cp2_reg;
 static float cp2_g[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_gt[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_thr[GL_NCH], cp2_p = 0.5f;
 static void cp2_tick(void);
@@ -1919,7 +1926,7 @@ static void ribbon_blow(chan *c, int ch, int note, float vel, float gate)
 	v->hold = gate;
 	v->t = 0.0f;
 	c->target_note = n;
-	c->glide_note = n + 0.18f;                   /* blown hard: a touch sharp for an instant */
+	c->glide_note = n + (cp2_c ? 0.0f : 0.18f);  /* blown hard: a touch sharp for an instant (City Pop II's C: in tune) */
 	c->glow = vel;
 }
 static void ribbon_step_d(chan *c, int ch, uint32_t step, float act, int base);   /* (city pop D: glag_new2.h) */
@@ -2043,7 +2050,7 @@ static void ribbon_control(chan *c, int ch, float sdt, float tone, float len)
 		v->t += sdt;
 		float e = v->env;
 		float late = (ph_d ? clampf((v->t - 0.45f) * 1.25f, 0.0f, 1.0f) : clampf((v->t - 0.9f) * (1.0f / 1.2f), 0.0f, 1.0f)) * (v->stage == ST_REL ? 0.0f : 1.0f);
-		float vib = 1.0f + (ph_d ? 0.0035f : 0.0015f) * late * sin_u(lfo_vib + (uint32_t)k * 0x30000000u);   /* (D: a throat vibrato, sooner and deeper) */
+		float vib = 1.0f + (cp2_c ? 0.002f : ph_d ? 0.0035f : 0.0015f) * late * sin_u(lfo_vib + (uint32_t)k * 0x30000000u);   /* (D: a throat vibrato, sooner and deeper; City Pop II's C a little less) */
 		float note = m == 3 ? v->note : c->glide_note;
 		float hz = mtof(note) * speed * pbend * vib;
 		if (m == 1) {
@@ -3152,7 +3159,7 @@ static void chan_control(chan *c, int ch, float dt)
 				if (v->hold <= 0.0f)
 					v->hold = -1.0f;
 				if (!cp2_on || cp2_fretless)
-					fvib = 1.0f + 0.007f * clampf((v->t - 0.35f) * 1.6f, 0.0f, 1.0f) * sin_u(lfo_vib);
+					fvib = 1.0f + (cp2_c ? 0.003f : 0.007f) * clampf((v->t - 0.35f) * 1.6f, 0.0f, 1.0f) * sin_u(lfo_vib);
 			} else if (v->hold < 0.0f && v->stage == ST_DEC)
 				v->env *= dcoef(0.09f, sdt);
 		} else if (c->target_note >= 0.0f) {
@@ -5015,8 +5022,14 @@ static void control(float dt)
 	}
 
 	/* the clock: sixteenths, slowed with everything else */
-	if (cp2_on)                               /* (City Pop II's B: its tempo giving a little, and back) */
+	if (cp2_on) {                             /* (City Pop II's B: its tempo giving a little, and back) */
 		cp2_tk += (cp2_tkt - cp2_tk) * (1.0f - dcoef(2.5f, dt));
+		if (cp2_c) {                          /* (C: the drifts into the echo and the reverb, the moments dry again) */
+			cp2_wet += (cp2_wett - cp2_wet) * (1.0f - dcoef(3.0f, dt));
+			P.g[GP_REVERB] = clampf(Pb.g[GP_REVERB] + 0.2f * cp2_wet, 0.0f, 1.0f);
+			P.g[GP_DELAY] = clampf(Pb.g[GP_DELAY] + 0.22f * cp2_wet, 0.0f, 1.0f);
+		}
+	}
 	step_acc += dt * speed * bpm * cp2_tk * (4.0f / 60.0f);
 	gl_beat = (float)(step_n & 3) * 0.25f + step_acc * 0.25f;
 	while (step_acc >= 1.0f) {
@@ -6803,6 +6816,36 @@ static const recipe CP2B[8] = {
 	 {BR2, UP2, {40, 30, 40, 50, 20, 40, 58, 25, 62}, {45, 30, 75, 50, 30, 55, 45, 70, 78}},
 	 {56, 30, 52, 48, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {0, 0, 0, 0}, 0},
 };
+/* City Pop II's C (gl_cp2_style 2): drifts and moments. Its recipes are the moments' lineup (the Kit,
+ * the bass, the comping voice, the lead); the drifts swap in brushes and the Prophet (F2C_SW) */
+#define RHM {40, 30, 45, 50, 20, 40, 58, 25, 62}    /* (the Rhodes, muted) */
+static const recipe CP2C[8] = {
+	{"Neon Postcard", {GV_KIT, GV_BASS, GV_GUITAR, GV_SAX},
+	 {KB2, BB2, GT2, {45, 30, 75, 50, 30, 50, 42, 55, 76}},
+	 {76, 30, 52, 50, 9, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Seaside Overpass", {GV_KIT, GV_UPRIGHT, GV_RHODES, GV_RIBBON},
+	 {KB2, UP2, RHM, {45, 40, 60, 50, 40, 55, 45, 90, 75}},
+	 {78, 30, 52, 50, 5, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Umbrella Season", {GV_KIT, GV_BASS, GV_RHODES, GV_TRUMPET},
+	 {KB2, {35, 30, 75, 50, 0, 12, 50, 25, 43}, {35, 35, 80, 50, 15, 45, 58, 35, 58}, {45, 30, 75, 50, 35, 50, 45, 0, 78}},
+	 {58, 30, 54, 48, 3, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+	{"Glass Elevator", {GV_KIT, GV_UPRIGHT, GV_GUITAR, GV_VIBES},
+	 {KB2, UP2, GT2, {45, 30, 75, 50, 35, 50, 42, 50, 80}},
+	 {68, 30, 52, 48, 2, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Midnight Arcade", {GV_KIT, GV_BASS, GV_RHODES, GV_RIBBON},
+	 {{45, 45, 35, 50, 0, 8, 50, 15, 56}, BB2, RHM, {45, 55, 60, 50, 40, 50, 45, 20, 72}},
+	 {84, 30, 52, 52, 0, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Harbor at Seven", {GV_KIT, GV_BASS, GV_GUITAR, GV_CELLO},
+	 {KB2, BB2, GT2, {40, 30, 80, 50, 30, 50, 55, 30, 73}},
+	 {70, 30, 52, 50, 7, 0, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {52, 0, 0, 0}, 0},
+	{"Mirrorball Weekend", {GV_KIT, GV_BASS, GV_GUITAR, GV_SAX},
+	 {{50, 45, 35, 50, 0, 8, 50, 15, 58}, {50, 35, 60, 50, 0, 8, 50, 25, 43}, {45, 50, 40, 50, 20, 30, 62, 45, 60}, {45, 35, 70, 50, 30, 45, 42, 60, 76}},
+	 {92, 30, 52, 52, 4, 1, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {48, 0, 0, 0}, 0},
+	{"Afterglow, Last Stop", {GV_KIT, GV_UPRIGHT, GV_RHODES, GV_TRUMPET},
+	 {KB2, UP2, RHM, {45, 30, 75, 50, 35, 55, 45, 70, 78}},
+	 {56, 30, 54, 48, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+};
+#undef RHM
 #undef BR2
 #undef UP2
 #undef GT2
@@ -6929,7 +6972,7 @@ void gl_piece(int i, gl_patch *out)
 	const recipe *r = &PIECES[(unsigned)i < GL_NPIECES ? i : 0];
 #ifdef GL_DEMO_PIECES
 	if (cp2_b && (unsigned)(i - 163) < 8u)
-		r = &CP2B[i - 163];                       /* (City Pop II, its B) */
+		r = cp2_c ? &CP2C[i - 163] : &CP2B[i - 163];   /* (City Pop II, its B or C) */
 	if (cp_style && (unsigned)(i - 155) < 8u)
 		r = cp_style == 3 ? &CPD[i - 155] : cp_style == 2 ? &CPC[i - 155] : &CPB[i - 155];   /* (city pop, version B, C or D) */
 #endif
@@ -6953,7 +6996,7 @@ void gl_piece(int i, gl_patch *out)
 		prog_x = F2_SONGS[cp2_pc].p[0];      /* (the intro's progression) */
 		cp2_fretless = F2_SONGS[cp2_pc].fl & 1u;
 		cp2_disco = (F2_SONGS[cp2_pc].fl >> 1) & 1u;
-		cp2_epm = (uint8_t)(cp2_b && cp2_pc == 7);   /* (B's last song: the e-piano muted) */
+		cp2_epm = (uint8_t)(cp2_c ? (cp2_pc == 1 || cp2_pc == 4 || cp2_pc == 7) : cp2_b && cp2_pc == 7);   /* (B's last song, C's three: the e-piano muted) */
 		if (cp2_b)
 			cp2_fretless = (uint8_t)(cp2_pc == 2 || cp2_pc == 5);
 		ph_d = 1;
@@ -6968,8 +7011,17 @@ void gl_piece(int i, gl_patch *out)
 	if (!cp2_on) {
 		cp2_tk = cp2_tkt = 1.0f;
 		cp2_adv = cp2_epm = 0;
+		cp2_wet = cp2_wett = 0.0f;
 	}
-	room_x = (unsigned)(i - 138) < 7u ? room_noir : (unsigned)(i - 155) < 16u ? 0.4f : 1.0f;
+	/* (C: the master compressor on, a glue under the dynamics; off again for anything else C set it for) */
+	if (cp2_on && cp2_c) {
+		comp_amt = 0.45f;
+		cp2_comp = 1;
+	} else if (cp2_comp) {
+		comp_amt = 0.0f;
+		cp2_comp = 0;
+	}
+	room_x = (unsigned)(i - 138) < 7u ? room_noir : (unsigned)(i - 163) < 8u && cp2_c ? 0.7f : (unsigned)(i - 155) < 16u ? 0.4f : 1.0f;   /* (City Pop II's C: a longer room to drift into) */
 	echo_x = (unsigned)(i - 138) < 7u ? echo_noir : (unsigned)(i - 155) < 16u ? 0.75f : 1.0f;
 	esh_pc = (unsigned)(i - 132) < 13u || cp2_on;
 	/* (the space pieces, 145 on: a progression, perhaps, and their tide) */

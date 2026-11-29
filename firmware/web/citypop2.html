@@ -82,7 +82,9 @@ td:first-child { font-weight: 600; white-space: nowrap }
 .form .sec { flex: 1 1 0; min-width: 0; height: 30px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; transition: background .3s, color .3s }
 .form .sec b { font: 500 0.66rem var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: clip }
 .form .sec.k3 { background: var(--coral-soft) }
-.form .sec.k5, .form .sec.k0 { background: var(--aqua-soft) }
+.form .sec.k5, .form .sec.k0, .form .sec.k10 { background: var(--aqua-soft) }
+.form .sec.k12, .form .sec.k13, .form .sec.k14, .form .sec.k15 { background: var(--coral-soft) }
+.form .sec.k11 { border-style: dashed }
 .form .sec.on { background: var(--coral); border-color: var(--coral) }
 .form .sec.on b { color: #fff }
 .formkey { display: grid; gap: 12px }
@@ -112,7 +114,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
         <button class="primary" type="button" id="play">Play the album</button>
         <button type="button" id="next">Next track</button>
         <label for="len">Each track <select id="len"><option value="0" selected>The whole song</option><option value="120">2 min</option><option value="180">3 min</option></select></label>
-        <span class="ab" role="group" aria-label="Version"><button type="button" id="vA" aria-pressed="true">A · the songs</button><button type="button" id="vB" aria-pressed="false">B · sit back</button></span>
+        <span class="ab" role="group" aria-label="Version"><button type="button" id="vA" aria-pressed="true">A · the songs</button><button type="button" id="vB" aria-pressed="false">B · sit back</button><button type="button" id="vC" aria-pressed="false">C · drift &amp; moments</button></span>
         <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
       </div>
     </div>
@@ -155,7 +157,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
     </table></div>
 
     <h3>Version B: sit back</h3>
-    <p>B asks how the voices could vary, and how far the songs could relax: sparser, slower between phrases, the way the noir side's Pine Lake sits back, with more of its call and response, fewer strums, and the drums let loose now and then. Same songs, same chords and form; switching A and B replays the song from its start with the same dice.</p>
+    <p>B asks how the voices could vary, and how far the songs could relax: sparser, slower between phrases, the way the noir side's Pine Lake sits back, with more of its call and response, fewer strums, and the drums let loose now and then. Same songs, same chords and form; switching versions replays the song from its start with the same dice.</p>
     <div class="tbl"><table class="stack">
       <thead><tr><th>Question</th><th>A</th><th>B</th></tr></thead>
       <tbody>
@@ -170,8 +172,38 @@ td:first-child { font-weight: 600; white-space: nowrap }
     </table></div>
     <p>Found while measuring B: the engine's fast exponential wrapped around below 2<sup>−125</sup>. After about two minutes with no keyboard for a lead to make room for, the shaped envelopes' “room” went to NaN and silenced the song. It's fixed for everything, and every other piece renders exactly as before.</p>
 
+    <h3>Version C: drifts and moments</h3>
+    <p>For C you asked whether B is slow and noir enough, with pregnant pauses, beauty and bright melancholy, and call and response, before it relaxes into ambient delay and reverb with sparse notes and then builds to the next phrase. Here is B against that brief, from its measurements. I can't listen, so beauty isn't rated.</p>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>Your brief</th><th>B, measured</th><th>Rating</th></tr></thead>
+      <tbody>
+        <tr><td>Slow and noir</td><td data-l="B, measured:">8–10 bpm under A, the lead 0.89 notes a bar in the verses. But it keeps A's pop form, verse to chorus, with drums in nearly every bar.</td><td data-l="Rating:">part</td></tr>
+        <tr><td>Pregnant pauses</td><td data-l="B, measured:">One stop bar, before one chorus, and the tempo giving in two places.</td><td data-l="Rating:">weak</td></tr>
+        <tr><td>Call and response</td><td data-l="B, measured:">12.4 answered calls a song, the answer on the next beat.</td><td data-l="Rating:">fair</td></tr>
+        <tr><td>Relaxing into delay and reverb, sparse notes</td><td data-l="B, measured:">A short room (0.4 of the usual decay) and echo only on thrown phrase ends. No section where the band steps away.</td><td data-l="Rating:">weak</td></tr>
+        <tr><td>Building up to the next phrase</td><td data-l="B, measured:">The pre-choruses climb, but there is no quiet stretch to build out of.</td><td data-l="Rating:">weak</td></tr>
+        <tr><td>Beauty, bright melancholy</td><td data-l="B, measured:">Not measurable.</td><td data-l="Rating:">for you</td></tr>
+      </tbody>
+    </table></div>
+    <p>Overall about 5 out of 10 against this brief. B is a calmer A, not a different shape. C changes the shape: a song is drifts and moments. C also takes your other notes: more compression and dynamics, a shaped envelope on every instrument with no big jumps, a thicker Prophet mixed with the Glow, and everything in tune without long glides.</p>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>Ask</th><th>What C does</th></tr></thead>
+      <tbody>
+        <tr><td>Song mode: drifts and moments</td><td>Drift, build, moment, three times (twice in the ballads), with a one-bar pause between. Then the hook's chorus a step higher, an outro drift and the last chord: 78 bars, the ballads 51. The moments are drawn in a new order each play from four: the hook's chorus; a conversation, every call answered; stop-time, the band hitting on 1 and the and of 2 with the lead alone between; and the drums' adventure. The hook's chorus is never drawn last, so the higher one doesn't follow it.</td></tr>
+        <tr><td>Swappable voices</td><td>In the drifts and builds, brushes on the drum channel and the Prophet on the keys. On a moment's downbeat the Kit and the song's comping voice swap in over 30 ms, and swap back at the pause. The comping voice is a guitar on four songs, a muted Rhodes on three, a Rhodes on one. That's 14–18 swaps a song; no clicks found.</td></tr>
+        <tr><td>Ambient delay and reverb</td><td>Drifts and pauses glide into more echo and reverb over about 3 s, in a room 0.7 of the usual decay (B 0.4); the moments are dry. In a moment's last bar the drums leave with a fill thrown into the reverb. The tempo eases to 93% in a drift, 87% in a pause, 88% at the very end.</td></tr>
+        <tr><td>Sparse notes, then building</td><td>The lead plays 0.6–0.8 notes a bar in the drifts and 1.2–1.8 in the moments. The bass plays about a note a bar in the drifts and 3.3–3.6 in the moments. A build raises the band's level bar by bar, and the bass runs up into the moment.</td></tr>
+        <tr><td>Dynamics</td><td>Moments 2.2–7.3 dB louder than the drifts; pauses 4–17 dB under the drifts. Peaks −7.5 to −13 dBFS.</td></tr>
+        <tr><td>Compression</td><td>The master compressor is on for C (B has none): threshold −15.4 dBFS, 3.5:1, soft knee, 2.75 dB of makeup gain. It holds the moments' peaks; the section levels make the dynamics.</td></tr>
+        <tr><td>Weird envelopes on everything, no big jumps</td><td>The leads' per-note contours are 25% deeper and the Prophet's per-chord ones 20% deeper. The bass, Rhodes, guitar, upright, vibes and ribbon each get a contour of their own per chord or note, 0.6 as deep. The Kit and brushes get a slow drift, 0.7 as deep. Every contour still glides, never faster than about 9 dB a second. The bass and drums don't make the others give way.</td></tr>
+        <tr><td>Prophet, thicker, with the Glow</td><td>Under its two saws, the Glow's sine and triangle at the note and a sine an octave down. Solo, its share below 250 Hz goes from 46–48% to 56%, and it's 1.5 dB louder. It now costs about what the guitar does; the drifts drop the Kit, so the busiest stretch is still a moment.</td></tr>
+        <tr><td>In tune, no long glides</td><td>The Prophet's saws are within about a cent (B 2.6–9.5 cents), its drift a third of B's. The guitar's two saws are 0.9 cents apart (B 2–6). Slurred notes glide only within 2 semitones, over 25 ms (50 for the cello), against 4–7 semitones over 35–140 ms in B. Horn scoops are a third of B's (sax) or under half (trumpet). The ribbon no longer starts 18 cents sharp or bends, and its vibrato is 0.2% (D 0.35%). The bass's approach glide is 35 ms (B 70) and its vibrato under half.</td></tr>
+      </tbody>
+    </table></div>
+    <p>What this doesn't tell you: whether the drifts are beautiful, whether the swaps feel natural, and whether three moments a song is the right count. Calls answered are 3–19 a song (about 10.5 on average over three plays), under B's 12.4, because C spends more than half its bars in drifts, builds and pauses, where the lead mostly rests. The chamber reverb's slight wobble is still there: that's how the reverb works, not the notes going out of tune. Switching versions replays the song from its start with the same dice. C's moments are drawn from those dice, so the same play gets the same order, and the next play a new one.</p>
+
     <h3>The form</h3>
-    <p>Each block is a section, its width its length in bars. The one playing lights up above.</p>
+    <p>Each block is a section, its width its length in bars. The one playing lights up above. In C the moments are drawn each play, so they show as “Moment” here and get their names above once the song starts.</p>
     <div class="formkey" id="formKey"></div>
 
     <h3>The songs' chords</h3>
@@ -221,8 +253,12 @@ td:first-child { font-weight: 600; white-space: nowrap }
   const FORMS = [[[0,4,15,35],[1,8,15,0],[2,4,15,6],[3,8,15,19],[4,4,7,0],[1,8,15,0],[2,4,15,8],[3,8,15,19],[5,8,15,66],[6,4,3,2],[3,8,15,147],[7,8,15,16],[8,4,12,0]],[[0,4,15,35],[1,8,15,0],[3,8,15,19],[4,4,7,0],[1,8,15,0],[3,8,15,19],[5,8,15,8],[3,8,15,147],[7,4,15,16],[8,4,12,0]]];
   const SONGS = [{form:0,p:[25,26,27,25,30,35],fl:0},{form:0,p:[23,22,28,23,31,35],fl:0},{form:1,p:[24,21,0,24,30,35],fl:1},{form:0,p:[9,11,29,9,31,35],fl:0},{form:0,p:[33,32,34,33,31,36],fl:0},{form:0,p:[13,20,27,13,30,35],fl:1},{form:0,p:[39,12,40,39,41,36],fl:2},{form:1,p:[38,37,0,38,31,36],fl:1}];
   const PROGS = {9:[[5,[0,4,7,11],[2],2],[7,[0,4,7,10],[2,9],2],[4,[0,3,7,10],[5],2],[9,[0,3,7,10],[2],2]],11:[[0,[0,4,7,11],[2],2],[9,[0,4,7,10],[1],2],[2,[0,3,7,10],[2,5],2],[7,[0,4,7,10],[2,9],2]],12:[[0,[0,3,7,10],[2,5],2],[5,[0,4,7,10],[2,9],2]],13:[[0,[0,4,7,11],[2,6],2],[10,[0,4,7,11],[2],2],[5,[0,4,7,11],[2,9],2],[7,[0,5,7,10],[2],2]],20:[[5,[0,4,7,11],[2],2],[4,[0,3,7,10],[5],2],[2,[0,3,7,10],[2],2],[0,[0,4,7,11],[2,9],2]],21:[[0,[0,4,7,11],[2],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],1]],22:[[0,[0,4,7,11],[2],2],[11,[0,4,7,10],[1],1],[4,[0,3,7,10],[2],1],[9,[0,4,7,10],[],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],2]],23:[[5,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1]],24:[[0,[0,4,7,11],[2],1],[5,[0,4,7,11],[2],1],[5,[0,3,7,9],[2],1],[0,[0,4,7,11],[2,9],1]],25:[[5,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],2],[0,[0,4,7,11],[2],2]],26:[[0,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,4,7,10],[2,9],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],1],[0,[0,4,7,11],[2],1],[9,[0,3,7,10],[],1]],27:[[2,[0,3,7,10],[2],1],[4,[0,3,7,10],[5],1],[5,[0,4,7,11],[2],1],[7,[0,5,7,10],[2],1]],28:[[4,[0,3,7,10],[5],1],[9,[0,4,7,10],[1],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[1],1]],29:[[5,[0,4,7,11],[2],1],[6,[0,3,6,9],[],1],[7,[0,4,7,10],[9],1],[7,[0,5,7,10],[2],1]],30:[[8,[0,4,7,11],[2],2],[10,[0,4,7,10],[2],2],[4,[0,3,7,10],[5],2],[9,[0,4,7,10],[1],2]],31:[[5,[0,3,7,10],[2],2],[10,[0,4,7,10],[2,9],2],[3,[0,4,7,11],[2],2],[7,[0,4,8,10],[3],2]],32:[[0,[0,3,7,10],[2,5],1],[5,[0,3,7,10],[2],1],[10,[0,4,7,10],[2,9],1],[3,[0,4,7,11],[2],1]],33:[[8,[0,4,7,11],[2],1],[10,[0,4,7,10],[2],1],[7,[0,3,7,10],[5],1],[0,[0,3,7,10],[2],1]],34:[[2,[0,3,6,10],[],2],[7,[0,4,7,10],[1],2]],35:[[0,[0,4,7,11],[2,9],4]],36:[[0,[0,3,7,10],[2,5],4]],37:[[0,[0,3,7,10],[2],1],[8,[0,4,7,11],[2],1],[5,[0,3,7,10],[2],1],[7,[0,4,7,10],[1],1]],38:[[3,[0,4,7,11],[2],1],[8,[0,4,7,11],[2,6],1],[2,[0,3,6,10],[],1],[7,[0,4,7,10],[1],1]],39:[[0,[0,3,7,10],[2],1],[5,[0,4,7,10],[2,9],1],[2,[0,3,7,10],[5],1],[7,[0,3,7,10],[2],1]],40:[[3,[0,4,7,11],[2],1],[5,[0,4,7,10],[9],1],[7,[0,3,7,10],[5],2]],41:[[8,[0,4,7,11],[2,6],2],[10,[0,4,7,10],[2],2],[0,[0,3,7,10],[2],4]]};
-  const KIND = ["Intro", "Verse", "Pre", "Chorus", "Inter", "Bridge", "Break", "Outro", "End"];
-  const KIND_LONG = ["intro", "verse", "pre-chorus", "chorus", "interlude", "bridge", "break", "outro", "the last chord"];
+  const KIND = ["Intro", "Verse", "Pre", "Chorus", "Inter", "Bridge", "Break", "Outro", "End", "Drift", "Build", "Pause", "Stop", "Talk", "Drums", "Moment"];
+  const KIND_LONG = ["intro", "verse", "pre-chorus", "chorus", "interlude", "bridge", "break", "outro", "the last chord",
+    "a drift", "a build", "a pause", "a moment: stop-time", "a moment: the conversation", "a moment: the drums' adventure", "a moment (drawn each play)"];
+  /* C: its forms as a song and a ballad run, the moments drawn when it plays (kind, bars) */
+  const C_SONG = [[9,8],[10,4],[15,8],[11,1],[9,6],[10,4],[15,8],[11,1],[9,6],[10,4],[15,8],[3,8],[9,8],[8,4]];
+  const C_BALLAD = [[9,6],[10,4],[15,8],[11,1],[9,4],[10,2],[15,8],[3,8],[9,6],[8,4]];
   const FL_ODD = 64;
   const TRACKS_A = [
     { i: 163, t: "Neon Postcard", d: "The guide's own blueprint for the verses, the Just the Two of Us family in the chorus; a tenor sax, the round bass walking.", key: 9, mode: "major", bpm: 104, L: -22.3 },
@@ -245,11 +281,25 @@ td:first-child { font-weight: 600; white-space: nowrap }
     { d: "Disco, slower and looser: the guitar's chop on the and of 4, octaves in the bass, the drums' adventure in the bridge.", bpm: 112, L: -24.7 },
     { d: "Brushes, the upright and a muted e-piano on the off-beats; the Harmon trumpet answered.", bpm: 76, L: -23.3 },
   ].map((c, k) => Object.assign({}, TRACKS_A[k], c));
-  const TR = () => alb.b ? TRACKS_B : TRACKS_A;
-  const formOf = (k) => FORMS[SONGS[k].form];
-  const formBars = (k) => formOf(k).reduce((a, s) => a + s[1] - (s[3] & FL_ODD && !alb.b ? 0.5 : 0), 0);   /* (B has no 2/4 bar) */
-  const songSecs = (k) => formBars(k) * 240 / TR()[k].bpm;
-  const progOfKind = (k, kind) => { const p = SONGS[k].p; return kind === 0 ? p[0] : kind === 2 ? (p[2] || p[1]) : kind === 3 || kind === 7 ? p[3] : kind === 5 ? p[4] : kind === 8 ? p[5] : p[1]; };
+  /* C: drifts and moments (secs: the form's length as the engine plays it, its tempo easing in the drifts) */
+  const TRACKS_C = [
+    { d: "Drifts on the Prophet and brushes; in the moments, the Kit and a clean guitar under the tenor, the round bass.", bpm: 96, L: -27.0, secs: 205 },
+    { d: "The upright under the Prophet's drifts; a muted Rhodes and the Kit in the moments, the ribbon lead in tune.", bpm: 98, L: -25.9, secs: 201 },
+    { d: "A ballad of two moments: a Rhodes and the Kit, the open trumpet over the drifts.", bpm: 78, L: -25.9, secs: 166 },
+    { d: "The upright and vibes; a guitar's broken chords in the moments, the Prophet's chords in the drifts.", bpm: 88, L: -27.0, secs: 224 },
+    { d: "Minor and bright: a muted Rhodes and the round bass in the moments, the ribbon lead, long drifts.", bpm: 104, L: -27.4, secs: 189 },
+    { d: "The cello, sliding only a step; a guitar and the Kit in the moments.", bpm: 90, L: -26.4, secs: 219 },
+    { d: "Disco moments, the guitar's chop and the bass's octaves, between drifts where the octaves stop.", bpm: 112, L: -26.8, secs: 176 },
+    { d: "The ballad to close: the upright, a muted e-piano on the off-beats in its two moments, the trumpet.", bpm: 76, L: -24.6, secs: 171 },
+  ].map((c, k) => Object.assign({}, TRACKS_A[k], c));
+  const TR = () => alb.b === 2 ? TRACKS_C : alb.b ? TRACKS_B : TRACKS_A;
+  const cForm = (k) => (SONGS[k].form ? C_BALLAD : C_SONG);
+  const formOf = (k) => alb.b === 2 ? (alb.on && k === alb.idx && alb.cf ? alb.cf : cForm(k)) : FORMS[SONGS[k].form];
+  const barsOf = (F, odd) => F.reduce((a, s) => a + s[1] - (odd && s[3] & FL_ODD ? 0.5 : 0), 0);
+  const formBars = (k) => barsOf(formOf(k), !alb.b);   /* (B and C have no 2/4 bar) */
+  const songSecs = (k) => TR()[k].secs || formBars(k) * 240 / TR()[k].bpm;
+  /* a section's chords, as the engine picks them (a pause: the chords as they were) */
+  const progOfKind = (k, kind) => { const p = SONGS[k].p; return kind === 0 ? p[0] : kind === 2 || kind === 10 || kind === 12 ? (p[2] || p[1]) : kind === 3 || kind === 7 ? p[3] : kind === 5 || kind === 14 ? p[4] : kind === 8 ? p[5] : kind === 11 ? -1 : p[1]; };
   /* chord names, spelled from the key */
   const SH = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], FLN = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
   const FLATK = new Set([1, 3, 5, 8, 10]), LET = ["C","D","E","F","G","A","B"], LPC = [0,2,4,5,7,9,11], DEGOF = [0,1,1,2,2,3,3,4,5,5,6,6];
@@ -289,7 +339,10 @@ td:first-child { font-weight: 600; white-space: nowrap }
       const adv = Math.floor(this.pos); this.r = (this.r + 2 * adv) & 4095; this.n -= adv; this.pos -= adv;
       if (this.frames - this.sent < 2400) return null;
       this.sent = this.frames; const pk = this.pk; this.pk = 0;
-      return { t: "st", glow: pk * 2, step: w.lab_prog_step ? w.lab_prog_step() : -1, sec: w.lab_cp2_section ? w.lab_cp2_section() : -1 };
+      let cf = null;
+      const ns = w.lab_cp2_nsec ? w.lab_cp2_nsec() : 0;
+      if (ns > 0) { cf = []; for (let s = 0; s < ns; s++) cf.push([w.lab_cp2_kind(s), w.lab_cp2_bars(s)]); }
+      return { t: "st", glow: pk * 2, step: w.lab_prog_step ? w.lab_prog_step() : -1, sec: w.lab_cp2_section ? w.lab_cp2_section() : -1, cf };
     }
   }
   const WORKLET = LabCore.toString() + `
@@ -321,12 +374,14 @@ registerProcessor("glag-citypop2", LabNode);`;
 
   function onSt(m) {
     $("meter").style.width = Math.round(Math.min(1, m.glow) * 100) + "%";
-    if (m.sec !== alb.sec) { alb.sec = m.sec; showSection(); }
+    let redraw = m.sec !== alb.sec;
+    if (alb.b === 2 && m.cf) { const j = JSON.stringify(m.cf); if (j !== alb.cfj) { alb.cfj = j; alb.cf = m.cf; redraw = true; } }
+    if (redraw) { alb.sec = m.sec; showSection(); }
     [...$("nowChips").children].forEach((c, k) => c.classList.toggle("on", k === m.step));
   }
 
   /* the album */
-  const alb = { on: false, idx: 0, t0: 0, timer: 0, seed: 1, sec: -1, len: 0, b: 0 };
+  const alb = { on: false, idx: 0, t0: 0, timer: 0, seed: 1, sec: -1, len: 0, b: 0, cf: null, cfj: "" };
   const gainOf = (T) => Math.pow(10, Math.max(-4, Math.min(4, -24.4 - T.L)) / 20);
   const box = $("tracks");
   const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
@@ -339,18 +394,19 @@ registerProcessor("glag-citypop2", LabNode);`;
     });
   }
   list();
-  function formHTML(k, lit) {
-    return formOf(k).map((s, j) => '<span class="sec k' + s[0] + (j === lit ? " on" : "") + '" style="flex-grow:' + s[1] + '" title="' + KIND_LONG[s[0]] + ", " + s[1] + ' bars"><b>' + KIND[s[0]] + "</b></span>").join("");
+  function formHTML(F, lit) {
+    return F.map((s, j) => '<span class="sec k' + s[0] + (j === lit ? " on" : "") + '" style="flex-grow:' + s[1] + '" title="' + KIND_LONG[s[0]] + ", " + s[1] + ' bars"><b>' + KIND[s[0]] + "</b></span>").join("");
   }
   function showSection() {
     const k = alb.idx, T = TR()[k], F = formOf(k);
-    $("nowForm").innerHTML = formHTML(k, alb.sec);
+    $("nowForm").innerHTML = formHTML(F, alb.sec);
     const s = alb.sec >= 0 && alb.sec < F.length ? F[alb.sec] : F[0];
     $("nowM").textContent = kname(T.key, minorOf(T)) + " " + T.mode + " · " + T.bpm + " bpm · " + (alb.sec >= 0 ? KIND_LONG[s[0]] : "starting");
-    $("nowChips").innerHTML = chords(k, progOfKind(k, s[0])).map((c) => '<span class="chip">' + c + "</span>").join("");
+    const pr = progOfKind(k, s[0]);
+    if (pr >= 0) $("nowChips").innerHTML = chords(k, pr).map((c) => '<span class="chip">' + c + "</span>").join("");
   }
   function show(k) {
-    $("nowT").textContent = TR()[k].t + (alb.b ? "  (B)" : "  (A)");
+    $("nowT").textContent = TR()[k].t + "  (" + "ABC"[alb.b] + ")";
     alb.sec = -1; showSection();
     [...box.children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === k)));
   }
@@ -360,6 +416,7 @@ registerProcessor("glag-citypop2", LabNode);`;
     alb.len = len;
     const go = (same) => {
       if (!same) alb.seed = (Math.random() * 4294967295) >>> 0;
+      alb.cf = null; alb.cfj = "";
       send(["lab_citypop_style", 0], ["lab_cp2_style", alb.b], ["lab_phrase_style", 2], ["lab_piece", T.i, alb.seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
       port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(T), secs: sel ? 3 : 0.05 });
       alb.t0 = performance.now(); show(alb.idx);
@@ -375,16 +432,16 @@ registerProcessor("glag-citypop2", LabNode);`;
   $("next").addEventListener("click", () => playFrom((alb.idx + (alb.on ? 1 : 0)) % TR().length));
   /* A/B: the same song again from its start, with the same dice, in the other version */
   function setVer(b) {
-    alb.b = b; ["vA", "vB"].forEach((id, k) => $(id).setAttribute("aria-pressed", String(k === b)));
+    alb.b = b; alb.cf = null; alb.cfj = ""; ["vA", "vB", "vC"].forEach((id, k) => $(id).setAttribute("aria-pressed", String(k === b)));
     list(); show(alb.idx); if (!alb.on) $("nowT").textContent = "Press Play the album, or a song";
     if (alb.on && port) track("same");
   }
-  $("vA").addEventListener("click", () => setVer(0)); $("vB").addEventListener("click", () => setVer(1));
+  $("vA").addEventListener("click", () => setVer(0)); $("vB").addEventListener("click", () => setVer(1)); $("vC").addEventListener("click", () => setVer(2));
   $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
   setInterval(() => { if (!alb.on) return; $("progBar").style.width = Math.min(100, (performance.now() - alb.t0) / (alb.len * 1000) * 100) + "%"; }, 500);
   /* the liner notes: the two forms, the songs' chords */
-  $("formKey").innerHTML = [["The songs (six of them)", 0], ["The ballads", 2]].map(([name, k]) =>
-    '<div class="fk"><span class="m">' + name + " · " + formBars(k) + ' bars</span><div class="form">' + formHTML(k, -1) + "</div></div>").join("");
+  $("formKey").innerHTML = [["A and B: the songs (six of them)", FORMS[0], 1], ["A and B: the ballads", FORMS[1], 1], ["C: the songs", C_SONG, 0], ["C: the ballads", C_BALLAD, 0]].map(([name, F, odd]) =>
+    '<div class="fk"><span class="m">' + name + " · " + barsOf(F, odd) + ' bars</span><div class="form">' + formHTML(F, -1) + "</div></div>").join("");
   $("chordTable").querySelector("tbody").innerHTML = TRACKS_A.map((T, k) => {
     const cell = (kind) => { const p = progOfKind(k, kind); return kind === 2 && !SONGS[k].p[2] ? "<span class=\"muted\">none (a ballad)</span>" : chords(k, p).join(" · "); };
     return "<tr><td>" + T.t + '</td><td data-l="Verse">' + cell(1) + '</td><td data-l="Pre-chorus">' + cell(2) + '</td><td data-l="Chorus">' + cell(3) + '</td><td data-l="Bridge">' + cell(5) + "</td></tr>";
