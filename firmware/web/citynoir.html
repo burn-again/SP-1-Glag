@@ -9,6 +9,7 @@
   --bg: #eef7f8; --paper: #ffffff; --ink: #13304a; --muted: #557086; --line: #cfe2e7;
   --coral: #e85d4a; --coral-soft: #fde4de; --aqua: #138f92; --aqua-soft: #d5f1ef; --sun1: #ffb36b; --sun2: #f27a5e; --sun3: #d9577a;
   --night: #1f2638; --night-ink: #f1e6cf; --amber: #b9852f; --night-soft: #dfe1ea;
+  --kw: #ffffff; --kb: #222a3a; --kline: #9db1bf;
   --display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Helvetica Neue", sans-serif;
   --body: "Figtree", "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -16,11 +17,13 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0d1828; --paper: #14233a; --ink: #e8f0f6; --muted: #93a8bb; --line: #243753;
   --coral: #ff8a70; --coral-soft: #3a2230; --aqua: #4fd1c5; --aqua-soft: #12343c; --sun1: #ffb36b; --sun2: #ff7f66; --sun3: #e25b86;
-  --night: #05080f; --night-ink: #f1e6cf; --amber: #e2b45e; --night-soft: #1b2232; color-scheme: dark } }
+  --night: #05080f; --night-ink: #f1e6cf; --amber: #e2b45e; --night-soft: #1b2232;
+  --kw: #dfe6ec; --kb: #0a0e16; --kline: #4f6478; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0d1828; --paper: #14233a; --ink: #e8f0f6; --muted: #93a8bb; --line: #243753;
   --coral: #ff8a70; --coral-soft: #3a2230; --aqua: #4fd1c5; --aqua-soft: #12343c; --sun1: #ffb36b; --sun2: #ff7f66; --sun3: #e25b86;
-  --night: #05080f; --night-ink: #f1e6cf; --amber: #e2b45e; --night-soft: #1b2232; color-scheme: dark }
+  --night: #05080f; --night-ink: #f1e6cf; --amber: #e2b45e; --night-soft: #1b2232;
+  --kw: #dfe6ec; --kb: #0a0e16; --kline: #4f6478; color-scheme: dark }
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body) }
 .wrap { max-width: 900px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 26px }
@@ -108,6 +111,34 @@ label { font-size: 0.9rem; color: var(--muted); display: flex; gap: 6px; align-i
 .hrow button.star[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: #fff }
 @media (max-width: 560px) { .hrow { grid-template-columns: minmax(0, 1fr) } .hrow .acts { justify-content: flex-start } }
 .mst { font: 500 0.82rem var(--mono); color: var(--muted) }
+
+/* on the keys: keyboards drawn from the chords' notes */
+.kfigs { display: grid; gap: 22px }
+.kfig { margin: 0; display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line) }
+.kfig .hd { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between }
+.kfig .hd button { padding: 6px 14px; font-size: 0.85rem }
+.krow { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 16px; align-items: end }
+.krow.wide { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)) }
+.krow.q { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+@media (max-width: 560px) { .krow.q { grid-template-columns: minmax(0, 1fr) } }
+.kc { display: grid; gap: 4px; justify-items: center; min-width: 0 }
+.kc .nm { font: 700 0.92rem var(--display) }
+.kc .sub { font: 500 0.74rem var(--mono); color: var(--muted); text-align: center }
+.kbd { width: 100%; max-width: 340px; height: auto; display: block }
+.kbd .w { fill: var(--kw); stroke: var(--kline); stroke-width: 1 }
+.kbd .b { fill: var(--kb); stroke: var(--kb); stroke-width: 1 }
+.kbd .on { fill: var(--coral) }
+.kbd .em { fill: var(--amber) }
+.kbd .col { fill: var(--aqua) }
+.kbd .tgt { fill: none; stroke: var(--kb); stroke-width: 2; stroke-dasharray: 3 2 }
+.kbd .hm { fill: var(--kb); stroke: var(--kw); stroke-width: 1.2 }
+.kbd text { fill: var(--ink); font: 500 10.5px var(--mono) }
+.kbd text.dg { fill: var(--muted); font-size: 9.5px }
+.kbd text.em { fill: var(--amber); font-weight: 600 }
+.kbd .ar { fill: none; stroke: var(--ink); stroke-width: 1.3 }
+.kbd .ah { fill: var(--ink) }
+.kkey { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 500 0.78rem var(--mono); color: var(--muted) }
+.kkey i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 5px }
 
 /* the liner notes */
 .notes { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 16px }
@@ -205,6 +236,14 @@ td:first-child { font-weight: 600; white-space: nowrap }
       <tbody></tbody>
     </table></div>
     <p class="muted" style="font-size:.9rem" id="measNote"></p>
+  </section>
+
+  <section class="notes" aria-labelledby="h-keys">
+    <span class="eyebrow">Liner notes · on the keys</span>
+    <h2 id="h-keys">What makes it sound noir</h2>
+    <p>Every chord here is drawn in A, so the pictures compare directly. Moved to any of the other eleven keys, each one sounds the same: only the pattern of white and black keys changes (the last figure shows it). What changes the feel is which note is home and how far the other notes sit above it. Press ▶ on a figure to hear its chords; that stops the song playing.</p>
+    <div class="kkey" aria-hidden="true"><span><i style="background:var(--coral)"></i>in the chord</span><span><i style="background:var(--amber)"></i>the note that makes it noir</span><span><i style="background:var(--aqua)"></i>city pop's colour tones</span><span><i style="background:var(--kb);border:1.5px solid var(--kw);border-radius:50%"></i>home</span><span><i style="background:var(--kw);border:2px dashed var(--kb)"></i>where it resolves</span></div>
+    <div class="kfigs" id="kfigs"></div>
   </section>
 </div>
 
@@ -644,6 +683,119 @@ registerProcessor("glag-citynoir", LabNode);`;
   ];
   $("measTable").querySelector("tbody").innerHTML = MEAS.map((m, k) => "<tr><td>" + (k + 1) + " · " + SONGS[PRE[k].song].t + '</td><td data-l="Pivot lands">' + m[0] + '</td><td data-l="Level">' + m[1] + '</td><td data-l="Silent seconds">' + m[2] + '</td><td data-l="Length">' + m[3] + "</td></tr>").join("");
   $("measNote").textContent = "Two plays each, rendered in the engine on the computer (different dice, so the forms differ), with the noir side near 70 bpm. Level is the average loudness of the song before the pivot and after it, in dB RMS. A silent second is one with almost no sound in it, and none was found. The largest sample-to-sample jump stays under 500 (out of 32,768) in these plays, as in the songs without a crossing. A third play of preset 3 measured 756 right at the pivot. The noir players are trimmed 0.5 to 3 dB per preset to meet the city side's level. Glass Elevator's noir side still measures about 2 dB fuller, because its city side is the album's quietest (a guitar about 15 dB under the open Rhodes that replaces it).";
+
+  /* ---- on the keys: each figure's chords (MIDI notes; c: on, em, col, tgt; l: its name; d: its degree), drawn as keyboards ---- */
+  const BLK = new Set([1, 3, 6, 8, 10]);
+  function kbd(ch, lo, hi, arrows) {
+    const W = 16, WH = 70, BW = 10, BH = 44, TOP = arrows ? 66 : 30, H = TOP + WH + 30;
+    const whites = []; for (let n = lo; n <= hi; n++) if (!BLK.has(n % 12)) whites.push(n);
+    const X = (n) => { if (!BLK.has(n % 12)) return whites.indexOf(n) * W + W / 2; return whites.indexOf(n - 1) * W + W; };   /* (a key's centre) */
+    const mark = new Map(); ch.notes.forEach((m) => mark.set(m.n, m));
+    let svg = "";
+    whites.forEach((n, i) => { const m = mark.get(n); svg += '<rect class="w' + (m && m.c !== "tgt" ? " " + m.c : "") + '" x="' + (i * W + 0.5) + '" y="' + TOP + '" width="' + (W - 1) + '" height="' + WH + '" rx="2"/>'; });
+    for (let n = lo; n <= hi; n++) if (BLK.has(n % 12)) { const m = mark.get(n); svg += '<rect class="b' + (m && m.c !== "tgt" ? " " + m.c : "") + '" x="' + (X(n) - BW / 2) + '" y="' + TOP + '" width="' + BW + '" height="' + BH + '" rx="1.5"/>'; }
+    ch.notes.forEach((m) => {
+      const x = X(m.n), bl = BLK.has(m.n % 12);
+      if (m.c === "tgt") svg += '<rect class="tgt" x="' + (x - (bl ? BW : W) / 2 + 2) + '" y="' + (TOP + 2) + '" width="' + ((bl ? BW : W) - 4) + '" height="' + ((bl ? BH : WH) - 4) + '" rx="2"/>';
+      if (m.h) svg += '<circle class="hm" cx="' + x + '" cy="' + (TOP + (bl ? BH : WH) - 9) + '" r="3.6"/>';
+      const tc = m.c === "em" ? ' class="em"' : "";
+      if (m.l) svg += bl ? '<text' + tc + ' x="' + x + '" y="' + (TOP - 5) + '" text-anchor="middle">' + m.l + "</text>" : '<text' + tc + ' x="' + x + '" y="' + (TOP + WH + 13) + '" text-anchor="middle">' + m.l + "</text>";
+      if (m.d) svg += bl ? '<text class="dg" x="' + x + '" y="' + (TOP - 17) + '" text-anchor="middle">' + m.d + "</text>" : '<text class="dg" x="' + x + '" y="' + (TOP + WH + 25) + '" text-anchor="middle">' + m.d + "</text>";
+    });
+    (arrows || []).forEach(([a, b, lab], k) => {   /* (a note moving to the next chord's: an arc over the keys) */
+      const xa = X(a), xb = X(b), y0 = TOP - 26, up = 16 + 12 * (k % 2), mx = (xa + xb) / 2, dir = xb > xa ? 1 : -1;
+      svg += '<path class="ar" d="M' + xa + " " + y0 + " Q" + mx + " " + (y0 - up) + " " + (xb - dir * 1.5) + " " + (y0 - 3) + '"/>';
+      svg += '<polygon class="ah" points="' + xb + "," + (y0 + 1) + " " + (xb - dir * 6) + "," + (y0 - 6) + " " + (xb - dir * 1) + "," + (y0 - 8) + '"/>';
+      const ax = k === 0 ? Math.min(xa, xb) - 4 : mx, anc = k === 0 ? "end" : "middle";   /* (the first label to the left, clear of the next) */
+      svg += '<text class="dg" x="' + ax + '" y="' + (k === 0 ? y0 - 6 : y0 - up / 2 - 9) + '" text-anchor="' + anc + '">' + lab + "</text>";
+    });
+    return '<svg class="kbd" style="max-width:' + Math.round(whites.length * W * 1.3) + 'px" viewBox="0 0 ' + whites.length * W + " " + H + '" role="img" aria-label="' + ch.aria + '">' + svg + "</svg>";
+  }
+  const N = (n, c, l, d, h) => ({ n, c, l, d, h });
+  const KFIGS = [
+    { t: "The minor tonic", wide: false, lo: 48, hi: 71,
+      say: "A major and A minor differ by one note: the third above home, four semitones up (C♯) or three (C). That one semitone is most of the difference between bright and sad.",
+      ch: [{ name: "A major", sub: "1 · 3 · 5", aria: "A major: A, C sharp, E", notes: [N(57, "on", "A", "1", 1), N(61, "col", "C♯", "3"), N(64, "on", "E", "5")] },
+           { name: "A minor", sub: "1 · ♭3 · 5", aria: "A minor: A, C, E; the third a semitone lower", notes: [N(57, "on", "A", "1", 1), N(60, "em", "C", "♭3"), N(64, "on", "E", "5")] }] },
+    { t: "The ♭6, and Aeolian against Dorian", wide: true, lo: 48, hi: 71,
+      say: "The noir side plays A natural minor (Aeolian). Its sixth note, F, sits a semitone above the fifth and keeps pulling back down to it: that's the ♭6's weight. Dorian has the same scale with F♯, a whole step up, and sounds cooler and more hopeful. That one key is the mode-swap A/B.",
+      ch: [{ name: "A Aeolian (natural minor)", sub: "the noir side's scale", aria: "A Aeolian: A B C D E F G, the sixth F", notes: [N(57, "on", "A", "1", 1), N(59, "on", "B", "2"), N(60, "on", "C", "♭3"), N(62, "on", "D", "4"), N(64, "on", "E", "5"), N(65, "em", "F", "♭6"), N(67, "on", "G", "♭7")] },
+           { name: "A Dorian", sub: "the same, but the sixth raised", aria: "A Dorian: A B C D E F sharp G, the sixth F sharp", notes: [N(57, "on", "A", "1", 1), N(59, "on", "B", "2"), N(60, "on", "C", "♭3"), N(62, "on", "D", "4"), N(64, "on", "E", "5"), N(66, "col", "F♯", "6"), N(67, "on", "G", "♭7")] }] },
+    { t: "The ♭VI, and the doom chorus", wide: false, lo: 48, hi: 71,
+      say: "i–♭vi–iv–v with every chord minor. In A minor the ♭VI chord would be F major (F A C). The noir chorus makes it F minor: A♭ is outside the key altogether, a semitone below home, and it darkens the whole progression. Nothing in it is major, so nothing lifts.",
+      ch: [{ name: "Am", sub: "i", aria: "A minor", notes: [N(57, "on", "A", "", 1), N(60, "on", "C"), N(64, "on", "E")] },
+           { name: "Fm", sub: "♭vi, borrowed", aria: "F minor, with A flat, outside the key", notes: [N(53, "on", "F"), N(56, "em", "A♭", "outside"), N(60, "on", "C")] },
+           { name: "Dm7", sub: "iv", aria: "D minor seven", notes: [N(50, "on", "D"), N(53, "on", "F"), N(57, "on", "A"), N(60, "on", "C")] },
+           { name: "Em", sub: "v (minor, no pull)", aria: "E minor, no leading note", notes: [N(52, "on", "E"), N(55, "on", "G"), N(59, "on", "B")] }] },
+    { t: "The line cliché", wide: false, lo: 48, hi: 71,
+      say: "The chord holds A minor while one note sinks a semitone at a time, A to G♯ to G to F♯. Each step is the smallest move there is, and the line keeps falling: that slow slide is the sound of the noir verse.",
+      ch: [{ name: "Am", sub: "", aria: "A minor with A on top", notes: [N(57, "on", "A", "", 1), N(60, "on", "C"), N(64, "on", "E"), N(69, "em", "A", "↓")] },
+           { name: "Am(maj7)", sub: "", aria: "A minor major seven: G sharp on top", notes: [N(57, "on", "A", "", 1), N(60, "on", "C"), N(64, "on", "E"), N(68, "em", "G♯", "↓")] },
+           { name: "Am7", sub: "", aria: "A minor seven: G on top", notes: [N(57, "on", "A", "", 1), N(60, "on", "C"), N(64, "on", "E"), N(67, "em", "G", "↓")] },
+           { name: "Am6", sub: "", aria: "A minor six: F sharp on top", notes: [N(57, "on", "A", "", 1), N(60, "on", "C"), N(64, "on", "E"), N(66, "em", "F♯", "")] }] },
+    { t: "The harmonic minor's V7(♭9)", wide: true, lo: 48, hi: 71, arrows: [[56, 57, "leading note"], [65, 64, "♭9"], [62, 60, "7th"]],
+      say: "E7(♭9) borrows G♯ from the harmonic minor: a semitone under home, it pulls up into A. Its ♭9, F, rubs against the E below it and falls a semitone into E. Both pulls land on A minor, the dashed keys, at once.",
+      ch: [{ name: "E7(♭9) → Am", sub: "V7(♭9) resolving to i", aria: "E seven flat nine: E, G sharp, B, D, F; G sharp rises to A, F falls to E, D falls to C, landing on A minor", notes: [N(52, "on", "E"), N(56, "em", "G♯"), N(59, "on", "B"), N(62, "on", "D"), N(65, "em", "F"), N(57, "tgt", "A", "home"), N(60, "tgt", "C"), N(64, "tgt", "E")] }] },
+    { t: "City pop, the other way", wide: true, lo: 48, hi: 76,
+      say: "City pop's chords stack major sevenths, ninths and thirteenths (aqua) on top of the triad, and move ii–V–I: Bm9, E13, Amaj9. The colour tones make the chords shimmer instead of ache, and the I chord at the end is major, so it lands bright.",
+      ch: [{ name: "Bm9", sub: "ii", aria: "B minor nine", notes: [N(59, "on", "B"), N(62, "on", "D"), N(66, "on", "F♯"), N(69, "col", "A", "7"), N(73, "col", "C♯", "9")] },
+           { name: "E13", sub: "V", aria: "E thirteen", notes: [N(52, "on", "E"), N(56, "on", "G♯"), N(62, "col", "D", "7"), N(66, "col", "F♯", "9"), N(73, "col", "C♯", "13")] },
+           { name: "Amaj9", sub: "I", aria: "A major nine", notes: [N(57, "on", "A", "", 1), N(61, "on", "C♯"), N(64, "on", "E"), N(68, "col", "G♯", "maj7"), N(71, "col", "B", "9")] }] },
+    { t: "The line is blurry", wide: true, lo: 48, hi: 76,
+      say: "The Just the Two of Us family, IV–III7–vi, is all over city pop and ends on F♯m7, a minor chord. Midnight Arcade on City Pop II is in a minor key and still sounds like city pop. Harmony sets the colour, but tempo and instruments decide the world.",
+      ch: [{ name: "Dmaj7", sub: "IV", aria: "D major seven", notes: [N(62, "on", "D"), N(66, "on", "F♯"), N(69, "on", "A"), N(73, "col", "C♯", "maj7")] },
+           { name: "C♯7", sub: "III7", aria: "C sharp seven", notes: [N(61, "on", "C♯"), N(65, "on", "E♯"), N(68, "on", "G♯"), N(71, "col", "B", "7")] },
+           { name: "F♯m7", sub: "vi: minor colour", aria: "F sharp minor seven", notes: [N(54, "em", "F♯"), N(57, "em", "A"), N(61, "em", "C♯"), N(64, "col", "E", "7")] }] },
+    { t: "The same keys, a different home", wide: false, lo: 48, hi: 71,
+      say: "These four use exactly the same seven keys. Only home moves, and with it the feel: A major is city pop, F♯ minor is noir, B Dorian is cool, and E Mixolydian is bluesy. Preset 1 crosses from A major to F♯ minor without changing a single note of the scale.",
+      ch: ["A major|city pop|9", "F♯ minor|noir|6", "B Dorian|cool|11", "E Mixolydian|bluesy|4"].map((x) => { const [nm, sub, h] = x.split("|"), hp = +h;
+        return { name: nm, sub, aria: nm + ": the notes of A major, home on " + nm.split(" ")[0], notes: [[61, "C♯"], [62, "D"], [64, "E"], [66, "F♯"], [68, "G♯"], [69, "A"], [71, "B"]].map(([n, l]) => N(n, n % 12 === hp ? "em" : "on", l, "", n % 12 === hp)) }; }) },
+    { t: "Moved up the keys, it's the same chord", wide: false, lo: 48, hi: 71,
+      say: "A minor is all white keys; C♯ minor is black, white, black; B♭ minor black, black, white. All three are 3 semitones then 4 above their root, and the ear hears the same chord, a little higher or lower. The pattern of white and black keys is the keyboard's, not the music's.",
+      ch: [{ name: "Am", sub: "3 + 4 semitones", aria: "A minor: all white keys", notes: [N(57, "on", "A", "", 1), N(60, "on", "C", "+3"), N(64, "on", "E", "+4")] },
+           { name: "B♭m", sub: "3 + 4 semitones", aria: "B flat minor: black, black, white", notes: [N(58, "on", "B♭", "", 1), N(61, "on", "D♭", "+3"), N(65, "on", "F", "+4")] },
+           { name: "C♯m", sub: "3 + 4 semitones", aria: "C sharp minor: black, white, black", notes: [N(61, "on", "C♯", "", 1), N(64, "on", "E", "+3"), N(68, "on", "G♯", "+4")] }] },
+  ];
+  /* a figure's chords, heard: a soft keyboard tone (not the engine), one chord after another */
+  let kctx = null;
+  function playChords(chs, step) {
+    if (st.on) stop();
+    if (!kctx) { try { kctx = new AudioContext(); } catch (e) { return; } }
+    if (kctx.state !== "running") kctx.resume();
+    const out = kctx.createGain(); out.gain.value = 0.5; out.connect(kctx.destination);
+    let t = kctx.currentTime + 0.05;
+    chs.forEach((ns) => {
+      ns.forEach((n, i) => {
+        const f = 440 * Math.pow(2, (n - 69) / 12), g = kctx.createGain(), o1 = kctx.createOscillator(), o2 = kctx.createOscillator();
+        o1.type = "sine"; o2.type = "triangle"; o1.frequency.value = f; o2.frequency.value = f * 2; o2.detune.value = 3;
+        const g2 = kctx.createGain(); g2.gain.value = 0.18;
+        o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(out);
+        const a = 0.16 / Math.sqrt(ns.length), st0 = t + i * 0.012;
+        g.gain.setValueAtTime(0, st0); g.gain.linearRampToValueAtTime(a, st0 + 0.012); g.gain.exponentialRampToValueAtTime(a * 0.35, st0 + 0.6); g.gain.exponentialRampToValueAtTime(0.0005, st0 + 1.9);
+        o1.start(st0); o2.start(st0); o1.stop(st0 + 2); o2.stop(st0 + 2);
+      });
+      t += step || 1.25;
+    });
+  }
+  KFIGS.forEach((F) => {
+    const fig = document.createElement("figure"); fig.className = "kfig";
+    const hd = document.createElement("div"); hd.className = "hd";
+    const h = document.createElement("h3"); h.textContent = F.t;
+    const pb = document.createElement("button"); pb.type = "button"; pb.textContent = "▶ Hear it"; pb.setAttribute("aria-label", "Hear: " + F.t);
+    const seq = F.arrows ? [F.ch[0].notes.filter((m) => m.c !== "tgt").map((m) => m.n), F.ch[0].notes.filter((m) => m.c === "tgt").map((m) => m.n)] : F.ch.map((c) => c.notes.map((m) => m.n));
+    pb.addEventListener("click", () => {
+      if (F.t.startsWith("The ♭6"))   /* (the scales as melodies, each ending on its sixth falling to the fifth) */
+        playChords(F.ch.flatMap((c) => { const sc = c.notes.map((m) => m.n); return sc.map((n) => [n]).concat([[sc[0] + 12], [sc[5]], [sc[4]], []]); }), 0.36);
+      else if (F.t.startsWith("The same keys"))   /* (each mode's home chord: the triad on its home, from the same seven notes) */
+        playChords(F.ch.map((c) => { const pcs = c.notes.map((m) => m.n % 12), h = c.notes.find((m) => m.h).n % 12, up = pcs.map((p) => (p - h + 12) % 12).sort((a, b) => a - b); const r = 52 + ((h - 4 + 12) % 12); return [r, r + up[2], r + up[4], r + 12]; }), 1.25);
+      else playChords(seq);
+    });
+    hd.append(h, pb);
+    const row = document.createElement("div"); row.className = "krow" + (F.ch.length === 4 ? " q" : F.wide ? " wide" : "");
+    row.innerHTML = F.ch.map((c) => '<div class="kc">' + kbd(c, F.lo, F.hi, F.arrows) + '<span class="nm">' + c.name + "</span>" + (c.sub ? '<span class="sub">' + c.sub + "</span>" : "") + "</div>").join("");
+    const cap = document.createElement("figcaption"); cap.textContent = F.say;
+    fig.append(hd, row, cap); $("kfigs").appendChild(fig);
+  });
   show(0);
   $("nowT").textContent = "Press Play all six, or a preset";
 })();
