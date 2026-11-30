@@ -414,6 +414,8 @@ static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
  * the echo and reverb); the master compressor set by C (cp2_comp, to undo it)) */
 static uint8_t cp2_c, cp2_glue, cp2_dplus, cp2_spd;   /* (cp2_spd: D+, the space to be derived again) */   /* (cp2_dplus: D+, C+ with its drifts shaped) */
 static float cp2_tf = 1.0f, cp2_wo;       /* (D+'s city-to-noir presets: the world's tempo, its added wetness) */
+static float cp2_bin = 1.0f;              /* (D+: brushes coming in, 0 .. 1 over six seconds; their level its square) */
+static uint8_t cp2_v0 = 255, cp2_m0;     /* (... the drums' voice last control tick, and whether muted) */
 static int cp2_key;                       /* (C+'s key change: semitones above the piece's key) */
 static float filt_tgt;                    /* (the DJ filter's target, below; C+'s filter sweep moves it) */   /* (cp2_glue: C+, the glue between the moments; C as first made without it) */
 #ifdef GL_DEMO_PIECES
@@ -822,6 +824,46 @@ static int chan_of(const nvoice *v);
 static float ivl_note(int ch, float note);
 #ifdef GL_NOTE_TRACE
 void note_trace(int ch, float note, float vel, int kind);   /* (a test build's hook: each note as it starts; kind 1 a slur, 2 a slide) */
+#endif
+#ifdef GL_NOTE_LOG
+/* the lab's note log (for a page's MIDI file; never in the firmware): each channel's notes as its voices
+ * start and end them (watched each 16 samples: a voice into its attack, or onto another note, is a note
+ * begun, out of it into its release or silence the note ended), the drums' hits as they fire (as General
+ * MIDI drum notes), each channel's instrument as it changes, and the time of each step of the clock.
+ * Events: the sample, then channel | note << 8 | velocity << 16 | kind << 24 (0 off, 1 on, 2 the
+ * instrument (the note its voice), 3 a drum hit) */
+#define NL_MAX 60000
+#define NL_STEPS 12000
+static uint32_t nl_t[NL_MAX], nl_i[NL_MAX], nl_st[NL_STEPS], nl_clock;
+static int nl_n, nl_sn;
+static uint8_t nl_on, nl_open[GL_NCH][NV], nl_ost[GL_NCH][NV], nl_voice[GL_NCH];
+static void nl_add(int ch, int note, float vel, int kind)
+{
+	if (!nl_on || nl_n >= NL_MAX)
+		return;
+	const int n = note < 0 ? 0 : note > 127 ? 127 : note;
+	int v = (int)(vel * 127.0f + 0.5f);
+	v = v < 1 ? 1 : v > 127 ? 127 : v;
+	nl_t[nl_n] = nl_clock;
+	nl_i[nl_n++] = (uint32_t)ch | (uint32_t)n << 8 | (uint32_t)(kind == 0 ? 0 : v) << 16 | (uint32_t)kind << 24;
+}
+static void nl_drum(int ch, int gm, float vel) { nl_add(ch, gm, vel, 3); }
+void gl_nlog(int on)
+{
+	nl_on = (uint8_t)(on != 0);
+	nl_n = nl_sn = 0;
+	nl_clock = 0;
+	for (int c = 0; c < GL_NCH; c++) {
+		nl_voice[c] = 255;
+		for (int k = 0; k < NV; k++)
+			nl_open[c][k] = nl_ost[c][k] = 0;
+	}
+}
+int gl_nlog_n(void) { return nl_n; }
+const uint32_t *gl_nlog_t(void) { return nl_t; }
+const uint32_t *gl_nlog_i(void) { return nl_i; }
+int gl_nlog_sn(void) { return nl_sn; }
+const uint32_t *gl_nlog_st(void) { return nl_st; }
 #endif
 static void nv_trigger(nvoice *v, float note, float vel, float ratio, int side)
 {
@@ -4854,6 +4896,10 @@ static void clock_step(int play)
 #ifdef GL_NOTE_TRACE
 	tr_in_clock = 0;
 #endif
+#ifdef GL_NOTE_LOG
+	if (nl_on && nl_sn < NL_STEPS)
+		nl_st[nl_sn++] = nl_clock;                     /* (the lab's note log: when each step fell) */
+#endif
 }
 
 static void control(float dt)
@@ -5084,6 +5130,17 @@ static void control(float dt)
 			}
 		}
 		lvl_ch[c] = l * l * CH[c].fade * w_lvl[c] * duck_g[c] * (1.0f - esh[c].att) * cp2_g[c];
+		if (c == 0 && cp2_on && cp2_dplus) {
+			/* D+: whenever brushes come in (in place of the Kit, or at the start), slowly: from nothing,
+			 * their level rising over six seconds, gently at first */
+			if (CH[0].voice == GV_BRUSH && (cp2_v0 != GV_BRUSH || (cp2_m0 && !cp2_mute[0])))
+				cp2_bin = 0.0f;                        /* (in place of the Kit, or back after a drift's silence) */
+			cp2_v0 = CH[0].voice;
+			cp2_m0 = cp2_mute[0];
+			if (cp2_bin < 1.0f)
+				cp2_bin = cp2_bin + dt / 6.0f < 1.0f ? cp2_bin + dt / 6.0f : 1.0f;
+			lvl_ch[0] *= cp2_bin * cp2_bin;
+		}
 	}
 
 	/* the space (the patch-dependent parts are in derive()) */
@@ -5314,6 +5371,36 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 	const uint32_t p_t0 = PROF_NOW(), m_t0 = prof_miss ? *prof_miss : 0u;
 #endif
 	for (uint32_t base = 0; base + GL_SUB <= n; base += GL_SUB) {
+#ifdef GL_NOTE_LOG
+		if (nl_on) {
+			for (int c = 0; c < GL_NCH; c++) {
+				const chan *C = &CH[c];
+				if (C->voice != nl_voice[c]) {
+					nl_voice[c] = C->voice;
+					nl_add(c, C->voice, 1.0f, 2);
+				}
+				if (C->voice == GV_KIT || C->voice == GV_BRUSH)
+					continue;                          /* (the drums: their hits, as they fire) */
+				for (int k = 0; k < NV; k++) {
+					const nvoice *v = &C->v[k];
+					const int act = v->stage == ST_ATT || v->stage == ST_DEC;
+					int nt = (int)(v->note + 0.5f);
+					nt = nt < 1 ? 1 : nt > 127 ? 127 : nt;
+					const int op = nl_open[c][k];
+					if (op && (!act || op != nt || (v->stage == ST_ATT && nl_ost[c][k] != ST_ATT))) {
+						nl_add(c, op, 0.0f, 0);
+						nl_open[c][k] = 0;
+					}
+					if (!nl_open[c][k] && act && v->note > 0.0f) {
+						nl_add(c, nt, v->vel, 1);
+						nl_open[c][k] = (uint8_t)nt;
+					}
+					nl_ost[c][k] = v->stage;
+				}
+			}
+			nl_clock += GL_SUB;
+		}
+#endif
 		PROF_MARK(p_a);
 		if (ctl_ph == 0u) {
 			control(dt * (float)opt_ctl_n);

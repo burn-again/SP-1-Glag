@@ -875,6 +875,14 @@ static void br_fire(chan *c, int ch, int m, float vel)
 		S->kk_k = fexp2(-9.9658f / (0.35f * VSR));
 	}
 	notes_fired++;
+#ifdef GL_NOTE_LOG
+	if (m & BR_SWEEP)
+		nl_drum(ch, 40, vel);                      /* (the lab's note log: a sweep, a tap, the felt kick) */
+	if (m & BR_TAP)
+		nl_drum(ch, 38, vel);
+	if (m & BR_KICK)
+		nl_drum(ch, 36, vel);
+#endif
 	c->glow = vel * 0.6f;
 }
 static void br_step(chan *c, int ch, uint32_t step)
@@ -901,9 +909,16 @@ static void br_step(chan *c, int ch, uint32_t step)
 	(void)chr;                                     /* (the ride is gone: its narrow bands sang like a kettle) */
 	if (s16 == 0 && act > 0.7f && rnd() < 0.5f)
 		m |= BR_KICK;
-	if (!m && act > 0.4f && (s16 & 1) && rnd() < 0.03f * act) {
+	const int acc = cp2_on && cp2_dplus;               /* (City Pop II's D+: the brushes' accents, below) */
+	if (!m && act > 0.4f && (s16 & 1) && rnd() < (acc ? (s16 == 7 || s16 == 15 ? 0.22f : 0.05f) : 0.03f) * act) {
 		m = BR_TAP;
-		vel = 0.3f;
+		vel = acc ? 0.2f + 0.06f * (float)(s16 == 15) : 0.3f;   /* (D+: ghosts, more on the and-a of 2 and 4, softer) */
+	} else if (acc && m) {
+		/* D+: the sweep on 1 leaning, on 3 back; the tap on 4 over the one on 2; each phrase's bars
+		 * rising and falling */
+		const uint32_t b = (step >> 4) & 3u;
+		vel *= (b == 0u ? 1.0f : b == 1u ? 0.86f : b == 2u ? 0.94f : 0.9f) *
+		       (s16 == 0 ? 1.1f : s16 == 8 ? 0.8f : s16 == 12 ? 1.06f : s16 == 4 ? 0.82f : 1.0f);
 	}
 	if ((s16 & 3) == 0)                            /* the stir: busier, a faint bed, wandering */
 		S->st_want = act > 0.55f ? (act - 0.55f) * 0.05f * (0.4f + 0.6f * rnd()) : 0.0f;
@@ -1277,15 +1292,15 @@ static uint8_t f2_cn;
  * glue), played as two pivot chords that belong to both keys; the drift after it, D+'s, lets the old
  * players fade as the new ones arrive. The noir world: a key (semitones above the song's), Aeolian,
  * its progressions (intro, verse, pre-chorus, chorus, bridge, last chord: the noir side's), brushes,
- * the upright, an open Rhodes and a horn or a cello, the tempo at 84%, the echo and reverb deeper */
+ * the upright, an open Rhodes and a horn or a cello, the tempo near 70 bpm (72 to 86% of the song's), the echo and reverb deeper */
 typedef struct { uint8_t song, dir, pivot, key, mode, p[6], lead, tf, trim; } f2_shift_t;   /* (trim: the noir players down, tenths of a dB, to the city side's level) */
 static const f2_shift_t F2_SHIFT[6] = {
-	{0, 0, 43, 9, 5, {1, 5, 34, 4, 8, 36}, GV_TRUMPET, 84, 20},   /* Neon Postcard, A major -> F# minor (relative minor) */
-	{1, 0, 44, 0, 5, {1, 8, 34, 4, 6, 36}, GV_SAX, 84, 10},       /* Seaside Overpass, F major -> F minor (parallel minor) */
+	{0, 0, 43, 9, 5, {1, 5, 34, 4, 8, 36}, GV_TRUMPET, 72, 20},   /* Neon Postcard, A major -> F# minor (relative minor) */
+	{1, 0, 44, 0, 5, {1, 8, 34, 4, 6, 36}, GV_SAX, 72, 10},       /* Seaside Overpass, F major -> F minor (parallel minor) */
 	{2, 0, 45, 9, 5, {1, 5, 0, 4, 8, 36}, GV_CELLO, 86, 5},      /* Umbrella Season, E-flat major -> C minor (secondary dominant) */
-	{3, 0, 46, 0, 5, {1, 5, 34, 4, 6, 36}, GV_SAX, 84, 30},       /* Glass Elevator, D major -> D minor (diminished seventh) */
+	{3, 0, 46, 0, 5, {1, 5, 34, 4, 6, 36}, GV_SAX, 80, 30},       /* Glass Elevator, D major -> D minor (diminished seventh) */
 	{2, 1, 47, 9, 5, {1, 5, 0, 4, 8, 36}, GV_TRUMPET, 86, 10},    /* noir in C minor -> Umbrella Season, E-flat major (relative major) */
-	{0, 1, 48, 0, 5, {1, 8, 34, 4, 6, 36}, GV_SAX, 84, 20}};      /* noir in A minor -> Neon Postcard, A major (parallel major) */
+	{0, 1, 48, 0, 5, {1, 8, 34, 4, 6, 36}, GV_SAX, 72, 20}};      /* noir in A minor -> Neon Postcard, A major (parallel major) */
 static uint8_t f2_shift;                               /* (the preset, 1..6; f2_wn, above: in its noir world now) */
 static uint8_t f2_mv[2], f2_mchx, f2_epm0, f2_demo, f2_demov;   /* (f2_demo: C+'s example of one glue, its kind) */
 void gl_cp2_demo(int kind, int variant) { f2_demo = (uint8_t)((unsigned)kind < F_NK ? kind : 0); f2_demov = (uint8_t)variant; }
@@ -1646,6 +1661,9 @@ static void f2_reset(void)
 {
 	f2_s = f2_bar = f2_started = f2_stop = f2_hk_go = f2_kmask_n = f2_keyed = f2_filt = f2_wn = 0;
 	cp2_key = 0;
+	cp2_v0 = 255;
+	cp2_m0 = 0;
+	cp2_bin = 1.0f;
 	cp2_tf = 1.0f;
 	cp2_wo = 0.0f;
 	cp2_hook = cp2_fill = cp2_drop = cp2_open = cp2_crash = cp2_throw = 0;
@@ -1745,6 +1763,14 @@ static void f2_bar_flags(void)
 			cp2_hook = 1;                              /* (the unison: the hook again at its third bar) */
 		if (cp2_glue)
 			f2_c_join(S, k, last, u);
+		if (cp2_dplus && k == F_BSOLO) {
+			/* D+'s bass solo, under the band rather than over it: in softly (its first bar under half
+			 * C+'s level, then about two thirds), the drums and the comping voice holding up beside it */
+			if (!(last && f2_form()[f2_next()].kind == F_DRIFT))
+				cp2_gt[1] = f2_bar == 0 ? 0.45f : f2_bar == 1 ? 0.6f : 0.68f;
+			cp2_gt[0] = cp2_gt[0] > 0.78f ? cp2_gt[0] : 0.78f;
+			cp2_gt[2] = cp2_gt[2] > 0.74f ? cp2_gt[2] : 0.74f;
+		}
 		if (cp2_glue) {
 			/* dub: the Kit's backbeats and the comping voice's stabs thrown into the echo (the cascade its
 			 * arpeggio) */
@@ -3375,7 +3401,7 @@ static int f2_upright_solo(chan *c, int ch, int b, int base, float beat)
 	int len;
 	const int note = f2_bs_note(c, b, base + 2, base + 14, &len);
 	if (note) {
-		upright_note(c, ch, note, 0.36f + 0.1f * rnd(), 0.23f * (float)len * beat);   /* (softer: up there the upright carries) */
+		upright_note(c, ch, note, (cp2_dplus ? 0.26f : 0.36f) + 0.1f * rnd(), 0.23f * (float)len * beat);   /* (softer: up there the upright carries; D+ softer still) */
 		c->last_note = note;
 	}
 	return 1;
@@ -3387,7 +3413,7 @@ static void f2_bass_solo(chan *c, int ch, int s16, float st, int base)
 	int len;
 	const int note = f2_bs_note(c, s16, base + 3, base + 15, &len);
 	if (note)
-		dbass_fire(c, ch, note, f2_bs_j == 1 ? 0.8f : 0.64f + 0.1f * rnd(), st * (float)len * 0.92f, 0.0f, 0.0f);
+		dbass_fire(c, ch, note, cp2_dplus ? (f2_bs_j == 1 ? 0.6f : 0.42f + 0.16f * rnd()) : f2_bs_j == 1 ? 0.8f : 0.64f + 0.1f * rnd(), st * (float)len * 0.92f, 0.0f, 0.0f);
 }
 static void mbass_step(chan *c, int ch, int s16, float st, int base, int root)
 {

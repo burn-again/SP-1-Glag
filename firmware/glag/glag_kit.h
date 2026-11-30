@@ -639,6 +639,7 @@ static const float KVG[3][16] = {
 	{1.0f, 0.4f, 0.6f, 0.85f, 0.7f, 0.4f, 0.6f, 0.9f, 0.95f, 0.4f, 0.6f, 0.85f, 0.7f, 0.45f, 0.65f, 1.0f},  /* lilt */
 };
 static uint8_t kit_from_midi;                     /* (a MIDI hit keeps its own velocity) */
+static float kit_acc = 1.0f;                      /* (City Pop II's D+: an accent on the groove's slot, below) */
 
 /* ---- the director: keeps the Kit alive over a piece without losing the thread. Each section (8 bars)
  * reads an intensity off the piece's arc (its order turned differently each piece); each phrase (4 bars)
@@ -978,6 +979,14 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		vel = clampf(vel * (1.0f + dyn * 1.8f * dv), 0.05f, 0.98f);
 	const float reg = (float)(stepped(P.ch[ch][CP_REGISTER], 5) - 2), oct = kit_x2(reg * 0.5f);
 	notes_fired++;
+#ifdef GL_NOTE_LOG
+	{
+		/* (the lab's note log: the lane as a General MIDI drum: kick, snare, hats, the ghost a side stick,
+		 * the squashed snare, the Nord and the extras as toms, a clap) */
+		static const uint8_t GM[14] = {36, 38, 42, 44, 39, 45, 46, 37, 39, 40, 41, 43, 47, 50};
+		nl_drum(ch, lane < 14 ? GM[lane] : 39, vel);
+	}
+#endif
 	c->glow = vel;
 	/* short by default; an accent (velocity 1: the phrase's downbeat, the odd tissue stroke, a
 	 * hard MIDI hit) rings long */
@@ -1509,14 +1518,14 @@ static void kit_slot(chan *c, int ch, char e, int lane, float vel, float t_s, fl
 {
 	switch (e) {
 	case 'X': kit_later(c, ch, lane, 1.0f, t_s); break;
-	case 'x': kit_later(c, ch, lane, 0.95f, t_s); break;
-	case 'o': kit_later(c, ch, lane, vel, t_s); break;
+	case 'x': kit_later(c, ch, lane, 0.95f * kit_acc, t_s); break;
+	case 'o': kit_later(c, ch, lane, vel * kit_acc, t_s); break;
 	case 'g':
 		if (!lean && ku() < 0.3f + 0.7f * h)
-			kit_later(c, ch, lane == 1 ? 7 : lane, lane == 1 ? 0.8f : 0.4f, t_s);
+			kit_later(c, ch, lane == 1 ? 7 : lane, (lane == 1 ? 0.8f : 0.4f) * kit_acc, t_s);
 		break;
-	case 's': kit_later(c, ch, ku() < 0.5f + 0.4f * h ? 9 : lane, 0.95f, t_s); break;
-	case 'O': kit_later(c, ch, 6, 0.85f, t_s); break;
+	case 's': kit_later(c, ch, ku() < 0.5f + 0.4f * h ? 9 : lane, 0.95f * kit_acc, t_s); break;
+	case 'O': kit_later(c, ch, 6, 0.85f * kit_acc, t_s); break;
 	default: break;
 	}
 }
@@ -1779,7 +1788,14 @@ static void kit_step(chan *c, int ch, uint32_t step)
 			}
 			if (ek == 'x' && phrase == 0 && j == 0)
 				ek = 'X';
+			/* City Pop II's D+: the groove's accents (the one and the four's backbeat leaning, the
+			 * three and the two's backbeat back, the in-between hits lighter, the hats' quarters over
+			 * their eighths over their sixteenths, each phrase's bars rising and falling) */
+			const int acc = cp2_on && cp2_dplus;
+			const float bsh = !acc ? 1.0f : ((step >> 4) & 3u) == 0u ? 1.0f : ((step >> 4) & 3u) == 1u ? 0.88f : ((step >> 4) & 3u) == 2u ? 0.95f : 0.91f;
+			kit_acc = !acc ? 1.0f : bsh * (j ? 0.7f : s16 == 0 ? 1.08f : s16 == 8 ? 0.94f : (s16 & 3) == 0 ? 0.84f : 0.72f);
 			kit_slot(c, ch, ek, 0, 0.8f * (0.85f + 0.12f * ku()), t_s, h, lean);
+			kit_acc = !acc ? 1.0f : bsh * (j ? 0.55f : s16 == 12 ? 1.05f : s16 == 4 ? 0.9f : (s16 & 3) ? 0.58f : 0.76f);
 			if (es == 'x' && phrase >= 56 && ku() < 0.35f * KT[KT_S_SQUASH])
 				es = 's';                                 /* the phrase's end: now and then squashed */
 			/* (city pop D: the backbeat a little behind, 3 to 9 ms and drifting slowly, not fixed (a fixed
@@ -1787,10 +1803,12 @@ static void kit_step(chan *c, int ch, uint32_t step)
 			 * hats steady, a hair loose) */
 			const int lazy = gv == GL_NGROOVE - 1;
 			kit_slot(c, ch, es, 1, 0.85f, t_s + (lazy && es != '.' ? 0.006f + 0.003f * sin_u(lfo_arc2) : 0.0f), h, lean);
+			kit_acc = !acc ? 1.0f : bsh * (j ? 0.62f : (s16 & 3) == 0 ? 1.1f : (s16 & 1) == 0 ? 0.86f : 0.66f);
 			if (eh == 't')
-				kit_trip(c, ch, 3, step_s * (g->unit == 1 ? 0.5f : 1.0f), hv);
+				kit_trip(c, ch, 3, step_s * (g->unit == 1 ? 0.5f : 1.0f), hv * kit_acc);
 			else
 				kit_slot(c, ch, eh, 2, hv, t_s + (lazy && eh != '.' ? 0.001f + 0.0015f * ku() : 0.0f), h, lean);
+			kit_acc = 1.0f;
 		}
 	} else {
 		/* euclidean rings */

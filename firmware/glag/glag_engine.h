@@ -185,6 +185,14 @@ void gl_cp2_demo(int kind, int variant);  /* City Pop II's C+: one glue alone (a
 int gl_cp2_key(void);                    /* City Pop II's C+: the key change so far, semitones */
 void gl_cp2_shift(int preset);           /* City Pop II's D+: a song that crosses from city pop to noir or back (1..6), 0 off */
 int gl_cp2_world(void);                  /* ... and which world it's in now: 0 city pop, 1 noir */
+#ifdef GL_NOTE_LOG
+void gl_nlog(int on);                    /* (the lab's note log, for a MIDI file: started afresh, or stopped) */
+int gl_nlog_n(void);
+const uint32_t *gl_nlog_t(void);         /* each event's sample */
+const uint32_t *gl_nlog_i(void);         /* channel | note << 8 | velocity << 16 | kind << 24 (0 off, 1 on, 2 instrument, 3 drum hit) */
+int gl_nlog_sn(void);
+const uint32_t *gl_nlog_st(void);        /* the sample each step of the clock fell on */
+#endif
 int gl_cp2_nsec(void);                   /* City Pop II: its form's sections, and each one's kind and bars (C's is drawn each play) */
 int gl_cp2_kind(int s);
 int gl_cp2_bars(int s);

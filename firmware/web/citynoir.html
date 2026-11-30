@@ -94,6 +94,21 @@ label { font-size: 0.9rem; color: var(--muted); display: flex; gap: 6px; align-i
 .side.sn { background: var(--night); color: var(--night-ink); border-color: var(--night) }
 .side b { font: 500 0.7rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em }
 
+/* your plays: each seed, newest first */
+.hist { display: grid; gap: 6px }
+.hrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px }
+.hrow[data-on="true"] { border-color: var(--coral); box-shadow: inset 4px 0 0 var(--coral) }
+.hrow .when { font: 500 0.78rem var(--mono); color: var(--muted); white-space: nowrap }
+.hrow .what { min-width: 0; display: grid; gap: 1px }
+.hrow .what b { font: 700 0.95rem var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.hrow .what span { font: 500 0.76rem var(--mono); color: var(--aqua) }
+.hrow .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+.hrow button { padding: 6px 12px; font-size: 0.85rem }
+.hrow button.star { padding: 6px 10px }
+.hrow button.star[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: #fff }
+@media (max-width: 560px) { .hrow { grid-template-columns: minmax(0, 1fr) } .hrow .acts { justify-content: flex-start } }
+.mst { font: 500 0.82rem var(--mono); color: var(--muted) }
+
 /* the liner notes */
 .notes { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 16px }
 .tbl { overflow-x: auto }
@@ -141,6 +156,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
     <div class="chips" id="nowChips"></div>
     <div class="meter" aria-hidden="true"><i id="meter"></i></div>
     <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+    <div class="row"><button type="button" id="midiNow" disabled>Save this play as MIDI</button><span class="mst" id="midiSt" aria-live="polite"></span></div>
   </section>
 
   <section style="display:grid;gap:12px" aria-labelledby="h-pre">
@@ -148,6 +164,13 @@ td:first-child { font-weight: 600; white-space: nowrap }
     <h2 id="h-pre">The presets</h2>
     <div class="presets" id="presets"></div>
     <p class="muted" style="font-size:.9rem">Each preset plays its whole song, and the next one follows. The pivot is the gold section in the form. Chord names are spelled in the key being played, and the pivot's are spelled in the key it leaves. Levels are matched from measured loudness.</p>
+  </section>
+
+  <section style="display:grid;gap:12px" aria-labelledby="h-hist">
+    <span class="eyebrow">Every play's seed</span>
+    <h2 id="h-hist">Your plays</h2>
+    <p class="muted" style="font-size:.9rem" id="histNote">Every play draws a new seed, and every seed is listed here, newest first. Play one again and you hear exactly that play. Save its MIDI: a zip holding one MIDI file with five tracks (tempo, drums on channel 10, bass, keys, lead), the tempo following the engine's. Star the good ones to keep them past the last 200.</p>
+    <div class="hist" id="hist"></div>
   </section>
 
   <section class="notes" aria-labelledby="h-how">
@@ -163,7 +186,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
         <tr><td>Bass</td><td data-l="City">The round bass (the upright on Seaside Overpass and Glass Elevator)</td><td data-l="Noir">The upright in two: the root on every bar and a note on beat 3, the fifth or a passing note now and then</td></tr>
         <tr><td>Keys</td><td data-l="City">Guitar or a muted Rhodes in the moments, the Prophet in the drifts</td><td data-l="Noir">An open Rhodes in the moments, the Prophet still holding the drifts</td></tr>
         <tr><td>Lead</td><td data-l="City">The song's: tenor sax, ribbon, trumpet or vibes</td><td data-l="Noir">A trumpet, a tenor sax or a cello, chosen so it's a different voice from the city side's</td></tr>
-        <tr><td>Tempo and space</td><td data-l="City">The song's tempo</td><td data-l="Noir">84% of it (86% for the ballad), gliding there through the drift; the reverb and the echo deeper</td></tr>
+        <tr><td>Tempo and space</td><td data-l="City">The song's tempo</td><td data-l="Noir">About 67 to 71 bpm (72% of the faster songs' tempo, 80% of Glass Elevator's, 86% of the ballad's), gliding there through the drift; the reverb and the echo deeper</td></tr>
       </tbody>
     </table></div>
     <h3>The forms</h3>
@@ -199,22 +222,22 @@ td:first-child { font-weight: 600; white-space: nowrap }
   ];
   /* the presets (glag_new2.h's F2_SHIFT): the song, which way (0 city to noir, 1 noir to city), the pivot, the noir key (semitones above the song's), its progressions, its lead, its tempo; L the measured level */
   const PRE = [
-    { song: 0, dir: 0, piv: 43, nk: 9, np: [1, 5, 34, 4, 8, 36], lead: "a trumpet", tf: 0.84, L: -27.3,
+    { song: 0, dir: 0, piv: 43, nk: 9, np: [1, 5, 34, 4, 8, 36], lead: "a trumpet", tf: 0.72, L: -27.3,
       name: "The relative minor", short: "A major into F♯ minor",
       how: "F♯m is vi in A major, a chord the city verses already lean on. It gets a bar as the minor colour the song knows, then its own dominant, C♯7(♭9). That's V in F♯ minor, and its ♭9, D, is a note A major has too, so nothing jars. The drift lands on F♯ as home. The two keys share all seven notes (A major is F♯ Aeolian), so the scale doesn't change, only where home is." },
-    { song: 1, dir: 0, piv: 44, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.84, L: -25.8,
+    { song: 1, dir: 0, piv: 44, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -25.8,
       name: "The parallel minor", short: "F major into F minor",
       how: "B♭m is iv borrowed from F minor. City pop borrows it all the time (the minor iv's sigh), so the ear still hears F major, only darker. C7(♭9) is V of F major and of F minor alike, and its ♭9, D♭, is the borrowed chord's own minor third. It resolves to F minor rather than F major. Home stays on F and its third drops from A to A♭: the same street at night." },
     { song: 2, dir: 0, piv: 45, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a cello", tf: 0.86, L: -25.7,
       name: "The secondary dominant", short: "E♭ major into C minor",
       how: "Fm is ii in E♭ and iv in C minor: the same chord with two jobs. G7(♭9) is the secondary dominant city ballads use to lean towards C minor for a bar and then come back (V of vi, III7). This time the drift doesn't come back. G7 resolves, and C minor becomes home. E♭ major and C minor share every note. The G7's B♮, the harmonic minor's leading note, is the only new one." },
-    { song: 3, dir: 0, piv: 46, nk: 0, np: [1, 5, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.84, L: -25.8,
+    { song: 3, dir: 0, piv: 46, nk: 0, np: [1, 5, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.8, L: -25.8,
       name: "The diminished seventh", short: "D major into D minor",
       how: "C♯°7 (C♯ E G B♭) is A7(♭9) without its root: a dominant of D in either mode. The city song already climbs through a diminished chord in its pre-chorus, so the sound is familiar. Its B♭ is D minor's ♭6, the note that tips it. When A7(♭9) follows, D arrives as minor, the parallel key: the same tonic with the lights down." },
     { song: 2, dir: 1, piv: 47, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a trumpet", tf: 0.86, L: -26.3,
       name: "The relative major", short: "C minor noir into E♭ major",
       how: "The noir in C minor makes ♭VI–♭VII its chorus's road home to i. Here A♭maj9, ♭VI in C minor, is IV in E♭, and B♭13, ♭VII in C minor, is V in E♭. The road goes one step further, up to E♭: the ♭VI–♭VII–I lift into the relative major. The notes stay the same and home moves. The 13th (G) keeps a little of C minor in the chord as it turns." },
-    { song: 0, dir: 1, piv: 48, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.84, L: -26.6,
+    { song: 0, dir: 1, piv: 48, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -26.6,
       name: "The parallel major", short: "A minor noir into A major",
       how: "Dm9 is iv in A minor. E13 is V in A minor and A major alike, and its 13th, C♯, is A major's third, sounding over the dominant before it arrives. The resolution lands on A major: a Picardy third stretched over a whole song, the noir lifting into daylight with the Kit, the round bass and the guitar." },
   ];
@@ -267,9 +290,10 @@ td:first-child { font-weight: 600; white-space: nowrap }
 
   /* the engine in a worklet */
   class LabCore {
-    constructor(o) { this.w = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
+    constructor(o) { this.mod = new WebAssembly.Module(o.wasm); this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
       this.ratio = 48000 / (typeof sampleRate !== "undefined" && sampleRate > 0 ? sampleRate : 48000); this.frames = 0; this.sent = 0; this.pk = 0; this.g = 1; this.gt = 1; this.gs = 0; }
-    cmd(m) { const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
+    cmd(m) { if (m.t === "fresh") { this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(m.seed); for (const [f, ...a] of m.calls) this.w[f](...a); return; }
+      const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
       else if (m.t === "fade") { this.gt = m.to; this.gs = Math.abs(m.to - this.g) / Math.max(1, m.secs * (typeof sampleRate !== "undefined" ? sampleRate : 48000)); if (m.secs <= 0) this.g = m.to; } }
     run(L, R) {
       const w = this.w, ratio = this.ratio, need = Math.ceil(this.pos + L.length * ratio) + 2;
@@ -318,7 +342,9 @@ registerProcessor("glag-citynoir", LabNode);`;
   }
 
   /* playing */
-  const st = { on: false, idx: 0, t0: 0, timer: 0, sec: -1, len: 0, cf: null, cfj: "", end: null, wn: 0 };
+  const st = { on: false, idx: 0, t0: 0, timer: 0, sec: -1, len: 0, cf: null, cfj: "", end: null, wn: 0, seed: 0, replay: null, hid: "" };
+  /* a play, as the engine starts it: a fresh engine, the preset, the song with its seed (the same calls the MIDI render makes) */
+  const startCalls = (k, seed) => [["lab_cp2_demo", 0, 0], ["lab_citypop_style", 0], ["lab_cp2_style", 4], ["lab_cp2_shift", k + 1], ["lab_phrase_style", 2], ["lab_piece", SONGS[PRE[k].song].i, seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]];
   const gainOf = (P) => Math.pow(10, Math.max(-4, Math.min(4, -24.4 - P.L)) / 20);
   const formOf = (k) => st.on && k === st.idx && st.cf ? st.cf : baseForm(PRE[k]);
   function onSt(m) {
@@ -355,9 +381,12 @@ registerProcessor("glag-citynoir", LabNode);`;
     const P = PRE[st.idx], S = SONGS[P.song];
     st.len = secsOf(baseForm(P), P);
     const go = () => {
-      const seed = (Math.random() * 4294967295) >>> 0;
-      st.cf = null; st.cfj = "";
-      send(["lab_cp2_demo", 0, 0], ["lab_citypop_style", 0], ["lab_cp2_style", 4], ["lab_cp2_shift", st.idx + 1], ["lab_phrase_style", 2], ["lab_piece", S.i, seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
+      const again = st.replay;
+      const seed = again ? again.seed : (Math.random() * 4294967295) >>> 0;
+      st.replay = null; st.seed = seed; st.cf = null; st.cfj = "";
+      port.postMessage({ t: "fresh", seed: 1, calls: startCalls(st.idx, seed).concat([["lab_volume", +$("vol").value]]) });   /* (in one message: nothing rendered between) */
+      st.hid = again ? again.id : hist.add({ preset: st.idx, seed, at: Date.now() });
+      hist.render(); $("midiNow").disabled = false;
       port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(P), secs: 0.05 });
       st.t0 = performance.now(); show(st.idx);
       st.end = () => { st.end = null; port.postMessage({ t: "fade", to: 0, secs: 1.5 }); st.timer = setTimeout(() => { st.idx = (st.idx + 1) % PRE.length; track(true); }, 1800); };
@@ -372,12 +401,214 @@ registerProcessor("glag-citynoir", LabNode);`;
     clearTimeout(st.timer);
     st.timer = setTimeout(st.end, Math.max(0, st.len * 1000 - (performance.now() - st.t0)));
   }
-  async function playFrom(k) { if (!(await boot())) return; const was = st.on; st.on = true; st.idx = k; $("play").textContent = "Stop"; track(!was); }
-  function stop() { clearTimeout(st.timer); st.end = null; st.on = false; $("play").textContent = "Play all six"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); $("nowM").textContent = "Stopped. Press Play to carry on from this preset."; show(st.idx); }
+  async function playFrom(k, again) { if (!(await boot())) return; const was = st.on; st.on = true; st.idx = k; st.replay = again || null; $("play").textContent = "Stop"; track(!was); }
+  function stop() { clearTimeout(st.timer); st.end = null; st.on = false; st.hid = ""; hist.render(); $("play").textContent = "Play all six"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); $("nowM").textContent = "Stopped. Press Play to carry on from this preset."; show(st.idx); }
   $("play").addEventListener("click", () => st.on ? stop() : playFrom(st.idx));
   $("next").addEventListener("click", () => playFrom((st.idx + (st.on ? 1 : 0)) % PRE.length));
   $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
   setInterval(() => { if (!st.on) return; $("progBar").style.width = Math.min(100, (performance.now() - st.t0) / (st.len * 1000) * 100) + "%"; }, 500);
+
+  /* ---- your plays: each play's preset, seed and time. Kept in this page's private store for you
+   * (data/users/<you>/hist/plays: nobody else reads it), or in this browser where that store isn't
+   * served; the newest 200, and every starred one ---- */
+  const hist = (() => {
+    const H = { items: [], col: null, local: false, unsub: null };
+    const KEY = "glag-citynoir-plays";
+    const loadLocal = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(j) ? j : []; } catch (e) { return []; } };
+    const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(H.items.slice(0, 400))); } catch (e) { } };
+    const note = (t) => { $("histNote").dataset.extra = t; $("histNote").textContent = $("histNote").dataset.base + (t ? " " + t : ""); };
+    $("histNote").dataset.base = $("histNote").textContent;
+    function useLocal(why) { H.local = true; H.items = loadLocal(); if (why) note(why); render(); }
+    function prune() {
+      const old = H.items.filter((x) => !x.keep).slice(200);
+      if (!old.length) return;
+      if (H.local) { H.items = H.items.filter((x) => x.keep || !old.includes(x)); saveLocal(); }
+      else if (H.col) old.slice(0, 5).forEach((x) => H.col.doc(x.id).delete().catch(() => { }));
+    }
+    function add(e) {
+      const id = e.at + "-" + e.seed, rec = Object.assign({ keep: false }, e);
+      H.items = [Object.assign({ id }, rec)].concat(H.items.filter((x) => x.id !== id));
+      if (H.col) H.col.doc(id).set(rec).catch((err) => note(err && err.code === "quota_exceeded" ? "(The store is full: unstar or let old plays go.)" : "(That play couldn't be saved.)"));
+      else saveLocal();
+      prune(); render();
+      return id;
+    }
+    function star(x) {
+      x.keep = !x.keep;
+      if (H.col) H.col.doc(x.id).update({ keep: x.keep }).catch(() => { });
+      else saveLocal();
+      render();
+    }
+    const two = (n) => String(n).padStart(2, "0");
+    function render() {
+      const box = $("hist"); box.textContent = "";
+      if (!H.items.length) { const p = document.createElement("p"); p.className = "muted"; p.style.fontSize = ".9rem"; p.textContent = "Nothing played yet."; box.appendChild(p); return; }
+      H.items.forEach((x) => {
+        const k = x.preset | 0; if (!(k >= 0 && k < PRE.length)) return;
+        const P = PRE[k], S = SONGS[P.song], d = new Date(x.at), now = new Date();
+        const r = document.createElement("div"); r.className = "hrow"; r.dataset.on = String(st.on && x.id === st.hid);
+        const w = document.createElement("span"); w.className = "when";
+        w.textContent = (d.toDateString() === now.toDateString() ? "" : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " ") + two(d.getHours()) + ":" + two(d.getMinutes());
+        const what = document.createElement("span"); what.className = "what";
+        const b = document.createElement("b"); b.textContent = (k + 1) + " · " + S.t + ": " + P.name.toLowerCase();
+        const sd = document.createElement("span"); sd.textContent = P.short + " · seed " + (x.seed >>> 0);
+        what.append(b, sd);
+        const acts = document.createElement("span"); acts.className = "acts";
+        const sb = document.createElement("button"); sb.type = "button"; sb.className = "star"; sb.textContent = "★"; sb.setAttribute("aria-pressed", String(!!x.keep)); sb.setAttribute("aria-label", "Keep this play"); sb.addEventListener("click", () => star(x));
+        const pb = document.createElement("button"); pb.type = "button"; pb.textContent = "Play again"; pb.addEventListener("click", () => playFrom(k, { seed: x.seed >>> 0, id: x.id }));
+        const mb = document.createElement("button"); mb.type = "button"; mb.textContent = "MIDI"; mb.addEventListener("click", () => saveMidi(k, x.seed >>> 0, x.at));
+        acts.append(sb, pb, mb);
+        r.append(w, what, acts); box.appendChild(r);
+      });
+    }
+    (async () => {
+      const c = window.claude;
+      if (!c || !c.use) { useLocal(""); return; }
+      const [db, user] = await Promise.all([c.use("db"), c.use("user")]);
+      const uid = user ? await user.id() : null;
+      if (!db || !uid) { useLocal("(Kept in this browser only: the page's own store isn't available here.)"); return; }
+      H.col = db.doc("data/users/" + uid + "/hist").collection("plays");
+      let wait = setTimeout(() => note("(Your saved plays can't be reached yet.)"), 10000);
+      H.unsub = H.col.orderBy("at", "desc").limit(400).onSnapshot((q) => {
+        if (!q.metadata.fromCache && wait) { clearTimeout(wait); wait = 0; note(""); }
+        H.items = q.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+        render();
+      }, () => { if (wait) clearTimeout(wait); wait = 0; useLocal("(Your saved plays couldn't be reached: kept in this browser for now.)"); });
+    })();
+    return { add, render };
+  })();
+
+  /* ---- MIDI: the play rendered again, out of hearing, in a worker (a fresh engine and the same calls:
+   * the same notes), its note log written as a Standard MIDI File (type 1: a tempo track, then drums on
+   * channel 10, bass, keys, lead, each with its instruments as they change), in a zip ---- */
+  function midiFile(T, I, ST, title, names) {
+    const PPQ = 480, TPS = 120, SR = 48000;
+    const GMP = { 24: 0, 41: 40, 2: 33, 38: 32, 42: 4, 43: 27, 44: 90, 36: 66, 34: 56, 37: 42, 40: 11, 20: 80 };
+    const ns = ST.length;
+    const tick = (t) => {
+      if (ns < 2 || t <= ST[0]) return 0;
+      let lo = 0, hi = ns - 1;
+      if (t >= ST[hi]) return Math.round((hi + (t - ST[hi]) / Math.max(1, ST[hi] - ST[hi - 1])) * TPS);
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ST[m] <= t) lo = m; else hi = m; }
+      return Math.round((lo + (t - ST[lo]) / Math.max(1, ST[lo + 1] - ST[lo])) * TPS);
+    };
+    const vlq = (n, out) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); out.push(...b); };
+    const str = (s) => Array.from(new TextEncoder().encode(s));
+    function chunk(evs) {   /* evs: [tick, order, bytes] */
+      evs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const out = []; let last = 0;
+      for (const [t, , by] of evs) { vlq(Math.max(0, t - last), out); last = Math.max(last, t); out.push(...by); }
+      out.push(0, 0xff, 0x2f, 0);
+      const n = out.length; return [0x4d, 0x54, 0x72, 0x6b, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...out];
+    }
+    /* the tempo track: each beat's own tempo, from when its steps fell */
+    const tempo = [[0, 0, [0xff, 0x03, ...((n) => [n.length, ...n])(str(title))]], [0, 1, [0xff, 0x58, 4, 4, 2, 24, 8]]];
+    let lastUs = 0;
+    for (let b = 0; 4 * b + 4 < ns; b++) {
+      const us = Math.round((ST[4 * b + 4] - ST[4 * b]) / SR * 1e6);
+      if (Math.abs(us - lastUs) > lastUs * 0.004) { tempo.push([b * PPQ, 2, [0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255]]); lastUs = us; }
+    }
+    if (!lastUs) tempo.push([0, 2, [0xff, 0x51, 3, 0x07, 0xa1, 0x20]]);
+    const tracks = [chunk(tempo)];
+    const MCH = [9, 0, 1, 2];
+    let end = 0;
+    for (let c = 0; c < 4; c++) {
+      const m = MCH[c], evs = [[0, 0, [0xff, 0x03, ...((n) => [n.length, ...n])(str(names[c]))]]], on = new Map();
+      let lastProg = -1, noteSince = false;
+      for (let i = 0; i < I.length; i++) {
+        const x = I[i]; if ((x & 255) !== c) continue;
+        const kind = x >>> 24, nt = (x >> 8) & 255, vel = (x >> 16) & 127, t = tick(T[i]);
+        end = Math.max(end, t);
+        if (kind === 2) {   /* (an instrument replaced before any note: only the last kept) */
+          const ev = [t, 1, [0xc0 | m, (GMP[nt] !== undefined ? GMP[nt] : 0) & 127]];
+          if (lastProg >= 0 && !noteSince) evs[lastProg] = ev; else { lastProg = evs.length; evs.push(ev); }
+          noteSince = false; continue;
+        }
+        noteSince = true;
+        if (kind === 3) { evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]], [t + 60, 2, [0x80 | m, nt, 64]]); continue; }
+        const k = on.get(nt) || 0;
+        if (kind === 1) { if (k) evs.push([t, 2, [0x80 | m, nt, 64]]); evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]]); on.set(nt, k + 1); }
+        else if (k) { if (k === 1) evs.push([t, 2, [0x80 | m, nt, 64]]); on.set(nt, k - 1); }
+      }
+      for (const [nt, k] of on) if (k) evs.push([end + TPS, 2, [0x80 | m, nt, 64]]);
+      tracks.push(chunk(evs));
+    }
+    const head = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, (PPQ >> 8) & 255, PPQ & 255];
+    return new Uint8Array(head.concat(...tracks));
+  }
+  function zipFiles(files) {   /* stored, not compressed: [{name, data: Uint8Array}] */
+    const crcT = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = (d) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    const now = new Date(), dt = u16((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = u16(((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+    const parts = [], cen = []; let off = 0;
+    for (const f of files) {
+      const nm = new TextEncoder().encode(f.name), c = crc(f.data), sz = f.data.length;
+      const loc = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...nm];
+      cen.push(...[0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...nm]);
+      parts.push(new Uint8Array(loc), f.data); off += loc.length + sz;
+    }
+    const endr = [0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cen.length), ...u32(off), ...u16(0)];
+    const all = new Uint8Array(off + cen.length + endr.length); let p = 0;
+    for (const x of parts) { all.set(x, p); p += x.length; }
+    all.set(cen, p); all.set(endr, p + cen.length);
+    return all;
+  }
+  /* the worker: the engine again, fresh, the play's calls, rendered as fast as it goes, logged */
+  function renderPlay(m) {
+    const w = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), {}).exports;
+    w.lab_init(1);
+    for (const [f, ...a] of m.calls) w[f](...a);
+    w.lab_nlog(1);
+    let prev = -1, b = 0;
+    const maxB = 900 * 1000;
+    for (; b < maxB; b++) {
+      w.lab_render(48);
+      const s = w.lab_cp2_section(); if (s < prev) break; prev = s;
+      if (b % 20000 === 0) postMessage({ t: "prog", secs: b / 1000 });
+    }
+    const n = w.lab_nlog_n(), sn = w.lab_nlog_sn();
+    const T = new Uint32Array(w.memory.buffer, w.lab_nlog_t(), n).slice(), I = new Uint32Array(w.memory.buffer, w.lab_nlog_i(), n).slice();
+    const ST = new Uint32Array(w.memory.buffer, w.lab_nlog_st(), sn).slice();
+    const mid = midiFile(T, I, ST, m.title, ["Drums", "Bass", "Keys", "Lead"]);
+    const zip = zipFiles([{ name: m.base + ".mid", data: mid }, { name: m.base + ".txt", data: new TextEncoder().encode(m.info + "\nLength: " + Math.floor(b / 60000) + ":" + String(Math.round(b / 1000) % 60).padStart(2, "0") + "\nNotes: " + I.filter((x) => (x >>> 24) === 1 || (x >>> 24) === 3).length + "\n") }]);
+    postMessage({ t: "done", zip, secs: b / 1000 }, [zip.buffer]);
+  }
+  const WORKER = [midiFile, zipFiles, renderPlay].map((f) => f.toString()).join("\n") + "\nonmessage = (e) => { try { renderPlay(e.data); } catch (err) { postMessage({ t: \"err\", msg: String(err) }); } };";
+  let dlNs = null, dlTried = false, midiBusy = false;
+  async function saveMidi(k, seed, at) {
+    if (midiBusy) return;
+    if (!wasm) { $("midiSt").textContent = "The engine is still loading. Try again in a moment."; return; }
+    if (!dlTried) { dlTried = true; dlNs = window.claude && window.claude.use ? await window.claude.use("downloads") : null; }
+    midiBusy = true;
+    const P = PRE[k], S = SONGS[P.song], d = new Date(at || Date.now());
+    const slug = S.t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const base = "glag-citynoir-" + (k + 1) + "-" + slug + "-seed" + seed;
+    const info = "Glag City to Noir, preset " + (k + 1) + ": " + S.t + ", " + P.name.toLowerCase() + " (" + P.short + ")\nSeed: " + seed + "\nPlayed: " + d.toLocaleString() +
+      "\nTracks: 1 tempo, 2 drums (channel 10: Kit or brushes), 3 bass, 4 keys (Rhodes, guitar, Prophet), 5 lead\nTempo follows the engine's, beat by beat.";
+    const st0 = $("midiSt"); st0.textContent = "Rendering " + S.t + " (seed " + seed + ")…";
+    const wk = new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })));
+    const total = secsOf(baseForm(P), P);
+    wk.onmessage = async (e) => {
+      const m = e.data;
+      if (m.t === "prog") { st0.textContent = "Rendering " + S.t + ": " + Math.min(99, Math.round(m.secs / total * 100)) + "%"; return; }
+      wk.terminate(); midiBusy = false;
+      if (m.t === "err") { st0.textContent = "The MIDI couldn't be made (" + m.msg + ")."; return; }
+      const blob = new Blob([m.zip], { type: "application/zip" });
+      if (dlNs) {
+        try { await dlNs.save({ filename: base + ".zip", data: blob }); st0.textContent = "Saved " + base + ".zip (the MIDI file is inside)."; }
+        catch (err) { const c = err && err.code; st0.textContent = c === "declined" ? "Not saved." : c === "rate_limited" ? "Another save is waiting. Try again in a moment." : c === "host_unavailable" ? "This app can't save files. Open the page in a browser to save the MIDI." : "The file couldn't be saved here."; }
+      } else {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = base + ".zip"; document.body.appendChild(a); a.click(); a.remove();
+        st0.textContent = "Saved " + base + ".zip (the MIDI file is inside).";
+      }
+    };
+    wk.onerror = () => { wk.terminate(); midiBusy = false; st0.textContent = "The MIDI couldn't be made."; };
+    wk.postMessage({ wasm: wasm.slice(0), calls: startCalls(k, seed), title: "Glag City to Noir " + (k + 1) + ": " + S.t + " (seed " + seed + ")", base, info });
+  }
+  $("midiNow").addEventListener("click", () => { if (st.seed || st.seed === 0) saveMidi(st.idx, st.seed, Date.now()); });
+
 
   /* the presets */
   const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");

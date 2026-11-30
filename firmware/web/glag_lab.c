@@ -117,6 +117,13 @@ EXPORT int lab_cp2_bars(int s) { return gl_cp2_bars(s); }
 EXPORT void lab_cp2_demo(int k, int v) { gl_cp2_demo(k, v); }
 EXPORT int lab_cp2_key(void) { return gl_cp2_key(); }
 EXPORT void lab_cp2_shift(int n) { gl_cp2_shift(n); }
+/* the note log, for the page's MIDI file */
+EXPORT void lab_nlog(int on) { gl_nlog(on); }
+EXPORT int lab_nlog_n(void) { return gl_nlog_n(); }
+EXPORT const uint32_t *lab_nlog_t(void) { return gl_nlog_t(); }
+EXPORT const uint32_t *lab_nlog_i(void) { return gl_nlog_i(); }
+EXPORT int lab_nlog_sn(void) { return gl_nlog_sn(); }
+EXPORT const uint32_t *lab_nlog_st(void) { return gl_nlog_st(); }
 EXPORT int lab_cp2_world(void) { return gl_cp2_world(); }
 EXPORT float lab_glow(int c) { return gl_glow[c & 3]; }
 EXPORT float lab_beat(void) { return gl_beat; }
