@@ -412,14 +412,14 @@ static uint8_t cp2_b, cp2_adv, cp2_epm;
 static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
 /* (its C: cp2_c on (with B's ways under it); the space's wetness glided to cp2_wett (the drifts into
  * the echo and reverb); the master compressor set by C (cp2_comp, to undo it)) */
-static uint8_t cp2_c, cp2_glue;
+static uint8_t cp2_c, cp2_glue, cp2_dplus;   /* (cp2_dplus: D+, C+ with its drifts shaped) */
 static int cp2_key;                       /* (C+'s key change: semitones above the piece's key) */
 static float filt_tgt;                    /* (the DJ filter's target, below; C+'s filter sweep moves it) */   /* (cp2_glue: C+, the glue between the moments; C as first made without it) */
 #ifdef GL_DEMO_PIECES
 static uint8_t cp2_comp;
 #endif
 static float cp2_wet, cp2_wett;
-void gl_cp2_style(int b) { cp2_b = (uint8_t)(b >= 1); cp2_c = (uint8_t)(b >= 2); cp2_glue = (uint8_t)(b >= 3); }
+void gl_cp2_style(int b) { cp2_b = (uint8_t)(b >= 1); cp2_c = (uint8_t)(b >= 2); cp2_glue = (uint8_t)(b >= 3); cp2_dplus = (uint8_t)(b >= 4); }
 static int8_t cp2_reg;
 static float cp2_g[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_gt[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_thr[GL_NCH], cp2_p = 0.5f;
 static void cp2_tick(void);

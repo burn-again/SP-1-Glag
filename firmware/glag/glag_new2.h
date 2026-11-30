@@ -1265,7 +1265,9 @@ static float f2_mp[2][GL_NCP];
 static int f2_glue(int k);
 static int f2_moment(int k);
 static void f2_c_smooth(void);
+static uint8_t f2_dswap, f2_dprop;                     /* (D+: this drift's brushes, its Prophet, have taken over) */
 static void f2_c_join(const f2_sec *S, int k, int last, float u);
+static void f2_d_shape(const f2_sec *S, float u);
 static void f2_c_make(void)
 {
 	f2_epm0 = cp2_epm;
@@ -1442,7 +1444,9 @@ static void f2_c_voices(const f2_sec *S, int mask)
 	static const float BRP[GL_NCP] = {0.35f, 0.3f, 0.55f, 0.5f, 0.0f, 0.3f, 0.52f, 0.45f, 0.52f},
 	                   PRP[GL_NCP] = {0.35f, 0.3f, 0.62f, 0.5f, 0.2f, 0.55f, 0.4f, 0.3f, 0.58f};
 	const int k = S->kind;
-	const int kit = f2_moment(k) || (f2_glue(k) && k != F_WASH) || (S->fl & FL_HALFK), comp = f2_moment(k) || f2_glue(k);
+	const int stay = cp2_dplus && k == F_DRIFT && S != f2_cform;   /* (D+: the drift keeps the last section's players a while; not the song's opening) */
+	const int kit = f2_moment(k) || (f2_glue(k) && k != F_WASH) || (S->fl & FL_HALFK) || (stay && !f2_dswap && P.voice[0] == GV_KIT),
+	          comp = f2_moment(k) || f2_glue(k) || (stay && !f2_dprop && P.voice[2] != GV_PROPHET);
 	if (mask & 1)
 		f2_swap(0, kit ? f2_mv[0] : GV_BRUSH, kit ? f2_mp[0] : BRP, kit ? f2_mchx : 0);
 	if (mask & 2)
@@ -1693,6 +1697,10 @@ static void f2_c_join(const f2_sec *S, int k, int last, float u)
 			}
 		}
 	}
+	if (cp2_dplus && k == F_DRIFT) {
+		f2_d_shape(S, u);
+		return;
+	}
 	if (S->fl & FL_DISS) {
 		if (f2_bar < 2) {
 			cp2_gt[0] = f2_bar ? 0.18f : 0.35f;        /* (the brushes dissolving) */
@@ -1705,6 +1713,87 @@ static void f2_c_join(const f2_sec *S, int k, int last, float u)
 	if (k == F_BUILD)
 		cp2_p += ((0.25f + 0.45f * u) - cp2_p) * 0.6f;  /* (the lead's arc rising into the moment) */
 }
+/* D+: a drift in three parts, by where it is in its bars. Its first half lets the last section go:
+ * the drums (brushes after the glue) dissolving across all of it, the echo and reverb high, the
+ * Prophet swelling to its level as the tails die away, the bass and the lead coming in softly. Its
+ * third quarter is the drift itself. Its last quarter begins the build (when one follows): the brushes
+ * back from nothing, the bass starting the build's rhythms softly, the lead's arc rising, the echo and
+ * reverb drawing back, the tempo easing up toward the build's */
+static void f2_d_shape(const f2_sec *S, float u)
+{
+	const int after = f2_s > 0 && f2_glue(f2_form()[f2_s - 1].kind);   /* (after the glue: its drums to dissolve) */
+	const int pre = f2_form()[f2_next()].kind == F_BUILD;
+	const float bu = (float)(f2_bar + 1) / (float)S->bars;   /* (where this bar ends) */
+	if (u < 0.5f) {
+		/* the last section's players fading, vamping on over the drift's chords: its Kit in half time
+		 * (fading across the half, never to nothing before its middle) and its comping voice (fading
+		 * over the first quarter, when the Prophet takes the channel, swelling in slowly) */
+		const float a = u / 0.5f;
+		if (S != f2_cform)
+			cp2_kind = F_VAMP;                         /* (the vamp's patterns, for the fading players) */
+		if (!f2_dprop && u >= 0.25f && S != f2_cform) {
+			f2_dprop = 1;
+			f2_c_voices(S, 2);
+		}
+		if (P.voice[0] == GV_KIT || after) {
+			if (cp2_mute[0]) {
+				cp2_mute[0] = 0;
+				f2_wake(0);
+			}
+			if (P.voice[0] == GV_KIT)
+				P.chx[0] = 16;
+			cp2_gt[0] = (P.voice[0] == GV_KIT ? 0.55f : 0.4f) * (1.0f - 0.8f * bu / 0.5f);
+			w_act[0] = 0.65f - 0.3f * a;
+		}
+		cp2_gt[2] = P.voice[2] != GV_PROPHET ? 0.75f * (1.0f - 0.5f * bu / 0.25f) : 0.01f * (float)F2_GAIN[F_DRIFT][2];
+		cp2_gt[1] = 0.01f * (float)F2_GAIN[F_DRIFT][1] * (0.9f + 0.1f * a);
+		cp2_gt[3] = 0.01f * (float)F2_GAIN[F_DRIFT][3] * (0.7f + 0.3f * a);
+		cp2_wett = 1.25f - 0.25f * a;
+		cp2_p += (0.12f - cp2_p) * 0.5f;
+		if (f2_bar == 0 && f2_s > 0 && f2_glue(f2_form()[f2_s - 1].kind) && !((f2_form()[f2_s - 1].on >> 3) & 1u))
+			cp2_mute[3] = 1;                           /* (a lead that sat out the glue: back from the second bar) */
+		else if (cp2_mute[3] && f2_bar >= 1) {
+			cp2_mute[3] = 0;
+			f2_wake(3);
+		}
+		return;
+	}
+	cp2_kind = F_DRIFT;
+	if (!f2_dswap) {
+		/* the middle: the Kit leaves (brushes ready, silent), the drift is the drift's */
+		f2_dswap = f2_dprop = 1;
+		if (!cp2_mute[0]) {
+			cp2_mute[0] = 1;
+			f2_quiet(0);
+		}
+		f2_c_voices(S, 3);
+		cp2_gt[2] = 0.01f * (float)F2_GAIN[F_DRIFT][2];
+	}
+	if (u < 0.75f || !pre) {
+		if (!cp2_mute[0]) {                            /* the drift itself */
+			cp2_mute[0] = 1;
+			f2_quiet(0);
+		}
+		cp2_wett = 1.0f;
+		if (cp2_mute[3]) {
+			cp2_mute[3] = 0;
+			f2_wake(3);
+		}
+	} else {
+		const float b = (u - 0.75f) / 0.25f;           /* 0 .. 1 through the last quarter: the build beginning */
+		if (cp2_mute[0]) {
+			cp2_mute[0] = 0;
+			f2_wake(0);
+		}
+		cp2_gt[0] = 0.1f + 0.35f * b;                  /* (the brushes back from nothing, rising to the build's) */
+		w_act[0] = 0.4f + 0.3f * b;
+		w_act[1] = 0.35f + 0.45f * b;
+		cp2_gt[1] = 0.01f * (float)F2_GAIN[F_DRIFT][1] * (1.0f + 0.1f * b);
+		cp2_wett = 1.0f - 0.35f * b;
+		cp2_tkt = 0.93f + 0.06f * b;
+		cp2_p += ((0.18f + 0.15f * b) - cp2_p) * 0.6f;
+	}
+}
 static void f2_enter(int s)
 {
 	const f2_sec *S = &f2_form()[s];
@@ -1715,6 +1804,8 @@ static void f2_enter(int s)
 		}
 		if (S->kind == F_KEY)
 			f2_keyed = 0;
+		if (S->kind != F_DRIFT)
+			f2_dswap = f2_dprop = 0;
 		if (S->kind == F_KIME)
 			f2_kfill = (uint8_t)(rnd() < 0.5f);        /* (kime's gaps: 0 a drone, 1 an arpeggio) */
 		if (f2_filt && S->kind != F_FILT) {
@@ -3175,7 +3266,8 @@ static void mbass_step(chan *c, int ch, int s16, float st, int base, int root)
 		if (c->lpos[2])
 			c->lpos[2]--;
 		if (!c->lpos[2]) {
-			int t = MB_SET[cp2_kind % F_NK][rndi(4)];
+			int t = MB_SET[(cp2_dplus && cp2_kind == F_DRIFT && f2_form()[f2_next()].kind == F_BUILD &&
+			                (f2_bar + 1) * 4 > f2_form()[f2_s].bars * 3 ? F_BUILD : cp2_kind) % F_NK][rndi(4)];   /* (D+: the build's rhythms in a drift's last quarter) */
 			if (gl_tempo_bpm(P.g[GP_TEMPO]) < 92.0f && (t == 5 || t == 7))
 				t = 3;                                    /* (a ballad: nothing busy) */
 			if (cp2_disco && cp2_kind != F_BREAK && cp2_kind != F_RING && cp2_kind != F_INTRO && cp2_kind != F_DRIFT && cp2_kind != F_PAUSE && cp2_kind != F_DSOLO && cp2_kind != F_WASH)

@@ -180,7 +180,7 @@ int gl_prog_step(void);
 /* audition: city pop's version B (slower, sparser, other basses, four song-informed progressions) */
 void gl_citypop_style(int b);
 int gl_cp2_section(void);                /* City Pop II: the section playing (its index in the form), else -1 */
-void gl_cp2_style(int b);                /* City Pop II: 0 A (the songs), 1 B (sit back: other voices, the noir's space), 2 C (drifts and moments), 3 C+ (with the glue) */
+void gl_cp2_style(int b);                /* City Pop II: 0 A (the songs), 1 B (sit back: other voices, the noir's space), 2 C (drifts and moments), 3 C+ (with the glue), 4 D+ (its drifts shaped) */
 void gl_cp2_demo(int kind, int variant);  /* City Pop II's C+: one glue alone (a moment, the glue, a drift); 0 off */
 int gl_cp2_key(void);                    /* City Pop II's C+: the key change so far, semitones */
 int gl_cp2_nsec(void);                   /* City Pop II: its form's sections, and each one's kind and bars (C's is drawn each play) */

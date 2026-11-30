@@ -116,7 +116,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
         <button class="primary" type="button" id="play">Play the album</button>
         <button type="button" id="next">Next track</button>
         <label for="len">Each track <select id="len"><option value="0" selected>The whole song</option><option value="120">2 min</option><option value="180">3 min</option></select></label>
-        <span class="ab" role="group" aria-label="Version"><button type="button" id="vA" aria-pressed="true">A · the songs</button><button type="button" id="vB" aria-pressed="false">B · sit back</button><button type="button" id="vC" aria-pressed="false">C · drift &amp; moments</button><button type="button" id="vC2" aria-pressed="false">C+ · with glue</button></span>
+        <span class="ab" role="group" aria-label="Version"><button type="button" id="vA" aria-pressed="true">A · the songs</button><button type="button" id="vB" aria-pressed="false">B · sit back</button><button type="button" id="vC" aria-pressed="false">C · drift &amp; moments</button><button type="button" id="vC2" aria-pressed="false">C+ · with glue</button><button type="button" id="vD" aria-pressed="false">D+ · shaped drifts</button></span>
         <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
       </div>
     </div>
@@ -249,6 +249,18 @@ td:first-child { font-weight: 600; white-space: nowrap }
     </table></div>
     <p>The glue-into-drift number barely moves because the drift now starts quieter on purpose (its bass and lead swelling in), so the step that's left is the drift's first soft bass note. Two things tried along the way made it worse and were taken out: a quick swell for the Prophet (it jumped up after a quiet glue) and a bar of pad alone at the drift's start (it made a dead spot). Measurement can't say whether it now feels unhurried; that's for you.</p>
     <p>The dead stop, measured: the quietest second of C's pause bar goes down to −56 dB; any glue's quietest second measures −31 to −49 dB over three plays of every song, about the same as inside the moments themselves (−26 to −51 dB, the lowest in stop-time, whose gaps are the point). The drifts still breathe down to −42 to −50 dB at the end of some bars, as in C. Over 200 plays every one of the seventeen glue comes up. Calls answered: 6–17 a song, about 11 on average. No clicks, no silent second.</p>
+    <h3>Version D+: drifts in three parts</h3>
+    <p>D+ is C+ (its glue, its smoothed joins, its long drifts) with each drift given a shape by where it is in its bars, so the drift lets the last section go before it settles, and starts the build before the build. C+ is unchanged beside it.</p>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>Part of the drift</th><th>What happens</th></tr></thead>
+      <tbody>
+        <tr><td>First half: the last section fading out</td><td data-l="What happens:">The last section's players stay on and vamp over the drift's chords, fading: its Kit in half time across the whole half (never to nothing before the middle), its comping voice over the first quarter, when the Prophet takes the channel and swells in slowly. The echo and reverb high. The bass and the lead come in softly (a lead that sat out the glue from the second bar).</td></tr>
+        <tr><td>Third quarter: the drift</td><td data-l="What happens:">The Kit gone, the Prophet's chords, the bass's long notes, the lead's few notes, as in C+.</td></tr>
+        <tr><td>Last quarter: the build beginning</td><td data-l="What happens:">When a build follows: the brushes come back from nothing, the bass starts the build's rhythms softly, the upright busier, the lead's arc rising, the echo and reverb drawing back, and the tempo easing up from 0.93 toward the build's. (The outro drift has no build after it, so it stays a drift.)</td></tr>
+      </tbody>
+    </table></div>
+    <p>Measured over three plays of every song, the mean level of each quarter of every drift that leads to a build: C+ −31.8, −29.9, −30.6, −30.8 dB; D+ −30.7, −30.5, −30.7, −29.7 dB, so the first half carries the last section's level on and lets it fade, and the last quarter is the loudest, rising into the build. A first try faded the old players out before the Prophet arrived and left a silent second in one play; the Prophet now takes over a quarter in, overlapping. No clicks, no silent second. Songs run 3:54 to 5:27, as C+. The glue examples below play C+.</p>
+
     <h3>The form</h3>
     <p>Each block is a section, its width its length in bars. The one playing lights up above. In C and C+ the moments (and C+'s glue) are drawn each play, so they show as “Moment” and “Glue” here (the glue at a typical 3 bars) and get their names above once the song starts.</p>
     <div class="formkey" id="formKey"></div>
@@ -361,8 +373,9 @@ td:first-child { font-weight: 600; white-space: nowrap }
     { d: "The ballad to close: the upright, a muted e-piano on the off-beats in its two moments, the trumpet.", bpm: 76, L: -25.1 },
   ].map((c, k) => Object.assign({}, TRACKS_A[k], c));
   const TRACKS_CA = TRACKS_C.map((T, k) => Object.assign({}, T, { L: TRACKS_C0[k] }));
-  const TR = () => alb.b === 3 ? TRACKS_C : alb.b === 2 ? TRACKS_CA : alb.b ? TRACKS_B : TRACKS_A;
-  const cForm = (k) => (alb.b === 3 ? (SONGS[k].form ? C_BALLAD : C_SONG) : (SONGS[k].form ? C0_BALLAD : C0_SONG));
+  const TRACKS_D = TRACKS_C.map((T, k) => Object.assign({}, T, { L: [-27.5, -26.5, -26.5, -28.0, -27.8, -27.0, -27.7, -25.3][k] }));
+  const TR = () => alb.b === 4 ? TRACKS_D : alb.b === 3 ? TRACKS_C : alb.b === 2 ? TRACKS_CA : alb.b ? TRACKS_B : TRACKS_A;
+  const cForm = (k) => (alb.b >= 3 ? (SONGS[k].form ? C_BALLAD : C_SONG) : (SONGS[k].form ? C0_BALLAD : C0_SONG));
   const formOf = (k) => alb.b >= 2 ? (alb.on && k === alb.idx && alb.cf ? alb.cf : cForm(k)) : FORMS[SONGS[k].form];
   const barsOf = (F, odd) => F.reduce((a, s) => a + s[1] - (odd && s[3] & FL_ODD ? 0.5 : 0), 0);
   const formBars = (k) => barsOf(formOf(k), !alb.b);   /* (B and C have no 2/4 bar) */
@@ -459,7 +472,7 @@ registerProcessor("glag-citypop2", LabNode);`;
     box.innerHTML = "";
     TR().forEach((T, k) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "trk"; b.setAttribute("aria-pressed", String(alb.on && k === alb.idx));
-      b.innerHTML = '<span class="n">' + (k < 4 ? "A" : "B") + (k % 4 + 1) + '</span><span class="t">' + T.t + '</span><span class="d">' + T.d + '</span><span class="k">' + kname(T.key, minorOf(T)) + " " + T.mode + " · " + T.bpm + " bpm · " + (alb.b === 3 ? "about " : "") + mmss(songSecs(k)) + "</span>";
+      b.innerHTML = '<span class="n">' + (k < 4 ? "A" : "B") + (k % 4 + 1) + '</span><span class="t">' + T.t + '</span><span class="d">' + T.d + '</span><span class="k">' + kname(T.key, minorOf(T)) + " " + T.mode + " · " + T.bpm + " bpm · " + (alb.b >= 3 ? "about " : "") + mmss(songSecs(k)) + "</span>";
       b.addEventListener("click", () => playFrom(k)); box.appendChild(b);
     });
   }
@@ -476,7 +489,7 @@ registerProcessor("glag-citypop2", LabNode);`;
     if (pr >= 0) $("nowChips").innerHTML = chords(k, pr).map((c) => '<span class="chip">' + c + "</span>").join("");
   }
   function show(k) {
-    $("nowT").textContent = alb.ex ? alb.ex + " · " + TR()[k].t : TR()[k].t + "  (" + ["A", "B", "C", "C+"][alb.b] + ")";
+    $("nowT").textContent = alb.ex ? alb.ex + " · " + TR()[k].t : TR()[k].t + "  (" + ["A", "B", "C", "C+", "D+"][alb.b] + ")";
     alb.sec = -1; showSection();
     [...box.children].forEach((b, j) => b.setAttribute("aria-pressed", String(j === k)));
   }
@@ -511,11 +524,11 @@ registerProcessor("glag-citypop2", LabNode);`;
   $("next").addEventListener("click", () => playFrom((alb.idx + (alb.on ? 1 : 0)) % TR().length));
   /* A/B: the same song again from its start, with the same dice, in the other version */
   function setVer(b) {
-    alb.b = b; alb.cf = null; alb.cfj = ""; ["vA", "vB", "vC", "vC2"].forEach((id, k) => $(id).setAttribute("aria-pressed", String(k === b)));
+    alb.b = b; alb.cf = null; alb.cfj = ""; ["vA", "vB", "vC", "vC2", "vD"].forEach((id, k) => $(id).setAttribute("aria-pressed", String(k === b)));
     list(); show(alb.idx); if (!alb.on) $("nowT").textContent = "Press Play the album, or a song";
     if (alb.on && port) track("same");
   }
-  $("vA").addEventListener("click", () => setVer(0)); $("vB").addEventListener("click", () => setVer(1)); $("vC").addEventListener("click", () => setVer(2)); $("vC2").addEventListener("click", () => setVer(3));
+  $("vA").addEventListener("click", () => setVer(0)); $("vB").addEventListener("click", () => setVer(1)); $("vC").addEventListener("click", () => setVer(2)); $("vC2").addEventListener("click", () => setVer(3)); $("vD").addEventListener("click", () => setVer(4));
   $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
   /* the glue, one at a time: the hook's chorus (4 bars), the glue, a drift (4), the last chord (2), on the chosen song */
   const GLUE_EX = [
@@ -550,7 +563,7 @@ registerProcessor("glag-citypop2", LabNode);`;
     clearTimeout(alb.timer); alb.end = null;
     const k = +$("exSong").value, T = TRACKS_C[k];
     alb.on = true; alb.idx = k; alb.b = 3; alb.ex = name; alb.cf = null; alb.cfj = ""; alb.kx = 0;
-    ["vA", "vB", "vC", "vC2"].forEach((id, j) => $(id).setAttribute("aria-pressed", String(j === 3))); list();
+    ["vA", "vB", "vC", "vC2", "vD"].forEach((id, j) => $(id).setAttribute("aria-pressed", String(j === 3))); list();
     $("play").textContent = "Stop";
     port.postMessage({ t: "fade", to: 0, secs: 0.3 });
     alb.timer = setTimeout(() => {
@@ -565,7 +578,7 @@ registerProcessor("glag-citypop2", LabNode);`;
   }
   setInterval(() => { if (!alb.on) return; $("progBar").style.width = Math.min(100, (performance.now() - alb.t0) / (alb.len * 1000) * 100) + "%"; }, 500);
   /* the liner notes: the two forms, the songs' chords */
-  $("formKey").innerHTML = [["A and B: the songs (six of them)", FORMS[0], 1], ["A and B: the ballads", FORMS[1], 1], ["C: the songs", C0_SONG, 0], ["C: the ballads", C0_BALLAD, 0], ["C+: the songs", C_SONG, 0], ["C+: the ballads", C_BALLAD, 0]].map(([name, F, odd]) =>
+  $("formKey").innerHTML = [["A and B: the songs (six of them)", FORMS[0], 1], ["A and B: the ballads", FORMS[1], 1], ["C: the songs", C0_SONG, 0], ["C: the ballads", C0_BALLAD, 0], ["C+ and D+: the songs", C_SONG, 0], ["C+ and D+: the ballads", C_BALLAD, 0]].map(([name, F, odd]) =>
     '<div class="fk"><span class="m">' + name + " · " + barsOf(F, odd) + ' bars</span><div class="form">' + formHTML(F, -1) + "</div></div>").join("");
   $("chordTable").querySelector("tbody").innerHTML = TRACKS_A.map((T, k) => {
     const cell = (kind) => { const p = progOfKind(k, kind); return kind === 2 && !SONGS[k].p[2] ? "<span class=\"muted\">none (a ballad)</span>" : chords(k, p).join(" · "); };
