@@ -207,7 +207,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
   <section class="notes" aria-labelledby="h-how">
     <span class="eyebrow">Liner notes · how a song crosses</span>
     <h2 id="h-how">A pivot, then a drift</h2>
-    <p>A key change sounds logical when the ear can hear the moment as belonging to both keys. A pivot chord does that. It is a chord with a job in the old key and a different job in the new one, so at first the ear hears it as the old key and only afterwards as the new. Each preset puts two of these chords exactly where D+ already has a seam: the glue before the song's third drift (a ballad's only glue), two bars long. The first chord is one the city song already uses, or one city pop borrows all the time. The second is the new key's dominant, often with a ♭9, the note that gives the minor away. Then the drift begins in the new key, and D+'s three-part drift does the rest. In the first half the old players fade. In the second half the new world's brushes, upright, Rhodes and lead come in, and the last quarter begins the build into the next moment, which is the first one in the new world.</p>
+    <p>A key change sounds logical when the ear can hear the moment as belonging to both keys. A pivot chord does that. It is a chord with a job in the old key and a different job in the new one, so at first the ear hears it as the old key and only afterwards as the new. Each preset crosses where D+ already has a seam, the glue before the song's third drift (a ballad's only glue), and it crosses slowly. That glue still plays, in the old key, as a teaser. Then comes the pivot: four bars of dub space (long chords into a half-note echo, the reverb wide open), two bars on each of its two chords, with the tempo starting to ease toward the new world's. The first chord is one the city song already uses, or one city pop borrows all the time. The second is the new key's dominant, often with a ♭9, the note that gives the minor away. Then the drift begins in the new key, and D+'s three-part drift does the rest. In the first half the old players fade. In the second half the new world's brushes, upright, Rhodes and lead come in, and the last quarter begins the build into the next moment, which is the first one in the new world.</p>
     <div class="tbl"><table class="stack">
       <thead><tr><th>What changes</th><th>City pop side</th><th>Noir side</th></tr></thead>
       <tbody>
@@ -221,7 +221,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
       </tbody>
     </table></div>
     <h3>The forms</h3>
-    <p>D+'s forms with the glue before the third drift (a ballad's only glue) made the pivot. Every other glue is still drawn fresh each play. A key-change glue drawn anywhere else becomes a filter sweep, so the pivot is the only crossing. The dark sections are on the other side of the pivot.</p>
+    <p>D+'s forms with the crossing in place: the glue before the third drift (a ballad's only glue) stays as a teaser, followed by the four-bar dub pivot. In the songs, the first glue is always one of the dubs (the steppers, one drop or the echo throw). Every other glue is still drawn fresh each play. A key-change glue drawn anywhere else becomes a filter sweep, so the pivot is the only crossing. The dark sections are on the other side of the pivot.</p>
     <div class="formkey" id="formKey"></div>
     <h3>D+, refined</h3>
     <p>These songs play D+, and D+ now handles three things more gently. The bass solo glue sits under the band rather than over it. It's 6 to 8 dB lower than before, softest in its first bar, with the drums and the comping voice holding up beside it. The drums play the groove's accents. On the Kit, the one and the backbeat on four lean, three and the backbeat on two sit back, and the hits in between are lighter. The hats run quarters over eighths over sixteenths, and each phrase's four bars rise and fall. The brushes lean on 1 and 4, with softer ghost taps before 2 and 4. Brushes also fade in now, from nothing over six seconds, whenever they come in: in place of the Kit, or back after a drift's silence. Measured over three plays of two songs, the drums' velocities spread about half again as widely as before, and ghost notes average 45 out of 127, down from 83.</p>
@@ -244,6 +244,9 @@ td:first-child { font-weight: 600; white-space: nowrap }
     <p>Every chord here is drawn in A, so the pictures compare directly. Moved to any of the other eleven keys, each one sounds the same: only the pattern of white and black keys changes (the last figure shows it). What changes the feel is which note is home and how far the other notes sit above it. Press ▶ on a figure to hear its chords; that stops the song playing.</p>
     <div class="kkey" aria-hidden="true"><span><i style="background:var(--coral)"></i>in the chord</span><span><i style="background:var(--amber)"></i>the note that makes it noir</span><span><i style="background:var(--aqua)"></i>city pop's colour tones</span><span><i style="background:var(--kb);border:1.5px solid var(--kw);border-radius:50%"></i>home</span><span><i style="background:var(--kw);border:2px dashed var(--kb)"></i>where it resolves</span></div>
     <div class="kfigs" id="kfigs"></div>
+    <h3 style="margin-top:12px">The six pivots, with a melody over them</h3>
+    <p>Each preset's crossing in its own keys: the old home, the two pivot chords, the new home (for the last two, noir first). The gold note on top is a melody, one note a chord, labelled with what it is in each. Often the melody holds one note while the chords underneath re-hear it, a 3rd becoming a 5th or a 13th becoming a 3rd. Then it steps to the note that belongs only to the new key.</p>
+    <div class="kfigs" id="kpiv"></div>
   </section>
 </div>
 
@@ -263,22 +266,22 @@ td:first-child { font-weight: 600; white-space: nowrap }
   ];
   /* the presets (glag_new2.h's F2_SHIFT): the song, which way (0 city to noir, 1 noir to city), the pivot, the noir key (semitones above the song's), its progressions, its lead, its tempo; L the measured level */
   const PRE = [
-    { song: 0, dir: 0, piv: 43, nk: 9, np: [1, 5, 34, 4, 8, 36], lead: "a trumpet", tf: 0.72, L: -27.6,
+    { song: 0, dir: 0, piv: 43, nk: 9, np: [1, 5, 34, 4, 8, 36], lead: "a trumpet", tf: 0.72, L: -27.9,
       name: "The relative minor", short: "A major into F♯ minor",
       how: "F♯m is vi in A major, a chord the city verses already lean on. It gets a bar as the minor colour the song knows, then its own dominant, C♯7(♭9). That's V in F♯ minor, and its ♭9, D, is a note A major has too, so nothing jars. The drift lands on F♯ as home. The two keys share all seven notes (A major is F♯ Aeolian), so the scale doesn't change, only where home is." },
-    { song: 1, dir: 0, piv: 44, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -26.0,
+    { song: 1, dir: 0, piv: 44, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -26.2,
       name: "The parallel minor", short: "F major into F minor",
       how: "B♭m is iv borrowed from F minor. City pop borrows it all the time (the minor iv's sigh), so the ear still hears F major, only darker. C7(♭9) is V of F major and of F minor alike, and its ♭9, D♭, is the borrowed chord's own minor third. It resolves to F minor rather than F major. Home stays on F and its third drops from A to A♭: the same street at night." },
-    { song: 2, dir: 0, piv: 45, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a cello", tf: 0.86, L: -25.7,
+    { song: 2, dir: 0, piv: 45, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a cello", tf: 0.86, L: -25.6,
       name: "The secondary dominant", short: "E♭ major into C minor",
       how: "Fm is ii in E♭ and iv in C minor: the same chord with two jobs. G7(♭9) is the secondary dominant city ballads use to lean towards C minor for a bar and then come back (V of vi, III7). This time the drift doesn't come back. G7 resolves, and C minor becomes home. E♭ major and C minor share every note. The G7's B♮, the harmonic minor's leading note, is the only new one." },
-    { song: 3, dir: 0, piv: 46, nk: 0, np: [1, 5, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.8, L: -26.1,
+    { song: 3, dir: 0, piv: 46, nk: 0, np: [1, 5, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.8, L: -25.8,
       name: "The diminished seventh", short: "D major into D minor",
       how: "C♯°7 (C♯ E G B♭) is A7(♭9) without its root: a dominant of D in either mode. The city song already climbs through a diminished chord in its pre-chorus, so the sound is familiar. Its B♭ is D minor's ♭6, the note that tips it. When A7(♭9) follows, D arrives as minor, the parallel key: the same tonic with the lights down." },
-    { song: 2, dir: 1, piv: 47, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a trumpet", tf: 0.86, L: -26.2,
+    { song: 2, dir: 1, piv: 47, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a trumpet", tf: 0.86, L: -26.1,
       name: "The relative major", short: "C minor noir into E♭ major",
       how: "The noir in C minor makes ♭VI–♭VII its chorus's road home to i. Here A♭maj9, ♭VI in C minor, is IV in E♭, and B♭13, ♭VII in C minor, is V in E♭. The road goes one step further, up to E♭: the ♭VI–♭VII–I lift into the relative major. The notes stay the same and home moves. The 13th (G) keeps a little of C minor in the chord as it turns." },
-    { song: 0, dir: 1, piv: 48, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -26.8,
+    { song: 0, dir: 1, piv: 48, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -27.2,
       name: "The parallel major", short: "A minor noir into A major",
       how: "Dm9 is iv in A minor. E13 is V in A minor and A major alike, and its 13th, C♯, is A major's third, sounding over the dominant before it arrives. The resolution lands on A major: a Picardy third stretched over a whole song, the noir lifting into daylight with the Kit, the round bass and the guitar." },
   ];
@@ -294,8 +297,8 @@ td:first-child { font-weight: 600; white-space: nowrap }
     "glue: dub, one drop", "glue: dub space", "glue: dub, the echo throw",
     "a moment (drawn each play)", "glue (drawn each play, 2 to 4 bars)"];
   /* D+'s forms with the pivot in place (kind, bars; a drawn glue shown at 3) */
-  const SH_SONG = [[9,16],[10,4],[35,8],[36,3],[9,12],[10,4],[35,8],[28,2],[9,12],[10,4],[35,8],[3,8],[36,3],[9,16],[8,4]];
-  const SH_BALLAD = [[9,12],[10,4],[35,8],[28,2],[9,8],[10,2],[35,8],[3,8],[36,3],[9,12],[8,4]];
+  const SH_SONG = [[9,16],[10,4],[35,8],[26,3],[9,12],[10,4],[35,8],[36,3],[28,4],[9,12],[10,4],[35,8],[3,8],[36,3],[9,16],[8,4]];
+  const SH_BALLAD = [[9,12],[10,4],[35,8],[36,3],[28,4],[9,8],[10,2],[35,8],[3,8],[36,3],[9,12],[8,4]];
   const METER = { 20: 0.75, 21: 1.25, 22: 0.875 }, EASE = { 9: 0.93, 23: 0.9, 8: 0.9, 11: 0.86, 25: 0.77, 31: 0.95 };
   const pivIdx = (F) => F.findIndex((s) => s[0] === 28);
   /* a form's length: the noir side at its tempo */
@@ -674,15 +677,15 @@ registerProcessor("glag-citynoir", LabNode);`;
   }).join("");
   /* measured in the engine on the computer: two plays each (dice 7 and 11), level in dB against the same song played as plain D+ */
   const MEAS = [
-    ["2:30 · 2:28", "−26.7 → −27.2 · −27.4 → −27.1", "none", "5:47 · 5:51"],
-    ["2:27 · 2:24", "−25.9 → −25.8 · −26.0 → −25.8", "none", "5:40 · 5:43"],
-    ["1:22 · 1:23", "−26.0 → −25.2 · −25.7 → −25.7", "none", "4:08 · 4:14"],
-    ["2:44 · 2:41", "−27.9 → −25.8 · −27.4 → −25.6", "none", "5:57 · 6:00"],
-    ["1:36 · 1:36", "−25.9 → −26.6 · −25.6 → −26.3", "none", "3:58 · 4:04"],
-    ["3:28 · 3:24", "−26.0 → −26.6 · −25.9 → −26.7", "none", "5:50 · 5:51"],
+    ["2:40 · 2:43", "−27.1 → −27.1 · −27.6 → −27.0", "none", "5:56 · 6:05"],
+    ["2:36 · 2:40", "−26.6 → −26.2 · −26.0 → −26.0", "none", "5:48 · 5:58"],
+    ["1:42 · 1:39", "−25.8 → −25.4 · −26.0 → −24.8", "none", "4:27 · 4:30"],
+    ["2:54 · 2:58", "−27.8 → −24.8 · −27.5 → −25.3", "none", "6:07 · 6:17"],
+    ["1:57 · 1:53", "−25.8 → −26.1 · −25.8 → −26.3", "none", "4:20 · 4:22"],
+    ["3:39 · 3:44", "−26.2 → −26.6 · −26.2 → −26.9", "none", "6:03 · 6:11"],
   ];
   $("measTable").querySelector("tbody").innerHTML = MEAS.map((m, k) => "<tr><td>" + (k + 1) + " · " + SONGS[PRE[k].song].t + '</td><td data-l="Pivot lands">' + m[0] + '</td><td data-l="Level">' + m[1] + '</td><td data-l="Silent seconds">' + m[2] + '</td><td data-l="Length">' + m[3] + "</td></tr>").join("");
-  $("measNote").textContent = "Two plays each, rendered in the engine on the computer (different dice, so the forms differ), with the noir side near 70 bpm. Level is the average loudness of the song before the pivot and after it, in dB RMS. A silent second is one with almost no sound in it, and none was found. The largest sample-to-sample jump stays under 500 (out of 32,768) in these plays, as in the songs without a crossing. A third play of preset 3 measured 756 right at the pivot. The noir players are trimmed 0.5 to 3 dB per preset to meet the city side's level. Glass Elevator's noir side still measures about 2 dB fuller, because its city side is the album's quietest (a guitar about 15 dB under the open Rhodes that replaces it).";
+  $("measNote").textContent = "Two plays each, rendered in the engine on the computer (different dice, so the forms differ), with the noir side near 70 bpm. Level is the average loudness of the song before the pivot and after it, in dB RMS. A silent second is one with almost no sound in it, and none was found. The largest sample-to-sample jump stays at about 500 or under (out of 32,768) in every play, as in the songs without a crossing. The pivot lands when its dub space ends and the new world begins. The noir players are trimmed 0.5 to 3 dB per preset to meet the city side's level. Glass Elevator's noir side still measures 2.5 to 3 dB fuller, because its city side is the album's quietest (a guitar about 15 dB under the open Rhodes that replaces it).";
 
   /* ---- on the keys: each figure's chords (MIDI notes; c: on, em, col, tgt; l: its name; d: its degree), drawn as keyboards ---- */
   const BLK = new Set([1, 3, 6, 8, 10]);
@@ -756,6 +759,46 @@ registerProcessor("glag-citynoir", LabNode);`;
            { name: "B♭m", sub: "3 + 4 semitones", aria: "B flat minor: black, black, white", notes: [N(58, "on", "B♭", "", 1), N(61, "on", "D♭", "+3"), N(65, "on", "F", "+4")] },
            { name: "C♯m", sub: "3 + 4 semitones", aria: "C sharp minor: black, white, black", notes: [N(61, "on", "C♯", "", 1), N(64, "on", "E", "+3"), N(68, "on", "G♯", "+4")] }] },
   ];
+
+  const M = (n, l, d) => N(n, "em", l, d);
+  const PIVFIGS = [
+    { t: "1 · Neon Postcard: A major into F♯ minor", wide: false, lo: 48, hi: 76,
+      say: "The melody holds C♯, A major's 3rd, while F♯m9 re-hears it as its 5th. Over C♯7(♭9) it steps up to D, the ♭9 (F♯ minor's ♭6, a note A major has too), and falls back to C♯, now the 5th of the new home.",
+      ch: [{ name: "Amaj7", sub: "I in A", aria: "A major seven, melody C sharp", notes: [N(57, "on", "A", "", 1), N(61, "on", "C♯"), N(64, "on", "E"), N(68, "on", "G♯"), M(73, "C♯", "3")] },
+           { name: "F♯m9", sub: "vi in A = i in F♯m", aria: "F sharp minor nine, melody C sharp held", notes: [N(54, "on", "F♯"), N(57, "on", "A"), N(61, "on", "C♯"), N(64, "on", "E"), M(73, "C♯", "5")] },
+           { name: "C♯7(♭9)", sub: "V in F♯m", aria: "C sharp seven flat nine, melody D", notes: [N(49, "on", "C♯"), N(53, "on", "E♯"), N(56, "on", "G♯"), N(59, "on", "B"), M(74, "D", "♭9")] },
+           { name: "F♯m(add9)", sub: "i, the new home", aria: "F sharp minor, melody C sharp", notes: [N(54, "on", "F♯", "", 1), N(57, "on", "A"), N(61, "on", "C♯"), N(68, "on", "G♯"), M(73, "C♯", "5")] }] },
+    { t: "2 · Seaside Overpass: F major into F minor", wide: false, lo: 48, hi: 76,
+      say: "The melody starts on A, F major's 3rd, and drops a semitone to A♭ over the borrowed B♭m9. That's the minor 3rd arriving before the key does. It dips to G over C7(♭9) and lands back on A♭, the 3rd of F minor. Home is still F; only its third has changed.",
+      ch: [{ name: "Fmaj7", sub: "I in F", aria: "F major seven, melody A", notes: [N(53, "on", "F", "", 1), N(57, "on", "A"), N(60, "on", "C"), N(64, "on", "E"), M(69, "A", "3")] },
+           { name: "B♭m9", sub: "iv borrowed from F minor", aria: "B flat minor, melody A flat", notes: [N(58, "on", "B♭"), N(61, "on", "D♭"), N(65, "on", "F"), M(68, "A♭", "♭3 of Fm")] },
+           { name: "C7(♭9)", sub: "V of both", aria: "C seven flat nine, melody G", notes: [N(48, "on", "C"), N(52, "on", "E"), N(58, "on", "B♭"), N(61, "on", "D♭"), M(67, "G", "5")] },
+           { name: "Fm", sub: "i, the new home", aria: "F minor, melody A flat", notes: [N(53, "on", "F", "", 1), N(56, "on", "A♭"), N(60, "on", "C"), M(68, "A♭", "♭3")] }] },
+    { t: "3 · Umbrella Season: E♭ major into C minor", wide: false, lo: 48, hi: 76,
+      say: "The melody climbs G, A♭, B, C: the top of the C harmonic minor scale. G is E♭'s 3rd and C minor's 5th, so it belongs to both keys. A♭ is Fm's 3rd and C minor's ♭6. B, over G7(♭9), is the one note E♭ major doesn't have, the leading note, and it pulls straight up into C.",
+      ch: [{ name: "E♭maj7", sub: "I in E♭", aria: "E flat major seven, melody G", notes: [N(51, "on", "E♭", "", 1), N(55, "on", "G"), N(58, "on", "B♭"), N(62, "on", "D"), M(67, "G", "3")] },
+           { name: "Fm11", sub: "ii in E♭ = iv in Cm", aria: "F minor eleven, melody A flat", notes: [N(53, "on", "F"), N(56, "on", "A♭"), N(60, "on", "C"), N(63, "on", "E♭"), M(68, "A♭", "♭6 of Cm")] },
+           { name: "G7(♭9)", sub: "V/vi in E♭ = V in Cm", aria: "G seven flat nine, melody B", notes: [N(55, "on", "G"), N(62, "on", "D"), N(65, "on", "F"), N(68, "on", "A♭"), M(71, "B", "leading")] },
+           { name: "Cm(add9)", sub: "i, the new home", aria: "C minor, melody C", notes: [N(48, "on", "C", "", 1), N(55, "on", "G"), N(62, "on", "D"), N(63, "on", "E♭"), M(72, "C", "home")] }] },
+    { t: "4 · Glass Elevator: D major into D minor", wide: false, lo: 48, hi: 76,
+      say: "F♯, D major's 3rd, steps up to G over C♯°7. Then B♭ over A7(♭9): that ♭9 is D minor's ♭6, the note that tips it, and it falls a semitone to A, the 5th of D minor. The darkness comes in on that B♭–A sigh.",
+      ch: [{ name: "Dmaj7", sub: "I in D", aria: "D major seven, melody F sharp", notes: [N(50, "on", "D", "", 1), N(54, "on", "F♯"), N(57, "on", "A"), N(61, "on", "C♯"), M(66, "F♯", "3")] },
+           { name: "C♯°7", sub: "vii°7, both keys'", aria: "C sharp diminished seven, melody G", notes: [N(49, "on", "C♯"), N(52, "on", "E"), N(55, "on", "G"), N(58, "on", "B♭"), M(67, "G", "°7")] },
+           { name: "A7(♭9)", sub: "V in Dm", aria: "A seven flat nine, melody B flat", notes: [N(57, "on", "A"), N(61, "on", "C♯"), N(64, "on", "E"), N(67, "on", "G"), M(70, "B♭", "♭6 of Dm")] },
+           { name: "Dm", sub: "i, the new home", aria: "D minor, melody A", notes: [N(50, "on", "D", "", 1), N(53, "on", "F"), N(57, "on", "A"), M(69, "A", "5")] }] },
+    { t: "5 · Umbrella Season: C minor noir into E♭ major", wide: false, lo: 48, hi: 76,
+      say: "The melody holds one note, G, all the way through while the chords re-hear it four ways: the 5th of C minor, the major 7th of A♭maj9, the 13th of B♭13, and finally the 3rd of E♭ major. The tune hasn't moved; the light has.",
+      ch: [{ name: "Cm", sub: "i in Cm", aria: "C minor, melody G", notes: [N(48, "on", "C", "", 1), N(51, "on", "E♭"), N(55, "on", "G"), M(67, "G", "5")] },
+           { name: "A♭maj7", sub: "♭VI in Cm = IV in E♭", aria: "A flat major seven, melody G held", notes: [N(56, "on", "A♭"), N(60, "on", "C"), N(63, "on", "E♭"), M(67, "G", "maj7")] },
+           { name: "B♭13", sub: "♭VII in Cm = V in E♭", aria: "B flat thirteen, melody G held", notes: [N(56, "on", "A♭"), N(58, "on", "B♭"), N(62, "on", "D"), M(67, "G", "13")] },
+           { name: "E♭maj9", sub: "I, the new home", aria: "E flat major nine, melody G held", notes: [N(51, "on", "E♭", "", 1), N(58, "on", "B♭"), N(62, "on", "D"), N(65, "on", "F"), M(67, "G", "3")] }] },
+    { t: "6 · Neon Postcard: A minor noir into A major", wide: false, lo: 48, hi: 76,
+      say: "C, A minor's ♭3, holds over Dm9 as its 7th. Over E13 the melody rises a semitone to C♯, the 13th, which is A major's 3rd sounding before A major arrives. It stays there as the home chord turns major: a Picardy third, the noir lifting into daylight.",
+      ch: [{ name: "Am", sub: "i in Am", aria: "A minor, melody C", notes: [N(57, "on", "A", "", 1), N(64, "on", "E"), M(72, "C", "♭3")] },
+           { name: "Dm9", sub: "iv in Am", aria: "D minor nine, melody C held", notes: [N(50, "on", "D"), N(53, "on", "F"), N(57, "on", "A"), N(64, "on", "E"), M(72, "C", "7")] },
+           { name: "E13", sub: "V of both", aria: "E thirteen, melody C sharp", notes: [N(52, "on", "E"), N(56, "on", "G♯"), N(62, "on", "D"), N(66, "on", "F♯"), M(73, "C♯", "13")] },
+           { name: "Amaj9", sub: "I, the new home", aria: "A major nine, melody C sharp", notes: [N(57, "on", "A", "", 1), N(64, "on", "E"), N(68, "on", "G♯"), N(71, "on", "B"), M(73, "C♯", "3")] }] },
+  ];
   /* a figure's chords, heard: a soft keyboard tone (not the engine), one chord after another */
   let kctx = null;
   function playChords(chs, step) {
@@ -777,7 +820,7 @@ registerProcessor("glag-citynoir", LabNode);`;
       t += step || 1.25;
     });
   }
-  KFIGS.forEach((F) => {
+  const renderFig = (box) => (F) => {
     const fig = document.createElement("figure"); fig.className = "kfig";
     const hd = document.createElement("div"); hd.className = "hd";
     const h = document.createElement("h3"); h.textContent = F.t;
@@ -794,8 +837,10 @@ registerProcessor("glag-citynoir", LabNode);`;
     const row = document.createElement("div"); row.className = "krow" + (F.ch.length === 4 ? " q" : F.wide ? " wide" : "");
     row.innerHTML = F.ch.map((c) => '<div class="kc">' + kbd(c, F.lo, F.hi, F.arrows) + '<span class="nm">' + c.name + "</span>" + (c.sub ? '<span class="sub">' + c.sub + "</span>" : "") + "</div>").join("");
     const cap = document.createElement("figcaption"); cap.textContent = F.say;
-    fig.append(hd, row, cap); $("kfigs").appendChild(fig);
-  });
+    fig.append(hd, row, cap); box.appendChild(fig);
+  };
+  KFIGS.forEach(renderFig($("kfigs")));
+  PIVFIGS.forEach(renderFig($("kpiv")));
   show(0);
   $("nowT").textContent = "Press Play all six, or a preset";
 })();

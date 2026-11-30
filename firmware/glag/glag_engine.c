@@ -414,6 +414,7 @@ static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
  * the echo and reverb); the master compressor set by C (cp2_comp, to undo it)) */
 static uint8_t cp2_c, cp2_glue, cp2_dplus, cp2_spd;   /* (cp2_spd: D+, the space to be derived again) */   /* (cp2_dplus: D+, C+ with its drifts shaped) */
 static float cp2_tf = 1.0f, cp2_wo;       /* (D+'s city-to-noir presets: the world's tempo, its added wetness) */
+static float cp2_tft = 1.0f;              /* (... the tempo it glides to, slowly: from the pivot through the drift) */
 static float cp2_bin = 1.0f;              /* (D+: brushes coming in, 0 .. 1 over six seconds; their level its square) */
 static uint8_t cp2_v0 = 255, cp2_m0;     /* (... the drums' voice last control tick, and whether muted) */
 static int cp2_key;                       /* (C+'s key change: semitones above the piece's key) */
@@ -5074,6 +5075,8 @@ static void control(float dt)
 
 	/* the clock: sixteenths, slowed with everything else */
 	if (cp2_on) {                             /* (City Pop II's B: its tempo giving a little, and back) */
+		if (cp2_tf != cp2_tft)
+			cp2_tf += (cp2_tft - cp2_tf) * (1.0f - dcoef(40.0f, dt));
 		cp2_tk += (cp2_tkt * cp2_tf - cp2_tk) * (1.0f - dcoef(cp2_glue ? 6.0f : 2.5f, dt));   /* (C+: the tempo eases more slowly) */
 		if (cp2_c) {                          /* (C: the drifts into the echo and the reverb, the moments dry again) */
 			cp2_wet += (cp2_wett - cp2_wet) * (1.0f - dcoef(cp2_glue ? 5.0f : 3.0f, dt));

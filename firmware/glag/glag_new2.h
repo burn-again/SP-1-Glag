@@ -1144,16 +1144,17 @@ static const prog_step PG_DORB[] = {{8, 4, MJ7, C9 | CS11, 2}, {10, 4, DM7, C9, 
 /* 42 (C+'s key change) ii m9 and V7(b9) of the key a whole step up: from the old key, iii and VI */
 static const prog_step PG_KEYUP[] = {{4, 4, {0, 3, 7, 10}, 1u << 2, 1}, {9, 4, {0, 4, 7, 10}, 1u << 1, 1}};   /* (C9, CB9) */
 /* 43..48 the city-to-noir presets' pivots, two chords a bar each, named from the key they leave:
+ * (two bars a chord: the pivot, played as dub space, four bars long)
  * 43 vi m9, III7(b9): the relative minor's i and V; 44 iv m9 (borrowed), V7(b9): the parallel minor;
  * 45 ii m11, III7(b9): the secondary dominant as the relative minor's V; 46 vii dim7, V7(b9) of the
  * parallel minor: the diminished seventh both keys share; 47 bVI maj9, bVII13: the relative major's IV
  * and V; 48 iv m9, V13: the dominant the parallel major shares */
-static const prog_step PG_PIV1[] = {{9, 4, {0, 3, 7, 10}, 1u << 2, 1}, {4, 4, {0, 4, 7, 10}, 1u << 1, 1}};
-static const prog_step PG_PIV2[] = {{5, 4, {0, 3, 7, 10}, 1u << 2, 1}, {7, 4, {0, 4, 7, 10}, 1u << 1, 1}};
-static const prog_step PG_PIV3[] = {{2, 4, {0, 3, 7, 10}, (1u << 2) | (1u << 5), 1}, {4, 4, {0, 4, 7, 10}, 1u << 1, 1}};
-static const prog_step PG_PIV4[] = {{11, 4, {0, 3, 6, 9}, 0, 1}, {7, 4, {0, 4, 7, 10}, 1u << 1, 1}};
-static const prog_step PG_PIV5[] = {{8, 4, {0, 4, 7, 11}, 1u << 2, 1}, {10, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 1}};
-static const prog_step PG_PIV6[] = {{5, 4, {0, 3, 7, 10}, 1u << 2, 1}, {7, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 1}};
+static const prog_step PG_PIV1[] = {{9, 4, {0, 3, 7, 10}, 1u << 2, 2}, {4, 4, {0, 4, 7, 10}, 1u << 1, 2}};
+static const prog_step PG_PIV2[] = {{5, 4, {0, 3, 7, 10}, 1u << 2, 2}, {7, 4, {0, 4, 7, 10}, 1u << 1, 2}};
+static const prog_step PG_PIV3[] = {{2, 4, {0, 3, 7, 10}, (1u << 2) | (1u << 5), 2}, {4, 4, {0, 4, 7, 10}, 1u << 1, 2}};
+static const prog_step PG_PIV4[] = {{11, 4, {0, 3, 6, 9}, 0, 2}, {7, 4, {0, 4, 7, 10}, 1u << 1, 2}};
+static const prog_step PG_PIV5[] = {{8, 4, {0, 4, 7, 11}, 1u << 2, 2}, {10, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 2}};
+static const prog_step PG_PIV6[] = {{5, 4, {0, 3, 7, 10}, 1u << 2, 2}, {7, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 2}};
 static const struct { const prog_step *s; uint8_t n; } PROGS[48] = {
 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
 	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
@@ -1246,6 +1247,7 @@ enum { F_INTRO, F_VERSE, F_PRE, F_CHORUS, F_INTER, F_BRIDGE, F_BREAK, F_OUTRO, F
 #define FL_HALFK 512u                                  /* (C) after a vamp: the Kit stays on in half time, softly */
 #define FL_ACC 1024u                                   /* (C+) the arpeggio from slow to its own speed and back */
 #define FL_DISS 2048u                                  /* (C+) a drift after the glue: brushes for two bars, dissolving */
+#define FL_PIV 4096u                                   /* (D+'s shift presets) the pivot, played as dub space: its chords the pivot's */
 typedef struct { uint8_t kind, bars, on; uint16_t fl; } f2_sec;  /* on: who plays (a bit each: Kit, bass, Rhodes, lead) */
 static const f2_sec F2_SONG[13] = {
 	{F_INTRO, 4, 15, FL_STAG | FL_HOOK | FL_FILL}, {F_VERSE, 8, 15, 0}, {F_PRE, 4, 15, FL_DROP | FL_FILL},
@@ -1285,7 +1287,7 @@ static const uint8_t F2_GAIN[F_NK][4] = {                               /* each 
  * leaving at its end with a fill into the reverb, and again; the last moment the hook lifted, glue
  * out of it (the vamp, if it hasn't been heard), an outro drift; the last chord. (The ballads two
  * moments and shorter drifts) ---- */
-static f2_sec f2_cform[16];
+static f2_sec f2_cform[18];
 static uint8_t f2_cn;
 /* City Pop II's D+ shift presets: a song of the album (its city pop world) and a noir world it
  * crosses into, or starts in and crosses out of, at the glue before its third drift (a ballad's only
@@ -1331,7 +1333,7 @@ static void f2_c_make(void)
 	f2_cchx = Pb.chx[0];
 	f2_mode0 = Pb.g[GP_MODE];
 	f2_wn = 0;
-	cp2_tf = 1.0f;
+	cp2_tf = cp2_tft = 1.0f;
 	cp2_wo = 0.0f;
 	f2_mv[0] = Pb.voice[0];
 	f2_mv[1] = Pb.voice[2];
@@ -1461,21 +1463,40 @@ static void f2_c_make(void)
 	f2_cform[n++] = (f2_sec){F_RING, 4, 12, 0};
 	f2_cn = (uint8_t)n;
 	if (f2_shift && cp2_dplus) {
-		/* the shift presets: the glue before the third drift (a ballad's only glue) the pivot; any
-		 * other key change a filter sweep (only the pivot crosses); a noir start in its world now */
+		/* the shift presets cross slowly: the glue before the third drift (a ballad's only glue) kept as
+		 * a teaser in the old key (a dub space a wash, a key change a filter sweep), then the pivot, four
+		 * bars of dub space on the pivot's two chords (two bars each), then the drift in the new world.
+		 * A song's first glue a dub (the steppers, one drop or the echo throw); any other key change a
+		 * filter sweep (only the pivot crosses); a noir start in its world now */
 		int seen = 0, want = ballad ? 1 : 2;
 		for (int s = 0; s + 2 < n; s++) {
 			if (f2_glue(f2_cform[s].kind) && f2_cform[s + 1].kind == F_DRIFT && f2_cform[s + 2].kind == F_BUILD) {
-				if (++seen == want) {
-					f2_cform[s] = (f2_sec){F_KEY, 2, 7, 0};
+				if (++seen == want && n < 18) {
+					if (f2_cform[s].kind == F_DUB3)
+						f2_cform[s] = GLUE[6];
+					else if (f2_cform[s].kind == F_KEY || f2_cform[s].kind == F_UNI)
+						f2_cform[s] = GLUE[12];
+					for (int j = n; j > s + 1; j--)
+						f2_cform[j] = f2_cform[j - 1];
+					f2_cform[s + 1] = (f2_sec){F_DUB3, 4, 7, FL_PIV};
+					n++;
+					s++;
+					continue;
+				}
+				if (seen == 1 && !ballad && !f2_dubk(f2_cform[s].kind)) {
+					static const uint8_t DUBS[3] = {9, 15, 17};
+					f2_cform[s] = GLUE[DUBS[rndi(3)]];
 					continue;
 				}
 			}
 			if (f2_cform[s].kind == F_KEY)
 				f2_cform[s] = (f2_sec){F_FILT, 4, 15, FL_THROW};
 		}
-		if (F2_SHIFT[(f2_shift - 1) % 6].dir)
+		f2_cn = (uint8_t)n;
+		if (F2_SHIFT[(f2_shift - 1) % 6].dir) {
 			f2_world(1);
+			cp2_tf = cp2_tft;
+		}
 	}
 	f2_c_smooth();
 }
@@ -1543,7 +1564,7 @@ static void f2_world(int noir)
 		f2_swap(1, f2_cv[1], f2_cp[1], 0);
 		f2_swap(3, f2_cv[3], f2_cp[3], 0);
 	}
-	cp2_tf = noir ? 0.01f * (float)X->tf : 1.0f;
+	cp2_tft = noir ? 0.01f * (float)X->tf : 1.0f;     /* (glided to; a start sets it at once) */
 	cp2_wo = noir ? 0.12f : 0.0f;
 	cp2_spd = 1;
 }
@@ -1655,7 +1676,10 @@ static int f2_prog_of(int kind)
 }
 int gl_cp2_section(void) { return cp2_on ? (int)f2_s : -1; }
 int gl_cp2_nsec(void) { return cp2_on && f2_started ? f2_n() : 0; }
-int gl_cp2_kind(int s) { return cp2_on && f2_started && (unsigned)s < (unsigned)f2_n() ? (int)f2_form()[s].kind : -1; }
+int gl_cp2_kind(int s) { return cp2_on && f2_started && (unsigned)s < (unsigned)f2_n() ? ((f2_form()[s].fl & FL_PIV) ? F_KEY : (int)f2_form()[s].kind) : -1; }   /* (a shift preset's dub pivot reported as the key change it is) */
+/* a section's chords (a shift preset's dub pivot its pivot's), and whether it crosses to another key */
+static int f2_prog_sec(const f2_sec *S) { return (S->fl & FL_PIV) && f2_shift && cp2_dplus ? F2_SHIFT[(f2_shift - 1) % 6].pivot : f2_prog_of(S->kind); }
+static int f2_crosses(const f2_sec *S) { return S->kind == F_KEY || (S->fl & FL_PIV); }
 int gl_cp2_bars(int s) { return cp2_on && f2_started && (unsigned)s < (unsigned)f2_n() ? (int)f2_form()[s].bars : 0; }
 static void f2_reset(void)
 {
@@ -1664,7 +1688,7 @@ static void f2_reset(void)
 	cp2_v0 = 255;
 	cp2_m0 = 0;
 	cp2_bin = 1.0f;
-	cp2_tf = 1.0f;
+	cp2_tf = cp2_tft = 1.0f;
 	cp2_wo = 0.0f;
 	cp2_hook = cp2_fill = cp2_drop = cp2_open = cp2_crash = cp2_throw = 0;
 	for (int c = 0; c < GL_NCH; c++) {
@@ -1967,14 +1991,21 @@ static void f2_enter(int s)
 {
 	const f2_sec *S = &f2_form()[s];
 	if (s == 0 && f2_shift && cp2_dplus && f2_wn != F2_SHIFT[(f2_shift - 1) % 6].dir)
+	{
 		f2_world(F2_SHIFT[(f2_shift - 1) % 6].dir);    /* (a shift preset round again: from the world it starts in) */
+		cp2_tf = cp2_tft;
+	}
 	if (cp2_glue) {
-		if (s > 0 && f2_form()[s - 1].kind == F_KEY && !f2_keyed) {
+		if (s > 0 && f2_crosses(&f2_form()[s - 1]) && !f2_keyed) {
 			f2_key_bump();                             /* C+: out of the key change, the new key */
 			prog_x = 0;
 		}
-		if (S->kind == F_KEY)
+		if (f2_crosses(S))
 			f2_keyed = 0;
+		if ((S->fl & FL_PIV) && f2_shift && cp2_dplus) {
+			const float to = f2_wn ? 1.0f : 0.01f * (float)F2_SHIFT[(f2_shift - 1) % 6].tf;
+			cp2_tft = 0.5f * (cp2_tf + to);            /* (the pivot: the tempo starting toward the new world's) */
+		}
 		if (S->kind != F_DRIFT)
 			f2_dswap = f2_dprop = 0;
 		if (S->kind == F_KIME)
@@ -1987,7 +2018,7 @@ static void f2_enter(int s)
 	f2_s = (uint8_t)s;
 	f2_bar = 0;
 	cp2_kind = S->kind;
-	const int px = f2_prog_of(S->kind);
+	const int px = f2_prog_sec(S);
 	if (px && px != prog_x) {                          /* the section's chords (unless pushed in already) */
 		prog_x = (uint8_t)px;
 		prog_i = prog_bars = 0;
@@ -2126,7 +2157,7 @@ static int f2_push_due(void)
 {
 	const f2_sec *F = f2_form(), *S = &F[f2_s];
 	if (f2_bar + 1 >= S->bars) {
-		const int np = f2_prog_of(F[f2_next()].kind);
+		const int np = f2_prog_sec(&F[f2_next()]);
 		if (np && np != prog_x)
 			return 2;
 	}
@@ -2134,9 +2165,9 @@ static int f2_push_due(void)
 }
 static void f2_switch_early(void)
 {
-	if (cp2_glue && f2_form()[f2_s].kind == F_KEY)
+	if (cp2_glue && f2_crosses(&f2_form()[f2_s]))
 		f2_key_bump();                                 /* (the pushed chord already in the new key) */
-	prog_x = (uint8_t)f2_prog_of(f2_form()[f2_next()].kind);
+	prog_x = (uint8_t)f2_prog_sec(&f2_form()[f2_next()]);
 	prog_i = prog_bars = 0;
 	chord_pending = 0;
 	chord_build();
@@ -2145,7 +2176,7 @@ static int f2_next_root(void)
 {
 	const f2_sec *F = f2_form(), *S = &F[f2_s];
 	if (f2_bar + 1 >= S->bars) {
-		const int np = f2_prog_of(F[f2_next()].kind);
+		const int np = f2_prog_sec(&F[f2_next()]);
 		if (np && np != prog_x)
 			return (root_pc + PROGS[np - 1].s[0].root) % 12;
 	}
