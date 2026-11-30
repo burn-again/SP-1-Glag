@@ -412,7 +412,7 @@ static uint8_t cp2_b, cp2_adv, cp2_epm;
 static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
 /* (its C: cp2_c on (with B's ways under it); the space's wetness glided to cp2_wett (the drifts into
  * the echo and reverb); the master compressor set by C (cp2_comp, to undo it)) */
-static uint8_t cp2_c, cp2_glue, cp2_dplus;   /* (cp2_dplus: D+, C+ with its drifts shaped) */
+static uint8_t cp2_c, cp2_glue, cp2_dplus, cp2_spd;   /* (cp2_spd: D+, the space to be derived again) */   /* (cp2_dplus: D+, C+ with its drifts shaped) */
 static int cp2_key;                       /* (C+'s key change: semitones above the piece's key) */
 static float filt_tgt;                    /* (the DJ filter's target, below; C+'s filter sweep moves it) */   /* (cp2_glue: C+, the glue between the moments; C as first made without it) */
 #ifdef GL_DEMO_PIECES
@@ -5032,6 +5032,23 @@ static void control(float dt)
 			cp2_wet += (cp2_wett - cp2_wet) * (1.0f - dcoef(cp2_glue ? 5.0f : 3.0f, dt));
 			P.g[GP_REVERB] = clampf(Pb.g[GP_REVERB] + 0.2f * cp2_wet, 0.0f, 1.0f);
 			P.g[GP_DELAY] = clampf(Pb.g[GP_DELAY] + 0.22f * cp2_wet, 0.0f, 1.0f);
+			if (cp2_dplus) {
+				/* D+: the echo's feedback and the reverb's tail follow those amounts as they move (and a
+				 * dub's echo time), every 20 ms or so; C and C+ set them but the space read them only
+				 * when a patch arrived */
+				static float sp_dl = -1.0f, sp_rv = -1.0f;
+				static uint8_t sp_n;
+				if (++sp_n >= 10 || cp2_spd) {
+					sp_n = 0;
+					const float ddl = P.g[GP_DELAY] - sp_dl, drv = P.g[GP_REVERB] - sp_rv;
+					if (cp2_spd || ddl > 0.004f || ddl < -0.004f || drv > 0.004f || drv < -0.004f) {
+						cp2_spd = 0;
+						sp_dl = P.g[GP_DELAY];
+						sp_rv = P.g[GP_REVERB];
+						space_derive(gl_tempo_bpm(P.g[GP_TEMPO]));
+					}
+				}
+			}
 		}
 	}
 	step_acc += dt * speed * bpm * cp2_tk * (4.0f / 60.0f);
