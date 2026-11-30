@@ -1,0 +1,417 @@
+<meta charset="utf-8">
+<title>Glag City to Noir</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: City Pop II's sleeve (same tokens and parts), its sun setting into night; the record (now playing with its form, the pivot marked, the side it's on), six presets, then the liner notes */
+:root {
+  --bg: #eef7f8; --paper: #ffffff; --ink: #13304a; --muted: #557086; --line: #cfe2e7;
+  --coral: #e85d4a; --coral-soft: #fde4de; --aqua: #138f92; --aqua-soft: #d5f1ef; --sun1: #ffb36b; --sun2: #f27a5e; --sun3: #d9577a;
+  --night: #1f2638; --night-ink: #f1e6cf; --amber: #b9852f; --night-soft: #dfe1ea;
+  --display: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", "Helvetica Neue", sans-serif;
+  --body: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0d1828; --paper: #14233a; --ink: #e8f0f6; --muted: #93a8bb; --line: #243753;
+  --coral: #ff8a70; --coral-soft: #3a2230; --aqua: #4fd1c5; --aqua-soft: #12343c; --sun1: #ffb36b; --sun2: #ff7f66; --sun3: #e25b86;
+  --night: #05080f; --night-ink: #f1e6cf; --amber: #e2b45e; --night-soft: #1b2232; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0d1828; --paper: #14233a; --ink: #e8f0f6; --muted: #93a8bb; --line: #243753;
+  --coral: #ff8a70; --coral-soft: #3a2230; --aqua: #4fd1c5; --aqua-soft: #12343c; --sun1: #ffb36b; --sun2: #ff7f66; --sun3: #e25b86;
+  --night: #05080f; --night-ink: #f1e6cf; --amber: #e2b45e; --night-soft: #1b2232; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body) }
+.wrap { max-width: 900px; margin: 0 auto; padding-block: 24px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 26px }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.12; text-wrap: balance }
+h1 { font-size: clamp(2.2rem, 7vw, 3.6rem); font-weight: 900; letter-spacing: -0.01em }
+h2 { font-size: 1.5rem; font-weight: 900 }
+h3 { font-size: 1.12rem; font-weight: 900 }
+p { margin: 0; max-width: 66ch }
+.muted { color: var(--muted) }
+.eyebrow { font: 500 0.74rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--coral) }
+button, select { font: 600 0.95rem var(--body); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; cursor: pointer }
+button:hover { border-color: var(--coral) }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--aqua); outline-offset: 2px }
+button.primary { background: var(--coral); border-color: var(--coral); color: #fff }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+label { font-size: 0.9rem; color: var(--muted); display: flex; gap: 6px; align-items: center }
+
+/* the sleeve: the sunset's stripes, its lower half gone to night */
+.sleeve { display: grid; grid-template-columns: 140px 1fr; gap: 22px; align-items: center }
+@media (max-width: 560px) { .sleeve { grid-template-columns: 1fr } .sun { width: 110px } }
+.sun { width: 140px; aspect-ratio: 1; max-width: 100%; border-radius: 50%;
+  background: repeating-linear-gradient(180deg, transparent 0 9px, var(--bg) 9px 12px), linear-gradient(180deg, var(--sun1), var(--sun2) 30%, var(--sun3) 48%, var(--night) 52%, var(--night)) }
+.jp { font: 700 1rem var(--display); color: var(--aqua); letter-spacing: 0.2em }
+
+/* now playing */
+.now { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: grid; gap: 12px; transition: background .8s, color .8s }
+.now .t { font: 900 1.6rem var(--display) }
+.now .m { font: 500 0.9rem var(--mono); color: var(--muted) }
+.world { justify-self: start; font: 500 0.74rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: var(--aqua-soft); color: var(--aqua); border: 1px solid var(--aqua) }
+.world.noir { background: var(--night); color: var(--night-ink); border-color: var(--amber) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font: 500 0.82rem var(--mono); padding: 4px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); transition: background .3s, color .3s }
+.chip.on { background: var(--coral); border-color: var(--coral); color: #fff }
+.meter { height: 4px; background: var(--line); border-radius: 4px; overflow: hidden }
+.meter > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--aqua), var(--coral)); transition: width .15s }
+.prog { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden }
+.prog > i { display: block; height: 100%; width: 0; background: var(--aqua) }
+
+/* the form: a row of sections, each as wide as its bars; the noir side dark, the pivot marked, the one playing lit */
+.form { display: flex; gap: 2px; width: 100%; min-width: 0 }
+.form .sec { flex: 1 1 0; min-width: 0; height: 30px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; overflow: hidden; transition: background .3s, color .3s }
+.form .sec b { font: 500 0.66rem var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: clip }
+.form .sec.k35, .form .sec.k3, .form .sec.k12, .form .sec.k13, .form .sec.k14 { background: var(--coral-soft) }
+.form .sec.k10 { background: var(--aqua-soft) }
+.form .sec.k36, .form .sec.g { border-style: dashed }
+.form .sec.n { background: var(--night); border-color: var(--night) }
+.form .sec.n b { color: var(--night-ink) }
+.form .sec.n.k35, .form .sec.n.k3, .form .sec.n.k12, .form .sec.n.k13, .form .sec.n.k14 { border-color: var(--amber) }
+.form .sec.piv { background: var(--amber); border: 1px solid var(--amber); border-style: solid }
+.form .sec.piv b { color: #fff; font-weight: 600 }
+.form .sec.on { background: var(--coral); border-color: var(--coral) }
+.form .sec.on b { color: #fff }
+@media (max-width: 560px) { .form .sec b { font-size: 0.55rem } .form .sec { height: 26px } }
+
+/* the presets */
+.presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
+@media (max-width: 720px) { .presets { grid-template-columns: 1fr } }
+.pre { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start }
+.pre[data-on="true"] { border-color: var(--coral); box-shadow: inset 4px 0 0 var(--coral) }
+.pre .n { font: 500 0.75rem var(--mono); color: var(--coral) }
+.pre .k { font: 500 0.82rem var(--mono); color: var(--aqua) }
+.pre .how { font-size: 0.92rem }
+.pre .ln { font-size: 0.85rem; color: var(--muted) }
+.pre button { justify-self: start }
+.pivot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.pivot .chip { background: var(--amber); border-color: var(--amber); color: #fff }
+.pivot .to { font: 500 0.8rem var(--mono); color: var(--muted) }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.side { border-radius: 10px; padding: 8px 10px; font-size: 0.82rem; display: grid; gap: 2px; border: 1px solid var(--line) }
+.side.sc { background: var(--aqua-soft) }
+.side.sn { background: var(--night); color: var(--night-ink); border-color: var(--night) }
+.side b { font: 500 0.7rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em }
+
+/* the liner notes */
+.notes { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 22px; display: grid; gap: 16px }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 0.92rem }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 600 0.74rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted) }
+td:first-child { font-weight: 600; white-space: nowrap }
+.formkey { display: grid; gap: 12px }
+.fk { display: grid; gap: 6px }
+.fk .m { font: 500 0.82rem var(--mono); color: var(--muted) }
+.src { font-size: 0.85rem; color: var(--muted) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@media (max-width: 560px) {
+  table.stack { min-width: 0 }
+  table.stack thead { display: none }
+  table.stack tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+  table.stack td { border: 0; padding: 0 }
+  table.stack td:first-child { white-space: normal }
+  table.stack td[data-l]::before { content: attr(data-l) " "; font: 500 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted) }
+}
+</style>
+
+
+<div class="wrap">
+  <header class="sleeve">
+    <div class="sun" role="img" aria-label="A striped sunset sun, its lower half gone to night"></div>
+    <div style="display:grid;gap:10px;min-width:0">
+      <span class="jp" lang="ja">シティ・ポップ → ノワール</span>
+      <h1>Glag City to Noir</h1>
+      <p class="muted">Six songs from City Pop II, played as D+, that cross from city pop into noir or back partway through. Each crossing is made on a pivot: two chords that belong to both keys. The first is heard in the old key and the second points to the new one. Then D+'s drift lets the old players fade while the new ones arrive. Everything plays live in the engine, so no two plays are the same.</p>
+      <div class="row">
+        <button class="primary" type="button" id="play">Play all six</button>
+        <button type="button" id="next">Next</button>
+        <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+      </div>
+    </div>
+  </header>
+
+  <section class="now" aria-live="polite">
+    <span class="eyebrow">Now playing</span>
+    <div class="t" id="nowT">Press Play all six, or a preset</div>
+    <span class="world" id="nowW">City pop</span>
+    <div class="m" id="nowM">Sound starts when you press a button.</div>
+    <div class="form" id="nowForm" aria-label="The song's form: the pivot marked, the noir side dark, the section playing lit"></div>
+    <div class="chips" id="nowChips"></div>
+    <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+    <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+  </section>
+
+  <section style="display:grid;gap:12px" aria-labelledby="h-pre">
+    <span class="eyebrow">Six crossings</span>
+    <h2 id="h-pre">The presets</h2>
+    <div class="presets" id="presets"></div>
+    <p class="muted" style="font-size:.9rem">Each preset plays its whole song, and the next one follows. The pivot is the gold section in the form. Chord names are spelled in the key being played, and the pivot's are spelled in the key it leaves. Levels are matched from measured loudness.</p>
+  </section>
+
+  <section class="notes" aria-labelledby="h-how">
+    <span class="eyebrow">Liner notes · how a song crosses</span>
+    <h2 id="h-how">A pivot, then a drift</h2>
+    <p>A key change sounds logical when the ear can hear the moment as belonging to both keys. A pivot chord does that. It is a chord with a job in the old key and a different job in the new one, so at first the ear hears it as the old key and only afterwards as the new. Each preset puts two of these chords exactly where D+ already has a seam: the glue before the song's third drift (a ballad's only glue), two bars long. The first chord is one the city song already uses, or one city pop borrows all the time. The second is the new key's dominant, often with a ♭9, the note that gives the minor away. Then the drift begins in the new key, and D+'s three-part drift does the rest. In the first half the old players fade. In the second half the new world's brushes, upright, Rhodes and lead come in, and the last quarter begins the build into the next moment, which is the first one in the new world.</p>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>What changes</th><th>City pop side</th><th>Noir side</th></tr></thead>
+      <tbody>
+        <tr><td>Key and scale</td><td data-l="City">The song's own major key (Ionian)</td><td data-l="Noir">Its relative or parallel minor, natural minor (Aeolian), with the harmonic minor's V7(♭9) at cadences</td></tr>
+        <tr><td>Chords</td><td data-l="City">The song's: I–vi–ii–V, secondary dominants, the Just the Two of Us family, the borrowed minor iv</td><td data-l="Noir">The noir songs': i m11–♭VII13 (intro), the minor line cliché i–i(maj7)–i7–i6 (verse), iiø–V7(♭9) (pre-chorus), i–♭vi–iv–v with every chord minor (chorus), the cliché answered by ♭VI or ♭VI–♭VII (bridge), i m11 to ring</td></tr>
+        <tr><td>Drums</td><td data-l="City">The Kit in the moments, brushes in the drifts</td><td data-l="Noir">Brushes all through</td></tr>
+        <tr><td>Bass</td><td data-l="City">The round bass (the upright on Seaside Overpass and Glass Elevator)</td><td data-l="Noir">The upright in two: the root on every bar and a note on beat 3, the fifth or a passing note now and then</td></tr>
+        <tr><td>Keys</td><td data-l="City">Guitar or a muted Rhodes in the moments, the Prophet in the drifts</td><td data-l="Noir">An open Rhodes in the moments, the Prophet still holding the drifts</td></tr>
+        <tr><td>Lead</td><td data-l="City">The song's: tenor sax, ribbon, trumpet or vibes</td><td data-l="Noir">A trumpet, a tenor sax or a cello, chosen so it's a different voice from the city side's</td></tr>
+        <tr><td>Tempo and space</td><td data-l="City">The song's tempo</td><td data-l="Noir">84% of it (86% for the ballad), gliding there through the drift; the reverb and the echo deeper</td></tr>
+      </tbody>
+    </table></div>
+    <h3>The forms</h3>
+    <p>D+'s forms with the glue before the third drift (a ballad's only glue) made the pivot. Every other glue is still drawn fresh each play. A key-change glue drawn anywhere else becomes a filter sweep, so the pivot is the only crossing. The dark sections are on the other side of the pivot.</p>
+    <div class="formkey" id="formKey"></div>
+    <h3>The chords on each side</h3>
+    <div class="tbl"><table class="stack" id="chordTable">
+      <thead><tr><th>Preset</th><th>City pop side: verse · chorus</th><th>Pivot</th><th>Noir side: verse · chorus</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <h3>Measured</h3>
+    <div class="tbl"><table class="stack" id="measTable">
+      <thead><tr><th>Preset</th><th>The pivot lands</th><th>Level, before → after</th><th>Silent seconds</th><th>Length</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="muted" style="font-size:.9rem" id="measNote"></p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  /* the engine's tables (glag_new2.h): the progressions (root above the key, notes, colours, bars) the four songs, the noir side and the pivots use */
+  const PROGS = {9:[[5,[0,4,7,11],[2],2],[7,[0,4,7,10],[2,9],2],[4,[0,3,7,10],[5],2],[9,[0,3,7,10],[2],2]],11:[[0,[0,4,7,11],[2],2],[9,[0,4,7,10],[1],2],[2,[0,3,7,10],[2,5],2],[7,[0,4,7,10],[2,9],2]],21:[[0,[0,4,7,11],[2],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],1]],22:[[0,[0,4,7,11],[2],2],[11,[0,4,7,10],[1],1],[4,[0,3,7,10],[2],1],[9,[0,4,7,10],[],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],2]],23:[[5,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1]],24:[[0,[0,4,7,11],[2],1],[5,[0,4,7,11],[2],1],[5,[0,3,7,9],[2],1],[0,[0,4,7,11],[2,9],1]],25:[[5,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],2],[0,[0,4,7,11],[2],2]],26:[[0,[0,4,7,11],[2],1],[4,[0,4,7,10],[1],1],[9,[0,3,7,10],[2],1],[2,[0,4,7,10],[2,9],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],1],[0,[0,4,7,11],[2],1],[9,[0,3,7,10],[],1]],27:[[2,[0,3,7,10],[2],1],[4,[0,3,7,10],[5],1],[5,[0,4,7,11],[2],1],[7,[0,5,7,10],[2],1]],28:[[4,[0,3,7,10],[5],1],[9,[0,4,7,10],[1],1],[2,[0,3,7,10],[2],1],[7,[0,4,7,10],[1],1]],29:[[5,[0,4,7,11],[2],1],[6,[0,3,6,9],[],1],[7,[0,4,7,10],[9],1],[7,[0,5,7,10],[2],1]],30:[[8,[0,4,7,11],[2],2],[10,[0,4,7,10],[2],2],[4,[0,3,7,10],[5],2],[9,[0,4,7,10],[1],2]],31:[[5,[0,3,7,10],[2],2],[10,[0,4,7,10],[2,9],2],[3,[0,4,7,11],[2],2],[7,[0,4,8,10],[3],2]],35:[[0,[0,4,7,11],[2,9],4]],
+    1:[[0,[0,3,7,10],[2,5],4],[10,[0,4,7,10],[2,9],4]],4:[[0,[0,3,7,0],[2],4],[8,[0,3,7,0],[2],4],[5,[0,3,7,10],[2],4],[7,[0,3,7,0],[2,5],4]],5:[[0,[0,3,7,0],[2],2],[0,[0,3,7,11],[2],2],[0,[0,3,7,10],[2],2],[0,[0,3,7,9],[2],2],[5,[0,3,7,10],[2],2],[7,[0,4,7,10],[1],2]],6:[[0,[0,4,7,0],[2,11],4],[8,[0,4,7,0],[2,11],4],[10,[0,4,7,0],[2],4],[0,[0,3,7,0],[2],4],[5,[0,3,7,0],[2],4]],8:[[0,[0,3,7,0],[2],2],[0,[0,3,7,11],[2],2],[0,[0,3,7,10],[2],2],[0,[0,3,7,9],[2],2],[5,[0,3,7,10],[2],2],[7,[0,4,7,10],[1],2],[0,[0,3,7,10],[2,5],4],[8,[0,4,7,11],[2],4],[5,[0,3,7,10],[2],2],[7,[0,4,7,0],[2],2]],34:[[2,[0,3,6,10],[],2],[7,[0,4,7,10],[1],2]],36:[[0,[0,3,7,10],[2,5],4]],
+    43:[[9,[0,3,7,10],[2],1],[4,[0,4,7,10],[1],1]],44:[[5,[0,3,7,10],[2],1],[7,[0,4,7,10],[1],1]],45:[[2,[0,3,7,10],[2,5],1],[4,[0,4,7,10],[1],1]],46:[[11,[0,3,6,9],[],1],[7,[0,4,7,10],[1],1]],47:[[8,[0,4,7,11],[2],1],[10,[0,4,7,10],[2,9],1]],48:[[5,[0,3,7,10],[2],1],[7,[0,4,7,10],[2,9],1]]};
+  /* the four songs (City Pop II's D+): their progressions (intro, verse, pre, chorus, bridge, last chord), key, tempo */
+  const SONGS = [
+    { i: 163, t: "Neon Postcard", key: 9, bpm: 96, form: 0, p: [25, 26, 27, 25, 30, 35], line: "the Kit, the round bass, a clean guitar, a tenor sax" },
+    { i: 164, t: "Seaside Overpass", key: 5, bpm: 98, form: 0, p: [23, 22, 28, 23, 31, 35], line: "the Kit, the upright, a muted Rhodes, the ribbon lead" },
+    { i: 165, t: "Umbrella Season", key: 3, bpm: 78, form: 1, p: [24, 21, 0, 24, 30, 35], line: "the Kit, the round bass, a Rhodes, an open trumpet" },
+    { i: 166, t: "Glass Elevator", key: 2, bpm: 88, form: 0, p: [9, 11, 29, 9, 31, 35], line: "the Kit, the upright, a clean guitar, vibes" },
+  ];
+  /* the presets (glag_new2.h's F2_SHIFT): the song, which way (0 city to noir, 1 noir to city), the pivot, the noir key (semitones above the song's), its progressions, its lead, its tempo; L the measured level */
+  const PRE = [
+    { song: 0, dir: 0, piv: 43, nk: 9, np: [1, 5, 34, 4, 8, 36], lead: "a trumpet", tf: 0.84, L: -27.3,
+      name: "The relative minor", short: "A major into F♯ minor",
+      how: "F♯m is vi in A major, a chord the city verses already lean on. It gets a bar as the minor colour the song knows, then its own dominant, C♯7(♭9). That's V in F♯ minor, and its ♭9, D, is a note A major has too, so nothing jars. The drift lands on F♯ as home. The two keys share all seven notes (A major is F♯ Aeolian), so the scale doesn't change, only where home is." },
+    { song: 1, dir: 0, piv: 44, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.84, L: -25.8,
+      name: "The parallel minor", short: "F major into F minor",
+      how: "B♭m is iv borrowed from F minor. City pop borrows it all the time (the minor iv's sigh), so the ear still hears F major, only darker. C7(♭9) is V of F major and of F minor alike, and its ♭9, D♭, is the borrowed chord's own minor third. It resolves to F minor rather than F major. Home stays on F and its third drops from A to A♭: the same street at night." },
+    { song: 2, dir: 0, piv: 45, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a cello", tf: 0.86, L: -25.7,
+      name: "The secondary dominant", short: "E♭ major into C minor",
+      how: "Fm is ii in E♭ and iv in C minor: the same chord with two jobs. G7(♭9) is the secondary dominant city ballads use to lean towards C minor for a bar and then come back (V of vi, III7). This time the drift doesn't come back. G7 resolves, and C minor becomes home. E♭ major and C minor share every note. The G7's B♮, the harmonic minor's leading note, is the only new one." },
+    { song: 3, dir: 0, piv: 46, nk: 0, np: [1, 5, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.84, L: -25.8,
+      name: "The diminished seventh", short: "D major into D minor",
+      how: "C♯°7 (C♯ E G B♭) is A7(♭9) without its root: a dominant of D in either mode. The city song already climbs through a diminished chord in its pre-chorus, so the sound is familiar. Its B♭ is D minor's ♭6, the note that tips it. When A7(♭9) follows, D arrives as minor, the parallel key: the same tonic with the lights down." },
+    { song: 2, dir: 1, piv: 47, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a trumpet", tf: 0.86, L: -26.3,
+      name: "The relative major", short: "C minor noir into E♭ major",
+      how: "The noir in C minor makes ♭VI–♭VII its chorus's road home to i. Here A♭maj9, ♭VI in C minor, is IV in E♭, and B♭13, ♭VII in C minor, is V in E♭. The road goes one step further, up to E♭: the ♭VI–♭VII–I lift into the relative major. The notes stay the same and home moves. The 13th (G) keeps a little of C minor in the chord as it turns." },
+    { song: 0, dir: 1, piv: 48, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.84, L: -26.6,
+      name: "The parallel major", short: "A minor noir into A major",
+      how: "Dm9 is iv in A minor. E13 is V in A minor and A major alike, and its 13th, C♯, is A major's third, sounding over the dominant before it arrives. The resolution lands on A major: a Picardy third stretched over a whole song, the noir lifting into daylight with the Kit, the round bass and the guitar." },
+  ];
+  /* the form kinds the engine reports */
+  const KIND = ["Intro", "Verse", "Pre", "Chorus", "Inter", "Bridge", "Break", "Outro", "End", "Drift", "Build", "Pause", "Stop", "Talk", "Drums",
+    "Vamp", "Bass solo", "Drum solo", "Solo", "Arp", "3/4", "5/4", "7/8", "Wash", "Trade", "Rit.", "Dub", "Kime", "Pivot", "Filter", "Unison", "Cascade", "One drop", "Space", "Throw", "Moment", "Glue"];
+  const KIND_LONG = ["intro", "verse", "pre-chorus", "chorus", "interlude", "bridge", "break", "outro", "the last chord",
+    "a drift", "a build", "a pause", "a moment: stop-time", "a moment: the conversation", "a moment: the drums' adventure",
+    "glue: the band vamping in half time", "glue: a bass solo", "glue: a drum solo", "glue: the comping voice's solo", "glue: an arpeggio, fading",
+    "glue: four bars of 3/4", "glue: four bars of 5/4", "glue: four bars of 7/8", "glue: the echo and reverb washing in",
+    "glue: the lead and the comping voice trading phrases", "glue: the band slowing down", "glue: dub, thrown into the echo", "glue: kime, the band on the hook's rhythm",
+    "the pivot: two chords both keys share", "glue: the filter sweep", "glue: the unison line", "glue: the cascade, falling into the echo",
+    "glue: dub, one drop", "glue: dub space", "glue: dub, the echo throw",
+    "a moment (drawn each play)", "glue (drawn each play, 2 to 4 bars)"];
+  /* D+'s forms with the pivot in place (kind, bars; a drawn glue shown at 3) */
+  const SH_SONG = [[9,16],[10,4],[35,8],[36,3],[9,12],[10,4],[35,8],[28,2],[9,12],[10,4],[35,8],[3,8],[36,3],[9,16],[8,4]];
+  const SH_BALLAD = [[9,12],[10,4],[35,8],[28,2],[9,8],[10,2],[35,8],[3,8],[36,3],[9,12],[8,4]];
+  const METER = { 20: 0.75, 21: 1.25, 22: 0.875 }, EASE = { 9: 0.93, 23: 0.9, 8: 0.9, 11: 0.86, 25: 0.77, 31: 0.95 };
+  const pivIdx = (F) => F.findIndex((s) => s[0] === 28);
+  /* a form's length: the noir side at its tempo */
+  const secsOf = (F, P) => { const S = SONGS[P.song], pv = pivIdx(F); return F.reduce((a, s, j) => { const noir = P.dir ? j <= pv : j > pv; return a + s[1] * (METER[s[0]] || 1) / (EASE[s[0]] || 1) * 240 / (S.bpm * (noir ? P.tf : 1)); }, 0); };
+  const baseForm = (P) => SONGS[P.song].form ? SH_BALLAD : SH_SONG;
+  /* chord names, spelled from the key */
+  const SH = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], FLN = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+  const FLATK = new Set([1, 3, 5, 8, 10]), LET = ["C","D","E","F","G","A","B"], LPC = [0,2,4,5,7,9,11], DEGOF = [0,1,1,2,2,3,3,4,5,5,6,6];
+  const kname = (k, minor) => { const rel = minor ? (k + 3) % 12 : k; return (FLATK.has(rel) || (minor && k === 0) ? FLN : SH)[k]; };
+  function root(k, r, minor) { const kn = kname(k, minor), L = (LET.indexOf(kn[0]) + DEGOF[r]) % 7, pc = (k + r) % 12; let d = ((pc - LPC[L]) % 12 + 12) % 12; if (d > 6) d -= 12; return d > 1 || d < -1 ? kname(pc, minor) : LET[L] + (d === 1 ? "♯" : d === -1 ? "♭" : ""); }
+  function qual(iv, cols) {
+    const k = iv.join(","), c = new Set(cols);
+    if (k === "0,4,7,11") return c.has(9) ? "maj13" : c.has(2) ? (c.has(6) ? "maj9(♯11)" : "maj9") : "maj7";
+    if (k === "0,3,7,10") return c.has(5) && c.has(2) ? "m11" : c.has(5) ? "m7(11)" : c.has(2) ? "m9" : "m7";
+    if (k === "0,4,7,10") return c.has(1) ? "7(♭9)" : c.has(9) && c.has(2) ? "13" : c.has(9) ? "7(13)" : c.has(2) ? "9" : "7";
+    if (k === "0,4,8,10") return "7(♯5♯9)";
+    if (k === "0,5,7,10") return "9sus4";
+    if (k === "0,3,7,9") return c.has(2) ? "m6/9" : "m6";
+    if (k === "0,3,7,11") return c.has(2) ? "m(maj9)" : "m(maj7)";
+    if (k === "0,3,6,10") return "m7♭5";
+    if (k === "0,3,6,9") return "°7";
+    if (k === "0,3,7,0") return c.has(5) ? "m(add11)" : c.has(2) ? "m(add9)" : "m";
+    if (k === "0,4,7,0") return c.has(11) ? "maj9" : c.has(2) ? "add9" : "";
+    return "";
+  }
+  const names = (key, minor, prog) => (PROGS[prog] || []).map(([r, iv, cols]) => root(key % 12, r, minor) + qual(iv, cols));
+  /* a world's key, mode and progressions */
+  const cityKey = (P) => SONGS[P.song].key, noirKey = (P) => (SONGS[P.song].key + P.nk) % 12;
+  const keyName = (P, noir) => noir ? kname(noirKey(P), true) + " minor" : kname(cityKey(P), false) + " major";
+  const progOf = (P, noir, kind) => { const p = noir ? P.np : SONGS[P.song].p; return kind === 0 ? p[0] : kind === 2 || kind === 10 || kind === 12 ? (p[2] || p[1]) : kind === 3 || kind === 7 ? p[3] : kind === 5 || kind === 14 ? p[4] : kind === 8 ? p[5] : kind === 28 ? P.piv : kind === 11 || (kind >= 15 && kind <= 34) ? -1 : p[1]; };
+  const pivNames = (P) => names(P.dir ? noirKey(P) : cityKey(P), !!P.dir, P.piv);
+  const fromTo = (P) => P.dir ? [keyName(P, 1), keyName(P, 0)] : [keyName(P, 0), keyName(P, 1)];
+
+  /* the engine in a worklet */
+  class LabCore {
+    constructor(o) { this.w = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
+      this.ratio = 48000 / (typeof sampleRate !== "undefined" && sampleRate > 0 ? sampleRate : 48000); this.frames = 0; this.sent = 0; this.pk = 0; this.g = 1; this.gt = 1; this.gs = 0; }
+    cmd(m) { const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
+      else if (m.t === "fade") { this.gt = m.to; this.gs = Math.abs(m.to - this.g) / Math.max(1, m.secs * (typeof sampleRate !== "undefined" ? sampleRate : 48000)); if (m.secs <= 0) this.g = m.to; } }
+    run(L, R) {
+      const w = this.w, ratio = this.ratio, need = Math.ceil(this.pos + L.length * ratio) + 2;
+      while (this.n < need) { const a = new Float32Array(w.memory.buffer, w.lab_render(48), 96); for (let i = 0; i < 96; i++) this.fifo[(this.r + this.n * 2 + i) & 4095] = a[i]; this.n += 48; this.frames += 48; }
+      for (let i = 0; i < L.length; i++) {
+        const k = Math.floor(this.pos), fr = this.pos - k, i0 = (this.r + 2 * k) & 4095, i1 = (this.r + 2 * k + 2) & 4095;
+        L[i] = this.fifo[i0] + (this.fifo[i1] - this.fifo[i0]) * fr; R[i] = this.fifo[(i0 + 1) & 4095] + (this.fifo[(i1 + 1) & 4095] - this.fifo[(i0 + 1) & 4095]) * fr;
+        this.pos += ratio;
+        if (this.g !== this.gt) this.g = this.g < this.gt ? Math.min(this.gt, this.g + this.gs) : Math.max(this.gt, this.g - this.gs);
+        L[i] *= this.g; R[i] *= this.g; const a = Math.abs(L[i]) + Math.abs(R[i]); if (a > this.pk) this.pk = a;
+      }
+      const adv = Math.floor(this.pos); this.r = (this.r + 2 * adv) & 4095; this.n -= adv; this.pos -= adv;
+      if (this.frames - this.sent < 2400) return null;
+      this.sent = this.frames; const pk = this.pk; this.pk = 0;
+      let cf = null;
+      const ns = w.lab_cp2_nsec ? w.lab_cp2_nsec() : 0;
+      if (ns > 0) { cf = []; for (let s = 0; s < ns; s++) cf.push([w.lab_cp2_kind(s), w.lab_cp2_bars(s)]); }
+      return { t: "st", glow: pk * 2, step: w.lab_prog_step ? w.lab_prog_step() : -1, sec: w.lab_cp2_section ? w.lab_cp2_section() : -1, cf, wn: w.lab_cp2_world ? w.lab_cp2_world() : 0 };
+    }
+  }
+  const WORKLET = LabCore.toString() + `
+class LabNode extends AudioWorkletProcessor {
+  constructor(o) { super(); this.core = new LabCore(o.processorOptions); this.port.onmessage = (e) => this.core.cmd(e.data); }
+  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m); return true; }
+}
+registerProcessor("glag-citynoir", LabNode);`;
+  let wasm = null, ctx = null, port = null;
+  const send = (...calls) => { if (port) port.postMessage({ t: "call", calls }); };
+  fetch("glag_lab.wasm").then((r) => r.arrayBuffer()).then((b) => { wasm = b; }).catch(() => { $("nowM").textContent = "The engine didn't load. Reload the page to try again."; });
+  async function boot() {
+    if (ctx) { if (ctx.state !== "running") await ctx.resume(); return true; }
+    if (!wasm) { $("nowM").textContent = "The engine is still loading. Try again in a moment."; return false; }
+    try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
+    const opt = { wasm: wasm.slice(0), seed: (Math.random() * 4294967295) >>> 0 };
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+      const node = new AudioWorkletNode(ctx, "glag-citynoir", { numberOfOutputs: 1, outputChannelCount: [2], processorOptions: opt });
+      node.port.onmessage = (e) => { if (e.data.t === "st") onSt(e.data); }; node.connect(ctx.destination); port = node.port;
+    } catch (err) {
+      const core = new LabCore(opt), sp = ctx.createScriptProcessor(1024, 0, 2);
+      sp.onaudioprocess = (e) => { const m = core.run(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); if (m) onSt(m); };
+      sp.connect(ctx.destination); port = { postMessage: (m) => core.cmd(m) };
+    }
+    send(["lab_volume", +$("vol").value]);
+    return true;
+  }
+
+  /* playing */
+  const st = { on: false, idx: 0, t0: 0, timer: 0, sec: -1, len: 0, cf: null, cfj: "", end: null, wn: 0 };
+  const gainOf = (P) => Math.pow(10, Math.max(-4, Math.min(4, -24.4 - P.L)) / 20);
+  const formOf = (k) => st.on && k === st.idx && st.cf ? st.cf : baseForm(PRE[k]);
+  function onSt(m) {
+    $("meter").style.width = Math.round(Math.min(1, m.glow) * 100) + "%";
+    let redraw = m.sec !== st.sec;
+    if ((m.wn || 0) !== st.wn) { st.wn = m.wn || 0; redraw = true; }
+    if (m.cf) { const j = JSON.stringify(m.cf); if (j !== st.cfj) { st.cfj = j; st.cf = m.cf; redraw = true; retime(); } }
+    if (redraw) { st.sec = m.sec; showSection(); }
+    [...$("nowChips").children].forEach((c, k) => c.classList.toggle("on", k === m.step));
+  }
+  function formHTML(F, P, lit) {
+    const pv = pivIdx(F);
+    return F.map((s, j) => { const noir = pv >= 0 && (P.dir ? j < pv : j > pv);
+      return '<span class="sec k' + s[0] + (s[0] >= 15 && s[0] <= 34 ? " g" : "") + (j === pv ? " piv" : noir ? " n" : "") + (j === lit ? " on" : "") + '" style="flex-grow:' + s[1] + '" title="' + KIND_LONG[s[0]] + ", " + s[1] + " bars" + (noir ? ", noir" : "") + '"><b>' + KIND[s[0]] + "</b></span>"; }).join("");
+  }
+  function showSection() {
+    const k = st.idx, P = PRE[k], S = SONGS[P.song], F = formOf(k), noir = !!st.wn;
+    $("nowForm").innerHTML = formHTML(F, P, st.sec);
+    const s = st.sec >= 0 && st.sec < F.length ? F[st.sec] : F[0];
+    $("nowW").textContent = noir ? "Noir" : "City pop"; $("nowW").classList.toggle("noir", noir);
+    $("nowM").textContent = keyName(P, noir) + " · about " + Math.round(S.bpm * (noir ? P.tf : 1)) + " bpm · " + (st.sec >= 0 ? KIND_LONG[s[0]] : "starting");
+    const pr = progOf(P, noir, s[0]);
+    if (pr >= 0) $("nowChips").innerHTML = names(noir ? noirKey(P) : cityKey(P), noir, pr).map((c) => '<span class="chip">' + c + "</span>").join("");
+  }
+  function show(k) {
+    const P = PRE[k];
+    $("nowT").textContent = (k + 1) + " · " + SONGS[P.song].t + ": " + P.short;
+    st.sec = -1; st.wn = P.dir; showSection();
+    [...$("presets").children].forEach((b, j) => b.dataset.on = String(st.on && j === k));
+  }
+  function track(first) {
+    clearTimeout(st.timer);
+    st.end = null;
+    const P = PRE[st.idx], S = SONGS[P.song];
+    st.len = secsOf(baseForm(P), P);
+    const go = () => {
+      const seed = (Math.random() * 4294967295) >>> 0;
+      st.cf = null; st.cfj = "";
+      send(["lab_cp2_demo", 0, 0], ["lab_citypop_style", 0], ["lab_cp2_style", 4], ["lab_cp2_shift", st.idx + 1], ["lab_phrase_style", 2], ["lab_piece", S.i, seed], ["lab_keep", 0], ["lab_key_hold", 1], ["lab_song", 0]);
+      port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(P), secs: 0.05 });
+      st.t0 = performance.now(); show(st.idx);
+      st.end = () => { st.end = null; port.postMessage({ t: "fade", to: 0, secs: 1.5 }); st.timer = setTimeout(() => { st.idx = (st.idx + 1) % PRE.length; track(true); }, 1800); };
+      st.timer = setTimeout(st.end, st.len * 1000);
+    };
+    if (first) go(); else { port.postMessage({ t: "fade", to: 0, secs: 1.2 }); st.timer = setTimeout(go, 1300); }
+  }
+  /* once the drawn form is known, the whole song's length from it */
+  function retime() {
+    if (!st.on || !st.end || !st.cf || pivIdx(st.cf) < 0) return;
+    st.len = secsOf(st.cf, PRE[st.idx]) + 0.5;
+    clearTimeout(st.timer);
+    st.timer = setTimeout(st.end, Math.max(0, st.len * 1000 - (performance.now() - st.t0)));
+  }
+  async function playFrom(k) { if (!(await boot())) return; const was = st.on; st.on = true; st.idx = k; $("play").textContent = "Stop"; track(!was); }
+  function stop() { clearTimeout(st.timer); st.end = null; st.on = false; $("play").textContent = "Play all six"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); $("nowM").textContent = "Stopped. Press Play to carry on from this preset."; show(st.idx); }
+  $("play").addEventListener("click", () => st.on ? stop() : playFrom(st.idx));
+  $("next").addEventListener("click", () => playFrom((st.idx + (st.on ? 1 : 0)) % PRE.length));
+  $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
+  setInterval(() => { if (!st.on) return; $("progBar").style.width = Math.min(100, (performance.now() - st.t0) / (st.len * 1000) * 100) + "%"; }, 500);
+
+  /* the presets */
+  const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
+  PRE.forEach((P, k) => {
+    const S = SONGS[P.song], [a, b] = fromTo(P), pn = pivNames(P);
+    const city = '<div class="side sc"><b>City pop</b>' + keyName(P, 0) + ", " + S.bpm + " bpm<br>" + S.line + "</div>";
+    const noir = '<div class="side sn"><b>Noir</b>' + keyName(P, 1) + ", about " + Math.round(S.bpm * P.tf) + " bpm<br>brushes, the upright in two, an open Rhodes, " + P.lead + "</div>";
+    const d = document.createElement("article"); d.className = "pre"; d.dataset.on = "false";
+    d.innerHTML = '<span class="n">' + (k + 1) + " · " + (P.dir ? "Noir → city pop" : "City pop → noir") + '</span><h3>' + S.t + ": " + P.name.toLowerCase() + '</h3><span class="k">' + a + " → " + b + " · about " + mmss(secsOf(baseForm(P), P)) + "</span>" +
+      '<div class="pivot" aria-label="The pivot">' + pn.map((c) => '<span class="chip">' + c + "</span>").join('<span class="to">→</span>') + '<span class="to">→ ' + b.split(" ")[0] + (P.dir ? "" : "m") + "</span></div>" +
+      '<p class="how">' + P.how + '</p><div class="sides">' + (P.dir ? noir + city : city + noir) + "</div>";
+    const btn = document.createElement("button"); btn.type = "button"; btn.textContent = "Play " + (k + 1); btn.setAttribute("aria-label", "Play preset " + (k + 1) + ", " + S.t);
+    btn.addEventListener("click", () => playFrom(k)); d.appendChild(btn); $("presets").appendChild(d);
+  });
+  /* the liner notes */
+  $("formKey").innerHTML = [["The songs, city pop to noir", SH_SONG, PRE[0]], ["The ballad, city pop to noir", SH_BALLAD, PRE[2]], ["The ballad, noir to city pop", SH_BALLAD, PRE[4]], ["A song, noir to city pop", SH_SONG, PRE[5]]].map(([name, F, P]) =>
+    '<div class="fk"><span class="m">' + name + " · " + F.reduce((x, s) => x + s[1], 0) + ' bars</span><div class="form">' + formHTML(F, P, -1) + "</div></div>").join("");
+  $("chordTable").querySelector("tbody").innerHTML = PRE.map((P, k) => {
+    const cityC = names(cityKey(P), false, SONGS[P.song].p[1]).join(" · ") + "<br>" + names(cityKey(P), false, SONGS[P.song].p[3]).join(" · ");
+    const noirC = names(noirKey(P), true, P.np[1]).join(" · ") + "<br>" + names(noirKey(P), true, P.np[3]).join(" · ");
+    return "<tr><td>" + (k + 1) + " · " + SONGS[P.song].t + '</td><td data-l="City pop">' + cityC + '</td><td data-l="Pivot">' + pivNames(P).join(" → ") + '</td><td data-l="Noir">' + noirC + "</td></tr>";
+  }).join("");
+  /* measured in the engine on the computer: two plays each (dice 7 and 11), level in dB against the same song played as plain D+ */
+  const MEAS = [
+    ["2:30 · 2:28", "−26.7 → −27.0 · −27.4 → −26.4", "none", "5:19 · 5:22"],
+    ["2:27 · 2:24", "−25.9 → −25.5 · −26.0 → −25.3", "none", "5:12 · 5:15"],
+    ["1:22 · 1:23", "−25.8 → −25.2 · −25.6 → −25.7", "none", "4:08 · 4:14"],
+    ["2:44 · 2:41", "−27.8 → −25.2 · −27.4 → −25.2", "none", "5:48 · 5:51"],
+    ["1:36 · 1:36", "−25.9 → −26.5 · −25.6 → −26.3", "none", "3:58 · 4:04"],
+    ["2:58 · 2:55", "−25.5 → −26.3 · −25.9 → −26.7", "none", "5:21 · 5:22"],
+  ];
+  $("measTable").querySelector("tbody").innerHTML = MEAS.map((m, k) => "<tr><td>" + (k + 1) + " · " + SONGS[PRE[k].song].t + '</td><td data-l="Pivot lands">' + m[0] + '</td><td data-l="Level">' + m[1] + '</td><td data-l="Silent seconds">' + m[2] + '</td><td data-l="Length">' + m[3] + "</td></tr>").join("");
+  $("measNote").textContent = "Two plays each, rendered in the engine on the computer (different dice, so the forms differ). Level is the average loudness of the song before the pivot and after it, in dB RMS. A silent second is one with almost no sound in it, and none was found. No clicks were found either: the largest sample-to-sample jump stays under 500 (out of 32,768) in every play, which is what these songs measure without a crossing. The noir players are trimmed 0.5 to 3 dB per preset to meet the city side's level. Glass Elevator's noir side still measures about 2 dB fuller, because its city side is the album's quietest (a guitar about 15 dB under the open Rhodes that replaces it). Trimming the sax further left it too quiet against the band.";
+  show(0);
+  $("nowT").textContent = "Press Play all six, or a preset";
+})();
+</script>

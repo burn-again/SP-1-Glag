@@ -413,6 +413,7 @@ static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
 /* (its C: cp2_c on (with B's ways under it); the space's wetness glided to cp2_wett (the drifts into
  * the echo and reverb); the master compressor set by C (cp2_comp, to undo it)) */
 static uint8_t cp2_c, cp2_glue, cp2_dplus, cp2_spd;   /* (cp2_spd: D+, the space to be derived again) */   /* (cp2_dplus: D+, C+ with its drifts shaped) */
+static float cp2_tf = 1.0f, cp2_wo;       /* (D+'s city-to-noir presets: the world's tempo, its added wetness) */
 static int cp2_key;                       /* (C+'s key change: semitones above the piece's key) */
 static float filt_tgt;                    /* (the DJ filter's target, below; C+'s filter sweep moves it) */   /* (cp2_glue: C+, the glue between the moments; C as first made without it) */
 #ifdef GL_DEMO_PIECES
@@ -5027,11 +5028,11 @@ static void control(float dt)
 
 	/* the clock: sixteenths, slowed with everything else */
 	if (cp2_on) {                             /* (City Pop II's B: its tempo giving a little, and back) */
-		cp2_tk += (cp2_tkt - cp2_tk) * (1.0f - dcoef(cp2_glue ? 6.0f : 2.5f, dt));   /* (C+: the tempo eases more slowly) */
+		cp2_tk += (cp2_tkt * cp2_tf - cp2_tk) * (1.0f - dcoef(cp2_glue ? 6.0f : 2.5f, dt));   /* (C+: the tempo eases more slowly) */
 		if (cp2_c) {                          /* (C: the drifts into the echo and the reverb, the moments dry again) */
 			cp2_wet += (cp2_wett - cp2_wet) * (1.0f - dcoef(cp2_glue ? 5.0f : 3.0f, dt));
-			P.g[GP_REVERB] = clampf(Pb.g[GP_REVERB] + 0.2f * cp2_wet, 0.0f, 1.0f);
-			P.g[GP_DELAY] = clampf(Pb.g[GP_DELAY] + 0.22f * cp2_wet, 0.0f, 1.0f);
+			P.g[GP_REVERB] = clampf(Pb.g[GP_REVERB] + 0.2f * cp2_wet + cp2_wo, 0.0f, 1.0f);
+			P.g[GP_DELAY] = clampf(Pb.g[GP_DELAY] + 0.22f * cp2_wet + 0.5f * cp2_wo, 0.0f, 1.0f);
 			if (cp2_dplus) {
 				/* D+: the echo's feedback and the reverb's tail follow those amounts as they move (and a
 				 * dub's echo time), every 20 ms or so; C and C+ set them but the space read them only

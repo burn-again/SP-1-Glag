@@ -628,6 +628,7 @@ static int upright_render(chan *c, float *A)
 /* AMB-1's bass, plucked: the chord's root on a new chord, held; more ACTIVITY, the bar's root
  * again and then the half bar; CHARACTER brings in the fifth, then a passing note now and then */
 static int f2_upright_solo(chan *c, int ch, int b, int base, float beat);
+static uint8_t f2_wn;                                  /* (City Pop II's shift presets: in the noir world now; the upright in two there) */
 static void upright_step(chan *c, int ch, uint32_t step, float act, int base)
 {
 	const int b = (int)(step & 15u);
@@ -636,10 +637,10 @@ static void upright_step(chan *c, int ch, uint32_t step, float act, int base)
 	const float beat = 60.0f / gl_tempo_bpm(P.g[GP_TEMPO]);
 	if (f2_upright_solo(c, ch, b, base, beat))
 		return;                                        /* (C's bass solo) */
-	if (b == 0 && (c->seen_chord != chord_count || rnd() < act * act)) {
+	if (b == 0 && (c->seen_chord != chord_count || rnd() < act * act || f2_wn)) {
 		c->seen_chord = chord_count;
 		upright_note(c, ch, place(chord_pc[0], (float)base, lo, hi), 0.75f + 0.15f * rnd(), 3.6f * beat);
-	} else if (b == 8 && act > 0.45f && rnd() < act) {
+	} else if (b == 8 && ((act > 0.45f && rnd() < act) || (f2_wn && rnd() < 0.85f))) {
 		int note;
 		if (rnd() < chr * 0.6f)
 			note = place((chord_pc[0] + 7) % 12, (float)c->last_note, lo, hi);       /* the fifth */
@@ -1127,13 +1128,25 @@ static const prog_step PG_DORB[] = {{8, 4, MJ7, C9 | CS11, 2}, {10, 4, DM7, C9, 
 #undef MN7
 /* 42 (C+'s key change) ii m9 and V7(b9) of the key a whole step up: from the old key, iii and VI */
 static const prog_step PG_KEYUP[] = {{4, 4, {0, 3, 7, 10}, 1u << 2, 1}, {9, 4, {0, 4, 7, 10}, 1u << 1, 1}};   /* (C9, CB9) */
-static const struct { const prog_step *s; uint8_t n; } PROGS[42] = {
+/* 43..48 the city-to-noir presets' pivots, two chords a bar each, named from the key they leave:
+ * 43 vi m9, III7(b9): the relative minor's i and V; 44 iv m9 (borrowed), V7(b9): the parallel minor;
+ * 45 ii m11, III7(b9): the secondary dominant as the relative minor's V; 46 vii dim7, V7(b9) of the
+ * parallel minor: the diminished seventh both keys share; 47 bVI maj9, bVII13: the relative major's IV
+ * and V; 48 iv m9, V13: the dominant the parallel major shares */
+static const prog_step PG_PIV1[] = {{9, 4, {0, 3, 7, 10}, 1u << 2, 1}, {4, 4, {0, 4, 7, 10}, 1u << 1, 1}};
+static const prog_step PG_PIV2[] = {{5, 4, {0, 3, 7, 10}, 1u << 2, 1}, {7, 4, {0, 4, 7, 10}, 1u << 1, 1}};
+static const prog_step PG_PIV3[] = {{2, 4, {0, 3, 7, 10}, (1u << 2) | (1u << 5), 1}, {4, 4, {0, 4, 7, 10}, 1u << 1, 1}};
+static const prog_step PG_PIV4[] = {{11, 4, {0, 3, 6, 9}, 0, 1}, {7, 4, {0, 4, 7, 10}, 1u << 1, 1}};
+static const prog_step PG_PIV5[] = {{8, 4, {0, 4, 7, 11}, 1u << 2, 1}, {10, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 1}};
+static const prog_step PG_PIV6[] = {{5, 4, {0, 3, 7, 10}, 1u << 2, 1}, {7, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 1}};
+static const struct { const prog_step *s; uint8_t n; } PROGS[48] = {
 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
 	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
 	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4},
 	{PG_SOPH, 4}, {PG_TRAVEL, 6}, {PG_WIST, 4}, {PG_INTER, 4}, {PG_JTTOX, 6}, {PG_RECIPE, 8}, {PG_PRE1, 4}, {PG_PRE2, 4},
 	{PG_PRE3, 4}, {PG_BR1, 4}, {PG_BR2, 4}, {PG_MINV, 4}, {PG_MINC, 4}, {PG_MINP, 2}, {PG_HOME, 1}, {PG_HOMEM, 1},
-	{PG_MINB, 4}, {PG_MINC2, 4}, {PG_DORC, 4}, {PG_DORP, 3}, {PG_DORB, 3}, {PG_KEYUP, 2}};
+	{PG_MINB, 4}, {PG_MINC2, 4}, {PG_DORC, 4}, {PG_DORP, 3}, {PG_DORB, 3}, {PG_KEYUP, 2},
+	{PG_PIV1, 2}, {PG_PIV2, 2}, {PG_PIV3, 2}, {PG_PIV4, 2}, {PG_PIV5, 2}, {PG_PIV6, 2}};
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }
@@ -1259,9 +1272,31 @@ static const uint8_t F2_GAIN[F_NK][4] = {                               /* each 
  * moments and shorter drifts) ---- */
 static f2_sec f2_cform[16];
 static uint8_t f2_cn;
+/* City Pop II's D+ shift presets: a song of the album (its city pop world) and a noir world it
+ * crosses into, or starts in and crosses out of, at the glue before its third drift (a ballad's only
+ * glue), played as two pivot chords that belong to both keys; the drift after it, D+'s, lets the old
+ * players fade as the new ones arrive. The noir world: a key (semitones above the song's), Aeolian,
+ * its progressions (intro, verse, pre-chorus, chorus, bridge, last chord: the noir side's), brushes,
+ * the upright, an open Rhodes and a horn or a cello, the tempo at 84%, the echo and reverb deeper */
+typedef struct { uint8_t song, dir, pivot, key, mode, p[6], lead, tf, trim; } f2_shift_t;   /* (trim: the noir players down, tenths of a dB, to the city side's level) */
+static const f2_shift_t F2_SHIFT[6] = {
+	{0, 0, 43, 9, 5, {1, 5, 34, 4, 8, 36}, GV_TRUMPET, 84, 20},   /* Neon Postcard, A major -> F# minor (relative minor) */
+	{1, 0, 44, 0, 5, {1, 8, 34, 4, 6, 36}, GV_SAX, 84, 10},       /* Seaside Overpass, F major -> F minor (parallel minor) */
+	{2, 0, 45, 9, 5, {1, 5, 0, 4, 8, 36}, GV_CELLO, 86, 5},      /* Umbrella Season, E-flat major -> C minor (secondary dominant) */
+	{3, 0, 46, 0, 5, {1, 5, 34, 4, 6, 36}, GV_SAX, 84, 30},       /* Glass Elevator, D major -> D minor (diminished seventh) */
+	{2, 1, 47, 9, 5, {1, 5, 0, 4, 8, 36}, GV_TRUMPET, 86, 10},    /* noir in C minor -> Umbrella Season, E-flat major (relative major) */
+	{0, 1, 48, 0, 5, {1, 8, 34, 4, 6, 36}, GV_SAX, 84, 20}};      /* noir in A minor -> Neon Postcard, A major (parallel major) */
+static uint8_t f2_shift;                               /* (the preset, 1..6; f2_wn, above: in its noir world now) */
 static uint8_t f2_mv[2], f2_mchx, f2_epm0, f2_demo, f2_demov;   /* (f2_demo: C+'s example of one glue, its kind) */
 void gl_cp2_demo(int kind, int variant) { f2_demo = (uint8_t)((unsigned)kind < F_NK ? kind : 0); f2_demov = (uint8_t)variant; }
-int gl_cp2_key(void) { return cp2_key; }             /* (C: the moments' Kit and comping voice, as the recipe set them) */
+int gl_cp2_key(void) { return cp2_key; }
+void gl_cp2_shift(int preset) { f2_shift = (uint8_t)((unsigned)preset <= 6u ? preset : 0); }
+int gl_cp2_world(void) { return f2_wn; }
+/* (the shift presets: the city world as the recipe set it, kept to come back to; crossing to a world) */
+static uint8_t f2_cv[4], f2_cchx;
+static float f2_cp[4][GL_NCP], f2_mode0;
+static void f2_world(int noir);
+/* (C: the moments' Kit and comping voice, as the recipe set them) */
 static float f2_mp[2][GL_NCP];
 static int f2_glue(int k);
 static int f2_moment(int k);
@@ -1273,6 +1308,16 @@ static void f2_d_shape(const f2_sec *S, float u);
 static void f2_c_make(void)
 {
 	f2_epm0 = cp2_epm;
+	for (int c = 0; c < 4; c++) {
+		f2_cv[c] = Pb.voice[c];
+		for (int k = 0; k < GL_NCP; k++)
+			f2_cp[c][k] = Pb.ch[c][k];
+	}
+	f2_cchx = Pb.chx[0];
+	f2_mode0 = Pb.g[GP_MODE];
+	f2_wn = 0;
+	cp2_tf = 1.0f;
+	cp2_wo = 0.0f;
 	f2_mv[0] = Pb.voice[0];
 	f2_mv[1] = Pb.voice[2];
 	f2_mchx = Pb.chx[0];
@@ -1400,6 +1445,23 @@ static void f2_c_make(void)
 	f2_cform[n++] = (f2_sec){F_DRIFT, (uint8_t)(ballad ? 12 : 16), (uint8_t)(og == 0 ? 15 : 14), (uint16_t)(FL_THROW | (og == 0 ? FL_HALFK : 0))};
 	f2_cform[n++] = (f2_sec){F_RING, 4, 12, 0};
 	f2_cn = (uint8_t)n;
+	if (f2_shift && cp2_dplus) {
+		/* the shift presets: the glue before the third drift (a ballad's only glue) the pivot; any
+		 * other key change a filter sweep (only the pivot crosses); a noir start in its world now */
+		int seen = 0, want = ballad ? 1 : 2;
+		for (int s = 0; s + 2 < n; s++) {
+			if (f2_glue(f2_cform[s].kind) && f2_cform[s + 1].kind == F_DRIFT && f2_cform[s + 2].kind == F_BUILD) {
+				if (++seen == want) {
+					f2_cform[s] = (f2_sec){F_KEY, 2, 7, 0};
+					continue;
+				}
+			}
+			if (f2_cform[s].kind == F_KEY)
+				f2_cform[s] = (f2_sec){F_FILT, 4, 15, FL_THROW};
+		}
+		if (F2_SHIFT[(f2_shift - 1) % 6].dir)
+			f2_world(1);
+	}
 	f2_c_smooth();
 }
 /* C: how often a call is answered: every one in the conversation, most in the other moments and the
@@ -1423,6 +1485,53 @@ static void f2_swap(int c, int voice, const float *p, uint8_t chx)
 static int f2_glue(int k) { return k >= F_VAMP && k <= F_DUB4; }
 static int f2_dubk(int k) { return k == F_DUB || (k >= F_DUB2 && k <= F_DUB4); }
 static int f2_moment(int k) { return k == F_CHORUS || k == F_TALK || k == F_STOPM || k == F_DRUMS; }
+/* the shift presets: crossing to the noir world, or back to the city */
+static void f2_world(int noir)
+{
+	static const float BRM[GL_NCP] = {0.5f, 0.3f, 0.55f, 0.5f, 0.0f, 0.25f, 0.52f, 0.5f, 0.56f},
+	                   UPN[GL_NCP] = {0.3f, 0.3f, 0.85f, 0.5f, 0.0f, 0.18f, 0.5f, 0.1f, 1.0f},
+	                   RHN[GL_NCP] = {0.35f, 0.35f, 0.8f, 0.5f, 0.15f, 0.45f, 0.58f, 0.35f, 0.58f},
+	                   TRN[GL_NCP] = {0.45f, 0.3f, 0.75f, 0.5f, 0.35f, 0.55f, 0.45f, 0.7f, 0.78f},
+	                   SXN[GL_NCP] = {0.45f, 0.3f, 0.75f, 0.5f, 0.3f, 0.5f, 0.42f, 0.55f, 0.76f},
+	                   CEN[GL_NCP] = {0.4f, 0.3f, 0.8f, 0.5f, 0.3f, 0.5f, 0.55f, 0.3f, 0.73f};
+	const f2_shift_t *X = &F2_SHIFT[(f2_shift - 1) % 6];
+	f2_wn = (uint8_t)noir;
+	cp2_key = noir ? X->key : 0;
+	P.g[GP_MODE] = Pb.g[GP_MODE] = noir ? (float)X->mode / (float)(GL_NMODES - 1) : f2_mode0;
+	harmony_update();
+	if (noir) {
+		const float tr = fexp2(-0.00830482f * (float)X->trim);   /* (a level's square is its gain) */
+		const float *ld = X->lead == GV_TRUMPET ? TRN : X->lead == GV_CELLO ? CEN : SXN;
+		float up[GL_NCP], le[GL_NCP];
+		f2_mv[0] = GV_BRUSH;
+		f2_mv[1] = GV_RHODES;
+		f2_mchx = 0;
+		for (int k = 0; k < GL_NCP; k++) {
+			f2_mp[0][k] = BRM[k];
+			f2_mp[1][k] = RHN[k];
+			up[k] = UPN[k];
+			le[k] = ld[k];
+		}
+		f2_mp[1][CP_LEVEL] *= tr;
+		up[CP_LEVEL] *= tr;
+		le[CP_LEVEL] *= tr;
+		f2_swap(1, GV_UPRIGHT, up, 0);
+		f2_swap(3, X->lead, le, 0);
+	} else {
+		f2_mv[0] = f2_cv[0];
+		f2_mv[1] = f2_cv[2];
+		f2_mchx = f2_cchx;
+		for (int k = 0; k < GL_NCP; k++) {
+			f2_mp[0][k] = f2_cp[0][k];
+			f2_mp[1][k] = f2_cp[2][k];
+		}
+		f2_swap(1, f2_cv[1], f2_cp[1], 0);
+		f2_swap(3, f2_cv[3], f2_cp[3], 0);
+	}
+	cp2_tf = noir ? 0.01f * (float)X->tf : 1.0f;
+	cp2_wo = noir ? 0.12f : 0.0f;
+	cp2_spd = 1;
+}
 /* C+'s joins, smoothed: no fills or drum exits into or out of the glue (the drums ease down instead),
  * no fill out of a moment into the glue; a drift after the glue keeps brushes for its first two bars,
  * dissolving (unless the vamp's Kit stays on) */
@@ -1474,6 +1583,10 @@ static void f2_key_bump(void)
 	if (f2_keyed)
 		return;
 	f2_keyed = 1;
+	if (f2_shift && cp2_dplus) {
+		f2_world(!f2_wn);                              /* (a shift preset: across to the other world) */
+		return;
+	}
 	cp2_key = (cp2_key + 2) % 12;
 	harmony_update();
 }
@@ -1511,14 +1624,14 @@ static int f2_n(void) { return cp2_c ? f2_cn : F2_FORMS[F2_SONGS[cp2_pc & 7u].fo
 static int f2_next(void) { return f2_s + 1 < f2_n() ? f2_s + 1 : cp2_c ? 0 : F2_FORMS[F2_SONGS[cp2_pc & 7u].form].loop; }
 static int f2_prog_of(int kind)
 {
-	const uint8_t *p = F2_SONGS[cp2_pc & 7u].p;
+	const uint8_t *p = f2_shift && cp2_dplus && f2_wn ? F2_SHIFT[(f2_shift - 1) % 6].p : F2_SONGS[cp2_pc & 7u].p;
 	switch (kind) {
 	case F_INTRO: return p[0];
 	case F_PRE: case F_BUILD: case F_STOPM: return p[2] ? p[2] : p[1];
 	case F_CHORUS: case F_OUTRO: return p[3];
 	case F_BRIDGE: case F_DRUMS: return p[4];
 	case F_RING: return p[5];
-	case F_KEY: return 42;                         /* (the pivot into the key a step up) */
+	case F_KEY: return f2_shift && cp2_dplus ? F2_SHIFT[(f2_shift - 1) % 6].pivot : 42;   /* (the pivot into the key a step up; a shift preset's pivot) */
 	case F_PAUSE: case F_VAMP: case F_BSOLO: case F_DSOLO: case F_CSOLO: case F_ARP: case F_O34: case F_O54: case F_O78: case F_WASH:
 	case F_TRADE: case F_RIT: case F_DUB: case F_KIME: case F_FILT: case F_UNI: case F_CASC: case F_DUB2: case F_DUB3: case F_DUB4:
 		return 0;                                  /* (the chords as they were: the moment's, vamped on) */
@@ -1531,8 +1644,10 @@ int gl_cp2_kind(int s) { return cp2_on && f2_started && (unsigned)s < (unsigned)
 int gl_cp2_bars(int s) { return cp2_on && f2_started && (unsigned)s < (unsigned)f2_n() ? (int)f2_form()[s].bars : 0; }
 static void f2_reset(void)
 {
-	f2_s = f2_bar = f2_started = f2_stop = f2_hk_go = f2_kmask_n = f2_keyed = f2_filt = 0;
+	f2_s = f2_bar = f2_started = f2_stop = f2_hk_go = f2_kmask_n = f2_keyed = f2_filt = f2_wn = 0;
 	cp2_key = 0;
+	cp2_tf = 1.0f;
+	cp2_wo = 0.0f;
 	cp2_hook = cp2_fill = cp2_drop = cp2_open = cp2_crash = cp2_throw = 0;
 	for (int c = 0; c < GL_NCH; c++) {
 		cp2_mute[c] = 0;
@@ -1825,6 +1940,8 @@ static void f2_d_shape(const f2_sec *S, float u)
 static void f2_enter(int s)
 {
 	const f2_sec *S = &f2_form()[s];
+	if (s == 0 && f2_shift && cp2_dplus && f2_wn != F2_SHIFT[(f2_shift - 1) % 6].dir)
+		f2_world(F2_SHIFT[(f2_shift - 1) % 6].dir);    /* (a shift preset round again: from the world it starts in) */
 	if (cp2_glue) {
 		if (s > 0 && f2_form()[s - 1].kind == F_KEY && !f2_keyed) {
 			f2_key_bump();                             /* C+: out of the key change, the new key */
@@ -1874,7 +1991,7 @@ static void f2_enter(int s)
 		cp2_adv = (uint8_t)(k == F_DRUMS || k == F_DSOLO);
 		cp2_open = (uint8_t)(k == F_CHORUS);
 		cp2_crash = (uint8_t)(cp2_glue ? k == F_CHORUS : f2_moment(k));   /* (C+: a crash only for the hook's chorus) */
-		cp2_epm = (uint8_t)(f2_epm0 && k != F_CSOLO && k != F_WASH);
+		cp2_epm = (uint8_t)(f2_epm0 && k != F_CSOLO && k != F_WASH && !f2_wn);   /* (the noir world's Rhodes open) */
 	} else if (cp2_b) {
 		/* B: the Kit's verses in half time (its downtempo groove), back to its own in the pre-chorus,
 		 * chorus and bridge; its adventure in the bridge and the break; the brushes busier there */
