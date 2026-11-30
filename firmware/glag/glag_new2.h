@@ -1346,7 +1346,7 @@ static void f2_c_make(void)
 	int n = 0, gi = 0, halfk = 0;
 	for (int m = 0; m < nm; m++) {
 		const uint16_t hk = halfk ? FL_HALFK : 0;
-		f2_cform[n++] = (f2_sec){F_DRIFT, ballad ? DRB[m] : DR[m], (uint8_t)(halfk ? 15 : 14), (uint16_t)(FL_THROW | hk)};
+		f2_cform[n++] = (f2_sec){F_DRIFT, (uint8_t)(2 * (ballad ? DRB[m] : DR[m])), (uint8_t)(halfk ? 15 : 14), (uint16_t)(FL_THROW | hk)};   /* (C+: the drifts twice as long) */
 		f2_cform[n++] = (f2_sec){F_BUILD, ballad ? BUB[m] : BU[m], 15, (uint16_t)(FL_DROP | FL_FILL | hk)};
 		halfk = 0;
 		f2_cform[n++] = MOM[ord[m]];
@@ -1387,7 +1387,7 @@ static void f2_c_make(void)
 	if (og == 4 && rnd() < 0.5f)
 		f2_cform[n].fl |= FL_ACC;
 	n++;
-	f2_cform[n++] = (f2_sec){F_DRIFT, ballad ? 6 : 8, (uint8_t)(og == 0 ? 15 : 14), (uint16_t)(FL_THROW | (og == 0 ? FL_HALFK : 0))};
+	f2_cform[n++] = (f2_sec){F_DRIFT, (uint8_t)(ballad ? 12 : 16), (uint8_t)(og == 0 ? 15 : 14), (uint16_t)(FL_THROW | (og == 0 ? FL_HALFK : 0))};
 	f2_cform[n++] = (f2_sec){F_RING, 4, 12, 0};
 	f2_cn = (uint8_t)n;
 	f2_c_smooth();

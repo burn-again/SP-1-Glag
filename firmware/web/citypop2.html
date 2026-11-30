@@ -205,7 +205,7 @@ td:first-child { font-weight: 600; white-space: nowrap }
     <p>What this doesn't tell you: whether the drifts are beautiful, whether the swaps feel natural, and whether three moments a song is the right count. Calls answered are 3–19 a song (about 10.5 on average over three plays), under B's 12.4, because C spends more than half its bars in drifts, builds and pauses, where the lead mostly rests. The chamber reverb's slight wobble is still there: that's how the reverb works, not the notes going out of tune. Switching versions replays the song from its start with the same dice. C's moments are drawn from those dice, so the same play gets the same order, and the next play a new one.</p>
 
     <h3>Version C+: the glue between the moments</h3>
-    <p>C+ is C with its one-bar pause replaced: after each moment comes glue, drawn each play and never the same one twice in a song, so there's no dead stop. The glue keeps the moment's chords. Where the drums play it, they leave at its end with a fill into the reverb. Out of the last chorus comes a vamp, a wash or an arpeggio, one not yet heard. Everything else is C.</p>
+    <p>C+ is C with its one-bar pause replaced: after each moment comes glue, drawn each play and never the same one twice in a song, so there's no dead stop. The glue keeps the moment's chords. Where the drums play it, they leave at its end with a fill into the reverb. Out of the last chorus comes a vamp, a wash or an arpeggio, one not yet heard. C+'s drifts are twice as long as C's: 16, 12 and 12 bars in a song (12 and 8 in a ballad), the outro drift 16 (12), so a song runs about 4 to 5½ minutes. Everything else is C.</p>
     <div class="tbl"><table class="stack">
       <thead><tr><th>Glue</th><th>What happens</th><th>Bars</th></tr></thead>
       <tbody>
@@ -320,8 +320,8 @@ td:first-child { font-weight: 600; white-space: nowrap }
   /* C and C+: their forms as a song and a ballad run, the moments (and C+'s glue) drawn when it plays (kind, bars; the glue shown at 3) */
   const C0_SONG = [[9,8],[10,4],[32,8],[11,1],[9,6],[10,4],[32,8],[11,1],[9,6],[10,4],[32,8],[3,8],[9,8],[8,4]];
   const C0_BALLAD = [[9,6],[10,4],[32,8],[11,1],[9,4],[10,2],[32,8],[3,8],[9,6],[8,4]];
-  const C_SONG = [[9,8],[10,4],[32,8],[33,3],[9,6],[10,4],[32,8],[33,3],[9,6],[10,4],[32,8],[3,8],[33,3],[9,8],[8,4]];
-  const C_BALLAD = [[9,6],[10,4],[32,8],[33,3],[9,4],[10,2],[32,8],[3,8],[33,3],[9,6],[8,4]];
+  const C_SONG = [[9,16],[10,4],[32,8],[33,3],[9,12],[10,4],[32,8],[33,3],[9,12],[10,4],[32,8],[3,8],[33,3],[9,16],[8,4]];   /* (C+: the drifts twice C's) */
+  const C_BALLAD = [[9,12],[10,4],[32,8],[33,3],[9,8],[10,2],[32,8],[3,8],[33,3],[9,12],[8,4]];
   /* a C form's length as the engine plays it: the odd meters' bars shorter or longer, the drifts, the wash and the last chord slower */
   const METER = { 20: 0.75, 21: 1.25, 22: 0.875 }, EASE = { 9: 0.93, 23: 0.9, 8: 0.9, 11: 0.86, 25: 0.77, 31: 0.95 };
   const cSecs = (F, bpm) => F.reduce((a, s) => a + s[1] * (METER[s[0]] || 1) / (EASE[s[0]] || 1), 0) * 240 / bpm;
@@ -351,14 +351,14 @@ td:first-child { font-weight: 600; white-space: nowrap }
   const TRACKS_C0 = [-27.0, -25.9, -25.9, -27.0, -27.4, -26.4, -26.8, -24.6];
   /* C+: drifts, moments and the glue between them */
   const TRACKS_C = [
-    { d: "Drifts on the Prophet and brushes; in the moments, the Kit and a clean guitar under the tenor, the round bass.", bpm: 96, L: -26.7 },
-    { d: "The upright under the Prophet's drifts; a muted Rhodes and the Kit in the moments, the ribbon lead in tune.", bpm: 98, L: -25.8 },
-    { d: "A ballad of two moments: a Rhodes and the Kit, the open trumpet over the drifts.", bpm: 78, L: -25.9 },
-    { d: "The upright and vibes; a guitar's broken chords in the moments, the Prophet's chords in the drifts.", bpm: 88, L: -27.1 },
-    { d: "Minor and bright: a muted Rhodes and the round bass in the moments, the ribbon lead, long drifts.", bpm: 104, L: -27.2 },
-    { d: "The cello, sliding only a step; a guitar and the Kit in the moments.", bpm: 90, L: -26.8 },
-    { d: "Disco moments, the guitar's chop and the bass's octaves, between drifts where the octaves stop.", bpm: 112, L: -27.5 },
-    { d: "The ballad to close: the upright, a muted e-piano on the off-beats in its two moments, the trumpet.", bpm: 76, L: -24.9 },
+    { d: "Drifts on the Prophet and brushes; in the moments, the Kit and a clean guitar under the tenor, the round bass.", bpm: 96, L: -27.4 },
+    { d: "The upright under the Prophet's drifts; a muted Rhodes and the Kit in the moments, the ribbon lead in tune.", bpm: 98, L: -26.6 },
+    { d: "A ballad of two moments: a Rhodes and the Kit, the open trumpet over the drifts.", bpm: 78, L: -26.5 },
+    { d: "The upright and vibes; a guitar's broken chords in the moments, the Prophet's chords in the drifts.", bpm: 88, L: -27.7 },
+    { d: "Minor and bright: a muted Rhodes and the round bass in the moments, the ribbon lead, long drifts.", bpm: 104, L: -28.1 },
+    { d: "The cello, sliding only a step; a guitar and the Kit in the moments.", bpm: 90, L: -27.1 },
+    { d: "Disco moments, the guitar's chop and the bass's octaves, between drifts where the octaves stop.", bpm: 112, L: -27.8 },
+    { d: "The ballad to close: the upright, a muted e-piano on the off-beats in its two moments, the trumpet.", bpm: 76, L: -25.1 },
   ].map((c, k) => Object.assign({}, TRACKS_A[k], c));
   const TRACKS_CA = TRACKS_C.map((T, k) => Object.assign({}, T, { L: TRACKS_C0[k] }));
   const TR = () => alb.b === 3 ? TRACKS_C : alb.b === 2 ? TRACKS_CA : alb.b ? TRACKS_B : TRACKS_A;
