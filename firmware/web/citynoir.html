@@ -192,6 +192,8 @@ td:first-child { font-weight: 600; white-space: nowrap }
     <h3>The forms</h3>
     <p>D+'s forms with the glue before the third drift (a ballad's only glue) made the pivot. Every other glue is still drawn fresh each play. A key-change glue drawn anywhere else becomes a filter sweep, so the pivot is the only crossing. The dark sections are on the other side of the pivot.</p>
     <div class="formkey" id="formKey"></div>
+    <h3>D+, refined</h3>
+    <p>These songs play D+, and D+ now handles three things more gently. The bass solo glue sits under the band rather than over it. It's 6 to 8 dB lower than before, softest in its first bar, with the drums and the comping voice holding up beside it. The drums play the groove's accents. On the Kit, the one and the backbeat on four lean, three and the backbeat on two sit back, and the hits in between are lighter. The hats run quarters over eighths over sixteenths, and each phrase's four bars rise and fall. The brushes lean on 1 and 4, with softer ghost taps before 2 and 4. Brushes also fade in now, from nothing over six seconds, whenever they come in: in place of the Kit, or back after a drift's silence. Measured over three plays of two songs, the drums' velocities spread about half again as widely as before, and ghost notes average 45 out of 127, down from 83.</p>
     <h3>The chords on each side</h3>
     <div class="tbl"><table class="stack" id="chordTable">
       <thead><tr><th>Preset</th><th>City pop side: verse · chorus</th><th>Pivot</th><th>Noir side: verse · chorus</th></tr></thead>
@@ -222,22 +224,22 @@ td:first-child { font-weight: 600; white-space: nowrap }
   ];
   /* the presets (glag_new2.h's F2_SHIFT): the song, which way (0 city to noir, 1 noir to city), the pivot, the noir key (semitones above the song's), its progressions, its lead, its tempo; L the measured level */
   const PRE = [
-    { song: 0, dir: 0, piv: 43, nk: 9, np: [1, 5, 34, 4, 8, 36], lead: "a trumpet", tf: 0.72, L: -27.3,
+    { song: 0, dir: 0, piv: 43, nk: 9, np: [1, 5, 34, 4, 8, 36], lead: "a trumpet", tf: 0.72, L: -27.6,
       name: "The relative minor", short: "A major into F♯ minor",
       how: "F♯m is vi in A major, a chord the city verses already lean on. It gets a bar as the minor colour the song knows, then its own dominant, C♯7(♭9). That's V in F♯ minor, and its ♭9, D, is a note A major has too, so nothing jars. The drift lands on F♯ as home. The two keys share all seven notes (A major is F♯ Aeolian), so the scale doesn't change, only where home is." },
-    { song: 1, dir: 0, piv: 44, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -25.8,
+    { song: 1, dir: 0, piv: 44, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -26.0,
       name: "The parallel minor", short: "F major into F minor",
       how: "B♭m is iv borrowed from F minor. City pop borrows it all the time (the minor iv's sigh), so the ear still hears F major, only darker. C7(♭9) is V of F major and of F minor alike, and its ♭9, D♭, is the borrowed chord's own minor third. It resolves to F minor rather than F major. Home stays on F and its third drops from A to A♭: the same street at night." },
     { song: 2, dir: 0, piv: 45, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a cello", tf: 0.86, L: -25.7,
       name: "The secondary dominant", short: "E♭ major into C minor",
       how: "Fm is ii in E♭ and iv in C minor: the same chord with two jobs. G7(♭9) is the secondary dominant city ballads use to lean towards C minor for a bar and then come back (V of vi, III7). This time the drift doesn't come back. G7 resolves, and C minor becomes home. E♭ major and C minor share every note. The G7's B♮, the harmonic minor's leading note, is the only new one." },
-    { song: 3, dir: 0, piv: 46, nk: 0, np: [1, 5, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.8, L: -25.8,
+    { song: 3, dir: 0, piv: 46, nk: 0, np: [1, 5, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.8, L: -26.1,
       name: "The diminished seventh", short: "D major into D minor",
       how: "C♯°7 (C♯ E G B♭) is A7(♭9) without its root: a dominant of D in either mode. The city song already climbs through a diminished chord in its pre-chorus, so the sound is familiar. Its B♭ is D minor's ♭6, the note that tips it. When A7(♭9) follows, D arrives as minor, the parallel key: the same tonic with the lights down." },
-    { song: 2, dir: 1, piv: 47, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a trumpet", tf: 0.86, L: -26.3,
+    { song: 2, dir: 1, piv: 47, nk: 9, np: [1, 5, 0, 4, 8, 36], lead: "a trumpet", tf: 0.86, L: -26.2,
       name: "The relative major", short: "C minor noir into E♭ major",
       how: "The noir in C minor makes ♭VI–♭VII its chorus's road home to i. Here A♭maj9, ♭VI in C minor, is IV in E♭, and B♭13, ♭VII in C minor, is V in E♭. The road goes one step further, up to E♭: the ♭VI–♭VII–I lift into the relative major. The notes stay the same and home moves. The 13th (G) keeps a little of C minor in the chord as it turns." },
-    { song: 0, dir: 1, piv: 48, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -26.6,
+    { song: 0, dir: 1, piv: 48, nk: 0, np: [1, 8, 34, 4, 6, 36], lead: "a tenor sax", tf: 0.72, L: -26.8,
       name: "The parallel major", short: "A minor noir into A major",
       how: "Dm9 is iv in A minor. E13 is V in A minor and A major alike, and its 13th, C♯, is A major's third, sounding over the dominant before it arrives. The resolution lands on A major: a Picardy third stretched over a whole song, the noir lifting into daylight with the Kit, the round bass and the guitar." },
   ];
@@ -633,15 +635,15 @@ registerProcessor("glag-citynoir", LabNode);`;
   }).join("");
   /* measured in the engine on the computer: two plays each (dice 7 and 11), level in dB against the same song played as plain D+ */
   const MEAS = [
-    ["2:30 · 2:28", "−26.7 → −27.0 · −27.4 → −26.4", "none", "5:19 · 5:22"],
-    ["2:27 · 2:24", "−25.9 → −25.5 · −26.0 → −25.3", "none", "5:12 · 5:15"],
-    ["1:22 · 1:23", "−25.8 → −25.2 · −25.6 → −25.7", "none", "4:08 · 4:14"],
-    ["2:44 · 2:41", "−27.8 → −25.2 · −27.4 → −25.2", "none", "5:48 · 5:51"],
-    ["1:36 · 1:36", "−25.9 → −26.5 · −25.6 → −26.3", "none", "3:58 · 4:04"],
-    ["2:58 · 2:55", "−25.5 → −26.3 · −25.9 → −26.7", "none", "5:21 · 5:22"],
+    ["2:30 · 2:28", "−26.7 → −27.2 · −27.4 → −27.1", "none", "5:47 · 5:51"],
+    ["2:27 · 2:24", "−25.9 → −25.8 · −26.0 → −25.8", "none", "5:40 · 5:43"],
+    ["1:22 · 1:23", "−26.0 → −25.2 · −25.7 → −25.7", "none", "4:08 · 4:14"],
+    ["2:44 · 2:41", "−27.9 → −25.8 · −27.4 → −25.6", "none", "5:57 · 6:00"],
+    ["1:36 · 1:36", "−25.9 → −26.6 · −25.6 → −26.3", "none", "3:58 · 4:04"],
+    ["3:28 · 3:24", "−26.0 → −26.6 · −25.9 → −26.7", "none", "5:50 · 5:51"],
   ];
   $("measTable").querySelector("tbody").innerHTML = MEAS.map((m, k) => "<tr><td>" + (k + 1) + " · " + SONGS[PRE[k].song].t + '</td><td data-l="Pivot lands">' + m[0] + '</td><td data-l="Level">' + m[1] + '</td><td data-l="Silent seconds">' + m[2] + '</td><td data-l="Length">' + m[3] + "</td></tr>").join("");
-  $("measNote").textContent = "Two plays each, rendered in the engine on the computer (different dice, so the forms differ). Level is the average loudness of the song before the pivot and after it, in dB RMS. A silent second is one with almost no sound in it, and none was found. No clicks were found either: the largest sample-to-sample jump stays under 500 (out of 32,768) in every play, which is what these songs measure without a crossing. The noir players are trimmed 0.5 to 3 dB per preset to meet the city side's level. Glass Elevator's noir side still measures about 2 dB fuller, because its city side is the album's quietest (a guitar about 15 dB under the open Rhodes that replaces it). Trimming the sax further left it too quiet against the band.";
+  $("measNote").textContent = "Two plays each, rendered in the engine on the computer (different dice, so the forms differ), with the noir side near 70 bpm. Level is the average loudness of the song before the pivot and after it, in dB RMS. A silent second is one with almost no sound in it, and none was found. The largest sample-to-sample jump stays under 500 (out of 32,768) in these plays, as in the songs without a crossing. A third play of preset 3 measured 756 right at the pivot. The noir players are trimmed 0.5 to 3 dB per preset to meet the city side's level. Glass Elevator's noir side still measures about 2 dB fuller, because its city side is the album's quietest (a guitar about 15 dB under the open Rhodes that replaces it).";
   show(0);
   $("nowT").textContent = "Press Play all six, or a preset";
 })();
