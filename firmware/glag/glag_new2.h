@@ -1466,7 +1466,8 @@ static void f2_c_make(void)
 		/* the shift presets cross slowly: the glue before the third drift (a ballad's only glue) kept as
 		 * a teaser in the old key (a dub space a wash, a key change a filter sweep), then the pivot, four
 		 * bars of dub space on the pivot's two chords (two bars each), then the drift in the new world.
-		 * A song's first glue a dub (the steppers, one drop or the echo throw); any other key change a
+		 * A song's first glue now and then a dub (one time in three: the steppers, one drop or the echo
+ * throw, on top of the dubs drawn among the rest); any other key change a
 		 * filter sweep (only the pivot crosses); a noir start in its world now */
 		int seen = 0, want = ballad ? 1 : 2;
 		for (int s = 0; s + 2 < n; s++) {
@@ -1483,7 +1484,7 @@ static void f2_c_make(void)
 					s++;
 					continue;
 				}
-				if (seen == 1 && !ballad && !f2_dubk(f2_cform[s].kind)) {
+				if (seen == 1 && !ballad && !f2_dubk(f2_cform[s].kind) && rnd() < 0.35f) {
 					static const uint8_t DUBS[3] = {9, 15, 17};
 					f2_cform[s] = GLUE[DUBS[rndi(3)]];
 					continue;

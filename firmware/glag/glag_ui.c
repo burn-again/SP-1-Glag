@@ -166,6 +166,30 @@ static void noir_release(void)
 }
 #endif
 #endif
+/* the album and shuffle carry the room across each change: the instruments fade (in the engine, the
+ * patch not posted again), the echo and the reverb are held from half way through the fade out, the
+ * next piece starts in that room (its type held), and four seconds into its fade in it lets go and
+ * the piece takes its own room, which it moves as it plays */
+#define ROOM_HOLD_MS 4000u
+static uint8_t room_held, demo_first, demo_track1;   /* (demo_track1: the first track, faded in on the volume: no room yet) */
+static void room_hold(void)
+{
+	if (room_held)
+		return;
+	gl_perform(GF_HOLD_VERB, 1.0f);
+	gl_perform(GF_HOLD_ECHO, 1.0f);
+	gl_room_lock(cur.space[GL_SP_REVERB]);
+	room_held = 1;
+}
+static void room_free(void)
+{
+	if (!room_held)
+		return;
+	gl_perform(GF_HOLD_VERB, 0.0f);
+	gl_perform(GF_HOLD_ECHO, 0.0f);
+	gl_room_lock(-1);
+	room_held = 0;
+}
 static uint8_t demo_list[GL_NPIECES];
 static uint32_t demo_t0;
 static float demo_gain = 1.0f;
@@ -738,7 +762,12 @@ static void demo_track(uint32_t now)
 	gl_post_patch(&cur);
 	dirty = 0;
 	trk_fresh_seed = demo_on == 1 ? DEMO_SEED : now * 2654435761u + 1u;
-	gl_fresh(trk_fresh_seed);
+	gl_inst_fade(demo_first ? 1.0f : 0.0f);   /* (in at nothing; the fade brings it up) */
+	if (demo_first) {
+		demo_first = 0;
+		gl_fresh(trk_fresh_seed);
+	} else
+		gl_fresh_keep(trk_fresh_seed);    /* the echo and the reverb ringing on */
 }
 /* the album (1) or shuffle (2) from its first track */
 static void demo_start(int mode, uint32_t now, const gl_input *in)
@@ -749,6 +778,8 @@ static void demo_start(int mode, uint32_t now, const gl_input *in)
 		shuf_was[2] = (uint8_t)w_pump; shuf_was[3] = (uint8_t)w_tex;
 	}
 	demo_idx = 0;
+	demo_first = demo_track1 = 1;
+	room_free();
 #ifdef GL_NOIR_TEST
 	if (demo_on == 3) {                          /* the noir test: songs and, between, the space pieces */
 		demo_n = 0;
@@ -912,6 +943,10 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *out)
 				gl_post_patch(&cur);
 			}
 #endif
+			if (demo_on == 1 || demo_on == 2) {
+				room_free();
+				gl_inst_fade(1.0f);
+			}
 			demo_on = 0;
 			gl_world(GW_KEY_HOLD, 0.0f);
 			if (PRESSED(GB_PLAY))
@@ -922,6 +957,10 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *out)
 		if (demo_on) {
 			t = now - demo_t0;
 			if (t >= demo_end) {                      /* the switch, in the quiet */
+				if (demo_on == 1 || demo_on == 2) {
+					room_hold();                      /* (the room carried across, if not already) */
+					demo_track1 = 0;
+				}
 #ifdef GL_NOIR_TEST
 				if (demo_on == 3) {                   /* the room held across the change (if not already) */
 					if (!noir_hold) {
@@ -974,6 +1013,14 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *out)
 			const float go = t >= demo_end ? 0.0f : demo_end - t < demo_out ? (float)(demo_end - t) / (float)demo_out : 1.0f;
 			const float g = gi < go ? gi : go;
 			demo_gain = g * g * (3.0f - 2.0f * g);
+			if ((demo_on == 1 || demo_on == 2) && !(demo_track1 && t < demo_in)) {   /* the instruments fade; the room rings on */
+				gl_inst_fade(demo_gain);
+				demo_gain = 1.0f;
+				if (!room_held && t + demo_out / 2u >= demo_end && t < demo_end)
+					room_hold();                      /* half way out, while the room is still full */
+				else if (room_held && t >= ROOM_HOLD_MS && t + demo_out / 2u < demo_end)
+					room_free();                      /* and now the piece's own room */
+			}
 #ifdef GL_NOIR_TEST
 			if (demo_on == 3) {                       /* the instruments fade; the room rings on */
 				const float gg = demo_gain;
@@ -1570,6 +1617,8 @@ void glui_restart(int i)
 {
 	demo_on = 0;
 	demo_gain = 1.0f;
+	room_free();
+	gl_inst_fade(1.0f);
 	w_song = w_arp = w_pump = w_tex = 0;
 	w_focus = -1;
 	gl_world(GW_SONG, 0.0f);
