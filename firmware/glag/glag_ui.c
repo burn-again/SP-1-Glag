@@ -107,7 +107,10 @@ static int demo_on, demo_idx, demo_n, play_prev_page;   /* demo_on: 1 the album,
 #define NOIR_GAP_MS 75000u
 #define NOIR_FADE_MS 10000u
 #define NOIR_HOLD_MS 4000u
-static int noir_hold, noir_round, noir_first;
+static int noir_hold, noir_first;
+#ifndef GL_CITY_TEST
+static int noir_round;                           /* (the noir test's rounds of space pieces) */
+#endif
 static uint8_t noir_room;
 static float noir_g = -1.0f;
 #ifdef GL_CITY_TEST
