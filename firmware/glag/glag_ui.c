@@ -110,6 +110,38 @@ static int demo_on, demo_idx, demo_n, play_prev_page;   /* demo_on: 1 the album,
 static int noir_hold, noir_round, noir_first;
 static uint8_t noir_room;
 static float noir_g = -1.0f;
+#ifdef GL_CITY_TEST
+/* The city test (a variant of the noir test): the noir songs (138 on, 2:30 each), City Pop II's songs
+ * in D+ (163 on) and its six city-to-noir presets, mixed, each City Pop song played to its last
+ * chord; the room carried across each change as in the noir test. City Pop rewrites its own patch as
+ * it plays (drifts, moments, the other world's players), so the fades here never post the patch
+ * again: the instruments fade in the engine (gl_inst_fade) and the last piece's room type is held
+ * there (gl_room_lock). Each entry: the piece and its preset (0 a song as it is) */
+#define CITY_N 21
+#define CITY_TAIL_MS 13000u                    /* (a City Pop song's last chord: out over its last ten seconds) */
+#define CITY_MAX_MS 600000u                    /* (in case a song never reaches its last section) */
+static const uint8_t CITY_LIST[CITY_N][2] = {
+	{138, 0}, {163, 1}, {164, 0}, {139, 0}, {165, 5}, {167, 0}, {140, 0}, {164, 2}, {168, 0}, {141, 0}, {163, 6},
+	{169, 0}, {142, 0}, {165, 3}, {170, 0}, {143, 0}, {166, 4}, {166, 0}, {144, 0}, {163, 0}, {165, 0}};
+static uint8_t city_shift, city_cp, city_end_set;
+static int city_last_sec = -1;
+static uint32_t noir_len(int idx) { return CITY_LIST[idx % CITY_N][0] >= 155 ? CITY_MAX_MS : NOIR_SONG_MS; }
+static void noir_post(float g)
+{
+	gl_inst_fade(g);
+	gl_room_lock(noir_hold ? noir_room : -1);
+	noir_g = g;
+}
+static void noir_release(void)
+{
+	if (noir_hold) {
+		gl_perform(GF_HOLD_VERB, 0.0f);
+		gl_perform(GF_HOLD_ECHO, 0.0f);
+		noir_hold = 0;
+	}
+	gl_room_lock(-1);
+}
+#else
 static uint32_t noir_len(int idx) { return (idx & 1) ? NOIR_GAP_MS : NOIR_SONG_MS; }
 static void noir_post(float g)
 {
@@ -129,6 +161,7 @@ static void noir_release(void)
 		noir_hold = 0;
 	}
 }
+#endif
 #endif
 static uint8_t demo_list[GL_NPIECES];
 static uint32_t demo_t0;
@@ -669,9 +702,23 @@ static uint32_t trk_ui_seed, trk_fresh_seed;
 static void demo_track(uint32_t now)
 {
 	trk_ui_seed = seed;                   /* (kept, so a track can be replayed exactly) */
+#ifdef GL_CITY_TEST
+	if (demo_on == 3) {                   /* City Pop II in D+, its preset if any; the noir songs as they are */
+		city_shift = CITY_LIST[demo_idx % CITY_N][1];
+		city_cp = demo_list[demo_idx] >= 155;
+		city_end_set = 0;
+		city_last_sec = -1;
+		gl_citypop_style(0);
+		gl_cp2_style(city_cp ? 4 : 0);
+		gl_cp2_shift(city_shift);
+	}
+#endif
 	load_piece(demo_list[demo_idx]);
 #ifdef GL_NOIR_TEST
 	if (demo_on == 3) {
+#ifdef GL_CITY_TEST
+		gl_post_patch(&cur);              /* (once: the fades are the engine's) */
+#endif
 		noir_post(0.0f);                  /* (in at nothing; the fade brings it up) */
 		dirty = 0;
 		trk_fresh_seed = now * 2654435761u + 1u;
@@ -702,10 +749,15 @@ static void demo_start(int mode, uint32_t now, const gl_input *in)
 #ifdef GL_NOIR_TEST
 	if (demo_on == 3) {                          /* the noir test: songs and, between, the space pieces */
 		demo_n = 0;
+#ifdef GL_CITY_TEST
+		for (int k = 0; k < CITY_N; k++)
+			demo_list[demo_n++] = CITY_LIST[k][0];   /* (the city test: its own list) */
+#else
 		for (int k = 0; k < 7; k++) {
 			demo_list[demo_n++] = (uint8_t)(138 + k);
 			demo_list[demo_n++] = (uint8_t)(145 + (noir_round * 7 + k) % 10);
 		}
+#endif
 		gl_world(GW_KEY_HOLD, 1.0f);
 		gl_phrase_style(2);
 		noir_first = 1;
@@ -743,6 +795,9 @@ static void demo_start(int mode, uint32_t now, const gl_input *in)
 }
 /* the track playing in the album or shuffle: its piece, mode (0 none, 1 album, 2 shuffle) and the
  * two seeds that make it (the UI's dice before the deal, the engine's take) */
+#ifdef GL_CITY_TEST
+int glui_city_shift(void) { return demo_on == 3 ? city_shift : -1; }   /* (the city test's track: its preset, 0 none) */
+#endif
 void glui_track(int *piece, int *mode, uint32_t *ui_seed, uint32_t *fresh_seed)
 {
 	*piece = demo_on ? demo_list[demo_idx] : -1;
@@ -848,6 +903,9 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *out)
 #ifdef GL_NOIR_TEST
 			if (demo_on == 3) {
 				noir_release();
+#ifdef GL_CITY_TEST
+				gl_inst_fade(1.0f);
+#endif
 				gl_post_patch(&cur);
 			}
 #endif
@@ -869,11 +927,13 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *out)
 						gl_perform(GF_HOLD_ECHO, 1.0f);
 						noir_hold = 1;
 					}
+#ifndef GL_CITY_TEST
 					if ((demo_idx + 1) % demo_n == 0) {     /* a new round: the next seven space pieces */
 						noir_round++;
 						for (int k = 0; k < 7; k++)
 							demo_list[2 * k + 1] = (uint8_t)(145 + (noir_round * 7 + k) % 10);
 					}
+#endif
 				}
 #endif
 				demo_idx = (demo_idx + 1) % demo_n;
@@ -895,6 +955,17 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *out)
 #endif
 				demo_skipped = 0;
 			}
+#ifdef GL_CITY_TEST
+			if (demo_on == 3 && city_cp && !city_end_set && !demo_skipped) {
+				const int ns = gl_cp2_nsec(), sc = gl_cp2_section();
+				if (ns > 0 && (sc == ns - 1 || (city_last_sec > 0 && sc < city_last_sec))) {
+					city_end_set = 1;              /* its last chord: out over its last ten seconds */
+					const uint32_t e = t + (sc == ns - 1 ? CITY_TAIL_MS : 2000u);
+					demo_end = e < demo_end ? e : demo_end;
+				}
+				city_last_sec = sc;
+			}
+#endif
 			/* in, and out toward the end: whichever is lower (a skip mid-fade carries on from there) */
 			const float gi = t < demo_in ? (float)t / (float)demo_in : 1.0f;
 			const float go = t >= demo_end ? 0.0f : demo_end - t < demo_out ? (float)(demo_end - t) / (float)demo_out : 1.0f;

@@ -246,6 +246,16 @@ config SP1_GLAG_NOIR_TEST
 	  between each two, the room held across each change). The audition pieces are carried
 	  (GL_DEMO_PIECES); Haze reads the echo's tape (no room for its own memory).
 
+config SP1_GLAG_CITY_TEST
+	bool "Diagnostics: City Pop II with the noir songs as a CPU test"
+	default n
+	depends on SP1_GLAG_NOIR_TEST
+	help
+	  The noir test's album, its list replaced: the seven noir songs (2:30 each), City Pop II's
+	  eight songs in D+ and its six city-to-noir presets, mixed, each City Pop song played to its
+	  last chord, the room carried across each change. Logs each track as it begins
+	  (GLAG city track ...). Writes nothing anywhere.
+
 config SP1_GLAG_CPU_TEST
 	bool "Diagnostics: Glag's hardware test (v3): a scenario script with checks"
 	default n

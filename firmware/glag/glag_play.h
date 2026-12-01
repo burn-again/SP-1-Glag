@@ -365,15 +365,15 @@ static void key_tick(float dt)
 
 /* ---- pump: the kick ducks the rest, ~ a dotted eighth to come back. Deeper the higher it goes
  * (up to -30 dB at full); past 70 % the notes bend down with it, up to a semitone ---- */
+static float pg_kp;                                   /* (the Kit director's pump, glided) */
 static float pump_gain(float dt, float bpm)
 {
 	/* the Kit's director can pump too (kit_pump: > 0 the band ducks on the kick, < 0 it swells into it,
 	 * dipping between): when Playworld's pump is off, while a Kit is playing */
-	static float kp;
 	kit_pump_t -= dt;
-	kp += ((kit_pump_t > 0.0f ? kit_pump : 0.0f) - kp) * (1.0f - dcoef(1.5f, dt));
-	if (W.pump <= 0.0f && (kp > 0.02f || kp < -0.02f)) {
-		const float a = kp < 0.0f ? -kp : kp;
+	pg_kp += ((kit_pump_t > 0.0f ? kit_pump : 0.0f) - pg_kp) * (1.0f - dcoef(1.5f, dt));
+	if (W.pump <= 0.0f && (pg_kp > 0.02f || pg_kp < -0.02f)) {
+		const float a = pg_kp < 0.0f ? -pg_kp : pg_kp;
 		const float rel = 0.375f * 60.0f / bpm * (1.0f + a);
 		if (pump_tgt > pump_env)
 			pump_env += (pump_tgt - pump_env) * 0.25f;
@@ -382,7 +382,7 @@ static float pump_gain(float dt, float bpm)
 		pump_tgt *= dcoef(rel * 3.0f, dt);
 		pbend = 1.0f;
 		const float depth = 0.5f * a;
-		return kp > 0.0f ? 1.0f - depth * pump_env : 1.0f - depth * (1.0f - pump_env);
+		return pg_kp > 0.0f ? 1.0f - depth * pump_env : 1.0f - depth * (1.0f - pump_env);
 	}
 	if (W.pump <= 0.0f) {
 		pbend = 1.0f;
@@ -901,12 +901,20 @@ static void texture_block(float *HL, float *HR, uint32_t n, float sr)
 }
 
 /* ---- reverse: grains of the reverb's last 0.7 s played backwards, swelling ---- */
+#ifdef GL_NO_REVERSE_RAM
+#define RV_N 2u                                      /* (the test builds: no reverse, its 32 KB for the rest) */
+#else
 #define RV_N 16384u                                  /* 1.4 s at 12 kHz */
+#endif
 static int16_t rvb[RV_N];                            /* 32 KB, 16-bit like the ring */
 static uint32_t rvb_w;
 static float rvb_g[2], rvb_k[2], rvb_on[2], rvb_pl, rvb_pr, rvb_ll, rvb_lr;
 static const float RV_G = 8000.0f;                   /* a grain: ~0.67 s (read and write part 2 grains: < RV_N) */
+#ifdef GL_NO_REVERSE_RAM
+static float rev_amount(void) { return 0.0f; }
+#else
 static float rev_amount(void) { return (P.space[GL_SP_FLAGS] & GL_FLAG_REVERSE) && W.rev <= 0.0f ? 0.7f : W.rev; }
+#endif
 static void reverse_block(float *WL, float *WR, uint32_t n)
 {
 	float rv = rev_amount();

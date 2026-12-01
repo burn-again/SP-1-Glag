@@ -183,6 +183,8 @@ int gl_cp2_section(void);                /* City Pop II: the section playing (it
 void gl_cp2_style(int b);                /* City Pop II: 0 A (the songs), 1 B (sit back: other voices, the noir's space), 2 C (drifts and moments), 3 C+ (with the glue), 4 D+ (its drifts shaped) */
 void gl_cp2_demo(int kind, int variant);  /* City Pop II's C+: one glue alone (a moment, the glue, a drift); 0 off */
 int gl_cp2_key(void);                    /* City Pop II's C+: the key change so far, semitones */
+void gl_inst_fade(float g);              /* a test album's change of piece: the instruments' level (1 as written), not posted */
+void gl_room_lock(int type);             /* ... and the room's type held over from the last piece (-1: the patch's) */
 void gl_cp2_shift(int preset);           /* City Pop II's D+: a song that crosses from city pop to noir or back (1..6), 0 off */
 int gl_cp2_world(void);                  /* ... and which world it's in now: 0 city pop, 1 noir */
 #ifdef GL_NOTE_LOG

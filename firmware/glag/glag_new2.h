@@ -1688,6 +1688,9 @@ static void f2_reset(void)
 	cp2_v0 = 255;
 	cp2_m0 = 0;
 	cp2_bin = 1.0f;
+	cp2_sdl = cp2_srv = cp2_ex0 = -1.0f;
+	cp2_sn = 0;
+	cp2_kind = 0;
 	cp2_tf = cp2_tft = 1.0f;
 	cp2_wo = 0.0f;
 	cp2_hook = cp2_fill = cp2_drop = cp2_open = cp2_crash = cp2_throw = 0;
@@ -1813,10 +1816,9 @@ static void f2_bar_flags(void)
 				}
 				/* and the echo's feedback let up for them (the album holds it at 0.75 of the usual): fuller
 				 * for the steppers and one drop, longer still for the space and the throw */
-				static float ex0 = -1.0f;
-				if (ex0 < 0.0f)
-					ex0 = echo_x;
-				const float ewant = k == F_DUB || k == F_DUB2 ? 1.0f : k == F_DUB3 || k == F_DUB4 ? 1.08f : ex0;
+				if (cp2_ex0 < 0.0f)
+					cp2_ex0 = echo_x;
+				const float ewant = k == F_DUB || k == F_DUB2 ? 1.0f : k == F_DUB3 || k == F_DUB4 ? 1.08f : cp2_ex0;
 				if (echo_x != ewant) {
 					echo_x = ewant;
 					cp2_spd = 1;

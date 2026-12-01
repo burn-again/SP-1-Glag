@@ -143,6 +143,9 @@ void glui_midi_tempo(float bpm);
 void glui_tick(uint32_t now_ms, const gl_input *in, gl_ui_out *out);
 /* the album's or shuffle's track: piece (-1 none), mode (1 album, 2 shuffle) and its two seeds */
 void glui_track(int *piece, int *mode, uint32_t *ui_seed, uint32_t *fresh_seed);
+#ifdef GL_CITY_TEST
+int glui_city_shift(void);               /* the city test's track: its city-to-noir preset (1..6), 0 none */
+#endif
 /* As at power-on, on piece i (saved pieces kept): for every ON after standby. */
 void glui_restart(int i);
 /* The device's raw faders, smoothed and held still until a hand moves them; hold: keep them. */

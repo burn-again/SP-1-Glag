@@ -811,7 +811,7 @@ static void space_settle(void) { tp.len = tp.len_want; }
 static void space_derive(float bpm)
 {
 	tape_derive(bpm, P.g[GP_DELAY], P.space[GL_SP_ECHO]);
-	if (rv.cur == P.space[GL_SP_REVERB] % GR_COUNT) {
+	if (rv.cur == (room_lock >= 0 ? room_lock : P.space[GL_SP_REVERB] % GR_COUNT)) {
 		rv.shim = P.space[GL_SP_SHIMMER] % GS_COUNT;
 		rv_derive(P.g[GP_REVERB]);
 	}
@@ -826,7 +826,7 @@ static void space_control(float dt, int freeze_changed)
 		tp.len_want = TAPE_SR / mtof((float)(48 + chord_pc[0]));
 	/* the heads glide to a new length like a tape slowing or speeding up: no click, a short swoop */
 	tp.len += (tp.len_want - tp.len) * (1.0f - dcoef(1.6f, dt));
-	int want = P.space[GL_SP_REVERB] % GR_COUNT;
+	int want = room_lock >= 0 ? room_lock : P.space[GL_SP_REVERB] % GR_COUNT;   /* (a test album's held room) */
 	if (want != rv.cur) {
 		rv.fade -= dt / 0.08f;
 		if (rv.fade <= 0.0f) {

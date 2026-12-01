@@ -415,8 +415,14 @@ static float cp2_tk = 1.0f, cp2_tkt = 1.0f;
 static uint8_t cp2_c, cp2_glue, cp2_dplus, cp2_spd;   /* (cp2_spd: D+, the space to be derived again) */   /* (cp2_dplus: D+, C+ with its drifts shaped) */
 static float cp2_tf = 1.0f, cp2_wo;       /* (D+'s city-to-noir presets: the world's tempo, its added wetness) */
 static float cp2_tft = 1.0f;              /* (... the tempo it glides to, slowly: from the pivot through the drift) */
+static float cp2_sdl = -1.0f, cp2_srv = -1.0f, cp2_ex0 = -1.0f;   /* (D+: the amounts the space last read; the echo's own feedback before a dub) */
+static uint8_t cp2_sn;
 static float cp2_bin = 1.0f;              /* (D+: brushes coming in, 0 .. 1 over six seconds; their level its square) */
-static uint8_t cp2_v0 = 255, cp2_m0;     /* (... the drums' voice last control tick, and whether muted) */
+static uint8_t cp2_v0 = 255, cp2_m0;
+/* (a test album's change of piece: the instruments faded without posting the patch again, and the
+ * room's type held over from the last piece; 1 and -1, nothing, otherwise) */
+static float inst_fade = 1.0f;
+static int8_t room_lock = -1;     /* (... the drums' voice last control tick, and whether muted) */
 static int cp2_key;                       /* (C+'s key change: semitones above the piece's key) */
 static float filt_tgt;                    /* (the DJ filter's target, below; C+'s filter sweep moves it) */   /* (cp2_glue: C+, the glue between the moments; C as first made without it) */
 #ifdef GL_DEMO_PIECES
@@ -431,6 +437,7 @@ static void f2_unison(int ch, int note, float vel, float hold);
 static int f2_push_due(void);
 static void f2_switch_early(void);
 static void f2_reset(void);
+static void room_clear(void);
 #ifdef GL_NOTE_TRACE
 float tr_nom[GL_NCH];                         /* (the test build's: where a waiting phrase note was written, in steps) */
 #endif
@@ -458,6 +465,7 @@ static uint8_t w_exit[GL_NCH];
 void gl_song_drums(int style) { song_drums = (uint8_t)(style < 0 ? 0 : style > 3 ? 3 : style); }
 static float pump_env, pump_tgt, sp_duck = 1.0f;
 static float pump_prev[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};   /* each channel's duck last block */
+static float str_up_prev[GL_NCH][2][3];      /* (Strings' light path: its upsampler's memory, each channel) */
 static int w_pingpong, key_off, mode_swap, form_fill;
 static float form_space = 1.0f, form_filt = -1.0f;
 /* the master compressor: how much (0 off), its detector, the gain now and per sample */
@@ -4025,7 +4033,6 @@ static int chan_render(chan *c, float *A, float *B)
 	case GV_STRINGS: {
 		const int m = alt_m[GV_STRINGS];
 		if (m == 2 && LITE(c - CH) && !str_thin && !cho_share) {
-			static float up_prev[GL_NCH][2][3];
 			float ha[VSUB / 2], hb[VSUB / 2];
 			for (uint32_t i = 0; i < VSUB / 2u; i++)
 				ha[i] = 0.0f;
@@ -4033,8 +4040,8 @@ static int chan_render(chan *c, float *A, float *B)
 				if (c->v[i].amp > 0.0f || c->v[i].ainc > 0.0f)
 					nv_render_pwm_half(&c->v[i], ha);
 			juno_chorus_half(c, (int)(c - CH), ha, hb);
-			up2(ha, A, up_prev[c - CH][0]);
-			up2(hb, B, up_prev[c - CH][1]);
+			up2(ha, A, str_up_prev[c - CH][0]);
+			up2(hb, B, str_up_prev[c - CH][1]);
 			any = 1;
 			break;
 		}
@@ -4454,10 +4461,13 @@ void gl_init(uint32_t seed)
 	}
 	derive();
 	space_settle();                        /* the tape at its length: no slide at the start */
+	kit_boot_mark();                       /* (the Kit's dice as power-on leaves them, for each fresh start) */
 }
 
 void gl_crank(void) { cmd_crank++; }
 
+void gl_inst_fade(float g) { inst_fade = g < 0.0f ? 0.0f : g > 1.0f ? 1.0f : g; }
+void gl_room_lock(int type) { room_lock = (int8_t)(type < 0 ? -1 : type % GR_COUNT); }
 void gl_fresh(uint32_t seed)
 {
 	cmd_fresh_seed = seed;
@@ -4960,8 +4970,36 @@ static void control(float dt)
 				P.space[k] = sp_was[k];
 			P.g[GP_DELAY] = dl_was;
 			P.g[GP_REVERB] = rv_was;
-		} else
+		} else {
+			room_clear();                         /* (the room as at power-on: nothing of the last piece in it) */
 			space_init();
+		}
+		pump_env = pump_tgt = 0.0f;               /* (the pump and the meter: the piece's own, either way) */
+		kit_pump = kit_pump_t = 0.0f;
+		gl_peak = 0.0f;
+		/* (and the players' own running state, as at power-on: the shaped envelopes, the Kit's
+		 * chorus, each channel's activity, the arc and the conversation) */
+		memset(esh, 0, sizeof esh);
+		esh_rng = 0x9E3779B9u;
+		kit_fresh();
+		for (int c = 0; c < GL_NCH; c++)
+			w_act[c] = 1.0f;
+		ph_p = 0.5f;
+		memset(&conv, 0, sizeof conv);
+		blk_since_step = 1;                       /* (as at power-on: this block already counted) */
+		memset(svf_s, 0, sizeof svf_s);
+		memset(str_up_prev, 0, sizeof str_up_prev);
+		mel_mask = colour_mask = 0;
+		pg_kp = 0.0f;
+		for (int c = 0; c < GL_NCH; c++)
+			pump_prev[c] = 1.0f;
+		memset(tide_cur, 0, sizeof tide_cur);   /* (the tide from its start: tide_reset below lets go of the rest) */
+		memset(tide_tgt, 0, sizeof tide_tgt);
+		tide_cdl = tide_crv = tide_tdl = tide_trv = tide_k = tide_head_t = tide_dt_acc = 0.0f;
+		for (int c = 0; c < 4; c++)
+			tide_f[c] = 1.0f;
+		tide_s = tide_bars = tide_len = tide_swap = 0;   /* (tide_held: tide_reset lets go of what it holds) */
+		tide_wdir = 1;
 		mode_cur = root_cur = -1;
 		chord_deg = 0;
 		prog_i = prog_bars = 0;
@@ -5086,15 +5124,13 @@ static void control(float dt)
 				/* D+: the echo's feedback and the reverb's tail follow those amounts as they move (and a
 				 * dub's echo time), every 20 ms or so; C and C+ set them but the space read them only
 				 * when a patch arrived */
-				static float sp_dl = -1.0f, sp_rv = -1.0f;
-				static uint8_t sp_n;
-				if (++sp_n >= 10 || cp2_spd) {
-					sp_n = 0;
-					const float ddl = P.g[GP_DELAY] - sp_dl, drv = P.g[GP_REVERB] - sp_rv;
+				if (++cp2_sn >= 10 || cp2_spd) {
+					cp2_sn = 0;
+					const float ddl = P.g[GP_DELAY] - cp2_sdl, drv = P.g[GP_REVERB] - cp2_srv;
 					if (cp2_spd || ddl > 0.004f || ddl < -0.004f || drv > 0.004f || drv < -0.004f) {
 						cp2_spd = 0;
-						sp_dl = P.g[GP_DELAY];
-						sp_rv = P.g[GP_REVERB];
+						cp2_sdl = P.g[GP_DELAY];
+						cp2_srv = P.g[GP_REVERB];
 						space_derive(gl_tempo_bpm(P.g[GP_TEMPO]));
 					}
 				}
@@ -5132,7 +5168,7 @@ static void control(float dt)
 				P.ch[c][CP_ECHO] = cp2_thr[c] > 0.0f ? clampf(Pb.ch[c][CP_ECHO] + 0.45f, 0.0f, 1.0f) : Pb.ch[c][CP_ECHO];
 			}
 		}
-		lvl_ch[c] = l * l * CH[c].fade * w_lvl[c] * duck_g[c] * (1.0f - esh[c].att) * cp2_g[c];
+		lvl_ch[c] = l * l * CH[c].fade * w_lvl[c] * duck_g[c] * (1.0f - esh[c].att) * cp2_g[c] * inst_fade;
 		if (c == 0 && cp2_on && cp2_dplus) {
 			/* D+: whenever brushes come in (in place of the Kit, or at the start), slowly: from nothing,
 			 * their level rising over six seconds, gently at first */
@@ -5172,6 +5208,29 @@ static const float HB[6] = {0.619623f, -0.166023f, 0.062933f, -0.021032f, 0.0048
 #endif
 static float vd_s[2];                     /* the dark send */
 static float dc24_s[4];                   /* the DC blocker at 24 kHz: x and y, left and right */
+/* a clean start (the album's: each piece exactly as it renders from power-on): the room's running
+ * state as at power-on, besides what space_init sets. The reverb's state (its modulation, level
+ * follower and filters; laid out and derived again after), the ring's write place, the tape's wow, the
+ * filters around the tape and after the mix, and the reverse reverb's memory. Not on a start that
+ * keeps the room ringing */
+static void room_clear(void)
+{
+	memset(&rv, 0, sizeof rv);
+	rw = 0;
+	tp.wow = 0.0f;
+	memset(sp_lp, 0, sizeof sp_lp);
+	memset(hb_l, 0, sizeof hb_l);
+	memset(hb_r, 0, sizeof hb_r);
+	memset(vd_s, 0, sizeof vd_s);
+	memset(dc24_s, 0, sizeof dc24_s);
+	clear32(rvb, sizeof rvb);
+	rvb_w = 0;
+	rvb_g[0] = rvb_g[1] = rvb_k[0] = rvb_k[1] = rvb_on[0] = rvb_on[1] = 0.0f;
+	rvb_pl = rvb_pr = rvb_ll = rvb_lr = 0.0f;
+	clear32(hz_ring, sizeof hz_ring);
+	hz_w = 0;
+	freeze_in = 1.0f;
+}
 static float pu_l[GL_SUB], pu_r[GL_SUB];   /* the pulse's noise, at 48 kHz, added after the upsampling */
 static int pu_on;
 

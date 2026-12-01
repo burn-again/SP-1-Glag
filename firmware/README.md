@@ -318,6 +318,29 @@ rested for three ticks running: noise never does, a hand always does. The output
 at 0. What the twin shows too is the music; what only the device shows is the device. `run_tests.sh`
 runs one round of it (no NaN, 48 kHz throughout).
 
+### The noir and city test builds
+
+Two more test builds play an album by themselves from power-on, with the hardware test's logging
+and checks (`GLAG sc=...` by part, `AUD`, `CPU`) but no script. They carry the audition pieces and
+write nothing anywhere.
+
+- `-DEXTRA_CONF_FILE=noirtest.conf`: the seven noir songs (2:30 each, the C phrasing), a space piece
+  of 1:15 between each two, round and round. Each track logged as `GLAG noir track ...`.
+- `-DEXTRA_CONF_FILE=citytest.conf`: City Pop II on the device beside the noir songs. Twenty-one
+  tracks, about 1 h 28 min a round: the seven noir songs (2:30 each), City Pop II's eight songs in D+
+  and its six city-to-noir presets, mixed, each City Pop song played to its last chord. Each track
+  logged as `GLAG city track <piece> <name> (noir song | City Pop II D+ | city pop to noir, preset N |
+  noir to city pop, preset N)`.
+
+In both the room carries across each change: the instruments fade, the echo and the reverb are held
+as the next piece starts in the same room, and four seconds into its fade-in it takes its own. City
+Pop rewrites its own patch as it plays, so the city build fades the instruments in the engine
+(`gl_inst_fade`) and holds the last room's type there (`gl_room_lock`) instead of posting the patch
+again. Neither carries the reverse reverb (no piece in either album uses it), which leaves its 32 KB
+of RAM free. `host` can play the city album first: `citysim` (built from `glag_ui.c` and the engine
+with `-DGL_DEMO_PIECES -DGL_NO_HAZE_RAM -DGL_NOIR_TEST -DGL_CITY_TEST`) prints each track's start,
+its level every 10 s, silences, NaN and the largest jump.
+
 ## CPU
 
 From `host/cpu`: the engine cross-compiled with the SP-1's compiler and run under an emulated

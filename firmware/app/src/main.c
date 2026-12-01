@@ -2692,11 +2692,22 @@ int main(void)
 					int pc, md;
 					uint32_t us, fs;
 					glui_track(&pc, &md, &us, &fs);
+#if defined(GL_CITY_TEST)
+					static int city_seen = -2;
+					const int sh = glui_city_shift();
+					if (pc != noir_seen || sh != city_seen) {
+						noir_seen = pc;
+						city_seen = sh;
+						printk("GLAG city track %d %s (%s %d)\n", pc, pc >= 0 ? gl_piece_name(pc) : "-",
+						       pc >= 163 ? (sh > 4 ? "noir to city pop, preset" : sh > 0 ? "city pop to noir, preset" : "City Pop II D+") : pc >= 138 ? "noir song" : "-", sh);
+					}
+#else
 					if (pc != noir_seen) {
 						noir_seen = pc;
 						printk("GLAG noir track %d %s (%s)\n", pc, pc >= 0 ? gl_piece_name(pc) : "-",
 						       pc >= 145 ? "space" : pc >= 138 ? "song" : "-");
 					}
+#endif
 				}
 #endif
 #endif

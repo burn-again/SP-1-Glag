@@ -655,6 +655,7 @@ static uint8_t kit_fill_t, kit_hat_mute, kit_nord_pat;   /* (the phrase's fill; 
 static uint32_t kit_r2 = 0x9e3779b9u;              /* (their own dice: the rest of the kit's stay as they were) */
 static inline float kr2(void) { kit_r2 = kit_r2 * 1664525u + 1013904223u; return (float)(kit_r2 >> 8) * (1.0f / 16777216.0f); }
 static uint8_t kit_vthr_done, kit_ivmode;           /* (a phrase's intervals: 0 none, 1 the 3rd and 5th, 2 the set) */
+static float kit_nord_last;                         /* (a fill's first Nord hit, for its second) */
 static uint8_t kit_dir_force;                     /* the tuning page: let the map drive all the same */
 void gl_kit_director(int on) { kit_dir_force = (uint8_t)(on != 0); }
 static struct {
@@ -1245,11 +1246,10 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 				k->n_f1 *= 0.5f, mul *= 0.5f;
 			/* a fill's two Nord hits, the same note: at its place then an octave down, or (every
 			 * other time) the other way round */
-			static float last;
 			if (nord_down > 0)
-				k->n_f1 = last * (kit_nord_pat ? 0.5f : 1.0f);
+				k->n_f1 = kit_nord_last * (kit_nord_pat ? 0.5f : 1.0f);
 			else if (nord_down < 0) {
-				last = k->n_f1;
+				kit_nord_last = k->n_f1;
 				k->n_f1 *= kit_nord_pat ? 1.0f : 0.5f;
 			}
 			(void)mul;
@@ -1918,8 +1918,45 @@ static float kit_cho[KCHO_N];
 static uint32_t kit_cho_w;
 static float kit_cho_ph;
 static float kit_side[KSUB];                       /* the chorus's two taps apart: left plus, right minus */
+static float kit_sp_prev, kit_sp_prev2;           /* (the last of them, for bringing them up to 24 kHz: the two paths') */
 static uint8_t kit_side_on;
 static float kit_cho_duck = 1.0f;
+static uint32_t kit_r_boot = 0x6D2B79F5u, kit_r2_boot = 0x9e3779b9u;   /* (the dice as power-on left them) */
+static void kit_boot_mark(void) { kit_r_boot = kit_r; kit_r2_boot = kit_r2; }
+/* a fresh start (the album's next track, the renders' power-on): the Kit's own state outside its
+ * channel as at power-on: its dice, the director, the map and its blend, the tuning back to tuning 0
+ * (the piece's own is taken up after, as at power-on), the phrase's choices, the chorus's memory.
+ * (The sums it remembers, frequencies and exponentials, are exact either way and stay) */
+static void kit_fresh(void)
+{
+	kit_r = kit_r_boot;
+	kit_r2 = kit_r2_boot;
+	memset(&KD, 0, sizeof KD);
+	kit_map_reset = 0;
+	kd_lx = kd_ly = -1.0f;
+	memset(KMP, 0, sizeof KMP);
+	kmp_x = kmp_y = 0.0f;
+	kmp_step = 0;
+	kmp_ok = 0;
+	kit_boct = kit_iv = 0.0f;
+	kit_fill_t = kit_hat_mute = kit_nord_pat = 0;
+	kit_vthr_done = kit_ivmode = 0;
+	kit_nord_last = 0.0f;
+	if (!kit_tune_lock) {
+		for (int i = 0; i < KT_COUNT; i++)
+			KT[i] = KIT_TUNE[0][i];
+		memset(KTB, 0, sizeof KTB);
+		ktb_ok = 0;
+		kit_tune_cur = 0;
+	}
+	memset(kit_cho, 0, sizeof kit_cho);
+	memset(kit_side, 0, sizeof kit_side);
+	kit_sp_prev = kit_sp_prev2 = 0.0f;
+	kit_cho_w = 0u;
+	kit_cho_ph = 0.0f;
+	kit_side_on = 0;
+	kit_cho_duck = 1.0f;
+}
 static void kit_chorus(float *A)
 {
 	const float mx = KT[KT_CHO_MIX], dry = 1.0f - 0.35f * mx, wet = 0.5f * mx;
@@ -2731,14 +2768,13 @@ static int kit_render(chan *c, float *A, float *B)
 #elif KIT_KSUB * 3 == 48
 	/* 16 to 24 kHz: three out for every two in (at 2/3 and 1/3 of the way, then on the sample) */
 	float p = c->kt.up_prev, lp = c->kt.up_lp;
-	static float sp_prev;
 	int sides_done = 0;
 	if (kit_side_on) {
 		/* with the chorus's spread: the sides in the same pass, the same sums in the same order
 		 * as the two passes they replace (the kit in both at half, the spread added to the left
 		 * and taken from the right, brought up from the kit's rate the same way) */
 		const float o = 0.5f * KT[KT_OUT], dk = kit_cho_duck;
-		float q = sp_prev;
+		float q = kit_sp_prev;
 		for (uint32_t i = 0, j = 0; i < KSUB; i += 2, j += 3) {
 			const float b0 = b[i], b1 = b[i + 1], s0 = kit_side[i], s1 = kit_side[i + 1];
 			float m, d;
@@ -2754,7 +2790,7 @@ static int kit_render(chan *c, float *A, float *B)
 			p = b1;
 			q = s1;
 		}
-		sp_prev = kit_side[KSUB - 1];
+		kit_sp_prev = kit_side[KSUB - 1];
 		sides_done = 1;
 	} else
 	for (uint32_t i = 0, j = 0; i < KSUB; i += 2, j += 3) {
@@ -2784,7 +2820,6 @@ static int kit_render(chan *c, float *A, float *B)
 	/* the two sides: the kit in both at half (a stereo voice's level), the chorus's spread added to
 	 * the left and taken from the right (brought up from the kit's rate like the rest) */
 #if KIT_KSUB * 3 != 48
-	static float sp_prev;
 	const int sides_done = 0;
 #endif
 	if (sides_done) {
@@ -2792,7 +2827,7 @@ static int kit_render(chan *c, float *A, float *B)
 		const float o = 0.5f * KT[KT_OUT];
 		float sd[VSUB];
 #if KIT_KSUB * 3 == 48
-		float p = sp_prev;                         /* (16 to 24 kHz: three for every two, as above) */
+		float p = kit_sp_prev2;                         /* (16 to 24 kHz: three for every two, as above) */
 		for (uint32_t i = 0, j = 0; i < KSUB; i += 2, j += 3) {
 			const float b0 = kit_side[i], b1 = kit_side[i + 1];
 			sd[j] = p + 0.6667f * (b0 - p);
@@ -2810,11 +2845,11 @@ static int kit_render(chan *c, float *A, float *B)
 			A[j] = m + d;
 			B[j] = m - d;
 		}
-		sp_prev = kit_side[KSUB - 1];
+		kit_sp_prev2 = kit_side[KSUB - 1];
 	} else {
 		for (uint32_t j = 0; j < VSUB; j++)
 			B[j] = A[j] = 0.5f * A[j];
-		sp_prev = 0.0f;
+		kit_sp_prev2 = 0.0f;
 	}
 	return 1;
 }
