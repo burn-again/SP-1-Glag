@@ -157,7 +157,7 @@ static const uint16_t MODE_POOL[GL_NMODES] = {
  * control (a saved patch keeps its mode as a place on that control) */
 #define GL_NXSCALES 12
 const char *const GL_XSCALE_NAME[GL_NXSCALES] = {"Harmonic minor", "Melodic minor", "Phrygian dominant", "Double harmonic", "Hungarian minor", "Lydian dominant", "Hirajoshi", "In-sen", "Whole tone", "Blues", "Octatonic", "Pelog"};
-static const uint16_t XSCALE[GL_NXSCALES] = {
+static const uint16_t XSCALE[GL_NXSCALES + 1] = {
 	0x9AD, /* Harmonic minor: 0 2 3 5 7 8 11 */
 	0xAAD, /* Melodic minor: 0 2 3 5 7 9 11 */
 	0x5B3, /* Phrygian dominant: 0 1 4 5 7 8 10 */
@@ -170,6 +170,7 @@ static const uint16_t XSCALE[GL_NXSCALES] = {
 	0x4E9, /* Blues: 0 3 5 6 7 10 */
 	0x6DB, /* Octatonic: 0 1 3 4 6 7 9 10 */
 	0x18B, /* Pelog: 0 1 3 7 8 */
+	0x6CD, /* (the world pieces' Ukrainian Dorian: 0 2 3 6 7 9 10; not one of the scale pieces') */
 };
 static uint8_t scale_x;                    /* 0 the Mode control's; n: XSCALE[n - 1] */
 /* (audition: the noir songs' room and echo. REVERB's range was made for the ambient pieces, 5 to
@@ -181,6 +182,19 @@ static float room_x = 1.0f, room_noir = 0.38f, echo_x = 1.0f, echo_noir = 0.62f;
 /* (audition: the giallo and girl-group pieces, 171 on (glag_gg.h): which one (1..8, 0 none) and its
  * devices; the key lifted, the rounds played, the chorus's backbeat) */
 static uint8_t gg_x, gg_f, gg_chorus, gg_rounds;
+/* (audition: the world pieces, 179 on (glag_wm.h): which one (1..12, 0 none); the progression's bar
+ * in pulses (a cycle or two of the piece's meter); each channel's detuning, semitones) */
+#define WM_N 12
+static uint8_t wm_x;
+#ifdef GL_DEMO_PIECES
+static uint16_t wm_bar = 16;
+static float wm_det[GL_NCH];
+#define WM_DET(ch) (wm_x ? wm_det[ch] : 0.0f)
+#define WM_BAR0 (wm_x ? step_n % wm_bar == 0u : (step_n & 15) == 0)
+#else
+#define WM_DET(ch) 0.0f
+#define WM_BAR0 ((step_n & 15) == 0)
+#endif
 static int8_t gg_key;
 #define GGF_VOX 1u                         /* the choir on the lead's channel: one wordless soprano line */
 #define GGF_BOX 2u                         /* the music box on the lead's channel: the phrases (a lullaby's hook) */
@@ -1101,7 +1115,7 @@ static float ivl_note(int ch, float note)
 		return note;
 	int iv = (int)GL_CHX_IVL(P.chx[ch]);
 	if (iv <= 0 || iv >= GL_NIVL)
-		return note;
+		return note + WM_DET(ch);                   /* (the world pieces' detuning: 0 elsewhere) */
 	int n = (int)(note + 0.5f);
 	int pc = ((n - root_pc) % 12 + 12) % 12, k = 0;
 	int rel[12];
@@ -2185,6 +2199,11 @@ static void ribbon_control(chan *c, int ch, float sdt, float tone, float len)
 }
 
 static void answer_call(void);
+#ifdef GL_DEMO_PIECES
+static void wm_kit(chan *c, int ch, uint32_t step);   /* (glag_wm.h: the world pieces' drums) */
+static int wm_step(chan *c, int ch);
+static int wm_vox_on(int ch);
+#endif
 #include "glag_kit.h"
 /* (the shaped envelopes, glag_new2.h: asked for, and a piece of The Late Rooms) */
 static uint8_t esh_on, esh_pc;
@@ -2215,6 +2234,10 @@ static void gg_round(void) {}
 /* ---- the sixteenth-note step: every voice's sequencer ---- */
 static void chan_step(chan *c, int ch, uint32_t step)
 {
+#ifdef GL_DEMO_PIECES
+	if (wm_x && wm_step(c, ch))
+		return;                               /* (the world pieces: their patterns and players) */
+#endif
 	float act = eff_activity(ch);
 	int base = reg_base(c, ch);
 	switch (c->voice) {
@@ -4860,6 +4883,11 @@ static inline float macro_trem(int c)
 }
 
 #include "glag_play.h"
+#ifdef GL_DEMO_PIECES
+#include "glag_wm.h"
+#else
+static void wm_fresh(void) {}
+#endif
 
 /* which channels play light (above, LITE): past the budget (the same 68 model points shuffle keeps
  * to, about 88 % of the device) the voice that saves most goes light first, then the next, until
@@ -4912,7 +4940,7 @@ static void clock_step(int play)
 	if ((step_n & 15) == 0 && d_push) {       /* (D: the chord came early; this bar is its first) */
 		d_push = 0;
 		prog_bars = 0;
-	} else if ((step_n & 15) == 0 && prog_x && step_n && ++prog_bars >= prog_bars_of()) {
+	} else if (WM_BAR0 && prog_x && step_n && ++prog_bars >= prog_bars_of()) {
 		prog_bars = 0;                        /* the progression: its chord's bars are up */
 		chord_pending = 2;
 	}
@@ -4930,7 +4958,7 @@ static void clock_step(int play)
 	}
 	if (cp2_on)
 		cp2_tick();                           /* City Pop II: the song's form */
-	if ((step_n & 15) == 0 && chord_pending == 2) {   /* drifted: on the bar */
+	if (WM_BAR0 && chord_pending == 2) {   /* drifted: on the bar (the world pieces: on their cycle) */
 		chord_pending = 0;
 		chord_next();
 	}
@@ -4997,6 +5025,10 @@ static void clock_step(int play)
 static void control(float dt)
 {
 	uint32_t s = post_seq;
+#ifdef GL_DEMO_PIECES
+	if (wm_x)
+		wm_tick(dt);                          /* (the world pieces: notes waiting, the tempo's creep) */
+#endif
 	if (blk_since_step < 255)
 		blk_since_step++;
 	if (cmd_fresh != seen_fresh) {
@@ -5028,7 +5060,7 @@ static void control(float dt)
 			sp_was[k] = P.space[k];
 		{
 			const uint8_t sx = scale_x, px = prog_x, tx = tide_x, pp = ph_piece, pd = ph_d;   /* (the posted piece's scale, progression, tide and manner, kept across this reset) */
-			const uint8_t gx = gg_x, gf = gg_f;
+			const uint8_t gx = gg_x, gf = gg_f, wx = wm_x;
 			const uint8_t c2 = cp2_on, c2f = cp2_fretless, c2d = cp2_disco, c2p = cp2_pc, c2m = cp2_epm;
 			const float rx = room_x, ex = echo_x;
 			const uint8_t epc = esh_pc;
@@ -5048,10 +5080,12 @@ static void control(float dt)
 			esh_pc = epc;
 			gg_x = gx;
 			gg_f = gf;
+			wm_x = wx;
 		}
 		gg_key = 0;                               /* (the giallo and girl-group pieces from their first round) */
 		gg_rounds = gg_chorus = 0;
 		gg_fresh();
+		wm_fresh();                               /* (the world pieces: their cycle from its start) */
 		if (keep) {                               /* the space as it was: its room, echo and amounts, ringing */
 			for (int k = 0; k < GL_NSP; k++)
 				P.space[k] = sp_was[k];
@@ -7002,6 +7036,77 @@ static const recipe PIECES[GL_NPIECES] = {
 	 {{55, 45, 45, 50, 10, 40, 50, 30, 50}, {35, 30, 80, 50, 0, 12, 50, 25, 40},
 	  {45, 40, 60, 50, 35, 55, 60, 20, 50}, {45, 30, 75, 50, 25, 50, 42, 55, 58}},
 	 {80, 35, 68, 50, 5, 0, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {60, 0, 0, 0}, 0},
+	/* ---- the world (179 to 190, glag_wm.h): meters the sixteenth-note bar doesn't hold, Africa (179 to
+	 * 184) and beyond (185 to 190); each a cycle of pulses in groups, patterns and players over it ---- */
+	/* Afrobeat: the drums' open hats and ghosts, a shekere, the bass's ostinato, the guitar's scratch, a
+	 * horn riffing; D Dorian, 108 */
+	{"Lagos Ostinato", {GV_KIT, GV_FUNK, GV_GUITAR, GV_SAX},
+	 {{70, 50, 40, 50, 0, 15, 50, 30, 60}, {80, 40, 50, 50, 0, 8, 50, 30, 50},
+	  {75, 50, 30, 50, 10, 25, 35, 30, 100}, {60, 45, 60, 50, 25, 35, 62, 50, 60}},
+	 {88, 30, 40, 50, 2, 1, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Ethio-jazz in 12/8: the chik-chika shuffle, the bass in the tizita, vibes, a trumpet's head; F, 64 */
+	{"Addis Chik-Chika", {GV_KIT, GV_FUNK, GV_VIBES, GV_TRUMPET},
+	 {{55, 45, 45, 50, 0, 20, 50, 30, 55}, {75, 35, 60, 50, 0, 10, 50, 30, 50},
+	  {65, 45, 60, 50, 20, 45, 38, 40, 64}, {60, 40, 70, 50, 25, 45, 62, 60, 46}},
+	 {44, 35, 55, 48, 5, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* the mbira's two interlocking parts, the hosho, a voice; G Mixolydian, 100 */
+	{"Mbira Cycle", {GV_KIT, GV_KALIMBA, GV_KALIMBA, GV_CHOIR},
+	 {{50, 50, 40, 50, 0, 20, 50, 30, 71}, {90, 55, 55, 50, 10, 40, 38, 50, 65},
+	  {90, 60, 55, 50, 10, 40, 62, 50, 71}, {55, 45, 60, 50, 20, 55, 50, 30, 50}},
+	 {80, 30, 60, 50, 7, 4, 20, 30}, {GR_HALL, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* a Gnawa night: the qraqeb, claps, the guembri's riff, a voice calling, a big drum; speeding up;
+	 * E minor pentatonic, 75 rising */
+	{"Gnawa Lila", {GV_KIT, GV_UPRIGHT, GV_CHOIR, GV_PERC},
+	 {{65, 55, 35, 50, 0, 20, 50, 30, 52}, {85, 40, 60, 50, 0, 15, 50, 40, 66},
+	  {60, 40, 60, 50, 20, 50, 50, 20, 57}, {60, 40, 50, 50, 10, 30, 60, 37, 59}},
+	 {55, 30, 50, 48, 4, 7, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* soukous' sebene: four on the floor, the lead guitar's arpeggios, a second guitar between; E, 118 */
+	{"Sebene", {GV_KIT, GV_FUNK, GV_GUITAR, GV_KOTO},
+	 {{70, 55, 40, 50, 0, 15, 50, 30, 58}, {80, 45, 50, 50, 0, 8, 50, 30, 50},
+	  {80, 60, 35, 50, 15, 30, 38, 30, 88}, {70, 55, 50, 50, 15, 30, 64, 40, 63}},
+	 {98, 30, 40, 50, 4, 0, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* West Africa's 12/8: the standard bell, a rattle, the kora's ostinato, a balafon, a log drum; F
+	 * Lydian, 82 */
+	{"Bell & Kora", {GV_KIT, GV_HARP, GV_MARIMBA, GV_PERC},
+	 {{60, 55, 40, 50, 0, 20, 50, 30, 52}, {90, 50, 60, 50, 10, 40, 40, 40, 56},
+	  {65, 50, 50, 50, 15, 35, 62, 40, 58}, {60, 40, 50, 50, 10, 30, 50, 37, 62}},
+	 {62, 30, 55, 50, 5, 3, 20, 30}, {GR_HALL, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* a brass band's 7/8: the tapan, the tuba, the sax's afterbeats, the trumpet's line; G harmonic
+	 * minor, 75 */
+	{"Lesnoto Brass", {GV_KIT, GV_BASS, GV_TRUMPET, GV_SAX},
+	 {{60, 50, 40, 50, 0, 20, 50, 30, 55}, {70, 40, 60, 50, 0, 10, 50, 30, 32},
+	  {65, 50, 65, 50, 20, 40, 42, 60, 49}, {70, 45, 40, 50, 10, 35, 62, 40, 57}},
+	 {55, 30, 55, 48, 7, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 7}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Bulgaria's 11/8, fast: the drums, the bass, an organ's held chord, the reed's runs; D Ukrainian
+	 * Dorian, 120 and a third more */
+	{"Kopanitsa", {GV_KIT, GV_FUNK, GV_ORGAN, GV_SAX},
+	 {{70, 55, 35, 50, 0, 15, 50, 30, 50}, {80, 45, 45, 50, 0, 8, 50, 30, 50},
+	  {50, 45, 60, 50, 0, 30, 45, 40, 36}, {80, 50, 45, 50, 15, 30, 58, 45, 84}},
+	 {100, 25, 40, 50, 2, 0, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Anatolian psych's 9/8: the darbuka on the kit, the bass's flat second, an organ, a guitar's line;
+	 * E Hijaz, 80 */
+	{"Karsilama Fuzz", {GV_KIT, GV_FUNK, GV_ORGAN, GV_GUITAR},
+	 {{65, 50, 40, 50, 0, 20, 50, 30, 55}, {80, 40, 55, 50, 0, 10, 50, 30, 50},
+	  {50, 55, 60, 50, 10, 40, 40, 80, 34}, {70, 65, 55, 50, 30, 40, 60, 40, 87}},
+	 {60, 40, 55, 50, 4, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* a tala of ten: the tabla's theka, a tanpura's drone, a plucked line home to the first beat, a
+	 * flute; C# Bhairav, 65 */
+	{"Jhaptal", {GV_PERC, GV_DRONE, GV_KOTO, GV_FLUTE},
+	 {{70, 45, 50, 50, 5, 25, 50, 62, 60}, {50, 40, 80, 50, 0, 40, 50, 40, 45},
+	  {70, 55, 60, 50, 15, 40, 40, 50, 77}, {80, 40, 60, 50, 25, 50, 62, 30, 37}},
+	 {45, 30, 60, 48, 1, 0, 20, 30}, {GR_HALL, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Bali: the gong's cycle, the kempli, the ceng-ceng, two metallophones interlocking, one tuned
+	 * sharp; D pelog, 110 */
+	{"Kotekan", {GV_KIT, GV_GONG, GV_VIBES, GV_VIBES},
+	 {{60, 55, 35, 50, 0, 20, 50, 30, 50}, {50, 40, 80, 50, 0, 40, 50, 40, 32},
+	  {90, 55, 40, 50, 5, 35, 35, 50, 55}, {90, 55, 40, 50, 5, 35, 65, 50, 55}},
+	 {90, 25, 60, 50, 2, 0, 15, 30}, {GR_HALL, GS_OCTAVE, 7}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* chicha: the guiro, the timbal, congas, the bass's root and fifth, an electric piano's offbeats, a
+	 * guitar into a long echo; A minor, 95 */
+	{"Chicha Mirage", {GV_KIT, GV_FUNK, GV_EP, GV_GUITAR},
+	 {{65, 55, 40, 50, 0, 20, 50, 30, 58}, {75, 40, 55, 50, 0, 10, 50, 30, 53},
+	  {70, 45, 35, 50, 10, 30, 38, 40, 48}, {65, 65, 55, 50, 45, 45, 60, 40, 96}},
+	 {75, 50, 55, 50, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
 #endif
 };
 
@@ -7369,8 +7474,27 @@ void gl_piece(int i, gl_patch *out)
 		esh_pc = 0;
 		gg_fresh();
 	}
+	/* (the world pieces, 179 on: their meter, a progression, a scale, a room and an echo) */
+	wm_x = 0;
+	if ((unsigned)(i - 179) < (unsigned)WM_N) {
+		const wm_def *d = &WM[i - 179];
+		wm_x = (uint8_t)(i - 178);
+		prog_x = d->prog;
+		ph_piece = 0;
+		ph_d = 0;
+		room_x = d->room;
+		echo_x = d->echo;
+		scale_x = d->scale;
+		esh_pc = 0;
+		wm_setup();
+	} else {
+		wm_bar = 16;
+		for (int c = 0; c < GL_NCH; c++)
+			wm_det[c] = 0.0f;
+	}
 #else
 	gg_x = gg_f = 0;
+	wm_x = 0;
 	tide_x = 0;
 	scale_x = 0;
 	prog_x = 0;
@@ -7393,7 +7517,7 @@ void gl_piece(int i, gl_patch *out)
 #endif
 	out->g[GP_ROOT] = (float)r->g[GP_ROOT] / 11.0f;
 	out->g[GP_MODE] = (float)r->g[GP_MODE] / (float)(GL_NMODES - 1);
-	if (kit_rule && !gg_x)                     /* (the giallo and girl-group auditions are let be, as the CPU test's) */
+	if (kit_rule && !gg_x && !wm_x)            /* (the giallo, girl-group and world auditions are let be, as the CPU test's) */
 		preset_rules(out);
 }
 

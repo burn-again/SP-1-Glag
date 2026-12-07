@@ -28,7 +28,7 @@ static const gg_def GG[8] = {
 
 static int gg_vox_on(int ch)
 {
-	return gg_x && (gg_f & GGF_VOX) && CH[ch].voice == GV_CHOIR && ch == C_LEAD[32 + gg_x - 1];
+	return (gg_x && (gg_f & GGF_VOX) && CH[ch].voice == GV_CHOIR && ch == C_LEAD[32 + gg_x - 1]) || wm_vox_on(ch);   /* (and the world pieces' singer) */
 }
 
 /* ---- the rounds: every third round the chorus (the snare on two as well as four), and with

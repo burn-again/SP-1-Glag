@@ -1184,7 +1184,32 @@ static const prog_step PG_LAMENT[] = {{0, 3, {0, 3, 7}, 0, 2}, {8, 3, {0, 4, 7},
 static const prog_step PG_BEAUTY[] = {{0, 3, {0, 4, 7}, 1u << 2, 2}, {4, 4, {0, 4, 7, 10}, 0, 2}, {9, 3, {0, 3, 7}, 0, 2}, {5, 3, {0, 4, 7}, 1u << 2, 1},
                                       {5, 3, {0, 3, 7}, 0, 1}, {0, 3, {0, 4, 7}, 0, 1}, {9, 4, {0, 4, 7, 10}, 0, 1}, {2, 4, {0, 3, 7, 10}, 0, 1},
                                       {7, 4, {0, 4, 7, 10}, 0, 1}};
-static const struct { const prog_step *s; uint8_t n; } PROGS[56] = {
+/* ---- the world pieces (179 on, glag_wm.h): their bars are cycles of the piece's meter ---- */
+/* 57 Afrobeat's vamp: i7 held, IV7, i7 again */
+static const prog_step PG_LAGOS[] = {{0, 4, {0, 3, 7, 10}, 1u << 2 | 1u << 5, 4}, {5, 4, {0, 4, 7, 10}, 1u << 2, 2}, {0, 4, {0, 3, 7, 10}, 1u << 2, 2}};
+/* 58 Ethio-jazz in the tizita: i, bVImaj7, i */
+static const prog_step PG_ADDIS[] = {{0, 3, {0, 3, 7}, 1u << 2, 2}, {8, 4, {0, 4, 7, 11}, 0, 1}, {0, 3, {0, 3, 7}, 1u << 2, 1}};
+/* 59 the mbira's cycle of four phrases: I, I, IV, ii */
+static const prog_step PG_MBIRA[] = {{0, 3, {0, 4, 7}, 1u << 2, 2}, {5, 3, {0, 4, 7}, 0, 1}, {2, 3, {0, 3, 7}, 0, 1}};
+/* 60 the Gnawa's one chord */
+static const prog_step PG_GNAWA[] = {{0, 3, {0, 3, 7}, 1u << 5, 8}};
+/* 61 soukous: I, IV, V, IV */
+static const prog_step PG_SEBENE[] = {{0, 3, {0, 4, 7}, 0, 1}, {5, 3, {0, 4, 7}, 0, 1}, {7, 3, {0, 4, 7}, 0, 1}, {5, 3, {0, 4, 7}, 0, 1}};
+/* 62 the kora's two chords in Lydian: I and II */
+static const prog_step PG_KORA[] = {{0, 3, {0, 4, 7}, 1u << 11, 1}, {2, 3, {0, 4, 7}, 0, 1}};
+/* 63 the lesnoto's minor: i, iv, V7 */
+static const prog_step PG_LESNOTO[] = {{0, 3, {0, 3, 7}, 0, 2}, {5, 3, {0, 3, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
+/* 64 the kopanitsa: i, the bright II7, i */
+static const prog_step PG_KOPAN[] = {{0, 3, {0, 3, 7}, 0, 2}, {2, 4, {0, 4, 7, 10}, 0, 1}, {0, 3, {0, 3, 7}, 0, 1}};
+/* 65 Hijaz: I, bII, I */
+static const prog_step PG_HIJAZ[] = {{0, 3, {0, 4, 7}, 0, 2}, {1, 3, {0, 4, 7}, 0, 1}, {0, 3, {0, 4, 7}, 0, 1}};
+/* 66 the raga's drone: one chord, the tonic and its fifth */
+static const prog_step PG_RAGA[] = {{0, 3, {0, 4, 7}, 0, 8}};
+/* 67 pelog: one, the gong's */
+static const prog_step PG_PELOG[] = {{0, 3, {0, 3, 7}, 0, 8}};
+/* 68 cumbia's minor: i, iv, V7 */
+static const prog_step PG_CHICHA[] = {{0, 3, {0, 3, 7}, 0, 2}, {5, 3, {0, 3, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
+static const struct { const prog_step *s; uint8_t n; } PROGS[68] = {
 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
 	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
 	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4},
@@ -1192,7 +1217,9 @@ static const struct { const prog_step *s; uint8_t n; } PROGS[56] = {
 	{PG_PRE3, 4}, {PG_BR1, 4}, {PG_BR2, 4}, {PG_MINV, 4}, {PG_MINC, 4}, {PG_MINP, 2}, {PG_HOME, 1}, {PG_HOMEM, 1},
 	{PG_MINB, 4}, {PG_MINC2, 4}, {PG_DORC, 4}, {PG_DORP, 3}, {PG_DORB, 3}, {PG_KEYUP, 2},
 	{PG_PIV1, 2}, {PG_PIV2, 2}, {PG_PIV3, 2}, {PG_PIV4, 2}, {PG_PIV5, 2}, {PG_PIV6, 2},
-	{PG_LULLABY, 6}, {PG_PROFONDO, 4}, {PG_VERTIGO, 6}, {PG_BOSSA, 8}, {PG_FIFTIES, 4}, {PG_DOOWOP, 8}, {PG_LAMENT, 6}, {PG_BEAUTY, 9}};
+	{PG_LULLABY, 6}, {PG_PROFONDO, 4}, {PG_VERTIGO, 6}, {PG_BOSSA, 8}, {PG_FIFTIES, 4}, {PG_DOOWOP, 8}, {PG_LAMENT, 6}, {PG_BEAUTY, 9},
+	{PG_LAGOS, 3}, {PG_ADDIS, 3}, {PG_MBIRA, 3}, {PG_GNAWA, 1}, {PG_SEBENE, 4}, {PG_KORA, 2}, {PG_LESNOTO, 3}, {PG_KOPAN, 3},
+	{PG_HIJAZ, 3}, {PG_RAGA, 1}, {PG_PELOG, 1}, {PG_CHICHA, 3}};
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }

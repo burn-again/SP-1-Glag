@@ -1,0 +1,950 @@
+<meta charset="utf-8">
+<title>Glag World Rhythms</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE everyday: a listening page with liner notes, for someone who makes music
+   IDEA a two-sided compilation LP of rhythms from far apart: side A saffron (Africa), side B turquoise (beyond)
+   PICTURE the rhythm necklace: the cycle's pulses as beads in a ring, its groups as big beads, the drums inside, lit live from the engine
+   COLOUR white ground, saffron and turquoise as full-width fields, terracotta for the moving pulse, indigo for notes
+   TYPE Archivo, wide and heavy, for display (a compilation sleeve's lettering), Figtree for text, JetBrains Mono for figures
+   LAYOUT laptop: saffron|turquoise band with the title and the twelve cycles, then the player (necklace left, now playing right); phone: stacked */
+:root {
+  --bg: #ffffff; --paper: #ffffff; --ink: #16130f; --muted: #5d564e; --line: #e7e0d6;
+  --oc: #f2a71b; --ocf: #f2a71b; --oc-soft: #fff1d2; --tq: #3cc1b0; --tqf: #3cc1b0; --tq-soft: #dcf5f1;
+  --terra: #b8410f; --indigo: #2b3a98; --kline: #b9aca0;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12100d; --paper: #1b1814; --ink: #f2ece4; --muted: #b1a79b; --line: #362f28;
+  --ocf: #33240a; --oc-soft: #2d220b; --tqf: #0c2b27; --tq-soft: #0f2d29; --terra: #ff8c5a; --indigo: #9db0ff; --kline: #6a5f55; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12100d; --paper: #1b1814; --ink: #f2ece4; --muted: #b1a79b; --line: #362f28;
+  --ocf: #33240a; --oc-soft: #2d220b; --tqf: #0c2b27; --tq-soft: #0f2d29; --terra: #ff8c5a; --indigo: #9db0ff; --kline: #6a5f55; color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); margin: 0; overflow-x: clip }
+.in { max-width: 1160px; margin: 0 auto; padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)) }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; font-stretch: 112% }
+h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 850 }
+h3 { font-size: 1.2rem; font-weight: 800 }
+p { margin: 0; max-width: 68ch }
+.muted { color: var(--muted) }
+.lab { font: 600 0.85rem var(--body); color: var(--muted) }
+button { font: 600 0.95rem var(--body); color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 999px; padding: 10px 18px; min-height: 44px; cursor: pointer }
+button:hover { background: var(--oc-soft) }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px }
+button.go { background: var(--ink); color: var(--bg) }
+button:disabled { opacity: 0.45; cursor: default }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+input[type=range] { accent-color: var(--terra) }
+label { font-size: 0.92rem; color: var(--muted); display: flex; gap: 8px; align-items: center }
+
+/* the sleeve: side A's saffron, side B's turquoise */
+.hero { margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 2.4rem); padding-bottom: 1.6rem; background: linear-gradient(90deg, var(--ocf) 50%, var(--tqf) 50%) }
+.hero .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px }
+.hero .sd { font: 600 0.95rem var(--body); margin-bottom: 8px; display: block }
+.hero h1, .hero .h1 { font: 900 clamp(2.7rem, 6.6vw, 4.6rem)/1.05 var(--display); font-stretch: 125%; letter-spacing: -0.02em; margin: 0; max-width: none }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.hero .blurb { margin-top: 14px; font-size: 1rem }
+.strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-top: 18px }
+.strip button { border: 0; background: transparent; padding: 4px 2px; min-height: 44px; border-radius: 10px; display: grid; justify-items: center; gap: 2px; font: 600 0.8rem var(--body); line-height: 1.15; text-align: center }
+.strip button:hover { background: color-mix(in srgb, var(--paper) 45%, transparent) }
+.strip svg { width: 100%; max-width: 58px; aspect-ratio: 1; display: block }
+.strip .nk .bd { fill: var(--ink); fill-opacity: 0.32; stroke: none }
+.strip .nk .bd.gs { fill: var(--ink); fill-opacity: 1 }
+@media (max-width: 680px) {
+  .hero { background: linear-gradient(180deg, var(--ocf) 0 50%, var(--tqf) 50% 100%) }
+  .hero .cols { grid-template-columns: minmax(0, 1fr); gap: 22px }
+  .hero { padding-top: calc(env(safe-area-inset-top, 0px) + 1.6rem); padding-bottom: 1rem }
+  .hero .blurb { display: none }
+  .hero h1, .hero .h1 { font-size: clamp(2.4rem, 12vw, 3.2rem) }
+}
+
+/* the necklace */
+.nk .rg { fill: none; stroke: var(--line); stroke-width: 1.2 }
+.nk .bd { fill: var(--paper); stroke: var(--kline); stroke-width: 1.5 }
+.nk .bd.gs { fill: var(--acc); stroke: var(--ink); stroke-width: 2 }
+.nk .bd.now { fill: var(--terra); stroke: var(--terra) }
+.nk .k1 { fill: var(--ink) }
+.nk .k2 { fill: var(--ink); fill-opacity: 0.55 }
+.nk .kv { fill: none; stroke: var(--ink); stroke-width: 1.5 }
+.nk .ko { fill: none; stroke: var(--terra); stroke-width: 2.5 }
+.nk .r2.k1, .nk .r2.k2 { fill: var(--indigo) }
+.nk .r2.kv { stroke: var(--indigo) }
+.nk .hand { stroke: var(--terra); stroke-width: 3; stroke-linecap: round }
+.nk .hub { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5 }
+.nk .big { font: 850 40px var(--display); fill: var(--ink) }
+.nk .sm { font: 600 12px var(--body); fill: var(--muted) }
+.nk .mn { font: 800 70px var(--display); fill: var(--ink) }
+
+/* the player */
+.player { padding-block: 26px 10px; display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 28px; align-items: start }
+@media (max-width: 760px) { .player { grid-template-columns: minmax(0, 1fr) } .neckbox { max-width: 340px; justify-self: center; width: 100% } }
+.neckbox { display: grid; gap: 8px }
+#neck { width: 100%; aspect-ratio: 1; display: block }
+.readout { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 500 0.86rem var(--mono); color: var(--muted); justify-content: center }
+.readout b { color: var(--ink); font-weight: 500 }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; font-size: 0.82rem; color: var(--muted) }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px }
+.now { display: grid; gap: 12px; align-content: start }
+.tag { justify-self: start; font: 700 0.85rem var(--body); padding: 4px 12px; border-radius: 999px; background: var(--acc); color: #16130f }
+.now .t { font: 850 clamp(1.8rem, 4.4vw, 2.8rem)/1.05 var(--display); font-stretch: 112%; letter-spacing: -0.02em }
+.now .pl { font-weight: 600 }
+.now .m { font-size: 0.98rem; color: var(--muted) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font: 500 0.88rem var(--mono); padding: 5px 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); white-space: nowrap; transition: background .25s, color .25s }
+.chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg) }
+.devs { display: flex; flex-wrap: wrap; gap: 6px }
+.dev { font: 600 0.8rem var(--body); padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--ink) }
+.meter { height: 5px; background: var(--line); border-radius: 4px; overflow: hidden }
+.meter > i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .15s }
+.prog { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden }
+.prog > i { display: block; height: 100%; width: 0; background: var(--ink) }
+.mst { font: 500 0.85rem var(--mono); color: var(--muted) }
+.A { --acc: var(--oc) }
+.B { --acc: var(--tq) }
+
+/* the presets: two sides */
+.band { padding-block: clamp(26px, 4vw, 52px) }
+.pres { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px }
+@media (max-width: 880px) { .pres { grid-template-columns: minmax(0, 1fr) } }
+.side { display: grid; gap: 12px; align-content: start }
+.sidehd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 14px; border-radius: 12px; background: var(--acc); color: #16130f }
+.sidehd h3 { font-size: 1.35rem }
+.sidehd span { font-size: 0.9rem; font-weight: 600 }
+.pre { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start }
+.pre[data-on="true"] { border-color: var(--ink); border-width: 2px; padding: 15px }
+.pre .hd { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center }
+.pre .hd svg { width: 56px; height: 56px; display: block }
+.pre .k { font: 500 0.82rem var(--mono); color: var(--muted); display: block }
+.pre .pl { font-size: 0.9rem; font-weight: 600; display: block }
+.pre .how { font-size: 0.95rem }
+.pre .vo { font-size: 0.88rem; color: var(--muted) }
+
+/* your plays */
+.hist { display: grid; gap: 6px; margin-top: 12px }
+.hrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px }
+.hrow[data-on="true"] { border-color: var(--ink) }
+.hrow .when { font: 500 0.8rem var(--mono); color: var(--muted); white-space: nowrap }
+.hrow .what { display: grid; gap: 1px }
+.hrow .what b { font: 800 1rem var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.hrow .what span { font: 500 0.78rem var(--mono); color: var(--muted) }
+.hrow .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+.hrow button { padding: 6px 12px; min-height: 36px; font-size: 0.85rem }
+.hrow button.star[aria-pressed="true"] { background: var(--oc); color: #16130f }
+@media (max-width: 560px) { .hrow { grid-template-columns: minmax(0, 1fr) } .hrow .acts { justify-content: flex-start } }
+
+/* liner notes */
+.notes { display: grid; gap: 18px }
+.noteshd { padding: 18px 20px; border-radius: 16px; background: var(--acc); color: #16130f; display: grid; gap: 8px }
+.noteshd h2, .noteshd p { color: #16130f }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 32px }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) } }
+.two > div { display: grid; gap: 8px; align-content: start }
+.ideas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 32px }
+@media (max-width: 820px) { .ideas { grid-template-columns: minmax(0, 1fr) } }
+.idea { display: grid; gap: 10px; align-content: start; padding-top: 16px; border-top: 1px solid var(--line) }
+.idea .pics { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.idea .pics figure { margin: 0; display: grid; justify-items: center; gap: 2px; font: 500 0.78rem var(--mono); color: var(--muted) }
+.idea .pics svg { width: 120px; height: 120px; display: block }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 600 0.82rem var(--body); color: var(--muted) }
+td:first-child { font-weight: 600 }
+td.n { font-family: var(--mono); font-size: 0.86rem; white-space: nowrap }
+@media (max-width: 600px) {
+  table.stack thead { display: none }
+  table.stack tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+  table.stack td { border: 0; padding: 0 }
+  table.stack td[data-l]::before { content: attr(data-l) ": "; font: 600 0.8rem var(--body); color: var(--muted) }
+}
+.src { font-size: 0.9rem; color: var(--muted); display: grid; gap: 4px }
+.src a { color: var(--ink); overflow-wrap: anywhere }
+
+/* a piece's cycle as a grid */
+.pfig { margin: 0; display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line) }
+.pfig .hd { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between }
+.pfig .hd button { padding: 6px 14px; min-height: 36px; font-size: 0.85rem }
+.pfig .sub { font: 500 0.85rem var(--mono); color: var(--muted) }
+.pfig figcaption { font-size: 0.97rem; max-width: 76ch }
+.rgd { overflow-x: auto; padding-bottom: 4px }
+.gr { display: grid; gap: 3px; min-width: calc(8.5em + var(--n) * 11px) }
+.gr .r { display: grid; grid-template-columns: 8.5em repeat(var(--n), minmax(0, 1fr)); gap: 2px; align-items: center }
+.gr .r > span:first-child { font-size: 0.8rem; color: var(--muted); line-height: 1.15; padding-right: 6px }
+.gr .c { height: 22px; border-radius: 3px; background: var(--line) }
+.gr .c.bt { box-shadow: inset 2px 0 0 var(--muted) }
+.gr .c.x { background: var(--ink) }
+.gr .c.h { background: color-mix(in srgb, var(--ink) 50%, var(--line)) }
+.gr .c.l { background: color-mix(in srgb, var(--ink) 22%, var(--line)) }
+.gr .c.o { background: transparent; box-shadow: inset 0 0 0 2.5px var(--terra) }
+.gr .c.n { background: var(--indigo) }
+.gr .c.t { background: color-mix(in srgb, var(--indigo) 35%, var(--line)) }
+.gr .c.now { outline: 2px solid var(--terra); outline-offset: 1px }
+.gr .r.nr span:not(:first-child) { font: 500 0.7rem var(--mono); color: var(--muted); text-align: center }
+.gr .r.tx span:not(:first-child) { font: 500 0.78rem var(--mono); text-align: center; color: var(--ink) }
+.gkey { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--muted) }
+.gkey i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px }
+.fig { position: relative; height: 230px }
+.fig > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.fig text { font: 500 13px var(--body); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+
+<header class="hero">
+  <div class="in cols">
+    <div class="A">
+      <span class="sd">Side A · Africa</span>
+      <h1>Cycles<span class="vh"> and limps: rhythms from Africa and beyond</span></h1>
+      <p class="blurb">Lagos, Addis Ababa, Zimbabwe, Morocco, Kinshasa, the West African coast: grooves built from short parts that lock together, twelve pulses heard in threes and twos at once, a bell everyone listens to, a night that speeds up.</p>
+      <div class="strip" id="stripA" aria-label="Side A: play one"></div>
+    </div>
+    <div class="B">
+      <span class="sd">Side B · Beyond</span>
+      <p class="h1" aria-hidden="true">&amp; limps</p>
+      <p class="blurb">North Macedonia, Bulgaria, Anatolia, North India, Bali, the Peruvian Amazon: beats of unequal length in sevens, nines and elevens, a tala of ten, two players sharing one line, cumbia gone psychedelic.</p>
+      <div class="strip" id="stripB" aria-label="Side B: play one"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="in player A" id="player" aria-live="polite">
+    <div class="neckbox">
+      <svg class="nk" id="neck" viewBox="-160 -160 320 320" role="img" aria-label="The rhythm necklace: the cycle's pulses as beads, the groups' first pulses large, two drum parts inside, the pulse playing lit"></svg>
+      <div class="readout"><span>Pulse <b id="roP">–</b></span><span>Cycle <b id="roC">–</b></span><span>Tempo <b id="roT">100%</b></span></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="now">
+      <span class="tag" id="nowS">Side A · Africa</span>
+      <div class="t" id="nowT">Press Play all twelve, or a preset</div>
+      <div class="pl" id="nowPl"></div>
+      <div class="m" id="nowM">Sound starts when you press a button. Everything plays live in Glag's engine, so no two plays are the same.</div>
+      <div class="chips" id="nowChips" aria-label="The chords of one round, one per cycle or more, the one playing marked"></div>
+      <div class="devs" id="nowDevs"></div>
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+      <div class="row">
+        <button class="go" type="button" id="play">Play all twelve</button>
+        <button type="button" id="next">Next</button>
+        <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+      </div>
+      <div class="row"><button type="button" id="midiNow" disabled>Save this play as MIDI</button><span class="mst" id="midiSt" aria-live="polite"></span></div>
+    </div>
+  </section>
+
+  <section class="band in" aria-labelledby="h-pre">
+    <h2 id="h-pre">The twelve presets</h2>
+    <p class="muted" style="margin-top:8px">Each plays a set number of cycles, about three minutes, and hands over to the next. They borrow each style's devices (its meter, its timeline, the way its parts lock together) and play them on Glag's own synthesised instruments: a kalimba for the mbira, a harp for the kora, vibraphones for Bali's metallophones. No one's tune is in them. Clap the cycle plays just the drums, four times round, so you can count along.</p>
+    <div class="pres">
+      <div class="side A" id="sideA"><div class="sidehd"><h3>Side A · Africa</h3><span>Lagos to Kinshasa</span></div></div>
+      <div class="side B" id="sideB"><div class="sidehd"><h3>Side B · Beyond</h3><span>Skopje to Lima</span></div></div>
+    </div>
+  </section>
+
+  <section class="band in" aria-labelledby="h-hist" style="padding-top:0">
+    <h2 id="h-hist">Your plays</h2>
+    <p class="muted" style="margin-top:8px" id="histNote">Every play draws a new seed, and every seed is listed here, newest first. Play one again to hear exactly that play, or save its MIDI: a zip holding one MIDI file with a tempo track, the piece's own time signature (7/8, 11/16, 12/8…) and the four channels, each with a General MIDI instrument (drums on channel 10). Star the good ones to keep them past the last 200.</p>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <section class="band in notes" aria-labelledby="h-cyc" style="padding-top:0">
+    <h2 id="h-cyc">Counting in cycles, not bars</h2>
+    <p>Pop counts bars of four. Much of the world counts cycles: a pattern of pulses that comes round, with its own length and its own landmarks, such as the gong in a gamelan piece or the first beat of a tala. Glag's world pieces count pulses (the engine's step) and give each piece a cycle of 7 to 32 pulses split into groups. The chords change on the cycle, and every part is written against it.</p>
+    <div class="ideas">
+      <div class="idea A">
+        <h3>Twelve, in threes and twos</h3>
+        <div class="pics" id="pic32"></div>
+        <p>Twelve pulses divide into four beats of three or six of two, and much West African music sounds both at once. The standard bell pattern (seven strokes in twelve, outer ring) can be heard either way. Addis Chik-Chika, Mbira Cycle, Gnawa Lila and Bell &amp; Kora all run on twelve, so every part chooses its side: a bass on the threes, a rattle on the twos, the bell between.</p>
+      </div>
+      <div class="idea B">
+        <h3>Long and short</h3>
+        <div class="pics" id="picAksak"></div>
+        <p>Aksak, Turkish for limping, is the name ethnomusicologists give to meters built from twos and threes: 3+2+2 for lesnoto, 2+2+2+3 for karşılama, 2+2+3+2+2 for kopanitsa. The beats are unequal, and dancers' steps follow them: slow, quick, quick. Glag accents each group's first pulse, and the drums, bass and afterbeats all hang off those.</p>
+      </div>
+      <div class="idea A">
+        <h3>Two players, one line</h3>
+        <div class="rgd" id="picLock"></div>
+        <p>Mbira music sets a leading part (kushaura) against a second part (kutsinhira) a pulse behind it; Balinese kotekan splits one fast line between polos, mostly on the beat, and sangsih, off it. Each part alone is full of holes; together they make one unbroken stream. In Kotekan the two parts meet on shared notes (dark), and Glag tunes the second player 18 cents sharp so those notes beat against each other.</p>
+      </div>
+      <div class="idea B">
+        <h3>Ten beats, clap and wave</h3>
+        <div class="rgd" id="picTala"></div>
+        <p>A Hindustani tala is counted on the hands. Jhaptal's ten beats fall in sections of 2+3+2+3, with claps (tali) on beats 1, 3 and 8 and a wave (khali) on 6, where the tabla's bass drops out. The first beat, the sam, is where phrases land. Glag gives each beat two pulses; the hand drum plays the theka and the plucked line comes home on the sam.</p>
+      </div>
+      <div class="idea A" style="grid-column:1/-1">
+        <h3>A night that speeds up: Gnawa Lila's tempo, measured</h3>
+        <div class="fig" id="accFig"></div>
+        <p>Accounts of a Gnawa lila describe the tempo gradually increasing and the iron castanets (qraqeb) growing louder as the trance builds. Glag's version creeps up for two and a half minutes to a third faster (134% of the starting 75 bpm), holds for a quarter minute, then eases back over six seconds, so the play ends at its first tempo. Measured in a render, every 10 seconds.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band in notes A" aria-labelledby="h-a" style="padding-top:0">
+    <div class="noteshd"><h2 id="h-a">Side A: Africa</h2><p>Six grooves from across the continent. What they share is a way of building: short repeating parts, each simple, that lock into something none of them is alone, over a cycle that the players feel in more than one way at once.</p></div>
+    <div class="gkey" aria-hidden="true"><span><i style="background:var(--ink)"></i>accent</span><span><i style="background:color-mix(in srgb,var(--ink) 50%,var(--line))"></i>hit</span><span><i style="background:color-mix(in srgb,var(--ink) 22%,var(--line))"></i>soft, ghost or sometimes</span><span><i style="box-shadow:inset 0 0 0 2.5px var(--terra)"></i>open hat</span><span><i style="background:var(--indigo)"></i>a note</span><span><i style="background:color-mix(in srgb,var(--indigo) 35%,var(--line))"></i>held</span><span>a line at each group's start</span></div>
+    <div id="figsA" style="display:grid;gap:22px"></div>
+  </section>
+
+  <section class="band in notes B" aria-labelledby="h-b" style="padding-top:0">
+    <div class="noteshd"><h2 id="h-b">Side B: beyond</h2><p>Six from the Balkans to the Amazon: three limping meters, a tala, a gamelan's interlocking and Peru's psychedelic cumbia. Each grid shows the first cycle of its parts; parts longer than a cycle say so.</p></div>
+    <div id="figsB" style="display:grid;gap:22px"></div>
+  </section>
+
+  <section class="band in notes" aria-labelledby="h-eng" style="padding-top:0">
+    <h2 id="h-eng">How Glag plays them</h2>
+    <div class="two">
+      <div><h3>New in the engine</h3><p>A cycle engine. Each piece has a cycle of 7 to 32 pulses in groups, and the chords change on the cycle instead of the bar. The drums are a pattern per lane with accents, ghost notes, open hats and chance hits, and where marked a fill in the last group every eighth cycle. The melodic channels play parts: a riff written in scale steps, with ties, rests and muted notes, that may run over several cycles so parts cross; a lead, a template of strong and weak onsets the player fills with a motif, repeats with changes and then rests, ornamented with graces and mordents where the style asks; stabs of the chord; a hand drum with low, high and both strokes. A riff note that clashes with the chord moves to the nearest chord tone. Gnawa Lila speeds up, Kotekan detunes one channel, and there is a new scale, the Ukrainian Dorian. None of it runs unless one of the twelve is loaded: the 134 stock and demo renders are unchanged, and pieces 118 to 178 render identically.</p></div>
+      <div><h3>What it can't do</h3><p>Everything is in equal temperament: tizita, Bhairav, Hijaz and pelog are their nearest 12-tone spellings, so qenet intonation, makam intervals and gamelan tunings are not there; the only microtones are Kotekan's 18 cents. The instruments stand in for others: a kalimba for the mbira (close), a harp for the kora, a marimba for the balafon, an upright bass for the guembri, a koto for the sitar-like line, vibraphones for gangsa, an organ for the accordion. There are no words, and no fuzz pedal: Karsilama Fuzz's guitar is clean. Timing sits on a pulse grid with a little swing, so the push and drag that make these grooves breathe is only approximated. These twelve are audition pieces for the lab and this page, not the device: Mbira Cycle (69) and Bell &amp; Kora (70) are over the device's CPU budget of 68, and Kotekan sits at it.</p></div>
+    </div>
+    <h3>Measured</h3>
+    <div class="tbl"><table class="stack" id="measTable">
+      <thead><tr><th>Preset</th><th>Level, 3 plays</th><th>Loudest peak</th><th>Silent gaps</th><th>Largest jump</th><th>CPU estimate</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="muted" style="font-size:.92rem">Three plays each (seeds 1, 77 and 4242) of 150 seconds, or 180 for Gnawa Lila to cover its speed-up, rendered on the computer. Level is loudness in dB RMS; the page matches each preset to about −24 dB. A silent gap is 0.4 seconds below −55 dB; none was found. A jump is the largest change in slope from one sample to the next, in 16-bit sample units. Which instrument made it was found by playing each channel alone: drums in eight, and in the other four the attack of a plucked string (kalimba, harp, koto), as in the plucked pieces already on the device (2,845 to 13,792). CPU is the engine's estimate in model points; the device's budget is 68. The measurements say the levels match and nothing drops out; whether it grooves is for the ear.</p>
+    <h3>Sources</h3>
+    <div class="src">
+      <span>The history on this page is written from these pages, found by web search, not copied from them. Sources disagree on tizita minor's sixth; Glag uses the flat sixth.</span>
+      <a href="https://en.wikipedia.org/wiki/Tony_Allen_(musician)">Wikipedia: Tony Allen</a>
+      <a href="https://www.npr.org/2020/04/30/848847972/tony-allen-afrobeats-foundational-drummer-has-died-at-age-79">NPR: Tony Allen, Afrobeat's foundational drummer</a>
+      <a href="https://mg.co.za/friday/2020-05-06-a-caress-rather-than-a-beating-the-science-behind-tony-allen-s-style/">Mail &amp; Guardian: the science behind Tony Allen's style</a>
+      <a href="https://en.wikipedia.org/wiki/Tizita">Wikipedia: Tizita</a>
+      <a href="https://EN.wikipedia.com/wiki/Ethio-jazz">Wikipedia: Ethio-jazz</a>
+      <a href="https://www.nationalgeographic.com/culture/article/mulatu-astatke-ethiopia-jazz-addis">National Geographic: Mulatu Astatke</a>
+      <a href="https://www.hhv-mag.com/genre/ethio-jazz-en/?lang=en">HHV Mag: Ethio-jazz, its 6/8 chickchicka rhythms</a>
+      <a href="https://worldscalesatlas.com/scales/tizita-major/">World Scales Atlas: tizita</a>
+      <a href="https://music.pavelszabo.cz/en/article-exotic-musical-scales-and-modes/">Pavel Szabo: exotic scales and modes</a>
+      <a href="https://chromatone.center/theory/scales/ethiopian/">Chromatone: Ethiopian kinits</a>
+      <a href="https://en.wikipedia.com/wiki/Kushaura">Wikipedia: Kushaura</a>
+      <a href="https://www.wikipedia.org/wiki/Shona_music">Wikipedia: Shona music</a>
+      <a href="https://omeka-s.grinnell.edu/s/MusicalInstruments/item/1828">Grinnell College: mbira dzavadzimu</a>
+      <a href="https://mtosmt.org/issues/mto.10.16.4/mto.10.16.4.scherzinger.php">Music Theory Online: Scherzinger, temporal geometries of an African music</a>
+      <a href="https://Www.Wikipedia.org/wiki/Gnawa_music">Wikipedia: Gnawa music</a>
+      <a href="https://www.iemed.org/publication/gnawa-music-and-spirit/">IEMed: Gnawa, music and spirit</a>
+      <a href="https://www.moroccoworldnews.com/?p=18105">Morocco World News: the lila</a>
+      <a href="https://www.nationalgeographic.com/travel/article/sleepless-essaouira-up-close-personal-moroccos-entrancing-gnawa-culture">National Geographic: Gnawa culture in Essaouira</a>
+      <a href="https://en.wikipedia.org/wiki/Sebene">Wikipedia: Sebene</a>
+      <a href="https://en.wikipedia.org/wiki/Soukous">Wikipedia: Soukous</a>
+      <a href="https://en.wikipedia.org/wiki/Congolese_rumba">Wikipedia: Congolese rumba</a>
+      <a href="https://Www.Wikipedia.org/wiki/Bell_pattern">Wikipedia: Bell pattern</a>
+      <a href="https://en.wikipedia.org/wiki/Ewe_music">Wikipedia: Ewe music</a>
+      <a href="https://web.uvic.ca/~aschloss/course_mat/MU320/Global%20Rhtyhm%20and%20Human%20Consciousness/ARTICLES%20AND%20REFS%20FOR%20320/perspectives_standard_african_bell.pdf">Jerry Leake: perspectives on the standard African bell</a>
+      <a href="https://www.wikipedia.com/wiki/Kora_harp">Wikipedia: Kora</a>
+      <a href="https://afropop.org/articles/marc-pevar-lucy-duran-and-sirifo-sissoko-talk-kora">Afropop Worldwide: Marc Pevar, Lucy Durán and Sirifo Sissoko on the kora</a>
+      <a href="https://oldaawmjournal.iftawm.org/articles/2012a/Racanelli_AAWM_Vol_2_1.pdf">David Racanelli: birimintingo as variation</a>
+      <a href="https://en.wikipedia.org/wiki/Lesnoto">Wikipedia: Lesnoto</a>
+      <a href="https://Www.Wikipedia.org/wiki/Kopanitsa">Wikipedia: Kopanitsa</a>
+      <a href="https://en.wikipedia.com/wiki/Bulgarian_wedding_music">Wikipedia: Bulgarian wedding music</a>
+      <a href="https://oldaawmjournal.iftawm.org/articles/2021a/Kirilov_AAWM_Vol_9_1.pdf">Kirilov: Bulgarian meters, AAWM</a>
+      <a href="https://EN.wikipedia.com/wiki/Karsilama">Wikipedia: Karşılama</a>
+      <a href="https://folkdancefootnotes.org/dance/a-real-folk-dance-what-is-it/about/karsilamas-karsilamasi-l-greece-turkiye/">Folk Dance Footnotes: karsilamás</a>
+      <a href="https://www.wikipedia.org/wiki/Aksak">Wikipedia: Aksak</a>
+      <a href="https://babayagamusic.com/Music/nine-eight-rhythms.htm">BabaYagaMusic: nine-eight rhythms</a>
+      <a href="https://Wikipedia.com/wiki/Turkish_rock">Wikipedia: Anatolian rock</a>
+      <a href="https://EN.wikipedia.com/wiki/Erkin_Koray">Wikipedia: Erkin Koray</a>
+      <a href="https://en.wikipedia.org/wiki/Jhaptal">Wikipedia: Jhaptal</a>
+      <a href="https://digitabla.com/reference/tals-and-thekas/jhaptal/">DigiTabla: Jhaptal</a>
+      <a href="https://tablatheka.com/2021/12/jhaptaal-10-beats.html">Tabla Theka: Jhaptaal, 10 beats</a>
+      <a href="https://EN.wikipedia.com/wiki/Kotekan">Wikipedia: Kotekan</a>
+      <a href="https://wikipedia.com/wiki/Kebyar">Wikipedia: Gamelan gong kebyar</a>
+      <a href="https://www.wikipedia.org/wiki/Kempur">Wikipedia: Gong ageng</a>
+      <a href="https://Www.Wikipedia.org/wiki/Peruvian_cumbia">Wikipedia: Peruvian cumbia</a>
+      <a href="https://wikipedia.com/wiki/Los_Destellos">Wikipedia: Los Destellos</a>
+      <a href="https://wikipedia.com/wiki/Los_Mirlos">Wikipedia: Los Mirlos</a>
+      <a href="https://www.masterclass.com/articles/chicha-music-guide">MasterClass: a chicha music guide</a>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const pcn = (x) => ((x % 12) + 12) % 12;
+  /* the twelve (glag_engine.c's pieces 179 to 190; glag_wm.h's cycles, patterns and parts; glag_new2.h's
+   * progressions 57 to 68): bpm and tk the pulse's rate (bpm x 4 / 60 x tk a second); kit the six drum lanes
+   * (kick, snare, hats, bell, shaker, toms) and kn their players here; parts [name, kind (r riff, l lead
+   * onsets, d hand drum, s stabs), pattern]; rings the necklace's two inner rings; ch [chord, cycles];
+   * ts the MIDI file's [numerator, denominator, pulses per quarter]; gm the General MIDI programs that differ
+   * from the voice's usual one; dm the drum notes moved for this piece; L the measured level, M the table's row */
+  const PRE = [
+    { i: 179, side: 0, t: "Lagos Ostinato", pl: "Lagos · Afrobeat", meter: "4/4 · 16 pulses", len: 16, grp: "4444", bpm: 108, tk: 1, beat: 4, swing: 0.12, cycles: 80, ts: [4, 4, 4],
+      scale: "D Dorian", rv: "Chamber", L: -23.9, v: [24, 21, 43, 36], vn: ["Kit", "Bass", "Guitar", "Tenor sax"], gm: [], dm: { 44: 75, 39: 82 },
+      ch: [["Dm7", 4], ["G7", 2], ["Dm7", 2]], dev: ["Interlocking ostinatos", "Muted scratch", "Riff, repeat, rest", "Fill every 8th cycle"],
+      kit: ["X......xX.....x.", "....X..g..g.X.gg", "xxoxxx.xxxoxx.xx", "v..v..v...v.v...", ".X.x.X.x.X.x.X.x", ""], kn: ["Kick", "Snare", "Hats", "Clave", "Shekere", ""],
+      parts: [["Bass", "r", "1..1..c.1..3.4..1..1..c.1..5.4.3"], ["Guitar", "r", "3.5m3.5m3.5m6m5m"], ["Sax, lead onsets", "l", "X..x..X.x...X.......x.x.X..x..X."]],
+      how: "Afrobeat's way of building: short patterns stacked until they lock. Open hats and ghost notes, a bass ostinato, a muted guitar scratch, a sax riffing and resting.",
+      say: "Tony Allen, drummer and musical director of Fela Kuti's Africa 70 from 1968 to 1979, built Afrobeat's drumming from highlife, jazz, funk and traditional drumming, all four limbs playing their own patterns; Fela said that without him there would be no Afrobeat. Here the kit keeps open hats and ghosted snares under a soft clave and a shekere's offbeats, a little swung. The bass plays a two-cycle ostinato in D Dorian, the guitar scratches muted strings around a three-note line, and a tenor sax plays a riff, repeats it with changes, then rests. Dm7 for four cycles, G7 for two: Dorian's major IV, the vamp under a hundred funk records. Every eighth cycle the drums fill the last beat.",
+      M: ["−24.0 to −23.8", "−5.0", "none", "1,505 (drums)", "62"], rings: [["Kick", 0], ["Clave", 3]] },
+    { i: 180, side: 0, t: "Addis Chik-Chika", pl: "Addis Ababa · Ethio-jazz", meter: "12/8 · 3+3+3+3", len: 12, grp: "3333", bpm: 64, tk: 1, beat: 3, swing: 0, cycles: 64, ts: [12, 8, 2],
+      scale: "F tizita minor", rv: "Chamber", L: -23.0, v: [24, 21, 40, 34], vn: ["Kit", "Bass", "Vibes", "Trumpet"], gm: [], dm: {},
+      ch: [["Fm", 2], ["D♭maj7", 1], ["Fm", 1]], dev: ["12/8", "Tizita minor", "Graces and mordents", "Written head"],
+      kit: ["X.....x.x...", "...X..g..X..", "X.xX.xX.xX.x", "", "", ""], kn: ["Kick", "Snare", "Hats (chik-chika)", "", "", ""],
+      parts: [["Bass (1 of 2)", "r", "1..4..6.54..1..4..3.21.."], ["Vibes, lead onsets", "l", "X..x.xX.....X.x..xX....."], ["Trumpet head (1 of 4)", "r", "4..5.43..2.1-----.......4..5.4.6..5.4-----......"]],
+      how: "Ethio-jazz in 12/8: the chik-chika shuffle on the hats, a bass walking the tizita minor, vibes improvising with graces, a trumpet's written head.",
+      say: "Mulatu Astatke made Ethio-jazz in the 1960s by putting the tizita qenet, one of the Amhara's pentatonic modes, together with jazz instruments and harmony; guides to the style point to its 6/8 chickchicka rhythms. Here four beats of three carry the shuffle on the hats. The bass walks F's tizita minor (F, G, A♭, C, D♭, the same steps as Japan's hirajoshi in equal temperament), the vibes improvise over it with graces and mordents, and a trumpet plays a written head across four cycles, then breathes. F minor drops to D♭ major 7 for a cycle and comes back.",
+      M: ["−23.1 to −22.8", "−6.7", "none", "1,713 (drums)", "60"], rings: [["Kick", 0], ["Snare", 1]] },
+    { i: 181, side: 0, t: "Mbira Cycle", pl: "Zimbabwe · Shona mbira", meter: "12/8 · a phrase of 48", len: 12, grp: "3333", bpm: 100, tk: 1, beat: 3, swing: 0, cycles: 100, ts: [12, 8, 2],
+      scale: "G Mixolydian", rv: "Hall", L: -24.5, v: [24, 6, 6, 31], vn: ["Kit", "Kalimba (kushaura)", "Kalimba (kutsinhira)", "Voice"], gm: [null, null, null, 53], dm: { 39: 70 },
+      ch: [["G", 2], ["C", 1], ["Am", 1]], dev: ["Two parts interlocking", "48-pulse phrase", "Triplet shaker"],
+      kit: ["v.....v.....", "", "", "", "X.xX.xX.xX.x", ""], kn: ["Kick (soft)", "", "", "", "Hosho (shaker)", ""],
+      parts: [["Kushaura (1 of 4)", "r", "g.3.e.5.c.7.g.3.e.5.b.8.g.3.d.6.b.8.f.4.d.6.b.8."], ["Kutsinhira (1 of 4)", "r", ".1.5.3.7.5.9.1.5.3.7.6.3.1.5.4.8.6.3.2.6.4.8.6.3"], ["Voice, lead onsets", "l", "X--x--X-----......X--x-X-----......X--------...."]],
+      how: "Two kalimbas play the mbira's two interlocking parts, one on the even pulses and one on the odd, through a 48-pulse phrase; a voice sings over them.",
+      say: "Shona mbira music pairs a leading part, the kushaura, with a following part, the kutsinhira, which sits a beat behind it within a cycle of twelve; the combined pattern is often described as a 48-beat phrase, four cycles of twelve. Here two kalimbas play them, the kushaura on the even pulses and the kutsinhira on the odd, so two broken lines become one stream. A shaker plays the hosho's shake on the triplets, a soft kick marks the beats, and a voice sings a long line over it. G, G, C, A minor, one chord a cycle, lines up with the 48-pulse phrase.",
+      M: ["−24.6 to −24.4", "−6.0", "none", "8,266 (kalimba pluck)", "69"], rings: [["Kick", 0], ["Hosho", 4]] },
+    { i: 182, side: 0, t: "Gnawa Lila", pl: "Morocco · Gnawa", meter: "12/8 · speeding up", len: 12, grp: "3333", bpm: 75, tk: 1, beat: 3, swing: 0, cycles: 86, secs: 174, ts: [12, 8, 2],
+      scale: "E minor pentatonic", rv: "Chamber", L: -23.0, v: [24, 38, 31, 26], vn: ["Kit", "Upright bass (guembri)", "Voice", "Hand drum"], gm: [null, null, 53, null], dm: { 42: 85, 46: 85, 38: 39 },
+      ch: [["Em", 8]], dev: ["Speeds up a third", "One chord", "Call over the riff"],
+      kit: ["X.....x.....", "...x.....x.x", "X.xX.xX.xX.x", "", "", ""], kn: ["Big drum", "Claps", "Qraqeb (hats)", "", "", ""],
+      parts: [["Guembri (1 of 2)", "r", "1..1.21..b.c1..1.21..3.2"], ["Voice, lead onsets", "l", "X--x-X--..X--x-X-x-X--.."], ["Hand drum", "d", "B..n..B..n.n"]],
+      how: "A Gnawa night: the guembri's riff, iron castanets on the triplets, claps and a voice over one chord, the tempo creeping a third faster and easing back.",
+      say: "A lila is the Gnawa's all-night ceremony of trance. The maâlem leads on the guembri, a three-string bass lute, while the chorus play qraqeb, iron castanets, and answer the singing; accounts describe the tempo gradually rising and the qraqeb growing louder as the night goes on. Here the upright bass plays the guembri's two-cycle riff, the hats are the qraqeb, claps and a big drum sit underneath, a hand drum adds low and high strokes, and a voice calls over one E minor chord. The tempo climbs a third over two and a half minutes, holds, and eases back.",
+      M: ["−23.1 to −22.8", "−6.1", "none", "1,096 (drums)", "60"], rings: [["Big drum", 0], ["Claps", 1]] },
+    { i: 183, side: 0, t: "Sebene", pl: "Kinshasa · rumba and soukous", meter: "4/4 · 16 pulses", len: 16, grp: "4444", bpm: 118, tk: 1, beat: 4, swing: 0, cycles: 88, ts: [4, 4, 4],
+      scale: "E major", rv: "Chamber", L: -24.6, v: [24, 21, 43, 32], vn: ["Kit", "Bass", "Lead guitar", "Second guitar (koto)"], gm: [null, null, null, 27], dm: {},
+      ch: [["E", 1], ["A", 1], ["B", 1], ["A", 1]], dev: ["Four on the floor", "Arpeggios on every pulse", "Fill every 8th cycle"],
+      kit: ["X...X...X...X...", "..x..x.X..x..x.X", "XxxxXxxxXxxxXxxx", "", "", ""], kn: ["Kick", "Rim", "Hats", "", "", ""],
+      parts: [["Bass", "r", "1.1..5.38.5.3.1."], ["Lead guitar", "r", "1353135313531353"], ["Second guitar (1 of 2)", "r", "3.5.3.2.1...5.3.4.6.4.3.2...4.2."]],
+      how: "Soukous's dance break: four on the floor, a busy bass, a lead guitar's arpeggios on every pulse and a second guitar between.",
+      say: "In Congolese rumba and soukous the sebene is the dance section, usually towards the end of a song: the rhythm section steps back to make room and two or more guitars take the lead, improvising on a repeated theme with arpeggios and quick chord changes, usually faster than the sung part. Here the kick goes four on the floor under a rim's syncopation and hats in sixteenths; the bass runs root, fifth and octave; the lead guitar arpeggiates on every pulse; a second guitar's two-cycle line weaves between. E, A, B, A, a chord a cycle, and a fill every eighth.",
+      M: ["−24.6 to −24.5", "−5.9", "none", "2,653 (koto pluck)", "62"], rings: [["Kick", 0], ["Rim", 1]] },
+    { i: 184, side: 0, t: "Bell & Kora", pl: "West Africa · bell, kora, balafon", meter: "12/8 · the bell, 7 in 12", len: 12, grp: "3333", bpm: 82, tk: 1, beat: 3, swing: 0, cycles: 80, ts: [12, 8, 2],
+      scale: "F Lydian", rv: "Hall", L: -24.3, v: [24, 22, 4, 26], vn: ["Kit", "Harp (kora)", "Marimba (balafon)", "Log drum"], gm: [], dm: { 44: 67, 39: 70, 47: 63 },
+      ch: [["Fmaj7", 1], ["G", 1]], dev: ["Timeline bell", "Ostinato and variation", "Three against two"],
+      kit: ["X.....x..x..", "", "", "X.x.xx.x.x.x", "x.xx.xx.xx.x", ".c..c..c..c."], kn: ["Kick", "", "", "Bell", "Rattle", "High drum"],
+      parts: [["Kora (1 of 2)", "r", "153.85153.75264.96264.85"], ["Balafon, lead onsets", "l", "X.xx.xX.x..xX.x.xx..X..."], ["Log drum", "d", "B..n.bB..n.."]],
+      how: "The standard bell, seven strokes in twelve, as the timeline; the kora's ostinato, a balafon improvising over it, a log drum answering.",
+      say: "The standard bell pattern, seven strokes in a cycle of twelve, is the timeline of much Ewe music and far beyond: the part the whole ensemble is measured against, heard in threes or twos. On the kora a player's thumbs keep an ostinato (the kumbengo) while the fingers break into ornate runs (the birimintingo), leaving the theme and coming back to it. Here the bell, a rattle, a soft kick and a high drum's offbeats; a harp plays the kumbengo's two-cycle ostinato, a marimba improvises in the balafon's place, and a log drum answers. F Lydian: F major 7 with a B natural, then G, back and forth.",
+      M: ["−24.3 to −24.2", "−3.7", "none", "5,014 (harp pluck)", "70"], rings: [["Kick", 0], ["Bell", 3]] },
+    { i: 185, side: 1, t: "Lesnoto Brass", pl: "North Macedonia · lesnoto", meter: "7/8 · 3+2+2", len: 7, grp: "322", bpm: 75, tk: 1, beat: 0, swing: 0, cycles: 128, ts: [7, 8, 2],
+      scale: "G harmonic minor", rv: "Chamber", L: -23.5, v: [24, 2, 34, 36], vn: ["Kit (tapan)", "Tuba", "Trumpet", "Tenor sax"], gm: [null, 58, null, null], dm: {},
+      ch: [["Gm", 4], ["Cm", 2], ["D7", 2]], dev: ["7: 3+2+2", "Oom and afterbeat", "Ornaments"],
+      kit: ["X..x.x.", ".gx.g.x", "", "", "", ""], kn: ["Tapan, beater", "Tapan, switch", "", "", "", ""],
+      parts: [["Tuba (1 of 2)", "r", "1..5.5.1..c.3."], ["Trumpet, lead onsets", "l", "X--x-x-X----x-X--x-X-X-----."], ["Sax afterbeats (1 of 2)", "r", ".5..5.5.3..3.3"]],
+      how: "A brass band's 7/8, slow-quick-quick: the tapan's beats, the tuba's oom, the sax's afterbeats, the trumpet's ornamented line.",
+      say: "Lesnoto is a family of Macedonian line dances, also danced in Bulgaria and around, in seven beats grouped slow, quick, quick (3+2+2); its steps are three to the right and one to the left. Here the kick plays a tapan's heavy beater on each group's start and the snare its thin switch between; the tuba plays the oom on the group starts, the sax the afterbeats, and the trumpet a line over two cycles, with graces and mordents. G minor with the harmonic minor's F♯: G minor for four cycles, C minor for two, D7 for two.",
+      M: ["−23.5 to −23.4", "−7.6", "none", "949 (drums)", "62"], rings: [["Beater", 0], ["Switch", 1]] },
+    { i: 186, side: 1, t: "Kopanitsa", pl: "Western Bulgaria · kopanitsa", meter: "11/16 · 2+2+3+2+2", len: 11, grp: "22322", bpm: 120, tk: 1.3, beat: 0, swing: 0, cycles: 168, ts: [11, 16, 4],
+      scale: "D Ukrainian Dorian", rv: "Chamber", L: -23.6, v: [24, 21, 27, 36], vn: ["Kit", "Bass", "Organ", "Tenor sax"], gm: [null, null, 21, null], dm: {},
+      ch: [["Dm", 4], ["E7", 2], ["Dm", 2]], dev: ["11: 2+2+3+2+2", "Runs in sixteenths", "Fill every 8th cycle"],
+      kit: ["X.x.X..x.x.", ".x.x.xg.x.x", "XxXxXxxXxXx", "", "", ""], kn: ["Kick", "Snare", "Hats", "", "", ""],
+      parts: [["Bass", "r", "1.5.1..5.3."], ["Sax, lead onsets (1 of 2)", "l", "XxXxXxxXxXxXxXxXxxXxXx"]],
+      how: "Bulgaria's eleven at about a cycle a second: drums on every group, an organ for the accordion, a reed running sixteenths in the Ukrainian Dorian.",
+      say: "Kopanitsa, a family of lively dances from western Bulgaria, goes in eleven: quick, quick, slow, quick, quick (2+2+3+2+2). Bulgarian wedding bands, Ivo Papasov's the best known, play the old additive meters fast and virtuosic. Here a cycle lasts about a second: the drums hit every group, the bass marks the group starts, an organ holds the chord where an accordion would, and the sax runs in sixteenths with graces and mordents. The scale is the Ukrainian Dorian (D, E, F, G♯, A, B, C), Dorian with its fourth raised, better known from klezmer than from Bulgaria: Glag's choice, for the augmented second from F to G♯. D minor, E7, D minor, and a fill every eighth cycle.",
+      M: ["−23.8 to −23.4", "−5.6", "none", "1,125 (drums)", "61"], rings: [["Kick", 0], ["Snare", 1]] },
+    { i: 187, side: 1, t: "Karsilama Fuzz", pl: "Northwest Turkey · karşılama, Anatolian rock", meter: "9/8 · 2+2+2+3", len: 9, grp: "2223", bpm: 80, tk: 1, beat: 0, swing: 0, cycles: 104, ts: [9, 8, 2],
+      scale: "E Hijaz (Phrygian dominant)", rv: "Chamber", L: -23.8, v: [24, 21, 27, 43], vn: ["Kit (darbuka)", "Bass", "Organ", "Guitar"], gm: [null, null, 18, null], dm: {},
+      ch: [["E", 2], ["F", 1], ["E", 1]], dev: ["9: 2+2+2+3", "Flat second", "Hammered line"],
+      kit: ["X...X....", "..x...xx.", ".x.x.x..x", "", "", ""], kn: ["Dum (kick)", "Tek (snare)", "Ka (hats)", "", "", ""],
+      parts: [["Bass", "r", "1.1.c.21."], ["Guitar, lead onsets (1 of 2)", "l", "X.x.X.x.X-xX.x.Xx-"]],
+      how: "Anatolian psych in 9/8: a darbuka's dum, tek and ka on the kit, the bass's flat second, an organ, a hammered guitar line in Hijaz.",
+      say: "Karşılama, a dance from northwest Turkey also danced in Greece, goes in nine: quick, quick, quick, slow (2+2+2+3), and teachers say the long last beat has a swing that can't be written down. From the mid-1960s Anatolian rock, with Erkin Koray among its first, played Turkish folk music on electric guitars and organs. Here the kick and snare play a darbuka's dum and tek and the hats its ka; the bass leans on the flat second of E Hijaz (E, F, G♯, A, B, C, D); an organ holds the chord; the guitar's line is hammered with graces and mordents. E, F, E: the ♭II chord is Hijaz's own. The engine has no fuzz pedal; the name is the style's.",
+      M: ["−23.9 to −23.7", "−6.1", "none", "1,020 (drums)", "62"], rings: [["Dum", 0], ["Tek", 1]] },
+    { i: 188, side: 1, t: "Jhaptal", pl: "North India · a tala of ten", meter: "10 beats · 2+3+2+3", len: 20, grp: "4646", bpm: 65, tk: 1, beat: 2, swing: 0, cycles: 40, ts: [10, 4, 2],
+      scale: "C♯ Bhairav (double harmonic)", rv: "Hall", L: -25.0, v: [26, 5, 32, 7], vn: ["Hand drum (tabla)", "Drone", "Koto (plucked line)", "Flute"], gm: [null, null, 104, null], dm: {},
+      ch: [["C♯", 8]], dev: ["10: 2+3+2+3", "Theka", "Drone", "Home on the sam"],
+      kit: ["", "", "", "", "", ""], kn: ["", "", "", "", "", ""], tali: "X...X.........X.....",
+      parts: [["Tabla (theka)", "d", "D.n.D.D.n.t.n.D.D.n."], ["Plucked line, lead onsets", "l", "X.x.X.xxX.x.X.x.xxX."]],
+      how: "A tala of ten (2+3+2+3): the tabla's theka on a hand drum, a drone, a plucked line in Bhairav coming home to the first beat, a flute's breaths.",
+      say: "Jhaptal is a Hindustani tala of ten beats in four sections, 2+3+2+3. Its theka, the tabla's spoken pattern, is dhi na | dhi dhi na | ti na | dhi dhi na, with claps on beats 1, 3 and 8 and a wave on 6. Here each beat is two pulses: a hand drum plays the theka (dhi low and high together, na high, ti a lighter stroke), a drone holds C♯ where a tanpura would, a plucked line in Bhairav (C♯, D, E♯, F♯, G♯, A, B♯) circles and comes home on the sam, and a flute breathes long notes over it.",
+      M: ["−25.3 to −24.7", "−4.3", "none", "6,311 (koto pluck)", "58"], ringsP: [["Dhi (bass)", "D...D.D.......D.D..."], ["Claps, wave", "X...X.....o...X....."]] },
+    { i: 189, side: 1, t: "Kotekan", pl: "Bali · gamelan gong kebyar", meter: "32 pulses · gong cycle", len: 32, grp: "44444444", bpm: 110, tk: 1, beat: 4, swing: 0, cycles: 40, ts: [4, 4, 4],
+      scale: "D pelog (five notes)", rv: "Hall", L: -22.9, v: [24, 11, 40, 40], vn: ["Kit (kendang, ceng-ceng)", "Gong", "Vibes (polos)", "Vibes (sangsih), 18 cents sharp"], gm: [], dm: { 44: 56 },
+      ch: [["Dm", 8]], dev: ["Interlocking", "Ombak: 18 cents", "Gong cycle"],
+      kit: ["X.....x...x.....X.....x...x.x...", "..x.x...g.x..x...x..x.x..g..x.x.", "x.xox.xxx.xox.xxx.xox.xxx.xox.xx", "x...x...x...x...x...x...x...x...", "", ""], kn: ["Kendang, low", "Kendang, high", "Ceng-ceng (hats)", "Kempli (bell)", "", ""],
+      parts: [["Gong", "r", "1...............c..............."], ["Polos", "r", "1.12.21.2.23.32.3.34.43.2.23.32."], ["Sangsih", "r", ".3.23..3.4.34..4.5.45..5.4.34..4"]],
+      how: "Kotekan: two vibraphones split one fast line, polos on the beat and sangsih off it, the second 18 cents sharp; a gong marks the 32-pulse cycle.",
+      say: "In Balinese gamelan, kotekan splits one fast line between two players: the polos usually on the beat, the sangsih off it, each part full of gaps the other fills; in some kinds the two share a middle note in unison. The gong ageng, the largest gong, punctuates the cycle. Here two vibraphones play polos and sangsih, and the second is tuned 18 cents sharp, after the paired tuning that makes Balinese metallophones beat when they meet. A gong marks the start of the 32-pulse cycle and a lower one its middle, the bell keeps the kempli's beat, the hats clatter like ceng-ceng, and the drums play a kendang's part. D pelog, five notes (D, E♭, F, A, B♭), in equal temperament.",
+      M: ["−23.0 to −22.9", "−8.0", "none", "923 (drums)", "68"], rings: [["Kendang", 0], ["Kempli", 3]] },
+    { i: 190, side: 1, t: "Chicha Mirage", pl: "Peru · chicha, cumbia amazónica", meter: "4/4 · cumbia", len: 16, grp: "4444", bpm: 95, tk: 1, beat: 4, swing: 0.06, cycles: 72, ts: [4, 4, 4],
+      scale: "A minor", rv: "Chamber", L: -23.8, v: [24, 21, 10, 43], vn: ["Kit (güiro, timbal, congas)", "Bass", "Electric piano", "Guitar"], gm: [], dm: { 44: 56, 39: 74, 47: 64, 50: 63 },
+      ch: [["Am", 2], ["Dm", 1], ["E7", 1]], dev: ["Cumbia", "Offbeat chops", "Long echo"],
+      kit: ["X.......X..x....", "....X.......X..g", "", "..x...x...x...x.", "X.xxX.xxX.xxX.xx", "......cd......cc"], kn: ["Kick", "Timbal", "", "Bell", "Güiro (shaker)", "Congas"],
+      parts: [["Bass (1 of 2)", "r", "1..c.c..1..c.c..1..c.c..1..3.5.."], ["Electric piano (1 of 2)", "s", "..x...x...X...x...x...x...X.m.x."], ["Guitar, lead onsets (1 of 2)", "l", "X.x.X.x.X...x.x.X.x.X.xxX......."]],
+      how: "Peruvian chicha: a güiro's scrape, the timbal's backbeat, congas, the bass's root and fifth, an electric piano chopping, a surf-bright guitar into a long echo.",
+      say: "Chicha is Peru's psychedelic cumbia: from the late 1960s Los Destellos, formed in Lima in 1966, brought electric guitars to cumbia; Juaneco y su Combo, from Pucallpa, played the Farfisa organ; Los Mirlos, from Moyobamba, a surf guitar. Here the shaker plays the güiro's scrape, the snare the timbal's backbeat and the toms congas; the bass alternates root and fifth; an electric piano chops the offbeats; and the guitar's bright line goes into a long echo. A minor, D minor, E7.",
+      M: ["−23.9 to −23.7", "−5.5", "none", "1,074 (drums)", "62"], rings: [["Kick", 0], ["Timbal", 1]] },
+  ];
+  PRE.forEach((P) => { if (!P.ringsP) P.ringsP = P.rings.map(([n, l]) => [n, P.kit[l]]); });
+  const SIDE = ["Side A · Africa", "Side B · Beyond"];
+  const pps = (P) => P.bpm * 4 / 60 * P.tk;
+  const cycSecs = (P) => P.len / pps(P);
+  const secs = (P) => P.secs || P.cycles * cycSecs(P);
+  const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
+  const tempoText = (P) => (P.beat ? Math.round(pps(P) * 60 / P.beat) + " beats a minute, " : "") + "a cycle every " + cycSecs(P).toFixed(1) + " s";
+  const groupStarts = (g) => { const s = []; let at = 0; for (const c of g) { s.push(at); at += +c; } return s; };
+
+  /* ---- the necklace: a ring of beads, one a pulse (the groups' first large), two drum parts inside ---- */
+  const dotOf = (c) => c === "." || !c ? null : "oO".includes(c) ? ["ko", 5] : "vg?".includes(c) ? ["kv", 3.5] : c === c.toUpperCase() && c !== "-" ? ["k1", 7] : ["k2", 4.5];
+  function neck(len, grp, rings, live) {
+    const gs = new Set(groupStarts(grp)), m = live ? 1 : 1.7;
+    const at = (r, j) => { const a = (-90 + j * 360 / len) * Math.PI / 180; return 'cx="' + (r * Math.cos(a)).toFixed(1) + '" cy="' + (r * Math.sin(a)).toFixed(1) + '"'; };
+    const R = live ? [132, 102, 76] : [118, 74, 40];
+    let s = "";
+    if (live) s += R.map((r) => '<circle class="rg" r="' + r + '"/>').join("") + '<line class="hand" id="hand" x1="0" y1="0" x2="0" y2="-114"/>';
+    (live ? rings : rings.slice(0, 1)).forEach(([, pat], q) => {
+      for (let j = 0; j < len; j++) { const d = dotOf(pat[j]); if (d) s += '<circle class="' + d[0] + (q ? " r2" : "") + '" r="' + (d[1] * m).toFixed(1) + '" ' + at(R[q + 1], j) + "/>"; }
+    });
+    for (let j = 0; j < len; j++) s += '<circle class="bd' + (gs.has(j) ? " gs" : "") + '" data-j="' + j + '" r="' + ((gs.has(j) ? 10.5 : 5.5) * (live ? 1 : len > 20 ? 1.25 : 1.75)).toFixed(1) + '" ' + at(R[0], j) + "/>";
+    if (live) s += '<circle class="hub" r="50"/><text class="sm" y="-20" text-anchor="middle">cycle</text><text class="big" id="nkC" y="8" text-anchor="middle" dominant-baseline="central">1</text><text class="sm" id="nkOf" y="34" text-anchor="middle"></text>';
+    else s += '<text class="mn" text-anchor="middle" dominant-baseline="central">' + len + "</text>";
+    return s;
+  }
+  const mini = (P, cls) => '<svg class="nk ' + (P.side ? "B" : "A") + (cls ? " " + cls : "") + '" viewBox="-150 -150 300 300" aria-hidden="true">' + neck(P.len, P.grp, P.ringsP, false) + "</svg>";
+
+  /* the engine in a worklet */
+  class LabCore {
+    constructor(o) { this.mod = new WebAssembly.Module(o.wasm); this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
+      this.sr = typeof sampleRate !== "undefined" && sampleRate > 0 ? sampleRate : (o.sr || 48000); this.ratio = 48000 / this.sr; this.frames = 0; this.sent = 0; this.pk = 0; this.g = 1; this.gt = 1; this.gs = 0; }
+    cmd(m) { if (m.t === "fresh") { this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(m.seed); for (const [f, ...a] of m.calls) this.w[f](...a); return; }
+      const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
+      else if (m.t === "fade") { this.gt = m.to; this.gs = Math.abs(m.to - this.g) / Math.max(1, m.secs * this.sr); if (m.secs <= 0) this.g = m.to; } }
+    run(L, R) {
+      const w = this.w, ratio = this.ratio, need = Math.ceil(this.pos + L.length * ratio) + 2;
+      while (this.n < need) { const a = new Float32Array(w.memory.buffer, w.lab_render(48), 96); for (let i = 0; i < 96; i++) this.fifo[(this.r + this.n * 2 + i) & 4095] = a[i]; this.n += 48; this.frames += 48; }
+      for (let i = 0; i < L.length; i++) {
+        const k = Math.floor(this.pos), fr = this.pos - k, i0 = (this.r + 2 * k) & 4095, i1 = (this.r + 2 * k + 2) & 4095;
+        L[i] = this.fifo[i0] + (this.fifo[i1] - this.fifo[i0]) * fr; R[i] = this.fifo[(i0 + 1) & 4095] + (this.fifo[(i1 + 1) & 4095] - this.fifo[(i0 + 1) & 4095]) * fr;
+        this.pos += ratio;
+        if (this.g !== this.gt) this.g = this.g < this.gt ? Math.min(this.gt, this.g + this.gs) : Math.max(this.gt, this.g - this.gs);
+        L[i] *= this.g; R[i] *= this.g; const a = Math.abs(L[i]) + Math.abs(R[i]); if (a > this.pk) this.pk = a;
+      }
+      const adv = Math.floor(this.pos); this.r = (this.r + 2 * adv) & 4095; this.n -= adv; this.pos -= adv;
+      if (this.frames - this.sent < 1200) return null;
+      this.sent = this.frames; const pk = this.pk; this.pk = 0;
+      return { t: "st", glow: pk * 2, step: w.lab_prog_step(), wp: w.lab_wm_info(0), wc: w.lab_wm_info(2), wt: w.lab_wm_info(4) };
+    }
+  }
+  const WORKLET = LabCore.toString() + `
+class LabNode extends AudioWorkletProcessor {
+  constructor(o) { super(); this.core = new LabCore(o.processorOptions); this.port.onmessage = (e) => this.core.cmd(e.data); }
+  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m); return true; }
+}
+registerProcessor("glag-world", LabNode);`;
+  let wasm = null, ctx = null, port = null;
+  const send = (...calls) => { if (port) port.postMessage({ t: "call", calls }); };
+  fetch("glag_lab.wasm").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { wasm = b; }).catch(() => { $("nowM").textContent = "The engine didn't load. Reload the page to try again."; });
+  async function boot() {
+    if (ctx) { if (ctx.state !== "running") await ctx.resume(); return true; }
+    if (!wasm) { $("nowM").textContent = "The engine is still loading. Try again in a moment."; return false; }
+    try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
+    const opt = { wasm: wasm.slice(0), seed: (Math.random() * 4294967295) >>> 0, sr: ctx.sampleRate };
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+      const node = new AudioWorkletNode(ctx, "glag-world", { numberOfOutputs: 1, outputChannelCount: [2], processorOptions: opt });
+      node.port.onmessage = (e) => { if (e.data.t === "st") onSt(e.data); }; node.connect(ctx.destination); port = node.port;
+    } catch (err) {
+      const core = new LabCore(opt), sp = ctx.createScriptProcessor(1024, 0, 2);
+      sp.onaudioprocess = (e) => { const m = core.run(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); if (m) onSt(m); };
+      sp.connect(ctx.destination); port = { postMessage: (m) => core.cmd(m) };
+    }
+    send(["lab_volume", +$("vol").value]);
+    return true;
+  }
+
+  /* playing */
+  const st = { on: false, idx: 0, t0: 0, timer: 0, end: null, seed: 0, replay: null, hid: "", step: -1, wp: -1, wc: -1 };
+  const startCalls = (k, seed) => [["lab_phrase_style", 2], ["lab_key_hold", 1], ["lab_piece", PRE[k].i, seed], ["lab_keep", 0], ["lab_song", 0]];
+  const gainOf = (P) => Math.pow(10, Math.max(-4, Math.min(4, -24 - P.L)) / 20);
+  function drawNeck(k) {
+    const P = PRE[k];
+    $("neck").innerHTML = neck(P.len, P.grp, P.ringsP, true);
+    $("legend").innerHTML = '<span><i style="background:var(--acc);box-shadow:0 0 0 1.5px var(--ink)"></i>a group\'s first pulse</span><span><i style="background:var(--ink)"></i>' + P.ringsP[0][0] + '</span><span><i style="background:var(--indigo)"></i>' + P.ringsP[1][0] + "</span>";
+    st.wp = -1; st.wc = -1; setNeck(0, 0, 100);
+  }
+  function setNeck(wp, wc, wt) {
+    const P = PRE[st.idx], svg = $("neck");
+    if (wp !== st.wp) {
+      const o = svg.querySelector(".bd.now"); if (o) o.classList.remove("now");
+      const b = svg.querySelector('.bd[data-j="' + wp + '"]'); if (b && st.on) b.classList.add("now");
+      const h = $("hand"); if (h) h.setAttribute("transform", "rotate(" + (wp * 360 / P.len).toFixed(2) + ")");
+      st.wp = wp; $("roP").textContent = (wp + 1) + " of " + P.len;
+    }
+    if (wc !== st.wc) { st.wc = wc; const c = Math.min(wc + 1, P.cycles); $("nkC").textContent = String(c); $("nkOf").textContent = "of " + P.cycles; $("roC").textContent = c + " of " + P.cycles; }
+    $("roT").textContent = wt + "%";
+  }
+  function chipsFor(k) {
+    $("nowChips").innerHTML = PRE[k].ch.map(([c, n]) => '<span class="chip">' + c + (n > 1 ? " ×" + n : "") + "</span>").join("");
+    st.step = -1;
+  }
+  function onSt(m) {
+    $("meter").style.width = Math.round(Math.min(1, m.glow) * 100) + "%";
+    if (!st.on) return;
+    if (m.step !== st.step) { st.step = m.step; [...$("nowChips").children].forEach((c, k) => c.classList.toggle("on", k === m.step)); }
+    setNeck(m.wp, m.wc, m.wt);
+    if (st.end && performance.now() - st.t0 > 4000 && m.wc >= PRE[st.idx].cycles) st.end();
+  }
+  function show(k) {
+    const P = PRE[k];
+    $("player").className = "in player " + (P.side ? "B" : "A");
+    $("nowS").textContent = SIDE[P.side];
+    $("nowT").textContent = (k + 1) + " · " + P.t;
+    $("nowPl").textContent = P.pl;
+    $("nowM").textContent = P.meter + " · " + tempoText(P) + " · " + P.scale + " · " + P.vn.join(", ") + " · " + P.rv + " reverb · " + P.cycles + " cycles, about " + mmss(secs(P));
+    $("nowDevs").innerHTML = P.dev.map((d) => '<span class="dev">' + d + "</span>").join("");
+    chipsFor(k); st.idx = k; drawNeck(k);
+    document.querySelectorAll(".pre").forEach((b) => b.dataset.on = String(st.on && +b.dataset.k === k));
+  }
+  function track(first) {
+    clearTimeout(st.timer);
+    st.end = null;
+    const P = PRE[st.idx];
+    const go = () => {
+      const again = st.replay;
+      const seed = again ? again.seed : (Math.random() * 4294967295) >>> 0;
+      st.replay = null; st.seed = seed;
+      port.postMessage({ t: "fresh", seed: 1, calls: startCalls(st.idx, seed).concat([["lab_volume", +$("vol").value]]) });
+      st.hid = again ? again.id : hist.add({ preset: st.idx, seed, at: Date.now() });
+      hist.render(); $("midiNow").disabled = false;
+      port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(P), secs: 0.05 });
+      st.t0 = performance.now(); show(st.idx);
+      st.end = () => { st.end = null; clearTimeout(st.timer); port.postMessage({ t: "fade", to: 0, secs: 2.5 }); st.timer = setTimeout(() => { st.idx = (st.idx + 1) % PRE.length; track(true); }, 2800); };
+      st.timer = setTimeout(() => { if (st.end) st.end(); }, (secs(P) + 20) * 1000);   /* (a fallback: the cycles end it) */
+    };
+    if (first) go(); else { port.postMessage({ t: "fade", to: 0, secs: 1.2 }); st.timer = setTimeout(go, 1300); }
+  }
+  async function playFrom(k, again) { clapStop(); if (!(await boot())) return; const was = st.on; st.on = true; st.idx = k; st.replay = again || null; $("play").textContent = "Stop"; track(!was); }
+  function stop() { clearTimeout(st.timer); st.end = null; st.on = false; st.hid = ""; hist.render(); $("play").textContent = "Play all twelve"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); show(st.idx); $("nowM").textContent = "Stopped. Press Play to carry on from this preset."; }
+  $("play").addEventListener("click", () => st.on ? stop() : playFrom(st.idx));
+  $("next").addEventListener("click", () => playFrom((st.idx + (st.on ? 1 : 0)) % PRE.length));
+  $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
+  setInterval(() => { if (!st.on) return; $("progBar").style.width = Math.min(100, (performance.now() - st.t0) / (secs(PRE[st.idx]) * 1000) * 100) + "%"; }, 500);
+
+  /* ---- your plays: kept in this page's private store for you (data/users/<you>/hist/plays), or in this
+   * browser where that store isn't served; the newest 200, and every starred one ---- */
+  const hist = (() => {
+    const H = { items: [], col: null, local: false };
+    const KEY = "glag-world-plays";
+    const loadLocal = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(j) ? j : []; } catch (e) { return []; } };
+    const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(H.items.slice(0, 400))); } catch (e) { } };
+    const base = $("histNote").textContent;
+    const note = (t) => { $("histNote").textContent = base + (t ? " " + t : ""); };
+    function useLocal(why) { H.local = true; H.items = loadLocal(); note(why || ""); render(); }
+    function prune() {
+      const old = H.items.filter((x) => !x.keep).slice(200);
+      if (!old.length) return;
+      if (H.local) { H.items = H.items.filter((x) => x.keep || !old.includes(x)); saveLocal(); }
+      else if (H.col) old.slice(0, 5).forEach((x) => H.col.doc(x.id).delete().catch(() => { }));
+    }
+    function add(e) {
+      const id = e.at + "-" + e.seed, rec = Object.assign({ keep: false }, e);
+      H.items = [Object.assign({ id }, rec)].concat(H.items.filter((x) => x.id !== id));
+      if (H.col) H.col.doc(id).set(rec).catch((err) => note(err && err.code === "quota_exceeded" ? "(The store is full: unstar or let old plays go.)" : "(That play couldn't be saved.)"));
+      else saveLocal();
+      prune(); render();
+      return id;
+    }
+    function star(x) { x.keep = !x.keep; if (H.col) H.col.doc(x.id).update({ keep: x.keep }).catch(() => { }); else saveLocal(); render(); }
+    const two = (n) => String(n).padStart(2, "0");
+    function render() {
+      const box = $("hist"); box.textContent = "";
+      if (!H.items.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Nothing played yet. Your first play will appear here with its seed."; box.appendChild(p); return; }
+      H.items.forEach((x) => {
+        const k = x.preset | 0; if (!(k >= 0 && k < PRE.length)) return;
+        const P = PRE[k], d = new Date(x.at), now = new Date();
+        const r = document.createElement("div"); r.className = "hrow"; r.dataset.on = String(st.on && x.id === st.hid);
+        const w = document.createElement("span"); w.className = "when";
+        w.textContent = (d.toDateString() === now.toDateString() ? "" : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " ") + two(d.getHours()) + ":" + two(d.getMinutes());
+        const what = document.createElement("span"); what.className = "what";
+        const b = document.createElement("b"); b.textContent = (k + 1) + " · " + P.t;
+        const sd = document.createElement("span"); sd.textContent = P.meter + " · seed " + (x.seed >>> 0);
+        what.append(b, sd);
+        const acts = document.createElement("span"); acts.className = "acts";
+        const sb = document.createElement("button"); sb.type = "button"; sb.className = "star"; sb.textContent = "★"; sb.setAttribute("aria-pressed", String(!!x.keep)); sb.setAttribute("aria-label", "Keep this play"); sb.addEventListener("click", () => star(x));
+        const pb = document.createElement("button"); pb.type = "button"; pb.textContent = "Play again"; pb.addEventListener("click", () => playFrom(k, { seed: x.seed >>> 0, id: x.id }));
+        const mb = document.createElement("button"); mb.type = "button"; mb.textContent = "MIDI"; mb.addEventListener("click", () => saveMidi(k, x.seed >>> 0, x.at));
+        acts.append(sb, pb, mb);
+        r.append(w, what, acts); box.appendChild(r);
+      });
+    }
+    (async () => {
+      const c = window.claude;
+      if (!c || !c.use) { useLocal(""); return; }
+      const [db, user] = await Promise.all([c.use("db"), c.use("user")]);
+      const uid = user && user.id ? await user.id() : null;
+      if (!db || !uid) { useLocal("(Kept in this browser only: the page's own store isn't available here.)"); return; }
+      H.col = db.doc("data/users/" + uid + "/hist").collection("plays");
+      let wait = setTimeout(() => note("(Your saved plays can't be reached yet.)"), 10000);
+      H.col.orderBy("at", "desc").limit(400).onSnapshot((q) => {
+        if (!q.metadata.fromCache && wait) { clearTimeout(wait); wait = 0; note(""); }
+        H.items = q.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+        render();
+      }, () => { if (wait) clearTimeout(wait); wait = 0; useLocal("(Your saved plays couldn't be reached: kept in this browser for now.)"); });
+    })();
+    render();
+    return { add, render };
+  })();
+
+  /* ---- MIDI: the play rendered again in a worker (a fresh engine, the same calls, the same notes) until its
+   * cycles are done, written as a Standard MIDI File (type 1: a tempo track with the piece's own time signature,
+   * then the four channels) in a zip. TS: [numerator, denominator, pulses per quarter] ---- */
+  function midiFile(T, I, ST, title, names, MCH, PROG, TS, DM) {
+    const PPQ = 480, PQ = TS[2], TPS = PPQ / PQ, SR = 48000, ns = ST.length;
+    const tick = (t) => {
+      if (ns < 2 || t <= ST[0]) return 0;
+      let lo = 0, hi = ns - 1;
+      if (t >= ST[hi]) return Math.round((hi + (t - ST[hi]) / Math.max(1, ST[hi] - ST[hi - 1])) * TPS);
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ST[m] <= t) lo = m; else hi = m; }
+      return Math.round((lo + (t - ST[lo]) / Math.max(1, ST[lo + 1] - ST[lo])) * TPS);
+    };
+    const vlq = (n, out) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); out.push(...b); };
+    const str = (s) => Array.from(new TextEncoder().encode(s));
+    const meta = (type, s) => { const b = str(s); return [0xff, type, b.length, ...b]; };
+    function chunk(evs) {
+      evs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const out = []; let last = 0;
+      for (const [t, , by] of evs) { vlq(Math.max(0, t - last), out); last = Math.max(last, t); out.push(...by); }
+      out.push(0, 0xff, 0x2f, 0);
+      const n = out.length; return [0x4d, 0x54, 0x72, 0x6b, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...out];
+    }
+    const cc = TS[1] === 8 ? (TS[0] === 12 ? 36 : 12) : TS[1] === 16 ? 6 : 24;
+    const tempo = [[0, 0, meta(3, title)], [0, 1, [0xff, 0x58, 4, TS[0], Math.round(Math.log2(TS[1])), cc, 8]]];
+    let lastUs = 0;
+    for (let b = 0; PQ * b + PQ < ns; b++) {
+      const us = Math.round((ST[PQ * b + PQ] - ST[PQ * b]) / SR * 1e6);
+      if (Math.abs(us - lastUs) > lastUs * 0.004) { tempo.push([b * PPQ, 2, [0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255]]); lastUs = us; }
+    }
+    if (!lastUs) tempo.push([0, 2, [0xff, 0x51, 3, 0x07, 0xa1, 0x20]]);
+    const tracks = [chunk(tempo)];
+    let end = 0;
+    for (let c = 0; c < 4; c++) {
+      const m = MCH[c], evs = [[0, 0, meta(3, names[c])], [0, 1, [0xc0 | m, PROG[c] & 127]]], on = new Map();
+      for (let i = 0; i < I.length; i++) {
+        const x = I[i]; if ((x & 255) !== c) continue;
+        const kind = x >>> 24, vel = (x >> 16) & 127, t = tick(T[i]);
+        let nt = (x >> 8) & 255; if (m === 9 && DM && DM[nt] !== undefined) nt = DM[nt];
+        end = Math.max(end, t);
+        if (kind === 2) continue;
+        if (kind === 3) { evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]], [t + 60, 2, [0x80 | m, nt, 64]]); continue; }
+        const k = on.get(nt) || 0;
+        if (kind === 1) { if (k) evs.push([t, 2, [0x80 | m, nt, 64]]); evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]]); on.set(nt, k + 1); }
+        else if (k) { if (k === 1) evs.push([t, 2, [0x80 | m, nt, 64]]); on.set(nt, k - 1); }
+      }
+      for (const [nt, k] of on) if (k) evs.push([end + TPS, 2, [0x80 | m, nt, 64]]);
+      tracks.push(chunk(evs));
+    }
+    const head = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, (PPQ >> 8) & 255, PPQ & 255];
+    return new Uint8Array(head.concat(...tracks));
+  }
+  function zipFiles(files) {   /* stored, not compressed */
+    const crcT = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = (d) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    const now = new Date(), dt = u16((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = u16(((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+    const parts = [], cen = []; let off = 0;
+    for (const f of files) {
+      const nm = new TextEncoder().encode(f.name), c = crc(f.data), sz = f.data.length;
+      const loc = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...nm];
+      cen.push(...[0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...nm]);
+      parts.push(new Uint8Array(loc), f.data); off += loc.length + sz;
+    }
+    const endr = [0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cen.length), ...u32(off), ...u16(0)];
+    const all = new Uint8Array(off + cen.length + endr.length); let p = 0;
+    for (const x of parts) { all.set(x, p); p += x.length; }
+    all.set(cen, p); all.set(endr, p + cen.length);
+    return all;
+  }
+  function renderPlay(m) {
+    const w = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), {}).exports;
+    w.lab_init(1);
+    for (const [f, ...a] of m.calls) w[f](...a);
+    w.lab_nlog(1);
+    let b = 0, endAt = -1;
+    for (; b < 600000; b++) {
+      w.lab_render(48);
+      if (endAt < 0 && w.lab_wm_info(2) >= m.cycles) endAt = b + 2500;
+      if (endAt >= 0 && b >= endAt) break;
+      if (b % 20000 === 0) postMessage({ t: "prog", secs: b / 1000 });
+    }
+    const n = w.lab_nlog_n(), sn = w.lab_nlog_sn();
+    const T = new Uint32Array(w.memory.buffer, w.lab_nlog_t(), n).slice(), I = new Uint32Array(w.memory.buffer, w.lab_nlog_i(), n).slice();
+    const ST = new Uint32Array(w.memory.buffer, w.lab_nlog_st(), sn).slice();
+    const mid = midiFile(T, I, ST, m.title, m.names, m.mch, m.prog, m.ts, m.dm);
+    const zip = zipFiles([{ name: m.base + ".mid", data: mid }, { name: m.base + ".txt", data: new TextEncoder().encode(m.info + "\nLength: " + Math.floor(b / 60000) + ":" + String(Math.round(b / 1000) % 60).padStart(2, "0") + "\nNotes: " + I.filter((x) => (x >>> 24) === 1 || (x >>> 24) === 3).length + "\n") }]);
+    postMessage({ t: "done", zip, secs: b / 1000 }, [zip.buffer]);
+  }
+  const WORKER = [midiFile, zipFiles, renderPlay].map((f) => f.toString()).join("\n") + "\nonmessage = (e) => { try { renderPlay(e.data); } catch (err) { postMessage({ t: \"err\", msg: String(err) }); } };";
+  /* General MIDI programs for the voices (glag_engine.h's numbers); the drums on channel 10 */
+  const GMP = { 24: 0, 41: 40, 2: 33, 38: 32, 42: 4, 36: 66, 37: 42, 3: 0, 31: 52, 28: 10, 23: 6, 39: 89, 18: 81, 27: 19, 35: 47, 33: 89, 16: 48, 1: 9,
+    21: 33, 43: 27, 34: 56, 6: 108, 26: 117, 22: 46, 4: 12, 5: 89, 7: 73, 11: 14, 40: 11, 10: 4, 32: 107 };
+  const DRUM = new Set([24, 41]);
+  let dlNs = null, dlTried = false, midiBusy = false;
+  async function saveMidi(k, seed, at) {
+    if (midiBusy) return;
+    if (!wasm) { $("midiSt").textContent = "The engine is still loading. Try again in a moment."; return; }
+    if (!dlTried) { dlTried = true; dlNs = window.claude && window.claude.use ? await window.claude.use("downloads") : null; }
+    midiBusy = true;
+    const P = PRE[k], d = new Date(at || Date.now());
+    const slug = P.t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const base = "glag-world-" + (k + 1) + "-" + slug + "-seed" + seed;
+    const mch = P.v.map((v, c) => DRUM.has(v) ? 9 : c), prog = P.v.map((v, c) => P.gm[c] != null ? P.gm[c] : GMP[v] !== undefined ? GMP[v] : 0);
+    const info = "Glag World Rhythms, preset " + (k + 1) + ": " + P.t + " (" + SIDE[P.side] + ")\nSeed: " + seed + "\nPlayed: " + d.toLocaleString() + "\nMeter: " + P.meter + ", written as " + P.ts[0] + "/" + P.ts[1] + "; " + P.cycles + " cycles\nScale: " + P.scale + "; " + tempoText(P) +
+      "\nTracks: 1 tempo, then " + P.vn.map((n, c) => (c + 2) + " " + n + (mch[c] === 9 ? " (channel 10)" : "")).join(", ") + "\nThe tempo follows the engine's, beat by beat." + (P.secs ? " Gnawa Lila speeds up and eases back, and so does the file." : "");
+    const st0 = $("midiSt"); st0.textContent = "Rendering " + P.t + " (seed " + seed + ")…";
+    const wk = new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })));
+    const total = secs(P);
+    wk.onmessage = async (e) => {
+      const m = e.data;
+      if (m.t === "prog") { st0.textContent = "Rendering " + P.t + ": " + Math.min(99, Math.round(m.secs / total * 100)) + "%"; return; }
+      wk.terminate(); midiBusy = false;
+      if (m.t === "err") { st0.textContent = "The MIDI couldn't be made (" + m.msg + ")."; return; }
+      const blob = new Blob([m.zip], { type: "application/zip" });
+      if (dlNs) {
+        try { await dlNs.save({ filename: base + ".zip", data: blob }); st0.textContent = "Saved " + base + ".zip (the MIDI file is inside)."; }
+        catch (err) { const c = err && err.code; st0.textContent = c === "declined" ? "Not saved." : c === "rate_limited" ? "Another save is waiting. Try again in a moment." : c === "host_unavailable" ? "This app can't save files. Open the page in a browser to save the MIDI." : "The file couldn't be saved here."; }
+      } else {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = base + ".zip"; document.body.appendChild(a); a.click(); a.remove();
+        st0.textContent = "Saved " + base + ".zip (the MIDI file is inside).";
+      }
+    };
+    wk.onerror = () => { wk.terminate(); midiBusy = false; st0.textContent = "The MIDI couldn't be made."; };
+    wk.postMessage({ wasm: wasm.slice(0), calls: startCalls(k, seed), cycles: P.cycles, title: "Glag " + P.t + " (seed " + seed + ")", names: P.vn, mch, prog, ts: P.ts, dm: P.dm, base, info });
+  }
+  $("midiNow").addEventListener("click", () => { if (st.seed || st.seed === 0) saveMidi(st.idx, st.seed, Date.now()); });
+
+  /* ---- Clap the cycle: the drum lanes alone, four times round, on a small synthesised kit (not the engine) ---- */
+  let kctx = null, noiseBuf = null, clap = null;
+  function kAudio() {
+    if (st.on) stop();
+    if (!kctx) { try { kctx = new AudioContext(); } catch (e) { return null; } }
+    if (kctx.state !== "running") kctx.resume();
+    if (!noiseBuf) { noiseBuf = kctx.createBuffer(1, kctx.sampleRate, kctx.sampleRate); const d = noiseBuf.getChannelData(0); let s = 12345; for (let i = 0; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = s / 1073741823.5 - 1; } }
+    return kctx;
+  }
+  function env(c, t, a, dec) { const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, a), t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dec); return g; }
+  function osc(c, out, t, f0, f1, a, dec, type) { const o = c.createOscillator(); o.type = type || "sine"; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dec * 0.6); const g = env(c, t, a, dec); o.connect(g); g.connect(out); o.start(t); o.stop(t + dec + 0.02); }
+  function hiss(c, out, t, type, f, q, a, dec) { const s = c.createBufferSource(); s.buffer = noiseBuf; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = env(c, t, a, dec); s.connect(fl); fl.connect(g); g.connect(out); s.start(t, Math.random() * 0.5); s.stop(t + dec + 0.02); }
+  const ampOf = (ch) => ch === "?" ? (Math.random() < 0.5 ? 0.55 : 0) : ch === "v" ? 0.35 : ch === "g" ? 0.3 : ch === ch.toUpperCase() ? 1 : 0.62;
+  function hit(c, out, lane, ch, t) {
+    const a = ampOf(ch); if (!a) return;
+    if (lane === 0) osc(c, out, t, 120, 45, 0.9 * a, 0.32);
+    else if (lane === 1) { hiss(c, out, t, "bandpass", 1900, 0.9, 0.55 * a, 0.13); osc(c, out, t, 200, 160, 0.25 * a, 0.07, "triangle"); }
+    else if (lane === 2) hiss(c, out, t, "highpass", 7500, 0.7, 0.24 * a, "oO".includes(ch) ? 0.28 : 0.04);
+    else if (lane === 3) { osc(c, out, t, 900, 0, 0.2 * a, 0.22); osc(c, out, t, 1360, 0, 0.1 * a, 0.16); }
+    else if (lane === 4) hiss(c, out, t, "bandpass", 5200, 1.4, 0.24 * a, 0.06);
+    else if (lane === 5) { const f = [240, 190, 150, 120]["abcd".indexOf(ch.toLowerCase())] || 150; osc(c, out, t, f, f * 0.85, 0.55 * a, 0.28); }
+    else if (lane === 6) { const u = ch.toUpperCase(); if ("DB".includes(u)) osc(c, out, t, 95, 70, 0.8 * a, 0.35); if ("DN".includes(u)) { osc(c, out, t, 330, 300, 0.4 * a, 0.12); hiss(c, out, t, "bandpass", 2500, 2, 0.15 * a, 0.03); } if (u === "T") osc(c, out, t, 210, 190, 0.45 * a, 0.16); }
+    else if (lane === 7) for (let k = 0; k < 3; k++) hiss(c, out, t + k * 0.011, "bandpass", 1100, 1.2, 0.45 * a, k === 2 ? 0.12 : 0.03);
+  }
+  function clapStop() {
+    if (!clap) return;
+    try { clap.out.disconnect(); } catch (e) { }
+    cancelAnimationFrame(clap.raf);
+    document.querySelectorAll(".gr .c.now").forEach((x) => x.classList.remove("now"));
+    document.querySelectorAll('[data-clap="' + clap.k + '"]').forEach((b) => b.textContent = "▶ Clap the cycle");
+    clap = null;
+  }
+  function clapIt(k) {
+    const was = clap && clap.k === k; clapStop(); if (was) return;
+    const c = kAudio(); if (!c) return;
+    const P = PRE[k], pd = 1 / pps(P), n = P.len * 4, out = c.createGain(), t0 = c.currentTime + 0.1, gin = [];
+    out.gain.value = 0.55; out.connect(c.destination);
+    groupStarts(P.grp).forEach((s, q, arr) => { const e = q + 1 < arr.length ? arr[q + 1] : P.len; for (let j = s; j < e; j++) gin[j] = j - s; });
+    const lanes = P.kit.map((pat, l) => [l, pat]).concat(P.parts.filter((p) => p[1] === "d").map((p) => [6, p[2]]), P.tali ? [[7, P.tali]] : []);
+    for (let p = 0; p < n; p++) {
+      const j = p % P.len, t = t0 + p * pd + (gin[j] % 2 ? P.swing * pd : 0);
+      for (const [l, pat] of lanes) { const ch = pat[j]; if (ch && ch !== ".") hit(c, out, l, ch, t); }
+    }
+    const grid = $("g" + k), cells = grid ? [...grid.querySelectorAll(".c[data-p]")] : [];
+    let last = -1;
+    const tick = () => {
+      const p = Math.floor((c.currentTime - t0) / pd);
+      if (p >= n + 2) { clapStop(); return; }
+      const j = p < 0 ? -1 : p % P.len;
+      if (j !== last) { cells.forEach((x) => x.classList.toggle("now", +x.dataset.p === j)); last = j; }
+      clap.raf = requestAnimationFrame(tick);
+    };
+    clap = { k, out, raf: 0 };
+    document.querySelectorAll('[data-clap="' + k + '"]').forEach((b) => b.textContent = "■ Stop clapping");
+    clap.raf = requestAnimationFrame(tick);
+  }
+
+  /* ---- the cycle as a grid: a row per drum lane and part, a column per pulse, a line at each group's start ---- */
+  function cellOf(ch, kind) {
+    if (!ch || ch === ".") return "";
+    if (kind === "k") return "oO".includes(ch) ? "o" : "vg?".includes(ch) ? "l" : ch === ch.toUpperCase() ? "x" : "h";
+    if (kind === "d") return "DBNT".includes(ch) ? "x" : "h";
+    if (kind === "l") return ch === "X" ? "x" : ch === "x" ? "h" : ch === "-" ? "t" : "";
+    if (kind === "s") return ch === "X" ? "x" : ch === "x" ? "h" : ch === "m" ? "l" : "";
+    return ch === "-" ? "t" : ch === "m" ? "h" : "n";
+  }
+  function gridHTML(len, grp, rows, id, nums) {
+    const gs = new Set(groupStarts(grp));
+    const head = '<div class="r nr"><span></span>' + Array.from({ length: len }, (_, j) => "<span>" + (nums ? nums[j] || "" : gs.has(j) ? j + 1 : "") + "</span>").join("") + "</div>";
+    return '<div class="gr"' + (id ? ' id="' + id + '"' : "") + ' style="--n:' + len + '">' + head + rows.map(([nm, pat, kind]) => {
+      if (kind === "tx") return '<div class="r tx"><span>' + nm + "</span>" + Array.from({ length: len }, (_, j) => "<span>" + (pat[j] || "") + "</span>").join("") + "</div>";
+      return '<div class="r"><span>' + nm + "</span>" + Array.from({ length: len }, (_, j) => { const k = typeof kind === "function" ? kind(j) : cellOf(pat[j], kind); return '<span class="c' + (gs.has(j) ? " bt" : "") + (k ? " " + k : "") + '" data-p="' + j + '"></span>'; }).join("") + "</div>";
+    }).join("") + "</div>";
+  }
+  const rowsOf = (P) => P.kit.map((pat, l) => [P.kn[l], pat, "k"]).filter((r) => r[1]).concat(P.tali ? [["Claps", P.tali, "k"]] : [], P.parts.map(([nm, kind, pat]) => [nm, pat.slice(0, P.len), kind]));
+
+  /* the presets, the hero's strip, the notes */
+  PRE.forEach((P, k) => {
+    const sb = document.createElement("button"); sb.type = "button"; sb.setAttribute("aria-label", "Play " + P.t);
+    sb.innerHTML = mini(P) + "<span>" + P.t.replace(" & ", " &amp; ") + "</span>";
+    sb.addEventListener("click", () => playFrom(k));
+    $(P.side ? "stripB" : "stripA").appendChild(sb);
+
+    const d = document.createElement("article"); d.className = "pre"; d.dataset.on = "false"; d.dataset.k = String(k);
+    d.innerHTML = '<div class="hd">' + mini(P) + "<div><h3>" + (k + 1) + " · " + P.t.replace(" & ", " &amp; ") + '</h3><span class="pl">' + P.pl + '</span><span class="k">' + P.meter + " · " + P.scale + " · about " + mmss(secs(P)) + "</span></div></div>" +
+      '<div class="chips">' + P.ch.map(([c, n]) => '<span class="chip">' + c + (n > 1 ? " ×" + n : "") + "</span>").join("") + "</div>" +
+      '<p class="how">' + P.how + '</p><span class="vo">' + P.vn.join(" · ") + '</span><div class="devs">' + P.dev.map((x) => '<span class="dev">' + x + "</span>").join("") + "</div>";
+    const row = document.createElement("div"); row.className = "row";
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "go"; btn.textContent = "Play " + (k + 1); btn.setAttribute("aria-label", "Play preset " + (k + 1) + ", " + P.t);
+    btn.addEventListener("click", () => playFrom(k));
+    const cb = document.createElement("button"); cb.type = "button"; cb.textContent = "▶ Clap the cycle"; cb.dataset.clap = String(k); cb.setAttribute("aria-label", "Clap the cycle of " + P.t);
+    cb.addEventListener("click", () => clapIt(k));
+    row.append(btn, cb); d.appendChild(row);
+    $(P.side ? "sideB" : "sideA").appendChild(d);
+
+    const f = document.createElement("figure"); f.className = "pfig";
+    f.innerHTML = '<div class="hd"><div><h3>' + (k + 1) + " · " + P.t.replace(" & ", " &amp; ") + '</h3><span class="sub">' + P.meter + " · " + tempoText(P) + " · " + P.scale + '</span></div><button type="button" data-clap="' + k + '" aria-label="Clap the cycle of ' + P.t.replace(" & ", " and ") + '">▶ Clap the cycle</button></div>' +
+      '<div class="rgd">' + gridHTML(P.len, P.grp, rowsOf(P), "g" + k) + "</div><figcaption>" + P.say + "</figcaption>";
+    f.querySelector("button").addEventListener("click", () => clapIt(k));
+    $(P.side ? "figsB" : "figsA").appendChild(f);
+  });
+  $("measTable").querySelector("tbody").innerHTML = PRE.map((P, k) => "<tr><td>" + (k + 1) + " · " + P.t.replace(" & ", " &amp; ") + '</td><td class="n" data-l="Level">' + P.M[0] + ' dB</td><td class="n" data-l="Peak">' + P.M[1] + ' dB</td><td data-l="Silent gaps">' + P.M[2] + '</td><td class="n" data-l="Largest jump">' + P.M[3] + '</td><td class="n" data-l="CPU">' + P.M[4] + "</td></tr>").join("");
+
+  /* the ideas' pictures */
+  {
+    const nkFig = (len, grp, rings, label, cls) => '<figure>' + '<svg class="nk ' + (cls || "A") + '" viewBox="-150 -150 300 300" role="img" aria-label="' + label + '">' + neck(len, grp, rings, true).replace(/ id="[^"]*"/g, "") + "</svg><span>" + label + "</span></figure>";
+    const strip = (s) => s.replace(/<line class="hand"[^>]*\/>|<circle class="hub"[^>]*\/>|<text[^>]*>[^<]*<\/text>/g, "");
+    $("pic32").innerHTML = strip(nkFig(12, "3333", [["threes", "X..X..X..X.."], ["twos", "X.X.X.X.X.X."]], "4 × 3 (black), 6 × 2 (blue)")) +
+      strip(nkFig(12, "3333", [["bell", "X.X.XX.X.X.X"], ["", ""]], "the bell, 7 in 12"));
+    $("picAksak").innerHTML = strip(nkFig(7, "322", [["", "X..X.X."], ["", ""]], "7 = 3+2+2", "B")) + strip(nkFig(9, "2223", [["", "X.X.X.X.."], ["", ""]], "9 = 2+2+2+3", "B")) + strip(nkFig(11, "22322", [["", "X.X.X..X.X."], ["", ""]], "11 = 2+2+3+2+2", "B"));
+    const mb = PRE[2].parts, kt = PRE[10].parts;
+    const both = (a, b, n) => (j) => { const x = a[j] && a[j] !== ".", y = b[j] && b[j] !== "."; return x && y ? "x" : x || y ? "n" : ""; };
+    $("picLock").innerHTML = gridHTML(12, "3333", [["Kushaura", mb[0][2], "r"], ["Kutsinhira", mb[1][2], "r"], ["Together", "", both(mb[0][2], mb[1][2])]]) +
+      '<div style="height:10px"></div>' + gridHTML(16, "4444", [["Polos", kt[1][2], "r"], ["Sangsih", kt[2][2], "r"], ["Together", "", both(kt[1][2], kt[2][2])]]);
+    const bols = ["dhi", "na", "dhi", "dhi", "na", "ti", "na", "dhi", "dhi", "na"], hands = ["X", "", "2", "", "", "0", "", "3", "", ""];
+    $("picTala").innerHTML = gridHTML(10, "2323", [["Bol", bols, "tx"], ["Hands", hands, "tx"], ["Tabla, bass", "D.DD...DD.", "d"], ["Tabla, treble", "nnnnnnnnnn", (j) => j === 5 ? "l" : "h"]], null, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
+  }
+  /* Gnawa Lila's tempo, measured every 10 seconds in a render (seed 1234): percent of 75 bpm */
+  {
+    const D = [[0, 100], [10, 100], [20, 102], [30, 104], [40, 106], [50, 109], [60, 112], [70, 115], [80, 119], [90, 122], [100, 125], [110, 128], [120, 130], [130, 132], [140, 134], [150, 134], [160, 134], [165, 134], [171, 100], [180, 100]];
+    const box = $("accFig");
+    const draw = () => {
+      const W = box.clientWidth, H = box.clientHeight, ml = 52, mr = 18, mt = 16, mb = 34, iw = W - ml - mr, ih = H - mt - mb;
+      if (iw < 60) return;
+      const X = (t) => ml + t / 180 * iw, Y = (v) => mt + (140 - v) / 45 * ih;
+      let s = "";
+      [100, 110, 120, 130, 140].forEach((v) => { s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--line)"/><text x="' + (ml - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "%</text>"; });
+      for (let t = 0; t <= 180; t += W < 520 ? 60 : 30) s += '<text x="' + X(t) + '" y="' + (H - 10) + '" text-anchor="middle">' + (t ? mmss(t) : "0") + "</text>";
+      const pts = D.map(([t, v]) => X(t).toFixed(1) + " " + Y(v).toFixed(1));
+      s += '<path d="M' + pts.join(" L") + " L" + X(180) + " " + Y(95) + " L" + X(0) + " " + Y(95) + 'Z" fill="var(--oc)" fill-opacity="0.28"/>';
+      s += '<path d="M' + pts.join(" L") + '" fill="none" stroke="var(--terra)" stroke-width="3" stroke-linejoin="round"/>';
+      s += '<text x="' + X(W < 520 ? 120 : 140) + '" y="' + (Y(134) - 10) + '" text-anchor="middle" style="fill:var(--ink)">134%, about 100 bpm</text>';
+      s += '<text x="' + X(84) + '" y="' + (Y(100) + 18) + '" text-anchor="middle">75 bpm</text>';
+      box.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Tempo over the play: 100 percent for the first 15 seconds, rising smoothly to 134 percent at 140 seconds, held to 165 seconds, back to 100 percent by 171 seconds">' + s + "</svg>";
+    };
+    const accRO = new ResizeObserver(draw); accRO.observe(box);
+  }
+  show(0);
+  $("nowT").textContent = "Press Play all twelve, or a preset";
+  $("nowPl").textContent = "";
+}
+</script>
