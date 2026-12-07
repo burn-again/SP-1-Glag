@@ -187,6 +187,9 @@ void gl_inst_fade(float g);              /* a test album's change of piece: the 
 void gl_room_lock(int type);             /* ... and the room's type held over from the last piece (-1: the patch's) */
 void gl_cp2_shift(int preset);           /* City Pop II's D+: a song that crosses from city pop to noir or back (1..6), 0 off */
 int gl_cp2_world(void);                  /* ... and which world it's in now: 0 city pop, 1 noir */
+#ifdef GL_DEMO_PIECES
+int gl_gg_info(int k);                   /* the giallo and girl-group pieces: 0 the key's lift, 1 rounds, 2 chorus, 3 the swoon's sag (cents), 4 which (1..8) */
+#endif
 #ifdef GL_NOTE_LOG
 void gl_nlog(int on);                    /* (the lab's note log, for a MIDI file: started afresh, or stopped) */
 int gl_nlog_n(void);
@@ -346,7 +349,7 @@ extern uint8_t gl_scope_on;
 
 /* ---- pieces ---- */
 #ifdef GL_DEMO_PIECES
-#define GL_NPIECES 171                  /* an audition build: a hundred and two more (five of them labs), fourteen on the light voices, thirteen late rooms, ten space pieces, eight city pop, eight City Pop II */
+#define GL_NPIECES 179                  /* an audition build: a hundred and two more (five of them labs), fourteen on the light voices, thirteen late rooms, ten space pieces, eight city pop, eight City Pop II, four giallo, four girl groups */
 #elif defined(GL_TEST_PIECES)
 #define GL_NPIECES 20                   /* the CPU test build: the sixteen and the four heaviest auditions */
 #else

@@ -1155,14 +1155,44 @@ static const prog_step PG_PIV3[] = {{2, 4, {0, 3, 7, 10}, (1u << 2) | (1u << 5),
 static const prog_step PG_PIV4[] = {{11, 4, {0, 3, 6, 9}, 0, 2}, {7, 4, {0, 4, 7, 10}, 1u << 1, 2}};
 static const prog_step PG_PIV5[] = {{8, 4, {0, 4, 7, 11}, 1u << 2, 2}, {10, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 2}};
 static const prog_step PG_PIV6[] = {{5, 4, {0, 3, 7, 10}, 1u << 2, 2}, {7, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 2}};
-static const struct { const prog_step *s; uint8_t n; } PROGS[48] = {
+/* ---- the giallo and girl-group pieces (171 on, audition): chords as the period's records and scores
+ * use them, as approximations, with no one's song in them ----
+ * 49 the lullaby turned: i(add9), the line cliche's first step (i with its major seventh), bVImaj7,
+ * the minor iv with its sixth, ii half-diminished, V augmented (the sweet song with the floor gone) */
+static const prog_step PG_LULLABY[] = {{0, 3, {0, 3, 7}, 1u << 2, 2}, {0, 4, {0, 3, 7, 11}, 0, 2}, {8, 4, {0, 4, 7, 11}, 1u << 2, 2},
+                                       {5, 4, {0, 3, 7, 9}, 0, 2}, {2, 4, {0, 3, 6, 10}, 0, 1}, {7, 3, {0, 4, 8}, 0, 1}};
+/* 50 prog-rock giallo: i, bVI, the Neapolitan bIImaj7, V7(b9), under an ostinato */
+static const prog_step PG_PROFONDO[] = {{0, 3, {0, 3, 7}, 1u << 2, 2}, {8, 3, {0, 4, 7}, 0, 2}, {1, 4, {0, 4, 7, 11}, 0, 2}, {7, 4, {0, 4, 7, 10}, 1u << 1, 2}};
+/* 51 vertigo: the minor chord with its major seventh sliding down a semitone at a time (i, vii, bvii),
+ * then a diminished seventh, an augmented bVI and V7(b9): a staircase falling a fourth, E to B */
+static const prog_step PG_VERTIGO[] = {{0, 4, {0, 3, 7, 11}, 1u << 2, 2}, {11, 4, {0, 3, 7, 11}, 0, 2}, {10, 4, {0, 3, 7, 11}, 0, 2},
+                                       {9, 4, {0, 3, 6, 9}, 0, 2}, {8, 3, {0, 4, 8}, 0, 2}, {7, 4, {0, 4, 7, 10}, 1u << 1, 2}};
+/* 52 lounge giallo, a minor bossa: i m6(9), iv m9, bVII13, bIIImaj9, bVImaj7(#11), ii half-diminished,
+ * V7(b9), and home to the minor chord with its major seventh (the spy chord) */
+static const prog_step PG_BOSSA[] = {{0, 4, {0, 3, 7, 9}, 1u << 2, 2}, {5, 4, {0, 3, 7, 10}, 1u << 2, 2}, {10, 4, {0, 4, 7, 10}, (1u << 2) | (1u << 9), 1},
+                                     {3, 4, {0, 4, 7, 11}, 1u << 2, 1}, {8, 4, {0, 4, 7, 11}, 1u << 6, 2}, {2, 4, {0, 3, 6, 10}, 0, 1},
+                                     {7, 4, {0, 4, 7, 10}, 1u << 1, 1}, {0, 4, {0, 3, 7, 11}, 1u << 2, 2}};
+/* 53 the fifties progression of doo-wop and the girl groups: I, vi, IV, V7, plain triads */
+static const prog_step PG_FIFTIES[] = {{0, 3, {0, 4, 7}, 0, 2}, {9, 3, {0, 3, 7}, 0, 2}, {5, 3, {0, 4, 7}, 0, 2}, {7, 4, {0, 4, 7, 10}, 0, 2}};
+/* 54 a 12/8 ballad: the major line rising (I, I augmented, I6, I7) into IV, the minor iv, I and V7 */
+static const prog_step PG_DOOWOP[] = {{0, 3, {0, 4, 7}, 1u << 2, 1}, {0, 3, {0, 4, 8}, 0, 1}, {0, 4, {0, 4, 7, 9}, 0, 1}, {0, 4, {0, 4, 7, 10}, 0, 1},
+                                      {5, 3, {0, 4, 7}, 1u << 2, 1}, {5, 3, {0, 3, 7}, 0, 1}, {0, 3, {0, 4, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
+/* 55 the teen melodrama's minor: i, bVI, bVII (the Aeolian turn), i, iv, V7(b9) */
+static const prog_step PG_LAMENT[] = {{0, 3, {0, 3, 7}, 0, 2}, {8, 3, {0, 4, 7}, 0, 2}, {10, 3, {0, 4, 7}, 0, 2}, {0, 3, {0, 3, 7}, 0, 2},
+                                      {5, 3, {0, 3, 7}, 0, 2}, {7, 4, {0, 4, 7, 10}, 1u << 1, 2}};
+/* 56 pop's secondary dominants: I, III7 (lifting into vi), vi, IV, the minor iv, I, VI7 (into ii), ii7, V7 */
+static const prog_step PG_BEAUTY[] = {{0, 3, {0, 4, 7}, 1u << 2, 2}, {4, 4, {0, 4, 7, 10}, 0, 2}, {9, 3, {0, 3, 7}, 0, 2}, {5, 3, {0, 4, 7}, 1u << 2, 1},
+                                      {5, 3, {0, 3, 7}, 0, 1}, {0, 3, {0, 4, 7}, 0, 1}, {9, 4, {0, 4, 7, 10}, 0, 1}, {2, 4, {0, 3, 7, 10}, 0, 1},
+                                      {7, 4, {0, 4, 7, 10}, 0, 1}};
+static const struct { const prog_step *s; uint8_t n; } PROGS[56] = {
 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
 	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
 	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4},
 	{PG_SOPH, 4}, {PG_TRAVEL, 6}, {PG_WIST, 4}, {PG_INTER, 4}, {PG_JTTOX, 6}, {PG_RECIPE, 8}, {PG_PRE1, 4}, {PG_PRE2, 4},
 	{PG_PRE3, 4}, {PG_BR1, 4}, {PG_BR2, 4}, {PG_MINV, 4}, {PG_MINC, 4}, {PG_MINP, 2}, {PG_HOME, 1}, {PG_HOMEM, 1},
 	{PG_MINB, 4}, {PG_MINC2, 4}, {PG_DORC, 4}, {PG_DORP, 3}, {PG_DORB, 3}, {PG_KEYUP, 2},
-	{PG_PIV1, 2}, {PG_PIV2, 2}, {PG_PIV3, 2}, {PG_PIV4, 2}, {PG_PIV5, 2}, {PG_PIV6, 2}};
+	{PG_PIV1, 2}, {PG_PIV2, 2}, {PG_PIV3, 2}, {PG_PIV4, 2}, {PG_PIV5, 2}, {PG_PIV6, 2},
+	{PG_LULLABY, 6}, {PG_PROFONDO, 4}, {PG_VERTIGO, 6}, {PG_BOSSA, 8}, {PG_FIFTIES, 4}, {PG_DOOWOP, 8}, {PG_LAMENT, 6}, {PG_BEAUTY, 9}};
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }
@@ -2210,13 +2240,15 @@ static void ph_range(int voice, int base, int *lo, int *hi)
 	case GV_TRUMPET: l = 53; h = 69; break;            /* F3 to A4 */
 	case GV_SAX: l = 46; h = 65; break;                /* B-flat 2 to F4: a tenor's middle */
 	case GV_CELLO: l = 40; h = 60; break;              /* E2 to C4 */
+	case GV_CHOIR: l = 60; h = 77; break;              /* (the giallo's soprano, the girl groups' lead: C4 to F5) */
+	case GV_MBOX: l = 67; h = 86; break;               /* (the lullaby's music box: G4 to D6) */
 	default: l = 53; h = 74; break;                    /* the vibes: F3 to D5 */
 	}
 	home = HOME[voice];
 	int off = base - home;                             /* REGISTER: down, never up */
 	off = off > 0 ? 0 : off;
 	/* and never under the instrument's own floor (a tenor's low A-flat, a trumpet's E, a cello's C) */
-	const int floor_ = voice == GV_TRUMPET ? 52 : voice == GV_SAX ? 44 : voice == GV_CELLO ? 36 : 53;
+	const int floor_ = voice == GV_TRUMPET ? 52 : voice == GV_SAX ? 44 : voice == GV_CELLO ? 36 : voice == GV_CHOIR ? 55 : voice == GV_MBOX ? 60 : 53;
 	*lo = l + off < floor_ ? floor_ : l + off;
 	*hi = h + off < *lo + 12 ? *lo + 12 : h + off;
 	if (cp2_on) {                                      /* (City Pop II: the section's register) */
@@ -2540,7 +2572,15 @@ static void ph_fire_now(chan *c, int ch, int note, float vel, float hold, float 
 			make_room(v);
 		nv_trigger(v, (float)note, vel, 1.0f, c->vnext++);
 		c->glow = vel;
-	} else
+	} else if (gg_x && c->voice == GV_MBOX) {          /* (the giallo pieces: the music box's phrases) */
+		nvoice *v = alloc(c, 3);
+		if (!sounding(v))
+			make_room(v);
+		nv_trigger(v, (float)note, vel * 1.35f, 1.0f, c->vnext++);
+		c->glow = vel;
+	} else if (gg_x && c->voice == GV_CHOIR)
+		vox_fire(c, ch, note, vel, hold, emph);        /* (and the soprano's: one voice, sung across) */
+	else
 		line_fire(c, ch, note, vel, hold, emph);
 	f2_unison(ch, note, vel, hold);                    /* (C+'s unison line: the bass and the comping voice with it) */
 }
@@ -2640,7 +2680,7 @@ static void phrase_step(chan *c, int ch, uint32_t step, int base)
  *   each piece its own manner (PH_MANNER): how much space, how often glacial, how sparse, and
  *     whether its lead keeps one hook and comes home to it (Pine Lake: the hook returns, and on the
  *     home chord it resolves to the tonic) ---- */
-static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[32] = {
+static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[40] = {
 	{50, 20, 50, 0},   /* (another piece) */
 	{75, 25, 60, 0},   /* Rain Window: pauses between the first notes and the next */
 	{65, 30, 60, 0},   /* Elevator, Paris */
@@ -2663,6 +2703,9 @@ static const struct { uint8_t space, glacial, sparse, hook; } PH_MANNER[32] = {
 	{45, 10, 45, 0}, {45, 10, 45, 0}, {55, 15, 50, 0}, {45, 10, 45, 0}, {45, 10, 45, 0}, {50, 15, 45, 0}, {45, 10, 45, 0}, {55, 15, 50, 0},
 	/* its B: the noir side's space */
 	{60, 20, 55, 0}, {65, 25, 55, 0}, {70, 25, 60, 0}, {60, 20, 55, 0}, {55, 15, 50, 0}, {65, 25, 55, 0}, {55, 15, 50, 0}, {70, 25, 60, 0},
+	/* the giallo and girl-group pieces (171 on): the lullaby and the nenia keep a hook; the vertigo
+	 * piece glacial; the singers of the girl groups barely breathing */
+	{40, 10, 50, 1}, {50, 10, 50, 1}, {80, 45, 70, 0}, {55, 15, 55, 0}, {30, 5, 40, 0}, {40, 10, 45, 0}, {50, 20, 50, 0}, {45, 10, 45, 0},
 };
 static const int8_t PB_RHY[8][5] = {               /* half-beats */
 	{6, 0}, {2, 6, 0}, {1, 7, 0}, {4, 8, 0},       /* one or two notes */
@@ -2703,9 +2746,12 @@ static const uint8_t PD_OFF[8] = {0, 0, 1, 2, 3, 4, 6, 7};   /* (where after the
  * cello) answers in the gap at the next bar with the lead's last notes, lower, and the lead waits a
  * bar for it. More answering the fuller it gets. The brushes follow the arc too: the taps come in
  * as it fills, and at its sparest they fade almost out before coming back */
-static const int8_t C_LEAD[32] = {-1, 0, 0, 0, 1, 0, 2, 1, 3, 3, -1, 3, 3, 2, 3, -1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};   /* by piece: the lead's channel */
-static const int8_t C_RESP[32] = {-1, 1, 3, 3, 3, 1, -1, 2, 2, 2, -1, 2, 2, 3, 2, -1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2};  /* and its responder's (-1 none) */
-static const uint8_t C_FLOOR[32] = {0, 0, 0, 20, 0, 0, 0, 45, 30, 25, 0, 25, 30, 25, 25, 0, 20, 20, 20, 20, 20, 20, 20, 20, 15, 15, 15, 15, 15, 15, 15, 15}; /* (Velvet Doom never quite empty; the hook never long gone; city pop's leads keep singing) */
+static const int8_t C_LEAD[40] = {-1, 0, 0, 0, 1, 0, 2, 1, 3, 3, -1, 3, 3, 2, 3, -1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+                                  0, 3, 2, 3, 3, 3, 3, 3};   /* by piece: the lead's channel */
+static const int8_t C_RESP[40] = {-1, 1, 3, 3, 3, 1, -1, 2, 2, 2, -1, 2, 2, 3, 2, -1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+                                  -1, -1, -1, 2, -1, -1, -1, -1};  /* and its responder's (-1 none) */
+static const uint8_t C_FLOOR[40] = {0, 0, 0, 20, 0, 0, 0, 45, 30, 25, 0, 25, 30, 25, 25, 0, 20, 20, 20, 20, 20, 20, 20, 20, 15, 15, 15, 15, 15, 15, 15, 15,
+                                    25, 20, 30, 20, 35, 30, 25, 25}; /* (Velvet Doom never quite empty; the hook never long gone; city pop's leads keep singing) */
 static float ph_p = 0.5f;                                    /* the arc, now (0 sparest .. 1 fullest) */
 static struct { int8_t notes[6], rh[6], ct[6]; uint8_t n, pending; } conv;
 static int ph_resp_start;
@@ -2724,14 +2770,14 @@ static float c_int(void)
 	float x = (t - KX[k - 1]) / (KX[k] - KX[k - 1]);
 	x = x * x * (3.0f - 2.0f * x);
 	const float p = KY[k - 1] + (KY[k] - KY[k - 1]) * x;
-	const int m = ph_piece < 32 ? ph_piece : 0;
+	const int m = ph_piece < 40 ? ph_piece : 0;
 	const float fl = C_FLOOR[m] * 0.01f;
 	return fl + (1.0f - fl) * p;
 }
 static void ph_new_b(chan *c, int vib)
 {
 	int8_t *rh = c->loop[0], *ct = c->loop[1];
-	const int m = ph_piece < 32 ? ph_piece : 0;
+	const int m = ph_piece < 40 ? ph_piece : 0;
 	const float space = PH_MANNER[m].space * 0.01f, glac = PH_MANNER[m].glacial * 0.01f, sparse = PH_MANNER[m].sparse * 0.01f;
 	const int hook = PH_MANNER[m].hook && vib;
 	if (hook && rh[6] > 0)
@@ -2849,7 +2895,7 @@ static void ph_mutate(chan *c)
 static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 {
 	int8_t *rh = c->loop[0], *ct = c->loop[1], *nt = c->loop[2], *on = c->loop[3];
-	const int m = ph_piece < 32 ? ph_piece : 0;
+	const int m = ph_piece < 40 ? ph_piece : 0;
 	const int hook = PH_MANNER[m].hook && vib;
 	const uint16_t set = vib ? (uint16_t)(chord_mask | colour_mask) : mel_mask;
 	const int center = (lo + hi) / 2;
@@ -2985,13 +3031,15 @@ static int ph_fit_b(chan *c, int part, int lo, int hi, int vib)
 }
 static void phrase_step_b(chan *c, int ch, uint32_t step, int base)
 {
-	const int vib = c->voice == GV_VIBES;
+	/* (the giallo pieces' music box plays as the vibes do, the chord's tones; their lullaby's soprano
+	 * too, keeping its hook) */
+	const int vib = c->voice == GV_VIBES || (gg_x && (c->voice == GV_MBOX || (c->voice == GV_CHOIR && PH_MANNER[32 + gg_x - 1].hook)));
 	int lo, hi;
 	ph_range(c->voice, base, &lo, &hi);
 	const int s16 = (int)(step & 15u);
 	uint8_t *part = &c->lpos[0], *pos = &c->lpos[1], *idx = &c->lpos[2], *times = &c->lpos[3];
 	const float act = eff_activity(ch);
-	const int m = ph_piece < 32 ? ph_piece : 0;
+	const int m = ph_piece < 40 ? ph_piece : 0;
 	const int cmode = ph_style == 2 && m > 0;
 	if (cmode)
 		ph_p = c_int();
@@ -3821,7 +3869,7 @@ static void voice_queue(chan *c, const int *nt, int n, float gap, float vel, flo
 }
 static int resp_answer(chan *c, int ch, int s16, int lo, int hi, float gap, float vel, float len)
 {
-	const int m = ph_piece < 32 ? ph_piece : 0;
+	const int m = ph_piece < 40 ? ph_piece : 0;
 	if (!(ph_style == 2 && m > 0 && ch == C_RESP[m] && conv.pending && c->hq_i >= c->hq_n))
 		return 0;
 	if (cp2_b ? (s16 & 3) != 0 : s16 != 0)
@@ -4359,7 +4407,7 @@ static void prophet_step(chan *c, int ch, uint32_t step, float act, int base)
 static void rhodes_step(chan *c, int ch, uint32_t step, float act, int base)
 {
 	const int s16 = (int)(step & 15u);
-	const int m = ph_piece < 32 ? ph_piece : 0;
+	const int m = ph_piece < 40 ? ph_piece : 0;
 	if (ph_style == 2 && m > 0 && ch == C_RESP[m] && conv.pending && (cp2_b ? (s16 & 3) == 0 : s16 == 0) && c->hq_i >= c->hq_n) {
 		/* C: the Rhodes answers the lead, single notes, the call's last ones an octave or two down,
 		 * a beat apart, a little behind the bar */

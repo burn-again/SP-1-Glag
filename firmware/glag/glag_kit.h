@@ -1514,6 +1514,19 @@ static const kit_groove KG[GL_NGROOVE - 1] = {
 	{"x.............x.....x...........", "........x.....g.........x.....g.",
 	 "o.g.o.g.o.g.o.g.o.g.o.g.o.g.O.g.", 0.22f, 2, 0},   /* city pop D: the kick on 1, the a of 2 and the and of 3, ghosts before 3 and 1, the hats in sixteenths (every other one soft, now and then left out), a sixteenths' lilt (57 %); the backbeat a touch behind (kit_step) */
 };
+#ifdef GL_DEMO_PIECES
+/* (audition: the girl-group pieces' two, past the device's grooves, 14 and 15 on the groove bits. 14
+ * a 12/8 ballad: the kick on one and three, the snare on two and four, the hats in triplets (T:
+ * three to the beat). 15 the Wall of Sound's drum intro, as it is described: three kicks (one, two
+ * and the and of two) and a snare on four alone, the hats as the shaker's eighths; in the chorus
+ * (gg_chorus) the snare on two as well) */
+static const kit_groove KG_X[2] = {
+	{"x...............x.............g.", "........x...............x.....g.",
+	 "T.......T.......T.......T.......", 0.00f, 2, 0},   /* 12/8 ballad */
+	{"x.......x...x...................", "........................x.......",
+	 "o...o...o...o...o...o...o...o...", 0.04f, 2, 0},   /* the Wall of Sound */
+};
+#endif
 static void kit_slot(chan *c, int ch, char e, int lane, float vel, float t_s, float h, int lean)
 {
 	switch (e) {
@@ -1733,9 +1746,15 @@ static void kit_step(chan *c, int ch, uint32_t step)
 		return;
 	}
 	const int gv = (int)GL_CHX_GRV(P.chx[ch]);
+#ifdef GL_DEMO_PIECES
+	if (gv >= 1 && (gv < GL_NGROOVE || gg_x)) {
+		/* a groove: this step's two slots */
+		const kit_groove *g = gv < GL_NGROOVE ? &KG[gv - 1] : &KG_X[(gv - GL_NGROOVE) & 1];
+#else
 	if (gv >= 1 && gv < GL_NGROOVE) {
 		/* a groove: this step's two slots */
 		const kit_groove *g = &KG[gv - 1];
+#endif
 		if (g->glitch && !lean && ku() < 0.12f + 0.2f * h) {
 			/* IDM: a ratchet (hats or the snare, 3 to 6 in the space of a step or two) */
 			int n = 3 + (int)(ku() * 4.0f), ln = ku() < 0.6f ? 2 : 7;
@@ -1788,6 +1807,10 @@ static void kit_step(chan *c, int ch, uint32_t step)
 			}
 			if (ek == 'x' && phrase == 0 && j == 0)
 				ek = 'X';
+#ifdef GL_DEMO_PIECES
+			if (gg_chorus && gv == GL_NGROOVE + 1 && s16 == 4 && j == 0)
+				es = 'x';                                 /* (the Wall of Sound's chorus: the snare on two as well) */
+#endif
 			/* City Pop II's D+: the groove's accents (the one and the four's backbeat leaning, the
 			 * three and the two's backbeat back, the in-between hits lighter, the hats' quarters over
 			 * their eighths over their sixteenths, each phrase's bars rising and falling) */
@@ -1806,6 +1829,8 @@ static void kit_step(chan *c, int ch, uint32_t step)
 			kit_acc = !acc ? 1.0f : bsh * (j ? 0.62f : (s16 & 3) == 0 ? 1.1f : (s16 & 1) == 0 ? 0.86f : 0.66f);
 			if (eh == 't')
 				kit_trip(c, ch, 3, step_s * (g->unit == 1 ? 0.5f : 1.0f), hv * kit_acc);
+			else if (eh == 'T')
+				kit_trip(c, ch, 3, step_s * 2.0f, hv * kit_acc);   /* (12/8: three hats to the beat) */
 			else
 				kit_slot(c, ch, eh, 2, hv, t_s + (lazy && eh != '.' ? 0.001f + 0.0015f * ku() : 0.0f), h, lean);
 			kit_acc = 1.0f;

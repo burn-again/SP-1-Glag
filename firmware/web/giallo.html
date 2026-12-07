@@ -1,0 +1,887 @@
+<meta charset="utf-8">
+<title>Glag Giallo & Girl Groups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,800;1,6..96,800;1,6..96,900&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE everyday: a listening page with liner notes, for someone who makes music
+   IDEA a two-sided single: side A a giallo paperback (yellow, black, blood), side B a girl-group 45 (candy pink, plum)
+   PICTURE the stair: twelve treads seen from above, the key lit, the floor tilting with the swoon, live from the engine
+   COLOUR white ground, giallo yellow and pink as full-width fields, blood red and plum as accents
+   TYPE Bodoni Moda (Parma's own face) for display, Figtree for text, JetBrains Mono for figures
+   LAYOUT laptop: yellow|pink band with the title, then the player (stair left, what's playing right); phone: stacked */
+:root {
+  --bg: #ffffff; --paper: #ffffff; --ink: #141110; --muted: #5d5552; --line: #e7dfdc;
+  --gy: #f5c400; --gyf: #f5c400; --gy-soft: #fff6cf; --blood: #b5121b;
+  --pk: #f7b6cc; --pkf: #f7b6cc; --pk-soft: #fdebf1; --plum: #7a2350;
+  --lineb: #2d6aa3; --kw: #ffffff; --kb: #1c1716; --kline: #b9aca7; --tread: #141110;
+  --display: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+  --body: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #100d0c; --paper: #1a1514; --ink: #f3ece8; --muted: #b3a6a1; --line: #35292a;
+  --gyf: #2b2306; --gy-soft: #2a2408; --blood: #ff6b6f; --pkf: #331425; --pk-soft: #34172a; --plum: #f7b6cc;
+  --lineb: #7fb6e6; --kw: #e9e1dd; --kb: #0b0908; --kline: #6a5c58; --tread: #f3ece8; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #100d0c; --paper: #1a1514; --ink: #f3ece8; --muted: #b3a6a1; --line: #35292a;
+  --gyf: #2b2306; --gy-soft: #2a2408; --blood: #ff6b6f; --pkf: #331425; --pk-soft: #34172a; --plum: #f7b6cc;
+  --lineb: #7fb6e6; --kw: #e9e1dd; --kb: #0b0908; --kline: #6a5c58; --tread: #f3ece8; color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); margin: 0; overflow-x: clip }
+.in { max-width: 1120px; margin: 0 auto; padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)) }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.05; letter-spacing: -0.01em; text-wrap: balance }
+h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 800 }
+h3 { font-size: 1.25rem; font-weight: 800 }
+p { margin: 0; max-width: 68ch }
+.muted { color: var(--muted) }
+.lab { font: 600 0.85rem var(--body); color: var(--muted) }
+button { font: 600 0.95rem var(--body); color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 999px; padding: 10px 18px; min-height: 44px; cursor: pointer }
+button:hover { background: var(--gy-soft) }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--lineb); outline-offset: 2px }
+button.go { background: var(--ink); color: var(--bg) }
+button:disabled { opacity: 0.45; cursor: default }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+input[type=range] { accent-color: var(--ink) }
+label { font-size: 0.92rem; color: var(--muted); display: flex; gap: 8px; align-items: center }
+
+/* the sleeve: side A's yellow, side B's pink */
+.hero { margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 2.4rem); padding-bottom: 2rem; background: linear-gradient(90deg, var(--gyf) 50%, var(--pkf) 50%) }
+.hero h1 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; font-size: clamp(2.6rem, 6.2vw, 4.3rem); font-weight: 900 }
+.hero h1 span { display: block }
+.hero h1 .a { font-style: italic }
+.hero h1 .b { font-style: italic; font-weight: 800 }
+.hero .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-bottom: 10px }
+.hero .sides span { font: 600 0.95rem var(--body) }
+.hero .blurb { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin-top: 18px }
+.hero .blurb p { font-size: 1rem }
+@media (max-width: 640px) {
+  .hero { background: linear-gradient(180deg, var(--gyf) 0 50%, var(--pkf) 50% 100%) }
+  .hero h1, .hero .sides, .hero .blurb { grid-template-columns: 1fr }
+  .hero .sides span:last-child { display: none }
+}
+
+/* the player */
+.player { padding-block: 26px 10px; display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 28px; align-items: start }
+@media (max-width: 760px) { .player { grid-template-columns: minmax(0, 1fr) } .stairbox { max-width: 340px; justify-self: center; width: 100% } }
+.stairbox { display: grid; gap: 8px }
+.stair { width: 100%; aspect-ratio: 1; display: block }
+.stair text { font: 600 13px var(--body); fill: var(--ink) }
+.stair .tr { stroke: var(--bg); stroke-width: 2 }
+.stair .rs { stroke: var(--ink); stroke-width: 2.5 }
+.stair .lit { fill: var(--acc); fill-opacity: 1 }
+.stair text.lt { fill: #141110 }
+.stair .hub { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5 }
+.stair .big { font: 800 40px var(--display) }
+.stair .sm { font: 600 12px var(--body); fill: var(--muted) }
+.stair .ch { font: 700 13px var(--body); fill: var(--blood) }
+.readout { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 500 0.88rem var(--mono); color: var(--muted); justify-content: center }
+.readout b { color: var(--ink); font-weight: 500 }
+.now { display: grid; gap: 12px; align-content: start }
+.tag { justify-self: start; font: 700 0.85rem var(--body); padding: 4px 12px; border-radius: 999px; background: var(--acc); color: #141110 }
+.now .t { font: 800 clamp(1.8rem, 4.4vw, 2.8rem)/1.05 var(--display) }
+.now .m { font-size: 0.98rem; color: var(--muted) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { font: 500 0.88rem var(--mono); padding: 5px 10px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); white-space: nowrap; transition: background .25s, color .25s }
+.chip.on { background: var(--ink); border-color: var(--ink); color: var(--bg) }
+.devs { display: flex; flex-wrap: wrap; gap: 6px }
+.dev { font: 600 0.8rem var(--body); padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--ink) }
+.meter { height: 5px; background: var(--line); border-radius: 4px; overflow: hidden }
+.meter > i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .15s }
+.prog { height: 3px; background: var(--line); border-radius: 3px; overflow: hidden }
+.prog > i { display: block; height: 100%; width: 0; background: var(--ink) }
+.mst { font: 500 0.85rem var(--mono); color: var(--muted) }
+.A { --acc: var(--gy) }
+.B { --acc: var(--pk) }
+
+/* the presets: two sides */
+.band { padding-block: clamp(26px, 4vw, 52px) }
+.pres { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px }
+@media (max-width: 860px) { .pres { grid-template-columns: minmax(0, 1fr) } }
+.side { display: grid; gap: 12px; align-content: start }
+.sidehd { display: flex; align-items: baseline; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--acc); color: #141110 }
+.sidehd h3 { font-size: 1.35rem }
+.sidehd span { font-size: 0.9rem; font-weight: 600 }
+.pre { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start }
+.pre[data-on="true"] { border-color: var(--ink); border-width: 2px; padding: 15px }
+.pre .hd { display: flex; gap: 12px; align-items: center }
+.disc { flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--acc); color: #141110; display: grid; place-items: center; font: 800 1.1rem var(--display); box-shadow: inset 0 0 0 5px color-mix(in srgb, #141110 14%, transparent) }
+.pre .k { font: 500 0.85rem var(--mono); color: var(--muted) }
+.pre .how { font-size: 0.95rem }
+.pre .vo { font-size: 0.88rem; color: var(--muted) }
+
+/* your plays */
+.hist { display: grid; gap: 6px; margin-top: 12px }
+.hrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px }
+.hrow[data-on="true"] { border-color: var(--ink) }
+.hrow .when { font: 500 0.8rem var(--mono); color: var(--muted); white-space: nowrap }
+.hrow .what { display: grid; gap: 1px }
+.hrow .what b { font: 800 1rem var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.hrow .what span { font: 500 0.78rem var(--mono); color: var(--muted) }
+.hrow .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+.hrow button { padding: 6px 12px; min-height: 36px; font-size: 0.85rem }
+.hrow button.star[aria-pressed="true"] { background: var(--gy); color: #141110 }
+@media (max-width: 560px) { .hrow { grid-template-columns: minmax(0, 1fr) } .hrow .acts { justify-content: flex-start } }
+
+/* liner notes */
+.notes { display: grid; gap: 18px }
+.noteshd { padding: 18px 20px; border-radius: 16px; background: var(--acc); color: #141110; display: grid; gap: 8px }
+.noteshd h2 { color: #141110 }
+.noteshd p { color: #141110 }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 32px }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) } }
+.two > div { display: grid; gap: 8px; align-content: start }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 600 0.82rem var(--body); color: var(--muted) }
+td:first-child { font-weight: 600 }
+td.n { font-family: var(--mono); font-size: 0.86rem; white-space: nowrap }
+@media (max-width: 600px) {
+  table.stack thead { display: none }
+  table.stack tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+  table.stack td { border: 0; padding: 0 }
+  table.stack td[data-l]::before { content: attr(data-l) ": "; font: 600 0.8rem var(--body); color: var(--muted) }
+}
+.src { font-size: 0.9rem; color: var(--muted); display: grid; gap: 4px }
+.src a { color: var(--ink) }
+
+/* keyboards */
+.kfig { margin: 0; display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line) }
+.kfig .hd { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between }
+.kfig .hd button { padding: 6px 14px; min-height: 36px; font-size: 0.85rem }
+.kfig figcaption { font-size: 0.95rem; max-width: 72ch }
+.krow { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 22%, 260px), 1fr)); gap: 12px 14px; align-items: end }
+.kc { display: grid; gap: 3px; justify-items: center }
+.kc .nm { font: 800 1rem var(--display) }
+.kc .sub { font: 500 0.78rem var(--mono); color: var(--muted); text-align: center }
+.kbd { width: 100%; height: auto; display: block }
+.kbd .w { fill: var(--kw); stroke: var(--kline); stroke-width: 1 }
+.kbd .b { fill: var(--kb); stroke: var(--kb); stroke-width: 1 }
+.kbd .on { fill: var(--acc) }
+.kbd .em { fill: var(--blood) }
+.kbd .col { fill: var(--lineb) }
+.kbd .hm { fill: var(--kb); stroke: var(--kw); stroke-width: 1.2 }
+.kbd text { fill: var(--ink); font: 500 11px var(--mono) }
+.kbd text.dg { fill: var(--muted); font-size: 10px }
+.kbd text.em { fill: var(--blood); font-weight: 600 }
+.kkey { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--muted) }
+.kkey i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; border: 1px solid var(--kline) }
+.fig { position: relative; height: 230px }
+.fig > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.fig text { font: 500 13px var(--body); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px }
+.grid16 { display: grid; gap: 4px }
+.grid16 .r { display: grid; grid-template-columns: 4.5em repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: center }
+.grid16 .r > span:first-child { font-size: 0.85rem; color: var(--muted) }
+.grid16 .c { height: 26px; border-radius: 4px; background: var(--line) }
+.grid16 .c.bt { box-shadow: inset 2px 0 0 var(--muted) }
+.grid16 .c.x { background: var(--ink) }
+.grid16 .c.h { background: var(--muted) }
+.grid16 .c.o { background: transparent; box-shadow: inset 0 0 0 2.5px var(--blood) }
+.grid16 .r.n span:not(:first-child) { font: 500 0.75rem var(--mono); color: var(--muted); text-align: center }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+
+<header class="hero">
+  <div class="in">
+    <div class="sides"><span>Side A · four after the giallo scores</span><span>Side B · four after the girl groups and the Wall of Sound</span></div>
+    <h1><span class="a">Giallo</span><span class="b">&amp; girl groups</span></h1>
+    <div class="blurb">
+      <p>Italian murder thrillers of the late 60s and 70s scored their killings with lullabies, lounge tunes and a soprano singing without words, over chords that never settle.</p>
+      <p>Early-60s girl-group records stacked pianos, drums and strings in an echo chamber until they became one roar, and set teenage heartbreak on the plainest chords in pop.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="in player A" id="player" aria-live="polite">
+    <div class="stairbox">
+      <svg class="stair" id="stair" viewBox="-160 -160 320 320" role="img" aria-label="The stair: twelve keys in a ring, the one playing lit; it tilts when the band's pitch sags"></svg>
+      <div class="readout"><span>Key <b id="roKey">–</b></span><span>Floor <b id="roSag">level</b></span></div>
+    </div>
+    <div class="now">
+      <span class="tag" id="nowS">Side A · Giallo</span>
+      <div class="t" id="nowT">Press Play all eight, or a preset</div>
+      <div class="m" id="nowM">Sound starts when you press a button. Everything plays live in Glag's engine, so no two plays are the same.</div>
+      <div class="chips" id="nowChips" aria-label="The chords of one round, the one playing marked"></div>
+      <div class="devs" id="nowDevs"></div>
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+      <div class="row">
+        <button class="go" type="button" id="play">Play all eight</button>
+        <button type="button" id="next">Next</button>
+        <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+      </div>
+      <div class="row"><button type="button" id="midiNow" disabled>Save this play as MIDI</button><span class="mst" id="midiSt" aria-live="polite"></span></div>
+    </div>
+  </section>
+
+  <section class="band in" aria-labelledby="h-pre">
+    <h2 id="h-pre">The eight presets</h2>
+    <p class="muted" style="margin-top:8px">Each one plays a set number of rounds of its progression and hands over to the next. Glag has no singer: where a record would have its lead vocal, the choir sings one wordless line. Levels are matched from measured loudness.</p>
+    <div class="pres">
+      <div class="side A" id="sideA"><div class="sidehd"><h3>Side A · Giallo</h3><span>Rome, 1968 to 1977</span></div></div>
+      <div class="side B" id="sideB"><div class="sidehd"><h3>Side B · Girl groups</h3><span>New York and Hollywood, 1960 to 1965</span></div></div>
+    </div>
+  </section>
+
+  <section class="band in" aria-labelledby="h-hist" style="padding-top:0">
+    <h2 id="h-hist">Your plays</h2>
+    <p class="muted" style="margin-top:8px" id="histNote">Every play draws a new seed, and every seed is listed here, newest first. Play one again to hear exactly that play, or save its MIDI: a zip holding one MIDI file with a tempo track and the four channels, each with its General MIDI instrument (drums on channel 10). Star the good ones to keep them past the last 200.</p>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <section class="band in notes" aria-labelledby="h-cmp" style="padding-top:0">
+    <h2 id="h-cmp">Two kinds of beauty with something wrong underneath</h2>
+    <p>Both styles put something sweet in front: a lullaby, a lounge melody, a teenager's love song. Underneath, something is unstable: chords that refuse to land in a giallo, a roar of doubled instruments and a key that keeps climbing on a girl-group record. Both rely on reverb that soaks the whole band, so the music seems to come from a room you can't quite see into.</p>
+    <div class="tbl"><table class="stack">
+      <thead><tr><th>What</th><th>Giallo scores</th><th>Girl groups, the Wall of Sound</th></tr></thead>
+      <tbody>
+        <tr><td>Who</td><td data-l="Giallo">Ennio Morricone, Bruno Nicolai, Stelvio Cipriani, Riz Ortolani, Piero Umiliani; Goblin from 1975</td><td data-l="Girl groups">The Shirelles, the Ronettes, the Crystals, the Shangri-Las; Phil Spector, Jack Nitzsche, Shadow Morton; Brill Building writers such as Goffin and King</td></tr>
+        <tr><td>Harmony</td><td data-l="Giallo">Minor keys with the harmonic minor's raised seventh, the line cliché, minor chords with a major seventh, the Neapolitan, augmented chords, chromatic slides</td><td data-l="Girl groups">I–vi–IV–V, secondary dominants (III7 into vi, VI7 into ii), the borrowed minor iv, a rising chromatic line over one chord, the key lifted a semitone</td></tr>
+        <tr><td>Voice</td><td data-l="Giallo">A wordless soprano (Edda Dell'Orso), whispers, a children's song</td><td data-l="Girl groups">A lead with a backing group answering: oohs, call and response</td></tr>
+        <tr><td>Rhythm</td><td data-l="Giallo">Often none, or a heartbeat; a lounge bossa; prog rock's ostinato</td><td data-l="Girl groups">Hard backbeat, pianos and guitars on every eighth, 12/8 ballads in triplets</td></tr>
+        <tr><td>Room</td><td data-l="Giallo">Long reverb with lots of space, the voice far back, echoes answering</td><td data-l="Girl groups">The studio's echo chambers on everything, mixed to mono until the instruments merge</td></tr>
+        <tr><td>Vertigo</td><td data-l="Giallo">The floor falls: chords sliding down by semitones, harmony with no root</td><td data-l="Girl groups">The floor rises: the key climbs a semitone, the wall swallows the beat</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="band in notes A" aria-labelledby="h-a" style="padding-top:0">
+    <div class="noteshd"><h2 id="h-a">Side A: what a giallo score does</h2><p>Giallo is Italian for yellow, after the yellow covers of Mondadori's crime paperbacks. The films (Dario Argento's, Mario Bava's, Sergio Martino's and many more) are glossy, violent and dreamlike, and their scores often play against the picture: something tender over something terrible.</p></div>
+    <div class="two">
+      <div><h3>The sound</h3><p>Small orchestras with a jazz rhythm section; harpsichord, celesta, electric and church organ, fuzz guitar and electric bass. From 1975 the band Goblin brought prog rock to Argento's Deep Red and Suspiria: sequenced ostinatos, Moog and Hammond, a drum kit. Many cues leave long stretches of silence for one instrument or one voice, and the reverb fills the gaps.</p></div>
+      <div><h3>The voices</h3><p>Edda Dell'Orso's wordless soprano, heard on many Morricone scores, is the sound people remember: a voice with no words floating high over the band, beautiful and impersonal. She sang with Alessandro Alessandroni's choir, I Cantori Moderni. Children's voices and lullabies are the other signature; Deep Red makes a children's song the killer's calling card. Glag's choir sings one such line here, with a scoop into each note and a vibrato that grows as the note is held.</p></div>
+      <div><h3>The chords</h3><p>The harmonic minor raises the seventh, so the dominant gets a leading note, and the gap from ♭6 to the raised 7th (an augmented second) sounds old and foreign. The minor line cliché lets one note sink by semitones under a held chord. The minor chord with a major seventh, often nicknamed the Hitchcock chord after Bernard Herrmann's scores, is the sound of something not right. The Neapolitan, a major chord a semitone above home, and the augmented triad, three equal steps with no root, keep the ear from ever standing still.</p></div>
+      <div><h3>The vertigo and the soaked room</h3><p>The floor falls away. Chords slide down a semitone at a time; dominants hang without resolving; the whole-tone sound of augmented chords has no gravity at all. Long reverb and tape echo keep the old pitch ringing while the band moves, so the room smears against the music. Glag adds a swoon: now and then the whole band sags in pitch, up to a semitone, like a tape slowing, and comes back.</p></div>
+    </div>
+    <div class="kkey" aria-hidden="true"><span><i style="background:var(--gy)"></i>in the chord</span><span><i style="background:var(--blood)"></i>the note that unsettles it</span><span><i style="background:var(--lineb)"></i>a colour tone, or the line that moves</span><span><i style="background:var(--kb);border-radius:50%"></i>home</span></div>
+    <div id="figsA" style="display:grid;gap:22px"></div>
+  </section>
+
+  <section class="band in notes B" aria-labelledby="h-b" style="padding-top:0">
+    <div class="noteshd"><h2 id="h-b">Side B: what the girl groups and the Wall of Sound do</h2><p>The Shirelles' Will You Love Me Tomorrow (1960, written by Gerry Goffin and Carole King) took a girl group to number one in the US. Phil Spector's records with the Crystals and the Ronettes, made at Gold Star Studios in Hollywood, turned the style into the Wall of Sound. Shadow Morton's records with the Shangri-Las made it melodrama.</p></div>
+    <div class="two">
+      <div><h3>The sound</h3><p>The Wall of Sound doubled everything: several guitars, pianos and basses playing the same parts in unison, with castanets, bells and strings on top. All of it went through Gold Star's echo chambers and was mixed for mono, so no instrument stands alone and the record sounds like one huge instrument. Be My Baby (the Ronettes, 1963; Hal Blaine on drums, Larry Levine engineering, Jack Nitzsche arranging) opens with one of the most copied drum intros in pop: a kick, two more kicks, a snare on four.</p></div>
+      <div><h3>The voices</h3><p>A lead singer with a group answering: oohs under the verse, a phrase thrown back in the chorus. The songs are about one moment of teenage life: will he still love me, he's a rebel, the leader of the pack died on his motorcycle. Glag has no words, so its choir takes the lead's place with one line, and on Tomorrow Night a second choir holds the oohs behind it.</p></div>
+      <div><h3>The chords</h3><p>The fifties progression, I–vi–IV–V, came from doo-wop and runs under countless records of the period. Pop beauty comes from secondary dominants: a major chord on III pulling into vi, VI7 into ii, each one a little lift. A rising line over one chord (I, I augmented, I6, I7) makes a ballad climb, and the minor iv borrowed from the minor key is the sigh. A last chorus a semitone higher, the truck driver's gear change, raises the stakes.</p></div>
+      <div><h3>The vertigo and the pop beauty</h3><p>The floor rises. Records of the time usually lift the key once, for the last chorus. Glag makes it a stair: every third round is a chorus, and the round after it climbs a semitone, so one play of Echo Chamber Heart walks up E, F, F♯ and G. The beat itself is swallowed by the chamber, so the pianos' eighths become a pulse rather than notes. Bells double the chords and the lead sits on top of it all.</p></div>
+    </div>
+    <div class="kkey" aria-hidden="true"><span><i style="background:var(--pk)"></i>in the chord</span><span><i style="background:var(--blood)"></i>the note that pulls</span><span><i style="background:var(--lineb)"></i>the line that moves</span><span><i style="background:var(--kb);border-radius:50%"></i>home</span></div>
+    <div id="figsB" style="display:grid;gap:22px"></div>
+  </section>
+
+  <section class="band in notes" aria-labelledby="h-eng" style="padding-top:0">
+    <h2 id="h-eng">How Glag plays them</h2>
+    <div class="two">
+      <div><h3>New in the engine</h3><p>A soprano: the choir's sawtooth through two vowel formants, one voice, sliding between notes it joins, a scoop up into each new note and a vibrato that grows in. Its dynamics are compressed, as records of the time were. A pounding piano: the right hand's dyad on every eighth (every beat in triplets for the 12/8 pieces), the left hand's root on one and three. The music box carrying Profondo's tune. Two grooves: the Wall's three kicks and a snare on four, and a 12/8 ballad. The lift, the chorus round and the swoon. Eight new progressions.</p></div>
+      <div><h3>What it can't do</h3><p>There are no words and no real singer: the soprano is a filtered synthesiser, closer to a theremin than to Edda Dell'Orso. There is no tape: the swoon bends the band's pitch while the reverb keeps what it already holds, which only suggests a slowing reel. The wall is four channels, not twenty players. These eight are audition pieces, built for the lab and this page, not for the device. The MIDI export now also logs re-struck notes and plucked strings (harpsichord, harp, koto, kalimba), so the pounding piano and the harpsichord come out in full; on the earlier pages those were partly missing.</p></div>
+    </div>
+    <h3>Measured</h3>
+    <div class="tbl"><table class="stack" id="measTable">
+      <thead><tr><th>Preset</th><th>Level, 3 plays</th><th>Loudest peak</th><th>Silent gaps</th><th>Largest jump</th><th>CPU estimate</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="muted" style="font-size:.92rem">Three plays of 150 seconds each (seeds 1, 77 and 4242), rendered on the computer. Level is loudness in dB RMS; the page matches each preset to about −24 dB. A silent gap is 0.4 seconds below −55 dB; none was found. A jump is the largest change in slope from one sample to the next, in 16-bit sample units. The large ones fall on the attacks of drums, harpsichord and bells (bells in older pieces reach 2,247); with the drums muted, Bossa Macabra's falls to 232 to 293. A click would show as a jump on a voice that has no attack there; none was found. CPU is the engine's estimate in model points; the device's budget is 68, so Echo Chamber Heart would not fit as it stands, though the estimate counts the soprano as the choir's three voices where it plays one.</p>
+    <h3>Sources</h3>
+    <div class="src">
+      <span>The history on this page is written from these pages, found by web search, not copied from them.</span>
+      <a href="https://www.soundonsound.com/techniques/classic-tracks-ronettes-be-my-baby">Sound on Sound: Classic Tracks, the Ronettes' Be My Baby</a>
+      <a href="https://en.wikipedia.org/wiki/Be_My_Baby">Wikipedia: Be My Baby</a>
+      <a href="https://musicradar.com/how-to/classic-drum-sounds-hal-blaine-the-ronettes-be-my-baby">MusicRadar: Hal Blaine's Be My Baby beat</a>
+      <a href="https://avclub.com/kick-kick-kick-snare-repeat-15-songs-that-borrow-the-1798240471">AV Club: songs that borrow the Be My Baby intro</a>
+      <a href="https://en.wikipedia.org/wiki/Wall_of_Sound">Wikipedia: Wall of Sound</a>
+      <a href="https://www.britannica.com/topic/Gold-Star-Studios-and-the-Wall-of-Sound-1688357">Britannica: Gold Star Studios and the Wall of Sound</a>
+      <a href="https://hifinews.com/node/133437">Hi-Fi News: Gold Star Studios</a>
+      <a href="https://faroutmagazine.co.uk/phil-spectors-wall-of-sound-technique/">Far Out: the Wall of Sound technique</a>
+      <a href="https://hifinews.com/content/jack-nitzsche">Hi-Fi News: Jack Nitzsche</a>
+      <a href="https://www.britannica.com/art/girl-group">Britannica: girl groups</a>
+      <a href="https://en.wikipedia.org/wiki/Shirelles">Wikipedia: the Shirelles</a>
+      <a href="https://en.wikipedia.org/wiki/Shadow_Morton">Wikipedia: Shadow Morton</a>
+      <a href="https://en.wikipedia.org/wiki/Leader_of_the_Pack">Wikipedia: Leader of the Pack</a>
+      <a href="https://www.npr.org/2013/09/26/200445875/bumpy-bikers-and-the-story-behind-leader-of-the-pack">NPR: the story behind Leader of the Pack</a>
+      <a href="https://en.wikipedia.org/wiki/50s_progression">Wikipedia: the 50s progression</a>
+      <a href="https://www.wikiwand.com/en/Edda_Dell%27Orso">Wikiwand: Edda Dell'Orso</a>
+      <a href="https://mubi.com/lists/edda-dellorso-on-vocals">MUBI: Edda Dell'Orso on vocals</a>
+      <a href="https://mubi.com/notebook/posts/notebook-soundtrack-mix-10-the-black-belly-of-giallo">MUBI Notebook: the Black Belly of Giallo</a>
+      <a href="https://faroutmagazine.co.uk/classic-italian-horror-movies-soundtracks-fear/">Far Out: Italian horror soundtracks</a>
+      <a href="https://dailydead.com/gialloween-2020-slashing-the-surface-musically-connecting-the-giallo-and-the-slasher/">Daily Dead: the giallo and the slasher, musically</a>
+      <a href="https://www.discogs.com/digs/music/best-italian-horror-soundtracks/">Discogs: Italian horror soundtracks</a>
+      <a href="https://www.musiquemachine.com/reviews/reviews_template.php?id=3864">Musique Machine: a review</a>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  /* spelling: a major key's own sharps or flats (a minor key spelled as its relative major) */
+  const SH = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], FL = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+  const SHARPK = new Set([7, 2, 9, 4, 11, 6]);
+  const pcn = (x) => ((x % 12) + 12) % 12;
+  const spell = (pc, tonic, minor) => (SHARPK.has(pcn(minor ? tonic + 3 : tonic)) ? SH : FL)[pcn(pc)];
+  /* the eight (glag_engine.c's pieces 171 to 178 and their progressions, glag_new2.h 49 to 56): the chords as
+   * [root above home, quality, bars, notes, colour tones]; L the measured level (dB RMS), M the measurements */
+  const PRE = [
+    { i: 171, rv: "Hall", side: 0, t: "Ninna Nanna", key: 9, minor: 1, bpm: 62, scale: "A harmonic minor", rounds: 5, L: -25.1,
+      v: [31, 28, 23, 39], vn: ["Soprano", "Music box", "Harpsichord", "Tape haze"], dev: ["Soprano", "Swoon"],
+      ch: [[0, "m(add9)", 2, [0, 3, 7], [2]], [0, "m(maj7)", 2, [0, 3, 7, 11], []], [8, "maj9", 2, [0, 4, 7, 11], [2]], [5, "m6", 2, [0, 3, 7, 9], []], [2, "ø7", 1, [0, 3, 6, 10], []], [7, "+", 1, [0, 4, 8], []]],
+      how: "A lullaby sung without words over a harpsichord's figures and a music box. The chords are a nursery tune with the floor taken out: A minor's top note starts to sink (A to G♯), F major 7 is a soft landing on ♭VI, and the round ends on E augmented, a dominant with its fifth raised, so it leans and never lands. Now and then the whole band sags a quarter to half a semitone and comes back.",
+      M: ["−25.2 to −25.1", "−7.3", "none", "5,106 (harpsichord pluck)", "59"] },
+    { i: 172, rv: "Chamber", side: 0, t: "Profondo", key: 2, minor: 1, bpm: 104, scale: "D harmonic minor", rounds: 10, L: -25.6,
+      v: [24, 18, 27, 28], vn: ["Kit", "Sequencer", "Organ", "Music box"], dev: ["Music box lead", "Ostinato"],
+      ch: [[0, "m(add9)", 2, [0, 3, 7], [2]], [8, "", 2, [0, 4, 7], []], [1, "maj7", 2, [0, 4, 7, 11], []], [7, "7(♭9)", 2, [0, 4, 7, 10], [1]]],
+      how: "Prog-rock giallo: a sequencer's ostinato in broken chords, the drums, a gothic organ with every stop out, and a music box keeping the tune. D minor drops to B♭, then to E♭ major 7: the Neapolitan, a major chord a semitone above home, the darkest step a minor key has. A7(♭9) drags it back.",
+      M: ["−25.7 to −25.5", "−6.2", "none", "1,376 (drums)", "64"] },
+    { i: 173, rv: "Bloom", side: 0, t: "Vertigine", key: 4, minor: 1, bpm: 54, scale: "E Hungarian minor", rounds: 4, L: -24.0,
+      v: [35, 31, 37, 33], vn: ["Timpani", "Choir", "Cello", "Tape grains"], dev: ["Deep swoon", "Falling staircase"],
+      ch: [[0, "m(maj9)", 2, [0, 3, 7, 11], [2]], [11, "m(maj7)", 2, [0, 3, 7, 11], []], [10, "m(maj7)", 2, [0, 3, 7, 11], []], [9, "°7", 2, [0, 3, 6, 9], []], [8, "+", 2, [0, 4, 8], []], [7, "7(♭9)", 2, [0, 4, 7, 10], [1]]],
+      how: "Six chords, each a semitone lower in the bass: E, D♯, D, C♯, C, B. The first three are minor chords with a major seventh, then a diminished seventh and an augmented chord with no root to stand on, and B7(♭9) to start the fall again. Soft timpani like a heartbeat, a choir gliding down, a cello's sighs. The swoon is deep here: nearly a semitone, every half minute or so.",
+      M: ["−24.8 to −23.1", "−6.4", "none", "48", "52"] },
+    { i: 174, rv: "Chamber", side: 0, t: "Bossa Macabra", key: 0, minor: 1, bpm: 88, scale: "C melodic minor", rounds: 6, L: -24.1,
+      v: [41, 38, 42, 31], vn: ["Brushes", "Double bass", "Rhodes", "Soprano"], dev: ["Soprano", "Lounge"],
+      ch: [[0, "m6/9", 2, [0, 3, 7, 9], [2]], [5, "m9", 2, [0, 3, 7, 10], [2]], [10, "13", 1, [0, 4, 7, 10], [2, 9]], [3, "maj9", 1, [0, 4, 7, 11], [2]], [8, "maj7(♯11)", 2, [0, 4, 7, 11], [6]], [2, "ø7", 1, [0, 3, 6, 10], []], [7, "7(♭9)", 1, [0, 4, 7, 10], [1]], [0, "m(maj9)", 2, [0, 3, 7, 11], [2]]],
+      how: "The giallo's other face: the lounge, where the glamorous victims drink before the knife. Brushes, a double bass and a Rhodes answer a wordless soprano. Rich chords walk the circle down to G7(♭9) and land on C minor with a major seventh, the spy chord: elegance with something sharp behind it.",
+      M: ["−24.3 to −23.7", "−7.3", "none", "1,383 (brushes)", "47"] },
+    { i: 175, rv: "Chamber", side: 1, t: "Echo Chamber Heart", key: 4, minor: 0, bpm: 118, scale: "E major", rounds: 12, L: -22.4,
+      v: [24, 3, 16, 31], vn: ["Kit", "Piano", "Strings", "Lead"], dev: ["Wall beat", "Pounding piano", "Lead", "Lift"],
+      ch: [[0, "", 2, [0, 4, 7], []], [9, "m", 2, [0, 3, 7], []], [5, "", 2, [0, 4, 7], []], [7, "7", 2, [0, 4, 7, 10], []]],
+      how: "The Wall: three kicks and a snare on four, a piano pounding eighths, bowed strings and a wordless lead, all in the chamber. I–vi–IV–V, the fifties progression. Every third round is a chorus, with the snare on two as well, and the round after it climbs a semitone, so one play climbs E, F, F♯, G.",
+      M: ["−22.6 to −22.2", "−6.1", "none", "910 (drums)", "75"] },
+    { i: 176, rv: "Chamber", side: 1, t: "Tomorrow Night", key: 10, minor: 0, bpm: 66, scale: "B♭ major, in 12/8", rounds: 7, L: -23.0,
+      v: [24, 3, 31, 31], vn: ["Kit", "Piano", "Choir oohs", "Lead"], dev: ["12/8", "Piano triplets", "Lead"],
+      ch: [[0, "(add9)", 1, [0, 4, 7], [2]], [0, "+", 1, [0, 4, 8], []], [0, "6", 1, [0, 4, 7, 9], []], [0, "7", 1, [0, 4, 7, 10], []], [5, "(add9)", 1, [0, 4, 7], [2]], [5, "m", 1, [0, 3, 7], []], [0, "", 1, [0, 4, 7], []], [7, "7", 1, [0, 4, 7, 10], []]],
+      how: "A 12/8 ballad: drums and piano in triplets, a choir's oohs behind the lead. One note climbs over B♭ (F, F♯, G, A♭: I, I augmented, I6, I7) and tips into E♭. Then E♭ turns minor for a bar, the borrowed iv, the sigh in a hundred ballads of the period.",
+      M: ["−23.4 to −22.8", "−6.8", "none", "1,067 (drums)", "62"] },
+    { i: 177, rv: "Hall", side: 1, t: "Rain on the Boulevard", key: 7, minor: 1, bpm: 70, scale: "G minor", rounds: 6, L: -21.9,
+      v: [35, 3, 39, 31], vn: ["Timpani", "Piano", "Tape haze", "Lead"], dev: ["Piano triplets", "Lead", "Lift"],
+      ch: [[0, "m", 2, [0, 3, 7], []], [8, "", 2, [0, 4, 7], []], [10, "", 2, [0, 4, 7], []], [0, "m", 2, [0, 3, 7], []], [5, "m", 2, [0, 3, 7], []], [7, "7(♭9)", 2, [0, 4, 7, 10], [1]]],
+      how: "The teen melodrama in minor: timpani, the piano's triplets, the tape's haze for the rain, and the lead, in a hall. G minor falls to E♭ and F (♭VI, ♭VII), climbs to C minor and hangs on D7(♭9). A chorus every third round, and a lift after it.",
+      M: ["−22.4 to −21.3", "−4.4", "none", "194", "54"] },
+    { i: 178, rv: "Chamber", side: 1, t: "Chapel Bells", key: 5, minor: 0, bpm: 100, scale: "F major", rounds: 8, L: -22.8,
+      v: [24, 2, 1, 36], vn: ["Kit", "Bass", "Bells", "Tenor sax"], dev: ["Wall beat", "Bells", "Lift"],
+      ch: [[0, "(add9)", 2, [0, 4, 7], [2]], [4, "7", 2, [0, 4, 7, 10], []], [9, "m", 2, [0, 3, 7], []], [5, "(add9)", 1, [0, 4, 7], [2]], [5, "m", 1, [0, 3, 7], []], [0, "", 1, [0, 4, 7], []], [9, "7", 1, [0, 4, 7, 10], []], [2, "m7", 1, [0, 3, 7, 10], []], [7, "7", 1, [0, 4, 7, 10], []]],
+      how: "The Wall's beat with a bass, bells doubling the chords and a tenor sax's break where a singer would be. Pop's secondary dominants: A7 lifts F into D minor (III7 to vi), B♭ turns minor for a beat, D7 lifts into G minor 7 (VI7 to ii), C7 brings it home. Up a semitone every third round.",
+      M: ["−23.7 to −22.0", "−3.7", "none", "1,241 (bells)", "66"] },
+  ];
+  const SIDE = ["Side A · Giallo", "Side B · Girl groups"];
+  const bars = (P) => P.ch.reduce((a, c) => a + c[2], 0);
+  const roundSecs = (P) => bars(P) * 240 / P.bpm;
+  const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0");
+  const keyName = (P, up) => spell(P.key + up, P.key + up, P.minor) + (P.minor ? " minor" : " major");
+  const names = (P, up) => P.ch.map(([r, q]) => spell(P.key + up + r, P.key + up, P.minor) + q);
+
+  /* the engine in a worklet */
+  class LabCore {
+    constructor(o) { this.mod = new WebAssembly.Module(o.wasm); this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
+      this.sr = typeof sampleRate !== "undefined" && sampleRate > 0 ? sampleRate : (o.sr || 48000); this.ratio = 48000 / this.sr; this.frames = 0; this.sent = 0; this.pk = 0; this.g = 1; this.gt = 1; this.gs = 0; }
+    cmd(m) { if (m.t === "fresh") { this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(m.seed); for (const [f, ...a] of m.calls) this.w[f](...a); return; }
+      const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
+      else if (m.t === "fade") { this.gt = m.to; this.gs = Math.abs(m.to - this.g) / Math.max(1, m.secs * this.sr); if (m.secs <= 0) this.g = m.to; } }
+    run(L, R) {
+      const w = this.w, ratio = this.ratio, need = Math.ceil(this.pos + L.length * ratio) + 2;
+      while (this.n < need) { const a = new Float32Array(w.memory.buffer, w.lab_render(48), 96); for (let i = 0; i < 96; i++) this.fifo[(this.r + this.n * 2 + i) & 4095] = a[i]; this.n += 48; this.frames += 48; }
+      for (let i = 0; i < L.length; i++) {
+        const k = Math.floor(this.pos), fr = this.pos - k, i0 = (this.r + 2 * k) & 4095, i1 = (this.r + 2 * k + 2) & 4095;
+        L[i] = this.fifo[i0] + (this.fifo[i1] - this.fifo[i0]) * fr; R[i] = this.fifo[(i0 + 1) & 4095] + (this.fifo[(i1 + 1) & 4095] - this.fifo[(i0 + 1) & 4095]) * fr;
+        this.pos += ratio;
+        if (this.g !== this.gt) this.g = this.g < this.gt ? Math.min(this.gt, this.g + this.gs) : Math.max(this.gt, this.g - this.gs);
+        L[i] *= this.g; R[i] *= this.g; const a = Math.abs(L[i]) + Math.abs(R[i]); if (a > this.pk) this.pk = a;
+      }
+      const adv = Math.floor(this.pos); this.r = (this.r + 2 * adv) & 4095; this.n -= adv; this.pos -= adv;
+      if (this.frames - this.sent < 2400) return null;
+      this.sent = this.frames; const pk = this.pk; this.pk = 0;
+      return { t: "st", glow: pk * 2, step: w.lab_prog_step(), gk: w.lab_gg_info(0), gr: w.lab_gg_info(1), gc: w.lab_gg_info(2), gs: w.lab_gg_info(3) };
+    }
+  }
+  const WORKLET = LabCore.toString() + `
+class LabNode extends AudioWorkletProcessor {
+  constructor(o) { super(); this.core = new LabCore(o.processorOptions); this.port.onmessage = (e) => this.core.cmd(e.data); }
+  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m); return true; }
+}
+registerProcessor("glag-giallo", LabNode);`;
+  let wasm = null, ctx = null, port = null;
+  const send = (...calls) => { if (port) port.postMessage({ t: "call", calls }); };
+  fetch("glag_lab.wasm").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { wasm = b; }).catch(() => { $("nowM").textContent = "The engine didn't load. Reload the page to try again."; });
+  async function boot() {
+    if (ctx) { if (ctx.state !== "running") await ctx.resume(); return true; }
+    if (!wasm) { $("nowM").textContent = "The engine is still loading. Try again in a moment."; return false; }
+    try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
+    const opt = { wasm: wasm.slice(0), seed: (Math.random() * 4294967295) >>> 0, sr: ctx.sampleRate };
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+      const node = new AudioWorkletNode(ctx, "glag-giallo", { numberOfOutputs: 1, outputChannelCount: [2], processorOptions: opt });
+      node.port.onmessage = (e) => { if (e.data.t === "st") onSt(e.data); }; node.connect(ctx.destination); port = node.port;
+    } catch (err) {
+      const core = new LabCore(opt), sp = ctx.createScriptProcessor(1024, 0, 2);
+      sp.onaudioprocess = (e) => { const m = core.run(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); if (m) onSt(m); };
+      sp.connect(ctx.destination); port = { postMessage: (m) => core.cmd(m) };
+    }
+    send(["lab_volume", +$("vol").value]);
+    return true;
+  }
+
+  /* the stair: twelve treads, home at the top, each a semitone up clockwise */
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const stair = { k: -1, gk: 0, sag: 0 };
+  function drawStair(k) {
+    const P = PRE[k], R1 = 74, R2 = 152, pt = (r, a) => [r * Math.cos(a), r * Math.sin(a)].map((x) => x.toFixed(1)).join(" ");
+    let s = '<g id="treads">';
+    for (let j = 0; j < 12; j++) {
+      const a0 = (-105 + j * 30) * Math.PI / 180, a1 = a0 + 28 * Math.PI / 180, am = (a0 + a1) / 2;
+      s += '<path class="tr" data-j="' + j + '" fill="var(--tread)" fill-opacity="' + (0.06 + j * 0.03).toFixed(2) + '" d="M' + pt(R1, a0) + " L" + pt(R2, a0) + " A" + R2 + " " + R2 + " 0 0 1 " + pt(R2, a1) + " L" + pt(R1, a1) + " A" + R1 + " " + R1 + ' 0 0 0 ' + pt(R1, a0) + 'Z"/>';
+      s += '<line class="rs" x1="' + pt(R1, a0).split(" ")[0] + '" y1="' + pt(R1, a0).split(" ")[1] + '" x2="' + pt(R2, a0).split(" ")[0] + '" y2="' + pt(R2, a0).split(" ")[1] + '" stroke-opacity="' + (0.15 + j * 0.05).toFixed(2) + '"/>';
+      const [x, y] = pt(115, am).split(" ");
+      s += '<text data-j="' + j + '" x="' + x + '" y="' + y + '" text-anchor="middle" dominant-baseline="central">' + spell(P.key + j, P.key + j, P.minor) + (P.minor ? "m" : "") + "</text>";
+    }
+    s += '</g><circle class="hub" r="66"/><text class="sm" y="-26" text-anchor="middle">round</text><text class="big" id="stR" y="10" text-anchor="middle" dominant-baseline="central">1</text><text class="ch" id="stC" y="40" text-anchor="middle"></text>';
+    $("stair").innerHTML = s;
+    stair.k = k; stair.gk = -1; stair.sag = -1;
+  }
+  function setStair(gk, gr, gc, cents) {
+    const g = $("treads"); if (!g) return;
+    if (gk !== stair.gk) {
+      stair.gk = gk; const j = pcn(gk);
+      g.querySelectorAll("path").forEach((p) => p.classList.toggle("lit", +p.dataset.j === j));
+      g.querySelectorAll("text").forEach((t) => t.classList.toggle("lt", +t.dataset.j === j));
+      $("roKey").textContent = keyName(PRE[stair.k], gk) + (gk ? " (+" + gk + ")" : "");
+    }
+    $("stR").textContent = String(gr + 1);
+    $("stC").textContent = gc ? "chorus" : "";
+    if (cents !== stair.sag) {
+      stair.sag = cents;
+      if (!reduce.matches) g.setAttribute("transform", "rotate(" + (-cents * 0.3).toFixed(2) + ")");
+      $("roSag").textContent = cents > 0 ? "−" + cents + " cents" : "level";
+    }
+  }
+
+  /* playing */
+  const st = { on: false, idx: 0, t0: 0, timer: 0, len: 0, end: null, seed: 0, replay: null, hid: "", step: -1, gk: 0 };
+  const startCalls = (k, seed) => [["lab_phrase_style", 2], ["lab_key_hold", 1], ["lab_piece", PRE[k].i, seed], ["lab_keep", 0], ["lab_song", 0]];
+  const gainOf = (P) => Math.pow(10, Math.max(-4, Math.min(4, -24 - P.L)) / 20);
+  function chipsFor(k, gk) {
+    $("nowChips").innerHTML = names(PRE[k], gk).map((c) => '<span class="chip">' + c + "</span>").join("");
+    st.step = -1;
+  }
+  function onSt(m) {
+    $("meter").style.width = Math.round(Math.min(1, m.glow) * 100) + "%";
+    if (!st.on) return;
+    if (m.gk !== st.gk) { st.gk = m.gk; chipsFor(st.idx, m.gk); }
+    if (m.step !== st.step) { st.step = m.step; [...$("nowChips").children].forEach((c, k) => c.classList.toggle("on", k === m.step)); }
+    setStair(m.gk, m.gr, m.gc, m.gs);
+    if (st.end && performance.now() - st.t0 > 4000 && m.gr >= PRE[st.idx].rounds) st.end();
+  }
+  function show(k) {
+    const P = PRE[k];
+    $("player").className = "in player " + (P.side ? "B" : "A");
+    $("nowS").textContent = SIDE[P.side];
+    $("nowT").textContent = (k + 1) + " · " + P.t;
+    $("nowM").textContent = P.scale + " · " + P.bpm + " bpm · " + P.vn.join(", ") + " · " + P.rv + " reverb" + " · " + P.rounds + " rounds, about " + mmss(P.rounds * roundSecs(P));
+    $("nowDevs").innerHTML = P.dev.map((d) => '<span class="dev">' + d + "</span>").join("");
+    st.gk = 0; chipsFor(k, 0); drawStair(k); setStair(0, 0, 0, 0);
+    document.querySelectorAll(".pre").forEach((b) => b.dataset.on = String(st.on && +b.dataset.k === k));
+  }
+  function track(first) {
+    clearTimeout(st.timer);
+    st.end = null;
+    const P = PRE[st.idx];
+    st.len = P.rounds * roundSecs(P);
+    const go = () => {
+      const again = st.replay;
+      const seed = again ? again.seed : (Math.random() * 4294967295) >>> 0;
+      st.replay = null; st.seed = seed;
+      port.postMessage({ t: "fresh", seed: 1, calls: startCalls(st.idx, seed).concat([["lab_volume", +$("vol").value]]) });
+      st.hid = again ? again.id : hist.add({ preset: st.idx, seed, at: Date.now() });
+      hist.render(); $("midiNow").disabled = false;
+      port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(P), secs: 0.05 });
+      st.t0 = performance.now(); show(st.idx);
+      st.end = () => { st.end = null; clearTimeout(st.timer); port.postMessage({ t: "fade", to: 0, secs: 2.5 }); st.timer = setTimeout(() => { st.idx = (st.idx + 1) % PRE.length; track(true); }, 2800); };
+      st.timer = setTimeout(() => { if (st.end) st.end(); }, (st.len + 20) * 1000);   /* (a fallback: the rounds end it) */
+    };
+    if (first) go(); else { port.postMessage({ t: "fade", to: 0, secs: 1.2 }); st.timer = setTimeout(go, 1300); }
+  }
+  async function playFrom(k, again) { if (!(await boot())) return; const was = st.on; st.on = true; st.idx = k; st.replay = again || null; $("play").textContent = "Stop"; track(!was); }
+  function stop() { clearTimeout(st.timer); st.end = null; st.on = false; st.hid = ""; hist.render(); $("play").textContent = "Play all eight"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); show(st.idx); $("nowM").textContent = "Stopped. Press Play to carry on from this preset."; }
+  $("play").addEventListener("click", () => st.on ? stop() : playFrom(st.idx));
+  $("next").addEventListener("click", () => playFrom((st.idx + (st.on ? 1 : 0)) % PRE.length));
+  $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
+  setInterval(() => { if (!st.on) return; $("progBar").style.width = Math.min(100, (performance.now() - st.t0) / (st.len * 1000) * 100) + "%"; }, 500);
+
+  /* ---- your plays: kept in this page's private store for you (data/users/<you>/hist/plays), or in this
+   * browser where that store isn't served; the newest 200, and every starred one ---- */
+  const hist = (() => {
+    const H = { items: [], col: null, local: false };
+    const KEY = "glag-giallo-plays";
+    const loadLocal = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(j) ? j : []; } catch (e) { return []; } };
+    const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(H.items.slice(0, 400))); } catch (e) { } };
+    const base = $("histNote").textContent;
+    const note = (t) => { $("histNote").textContent = base + (t ? " " + t : ""); };
+    function useLocal(why) { H.local = true; H.items = loadLocal(); note(why || ""); render(); }
+    function prune() {
+      const old = H.items.filter((x) => !x.keep).slice(200);
+      if (!old.length) return;
+      if (H.local) { H.items = H.items.filter((x) => x.keep || !old.includes(x)); saveLocal(); }
+      else if (H.col) old.slice(0, 5).forEach((x) => H.col.doc(x.id).delete().catch(() => { }));
+    }
+    function add(e) {
+      const id = e.at + "-" + e.seed, rec = Object.assign({ keep: false }, e);
+      H.items = [Object.assign({ id }, rec)].concat(H.items.filter((x) => x.id !== id));
+      if (H.col) H.col.doc(id).set(rec).catch((err) => note(err && err.code === "quota_exceeded" ? "(The store is full: unstar or let old plays go.)" : "(That play couldn't be saved.)"));
+      else saveLocal();
+      prune(); render();
+      return id;
+    }
+    function star(x) { x.keep = !x.keep; if (H.col) H.col.doc(x.id).update({ keep: x.keep }).catch(() => { }); else saveLocal(); render(); }
+    const two = (n) => String(n).padStart(2, "0");
+    function render() {
+      const box = $("hist"); box.textContent = "";
+      if (!H.items.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Nothing played yet. Your first play will appear here with its seed."; box.appendChild(p); return; }
+      H.items.forEach((x) => {
+        const k = x.preset | 0; if (!(k >= 0 && k < PRE.length)) return;
+        const P = PRE[k], d = new Date(x.at), now = new Date();
+        const r = document.createElement("div"); r.className = "hrow"; r.dataset.on = String(st.on && x.id === st.hid);
+        const w = document.createElement("span"); w.className = "when";
+        w.textContent = (d.toDateString() === now.toDateString() ? "" : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " ") + two(d.getHours()) + ":" + two(d.getMinutes());
+        const what = document.createElement("span"); what.className = "what";
+        const b = document.createElement("b"); b.textContent = (k + 1) + " · " + P.t;
+        const sd = document.createElement("span"); sd.textContent = SIDE[P.side] + " · seed " + (x.seed >>> 0);
+        what.append(b, sd);
+        const acts = document.createElement("span"); acts.className = "acts";
+        const sb = document.createElement("button"); sb.type = "button"; sb.className = "star"; sb.textContent = "★"; sb.setAttribute("aria-pressed", String(!!x.keep)); sb.setAttribute("aria-label", "Keep this play"); sb.addEventListener("click", () => star(x));
+        const pb = document.createElement("button"); pb.type = "button"; pb.textContent = "Play again"; pb.addEventListener("click", () => playFrom(k, { seed: x.seed >>> 0, id: x.id }));
+        const mb = document.createElement("button"); mb.type = "button"; mb.textContent = "MIDI"; mb.addEventListener("click", () => saveMidi(k, x.seed >>> 0, x.at));
+        acts.append(sb, pb, mb);
+        r.append(w, what, acts); box.appendChild(r);
+      });
+    }
+    (async () => {
+      const c = window.claude;
+      if (!c || !c.use) { useLocal(""); return; }
+      const [db, user] = await Promise.all([c.use("db"), c.use("user")]);
+      const uid = user && user.id ? await user.id() : null;
+      if (!db || !uid) { useLocal("(Kept in this browser only: the page's own store isn't available here.)"); return; }
+      H.col = db.doc("data/users/" + uid + "/hist").collection("plays");
+      let wait = setTimeout(() => note("(Your saved plays can't be reached yet.)"), 10000);
+      H.col.orderBy("at", "desc").limit(400).onSnapshot((q) => {
+        if (!q.metadata.fromCache && wait) { clearTimeout(wait); wait = 0; note(""); }
+        H.items = q.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+        render();
+      }, () => { if (wait) clearTimeout(wait); wait = 0; useLocal("(Your saved plays couldn't be reached: kept in this browser for now.)"); });
+    })();
+    render();
+    return { add, render };
+  })();
+
+  /* ---- MIDI: the play rendered again in a worker (a fresh engine, the same calls, the same notes) until its
+   * rounds are done, written as a Standard MIDI File (type 1: a tempo track, then the four channels) in a zip ---- */
+  function midiFile(T, I, ST, title, names, MCH, PROG) {
+    const PPQ = 480, TPS = 120, SR = 48000, ns = ST.length;
+    const tick = (t) => {
+      if (ns < 2 || t <= ST[0]) return 0;
+      let lo = 0, hi = ns - 1;
+      if (t >= ST[hi]) return Math.round((hi + (t - ST[hi]) / Math.max(1, ST[hi] - ST[hi - 1])) * TPS);
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ST[m] <= t) lo = m; else hi = m; }
+      return Math.round((lo + (t - ST[lo]) / Math.max(1, ST[lo + 1] - ST[lo])) * TPS);
+    };
+    const vlq = (n, out) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); out.push(...b); };
+    const str = (s) => Array.from(new TextEncoder().encode(s));
+    const meta = (type, s) => { const b = str(s); return [0xff, type, b.length, ...b]; };
+    function chunk(evs) {
+      evs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const out = []; let last = 0;
+      for (const [t, , by] of evs) { vlq(Math.max(0, t - last), out); last = Math.max(last, t); out.push(...by); }
+      out.push(0, 0xff, 0x2f, 0);
+      const n = out.length; return [0x4d, 0x54, 0x72, 0x6b, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...out];
+    }
+    const tempo = [[0, 0, meta(3, title)], [0, 1, [0xff, 0x58, 4, 4, 2, 24, 8]]];
+    let lastUs = 0;
+    for (let b = 0; 4 * b + 4 < ns; b++) {
+      const us = Math.round((ST[4 * b + 4] - ST[4 * b]) / SR * 1e6);
+      if (Math.abs(us - lastUs) > lastUs * 0.004) { tempo.push([b * PPQ, 2, [0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255]]); lastUs = us; }
+    }
+    if (!lastUs) tempo.push([0, 2, [0xff, 0x51, 3, 0x07, 0xa1, 0x20]]);
+    const tracks = [chunk(tempo)];
+    let end = 0;
+    for (let c = 0; c < 4; c++) {
+      const m = MCH[c], evs = [[0, 0, meta(3, names[c])], [0, 1, [0xc0 | m, PROG[c] & 127]]], on = new Map();
+      for (let i = 0; i < I.length; i++) {
+        const x = I[i]; if ((x & 255) !== c) continue;
+        const kind = x >>> 24, nt = (x >> 8) & 255, vel = (x >> 16) & 127, t = tick(T[i]);
+        end = Math.max(end, t);
+        if (kind === 2) continue;
+        if (kind === 3) { evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]], [t + 60, 2, [0x80 | m, nt, 64]]); continue; }
+        const k = on.get(nt) || 0;
+        if (kind === 1) { if (k) evs.push([t, 2, [0x80 | m, nt, 64]]); evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]]); on.set(nt, k + 1); }
+        else if (k) { if (k === 1) evs.push([t, 2, [0x80 | m, nt, 64]]); on.set(nt, k - 1); }
+      }
+      for (const [nt, k] of on) if (k) evs.push([end + TPS, 2, [0x80 | m, nt, 64]]);
+      tracks.push(chunk(evs));
+    }
+    const head = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, (PPQ >> 8) & 255, PPQ & 255];
+    return new Uint8Array(head.concat(...tracks));
+  }
+  function zipFiles(files) {   /* stored, not compressed */
+    const crcT = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = (d) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    const now = new Date(), dt = u16((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = u16(((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+    const parts = [], cen = []; let off = 0;
+    for (const f of files) {
+      const nm = new TextEncoder().encode(f.name), c = crc(f.data), sz = f.data.length;
+      const loc = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...nm];
+      cen.push(...[0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...nm]);
+      parts.push(new Uint8Array(loc), f.data); off += loc.length + sz;
+    }
+    const endr = [0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cen.length), ...u32(off), ...u16(0)];
+    const all = new Uint8Array(off + cen.length + endr.length); let p = 0;
+    for (const x of parts) { all.set(x, p); p += x.length; }
+    all.set(cen, p); all.set(endr, p + cen.length);
+    return all;
+  }
+  function renderPlay(m) {
+    const w = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), {}).exports;
+    w.lab_init(1);
+    for (const [f, ...a] of m.calls) w[f](...a);
+    w.lab_nlog(1);
+    let b = 0, endAt = -1;
+    for (; b < 600000; b++) {
+      w.lab_render(48);
+      if (endAt < 0 && w.lab_gg_info(1) >= m.rounds) endAt = b + 2500;
+      if (endAt >= 0 && b >= endAt) break;
+      if (b % 20000 === 0) postMessage({ t: "prog", secs: b / 1000 });
+    }
+    const n = w.lab_nlog_n(), sn = w.lab_nlog_sn();
+    const T = new Uint32Array(w.memory.buffer, w.lab_nlog_t(), n).slice(), I = new Uint32Array(w.memory.buffer, w.lab_nlog_i(), n).slice();
+    const ST = new Uint32Array(w.memory.buffer, w.lab_nlog_st(), sn).slice();
+    const mid = midiFile(T, I, ST, m.title, m.names, m.mch, m.prog);
+    const zip = zipFiles([{ name: m.base + ".mid", data: mid }, { name: m.base + ".txt", data: new TextEncoder().encode(m.info + "\nLength: " + Math.floor(b / 60000) + ":" + String(Math.round(b / 1000) % 60).padStart(2, "0") + "\nNotes: " + I.filter((x) => (x >>> 24) === 1 || (x >>> 24) === 3).length + "\n") }]);
+    postMessage({ t: "done", zip, secs: b / 1000 }, [zip.buffer]);
+  }
+  const WORKER = [midiFile, zipFiles, renderPlay].map((f) => f.toString()).join("\n") + "\nonmessage = (e) => { try { renderPlay(e.data); } catch (err) { postMessage({ t: \"err\", msg: String(err) }); } };";
+  /* General MIDI programs for the voices (glag_engine.h's numbers); the drums on channel 10 (the brushes as the brush kit) */
+  const GMP = { 24: 0, 41: 40, 2: 33, 38: 32, 42: 4, 36: 66, 37: 42, 3: 0, 31: 52, 28: 10, 23: 6, 39: 89, 18: 81, 27: 19, 35: 47, 33: 89, 16: 48, 1: 9 };
+  const DRUM = new Set([24, 41]);
+  let dlNs = null, dlTried = false, midiBusy = false;
+  async function saveMidi(k, seed, at) {
+    if (midiBusy) return;
+    if (!wasm) { $("midiSt").textContent = "The engine is still loading. Try again in a moment."; return; }
+    if (!dlTried) { dlTried = true; dlNs = window.claude && window.claude.use ? await window.claude.use("downloads") : null; }
+    midiBusy = true;
+    const P = PRE[k], d = new Date(at || Date.now());
+    const slug = P.t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const base = "glag-giallo-" + (k + 1) + "-" + slug + "-seed" + seed;
+    const mch = P.v.map((v, c) => DRUM.has(v) ? 9 : c), prog = P.v.map((v) => GMP[v] !== undefined ? GMP[v] : 0);
+    const info = "Glag Giallo & Girl Groups, preset " + (k + 1) + ": " + P.t + " (" + SIDE[P.side] + ")\nSeed: " + seed + "\nPlayed: " + d.toLocaleString() + "\nKey: " + P.scale + ", " + P.bpm + " bpm, " + P.rounds + " rounds" +
+      "\nTracks: 1 tempo, then " + P.vn.map((n, c) => (c + 2) + " " + n + (mch[c] === 9 ? " (channel 10)" : "")).join(", ") + "\nThe tempo follows the engine's, beat by beat. The tape haze and grains play no notes, so their tracks are empty.";
+    const st0 = $("midiSt"); st0.textContent = "Rendering " + P.t + " (seed " + seed + ")…";
+    const wk = new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })));
+    const total = P.rounds * roundSecs(P);
+    wk.onmessage = async (e) => {
+      const m = e.data;
+      if (m.t === "prog") { st0.textContent = "Rendering " + P.t + ": " + Math.min(99, Math.round(m.secs / total * 100)) + "%"; return; }
+      wk.terminate(); midiBusy = false;
+      if (m.t === "err") { st0.textContent = "The MIDI couldn't be made (" + m.msg + ")."; return; }
+      const blob = new Blob([m.zip], { type: "application/zip" });
+      if (dlNs) {
+        try { await dlNs.save({ filename: base + ".zip", data: blob }); st0.textContent = "Saved " + base + ".zip (the MIDI file is inside)."; }
+        catch (err) { const c = err && err.code; st0.textContent = c === "declined" ? "Not saved." : c === "rate_limited" ? "Another save is waiting. Try again in a moment." : c === "host_unavailable" ? "This app can't save files. Open the page in a browser to save the MIDI." : "The file couldn't be saved here."; }
+      } else {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = base + ".zip"; document.body.appendChild(a); a.click(); a.remove();
+        st0.textContent = "Saved " + base + ".zip (the MIDI file is inside).";
+      }
+    };
+    wk.onerror = () => { wk.terminate(); midiBusy = false; st0.textContent = "The MIDI couldn't be made."; };
+    wk.postMessage({ wasm: wasm.slice(0), calls: startCalls(k, seed), rounds: P.rounds, title: "Glag " + P.t + " (seed " + seed + ")", names: P.vn, mch, prog, base, info });
+  }
+  $("midiNow").addEventListener("click", () => { if (st.seed || st.seed === 0) saveMidi(st.idx, st.seed, Date.now()); });
+
+  /* a chord sequence heard: a soft keyboard tone (not the engine) */
+  let kctx = null;
+  function kAudio() { if (st.on) stop(); if (!kctx) { try { kctx = new AudioContext(); } catch (e) { return null; } } if (kctx.state !== "running") kctx.resume(); return kctx; }
+  function tone(c, out, f, t, a, len, detune) {
+    const g = c.createGain(), o1 = c.createOscillator(), o2 = c.createOscillator(), g2 = c.createGain();
+    o1.type = "sine"; o2.type = "triangle"; o1.frequency.value = f; o2.frequency.value = f * 2; o2.detune.value = 3; g2.gain.value = 0.18;
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(out);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.012);
+    if (detune) { g.gain.exponentialRampToValueAtTime(a * 0.7, t + 0.6); g.gain.setValueAtTime(a * 0.7, t + len - 1.5); } else g.gain.exponentialRampToValueAtTime(a * 0.35, t + 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + len);
+    if (detune) { o1.detune.setValueCurveAtTime(detune, t, len); const d2 = detune.map((x) => x + 3); o2.detune.setValueCurveAtTime(d2, t, len); }
+    o1.start(t); o2.start(t); o1.stop(t + len + 0.05); o2.stop(t + len + 0.05);
+  }
+  function playChords(chs, step) {
+    const c = kAudio(); if (!c) return;
+    const out = c.createGain(); out.gain.value = 0.5; out.connect(c.destination);
+    let t = c.currentTime + 0.05;
+    chs.forEach((ns) => { ns.forEach((n, i) => tone(c, out, 440 * Math.pow(2, (n - 69) / 12), t + i * 0.012, 0.16 / Math.sqrt(ns.length), 1.9)); t += step || 1.25; });
+  }
+  /* the swoon heard: one chord held while its pitch sags and comes back, with the wobble */
+  const swoonCurve = (depth, n) => Float32Array.from({ length: n }, (_, i) => { const x = i / (n - 1), sag = 0.5 - 0.5 * Math.cos(2 * Math.PI * x), wob = 0.25 * Math.sin(2 * Math.PI * ((3 * x) % 1)); return -100 * depth * sag * (1 + wob); });
+  function playSwoon() {
+    const c = kAudio(); if (!c) return;
+    const out = c.createGain(); out.gain.value = 0.5; out.connect(c.destination);
+    const cur = swoonCurve(0.8, 200), t = c.currentTime + 0.05;
+    [52, 59, 64, 67, 71].forEach((n, i) => { const g = 440 * Math.pow(2, (n - 69) / 12); tone(c, out, g, t + i * 0.01, 0.07, 9, cur); });
+  }
+  const chordNotes = (P, j) => { const [r, , , iv, col] = P.ch[j], root = 48 + pcn(P.key + r); return iv.map((x) => root + x).concat(col.map((x) => root + 12 + x)); };
+
+  /* the presets */
+  PRE.forEach((P, k) => {
+    const d = document.createElement("article"); d.className = "pre"; d.dataset.on = "false"; d.dataset.k = String(k);
+    d.innerHTML = '<div class="hd"><span class="disc">' + (k + 1) + '</span><div><h3>' + P.t + '</h3><span class="k">' + P.scale + " · " + P.bpm + " bpm · " + P.rv + " reverb · about " + mmss(P.rounds * roundSecs(P)) + '</span></div></div>' +
+      '<div class="chips">' + names(P, 0).map((c, j) => '<span class="chip">' + c + (P.ch[j][2] === 1 ? "" : " ×" + P.ch[j][2]) + "</span>").join("") + "</div>" +
+      '<p class="how">' + P.how + '</p><span class="vo">' + P.vn.join(" · ") + '</span><div class="devs">' + P.dev.map((x) => '<span class="dev">' + x + "</span>").join("") + "</div>";
+    const row = document.createElement("div"); row.className = "row";
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "go"; btn.textContent = "Play " + (k + 1); btn.setAttribute("aria-label", "Play preset " + (k + 1) + ", " + P.t);
+    btn.addEventListener("click", () => playFrom(k));
+    const hb = document.createElement("button"); hb.type = "button"; hb.textContent = "▶ Hear the chords"; hb.setAttribute("aria-label", "Hear the chords of " + P.t);
+    hb.addEventListener("click", () => playChords(P.ch.map((_, j) => chordNotes(P, j)), Math.min(1.6, 60 / P.bpm * 2.2)));
+    row.append(btn, hb); d.appendChild(row);
+    $(P.side ? "sideB" : "sideA").appendChild(d);
+  });
+  $("measTable").querySelector("tbody").innerHTML = PRE.map((P, k) => "<tr><td>" + (k + 1) + " · " + P.t + '</td><td class="n" data-l="Level">' + P.M[0] + ' dB</td><td class="n" data-l="Peak">' + P.M[1] + ' dB</td><td data-l="Silent gaps">' + P.M[2] + '</td><td class="n" data-l="Largest jump">' + P.M[3] + '</td><td class="n" data-l="CPU">' + P.M[4] + "</td></tr>").join("");
+
+  /* ---- on the keys: each figure's chords (MIDI notes; c: on, em, col; l: its name; d: its degree; h: home) ---- */
+  const BLK = new Set([1, 3, 6, 8, 10]);
+  function kbd(ch, lo, hi) {
+    const W = 16, WH = 70, BW = 10, BH = 44, TOP = 30, H = TOP + WH + 30;
+    const whites = []; for (let n = lo; n <= hi; n++) if (!BLK.has(n % 12)) whites.push(n);
+    const X = (n) => !BLK.has(n % 12) ? whites.indexOf(n) * W + W / 2 : whites.indexOf(n - 1) * W + W;
+    const mark = new Map(); ch.notes.forEach((m) => mark.set(m.n, m));
+    let svg = "";
+    whites.forEach((n, i) => { const m = mark.get(n); svg += '<rect class="w' + (m ? " " + m.c : "") + '" x="' + (i * W + 0.5) + '" y="' + TOP + '" width="' + (W - 1) + '" height="' + WH + '" rx="2"/>'; });
+    for (let n = lo; n <= hi; n++) if (BLK.has(n % 12)) { const m = mark.get(n); svg += '<rect class="b' + (m ? " " + m.c : "") + '" x="' + (X(n) - BW / 2) + '" y="' + TOP + '" width="' + BW + '" height="' + BH + '" rx="1.5"/>'; }
+    ch.notes.forEach((m) => {
+      const x = X(m.n), bl = BLK.has(m.n % 12);
+      if (m.h) svg += '<circle class="hm" cx="' + x + '" cy="' + (TOP + (bl ? BH : WH) - 9) + '" r="3.6"/>';
+      const tc = m.c === "em" ? ' class="em"' : "";
+      if (m.l) svg += bl ? '<text' + tc + ' x="' + x + '" y="' + (TOP - 5) + '" text-anchor="middle">' + m.l + "</text>" : '<text' + tc + ' x="' + x + '" y="' + (TOP + WH + 13) + '" text-anchor="middle">' + m.l + "</text>";
+      if (m.d) svg += bl ? '<text class="dg" x="' + x + '" y="' + (TOP - 17) + '" text-anchor="middle">' + m.d + "</text>" : '<text class="dg" x="' + x + '" y="' + (TOP + WH + 25) + '" text-anchor="middle">' + m.d + "</text>";
+    });
+    return '<svg class="kbd" viewBox="0 0 ' + whites.length * W + " " + H + '" role="img" aria-label="' + ch.aria + '">' + svg + "</svg>";
+  }
+  const N = (n, c, l, d, h) => ({ n, c, l, d, h });
+  const FIGS_A = [
+    { t: "Ninna Nanna: the lullaby with the floor taken out (A minor)", lo: 48, hi: 74,
+      say: "A minor with a ninth, then its top note sinks a semitone to G♯, the harmonic minor's raised seventh: the line cliché beginning. F major 9 is the ♭VI, a soft place to land. D minor 6 borrows the raised sixth, B. The round ends on E augmented: the fifth pushed up to B♯ (C), so the dominant leans toward A but has nothing firm under it.",
+      ch: [{ name: "Am(add9)", sub: "i", aria: "A minor add nine", notes: [N(57, "on", "A", "", 1), N(60, "on", "C"), N(64, "on", "E"), N(71, "col", "B", "9")] },
+           { name: "Am(maj7)", sub: "i, the line sinking", aria: "A minor major seven, G sharp", notes: [N(57, "on", "A", "", 1), N(60, "on", "C"), N(64, "on", "E"), N(68, "em", "G♯", "maj7")] },
+           { name: "Fmaj9", sub: "♭VI", aria: "F major nine", notes: [N(53, "on", "F"), N(57, "on", "A"), N(60, "on", "C"), N(64, "on", "E"), N(67, "col", "G", "9")] },
+           { name: "Dm6", sub: "iv, raised sixth", aria: "D minor six", notes: [N(50, "on", "D"), N(53, "on", "F"), N(57, "on", "A"), N(59, "col", "B", "6")] },
+           { name: "Bø7", sub: "ii", aria: "B half diminished", notes: [N(59, "on", "B"), N(62, "on", "D"), N(65, "on", "F"), N(69, "on", "A")] },
+           { name: "E+", sub: "V, augmented", aria: "E augmented: E, G sharp, B sharp", notes: [N(52, "on", "E"), N(56, "on", "G♯"), N(60, "em", "B♯", "♯5")] }] },
+    { t: "Profondo: the Neapolitan (D minor)", lo: 48, hi: 74,
+      say: "E♭ major 7 is ♭II, the Neapolitan: a major chord built a semitone above home. Its E♭ falls a semitone onto D, and A7(♭9)'s B♭ falls onto A, while C♯ pushes up from below. Semitones close in on D from both sides.",
+      ch: [{ name: "Dm(add9)", sub: "i", aria: "D minor add nine", notes: [N(50, "on", "D", "", 1), N(53, "on", "F"), N(57, "on", "A"), N(64, "col", "E", "9")] },
+           { name: "B♭", sub: "♭VI", aria: "B flat major", notes: [N(58, "on", "B♭"), N(62, "on", "D"), N(65, "on", "F")] },
+           { name: "E♭maj7", sub: "♭II, Neapolitan", aria: "E flat major seven, a semitone above home", notes: [N(51, "em", "E♭", "♭2"), N(55, "on", "G"), N(58, "on", "B♭"), N(62, "on", "D")] },
+           { name: "A7(♭9)", sub: "V", aria: "A seven flat nine", notes: [N(57, "on", "A"), N(61, "em", "C♯", "leading"), N(64, "on", "E"), N(67, "on", "G"), N(70, "em", "B♭", "♭9")] }] },
+    { t: "Vertigine: the staircase falling by semitones (E Hungarian minor)", lo: 47, hi: 74,
+      say: "The bass steps down a semitone each chord: E, D♯, D, C♯, C, B. The first three are minor chords with a major seventh (red), the sound often nicknamed the Hitchcock chord; then a diminished seventh and an augmented triad, both built of equal steps, so neither has a root. B7(♭9) is the bottom of the stair, and the fall starts again.",
+      ch: [{ name: "Em(maj9)", sub: "i", aria: "E minor major nine", notes: [N(52, "col", "E", "↓", 1), N(55, "on", "G"), N(59, "on", "B"), N(63, "em", "D♯", "maj7"), N(66, "on", "F♯")] },
+           { name: "D♯m(maj7)", sub: "a semitone down", aria: "D sharp minor major seven", notes: [N(51, "col", "D♯", "↓"), N(54, "on", "F♯"), N(58, "on", "A♯"), N(62, "em", "D", "maj7")] },
+           { name: "Dm(maj7)", sub: "another", aria: "D minor major seven", notes: [N(50, "col", "D", "↓"), N(53, "on", "F"), N(57, "on", "A"), N(61, "em", "C♯", "maj7")] },
+           { name: "C♯°7", sub: "no root", aria: "C sharp diminished seven", notes: [N(49, "col", "C♯", "↓"), N(52, "on", "E"), N(55, "on", "G"), N(58, "on", "B♭")] },
+           { name: "C+", sub: "no root", aria: "C augmented", notes: [N(48, "col", "C", "↓"), N(52, "on", "E"), N(56, "on", "G♯")] },
+           { name: "B7(♭9)", sub: "V, the bottom", aria: "B seven flat nine", notes: [N(47, "col", "B"), N(51, "on", "D♯"), N(54, "on", "F♯"), N(57, "on", "A"), N(60, "em", "C", "♭9")] }] },
+    { t: "Bossa Macabra: the circle down to the spy chord (C minor)", lo: 48, hi: 76,
+      say: "Each chord carries colour tones (blue): sixths, ninths, a thirteenth, a raised eleventh. The roots walk the circle of fifths, F to B♭ to E♭ to A♭, then D to G to C. Home is C minor with a major seventh, B natural (red), the chord that ends a hundred spy and thriller cues: it sounds finished and wrong at once.",
+      ch: [{ name: "Cm6/9", sub: "i", aria: "C minor six nine", notes: [N(48, "on", "C", "", 1), N(51, "on", "E♭"), N(57, "col", "A", "6"), N(62, "col", "D", "9"), N(67, "on", "G")] },
+           { name: "Fm9", sub: "iv", aria: "F minor nine", notes: [N(53, "on", "F"), N(56, "on", "A♭"), N(63, "on", "E♭"), N(67, "col", "G", "9")] },
+           { name: "B♭13", sub: "♭VII", aria: "B flat thirteen", notes: [N(58, "on", "B♭"), N(62, "on", "D"), N(67, "col", "G", "13"), N(68, "on", "A♭")] },
+           { name: "E♭maj9", sub: "♭III", aria: "E flat major nine", notes: [N(51, "on", "E♭"), N(55, "on", "G"), N(62, "on", "D"), N(65, "col", "F", "9")] },
+           { name: "A♭maj7(♯11)", sub: "♭VI", aria: "A flat major seven sharp eleven", notes: [N(56, "on", "A♭"), N(60, "on", "C"), N(67, "on", "G"), N(74, "col", "D", "♯11")] },
+           { name: "Dø7", sub: "ii", aria: "D half diminished", notes: [N(50, "on", "D"), N(53, "on", "F"), N(56, "on", "A♭"), N(60, "on", "C")] },
+           { name: "G7(♭9)", sub: "V", aria: "G seven flat nine", notes: [N(55, "on", "G"), N(59, "em", "B", "leading"), N(65, "on", "F"), N(68, "em", "A♭", "♭9")] },
+           { name: "Cm(maj9)", sub: "i, the spy chord", aria: "C minor major nine", notes: [N(48, "on", "C", "", 1), N(51, "on", "E♭"), N(55, "on", "G"), N(59, "em", "B", "maj7"), N(62, "col", "D", "9")] }] },
+  ];
+  const FIGS_B = [
+    { t: "Echo Chamber Heart: the fifties progression (E major)", lo: 52, hi: 71,
+      say: "I–vi–IV–V. Each chord keeps two notes of the one before, so the pounding piano hardly moves its hands; the change is felt more than heard. Only B7's D♯, the leading note, pulls hard, back up to E.",
+      ch: [{ name: "E", sub: "I", aria: "E major", notes: [N(56, "on", "G♯"), N(59, "on", "B"), N(64, "on", "E", "", 1)] },
+           { name: "C♯m", sub: "vi", aria: "C sharp minor", notes: [N(56, "on", "G♯"), N(61, "col", "C♯", "new"), N(64, "on", "E")] },
+           { name: "A", sub: "IV", aria: "A major", notes: [N(57, "col", "A", "new"), N(61, "on", "C♯"), N(64, "on", "E")] },
+           { name: "B7", sub: "V7", aria: "B seven", notes: [N(54, "on", "F♯"), N(57, "on", "A"), N(59, "on", "B"), N(63, "em", "D♯", "leading")] }] },
+    { t: "Tomorrow Night: one note climbing, then the sigh (B♭ major)", lo: 50, hi: 71,
+      say: "Over a B♭ chord that never changes, the top note climbs a semitone at a time: F, F♯, G, A♭. A♭ then falls onto G, the third of E♭. One bar later G sinks to G♭ and E♭ turns minor: the borrowed iv, the moment the ballad sighs.",
+      ch: [{ name: "B♭", sub: "I", aria: "B flat major, F on top", notes: [N(58, "on", "B♭", "", 1), N(62, "on", "D"), N(65, "col", "F", "5")] },
+           { name: "B♭+", sub: "I augmented", aria: "B flat augmented, F sharp on top", notes: [N(58, "on", "B♭", "", 1), N(62, "on", "D"), N(66, "col", "F♯", "♯5")] },
+           { name: "B♭6", sub: "I6", aria: "B flat six, G on top", notes: [N(58, "on", "B♭", "", 1), N(62, "on", "D"), N(67, "col", "G", "6")] },
+           { name: "B♭7", sub: "I7", aria: "B flat seven, A flat on top", notes: [N(58, "on", "B♭", "", 1), N(62, "on", "D"), N(68, "col", "A♭", "♭7")] },
+           { name: "E♭", sub: "IV", aria: "E flat major", notes: [N(51, "on", "E♭"), N(58, "on", "B♭"), N(67, "col", "G", "3")] },
+           { name: "E♭m", sub: "iv, borrowed", aria: "E flat minor, the borrowed iv", notes: [N(51, "on", "E♭"), N(58, "on", "B♭"), N(66, "em", "G♭", "♭3")] }] },
+    { t: "Rain on the Boulevard: the teen tragedy in minor (G minor)", lo: 50, hi: 71,
+      say: "G minor falls to E♭ and F, the ♭VI and ♭VII that give the natural minor its march-like, fatal sound. C minor climbs back, and D7(♭9) hangs at the end of each round: F♯ wants to rise to G and E♭ to fall to D, and the round starts again before either can.",
+      ch: [{ name: "Gm", sub: "i", aria: "G minor", notes: [N(55, "on", "G", "", 1), N(58, "on", "B♭"), N(62, "on", "D")] },
+           { name: "E♭", sub: "♭VI", aria: "E flat major", notes: [N(55, "on", "G"), N(58, "on", "B♭"), N(63, "on", "E♭")] },
+           { name: "F", sub: "♭VII", aria: "F major", notes: [N(57, "on", "A"), N(60, "on", "C"), N(65, "on", "F")] },
+           { name: "Cm", sub: "iv", aria: "C minor", notes: [N(55, "on", "G"), N(60, "on", "C"), N(63, "on", "E♭")] },
+           { name: "D7(♭9)", sub: "V", aria: "D seven flat nine", notes: [N(50, "on", "D"), N(54, "em", "F♯", "leading"), N(57, "on", "A"), N(60, "on", "C"), N(63, "em", "E♭", "♭9")] }] },
+    { t: "Chapel Bells: secondary dominants (F major)", lo: 53, hi: 71,
+      say: "A7 is not in F major: its C♯ is borrowed so that it can rise to D, and D minor sounds like an arrival. D7's F♯ does the same for G minor 7. In between, B♭ turns minor for a beat (D falls to D♭). Each borrowed note is a small lift or sigh; together they are the girl-group sound's sweetness.",
+      ch: [{ name: "A7", sub: "III7", aria: "A seven, C sharp leading to D", notes: [N(57, "on", "A"), N(61, "em", "C♯", "→ D"), N(64, "on", "E"), N(67, "on", "G")] },
+           { name: "Dm", sub: "vi", aria: "D minor", notes: [N(57, "on", "A"), N(62, "col", "D", "arrives"), N(65, "on", "F")] },
+           { name: "B♭", sub: "IV", aria: "B flat major", notes: [N(58, "on", "B♭"), N(62, "on", "D"), N(65, "on", "F")] },
+           { name: "B♭m", sub: "iv, borrowed", aria: "B flat minor", notes: [N(58, "on", "B♭"), N(61, "em", "D♭", "♭3"), N(65, "on", "F")] },
+           { name: "D7", sub: "VI7", aria: "D seven, F sharp leading to G", notes: [N(57, "on", "A"), N(60, "on", "C"), N(62, "on", "D"), N(66, "em", "F♯", "→ G")] },
+           { name: "Gm7", sub: "ii7", aria: "G minor seven", notes: [N(55, "on", "G"), N(58, "on", "B♭"), N(62, "on", "D"), N(67, "col", "G", "arrives")] }] },
+    { t: "The lift: a semitone up every third round", lo: 60, hi: 76,
+      say: "Echo Chamber Heart's four keys, the whole of one play. Every chord tone moves up a semitone at once, the bluntest key change there is, which pop calls the truck driver's gear change. Rain on the Boulevard lifts once in a play (G minor to A♭ minor), Chapel Bells twice (F, G♭, G).",
+      ch: [{ name: "E", sub: "start", aria: "E major", notes: [N(64, "on", "E", "", 1), N(68, "on", "G♯"), N(71, "on", "B")] },
+           { name: "F", sub: "+1, after round 3", aria: "F major", notes: [N(65, "on", "F", "", 1), N(69, "on", "A"), N(72, "on", "C")] },
+           { name: "F♯", sub: "+2, after round 6", aria: "F sharp major", notes: [N(66, "on", "F♯", "", 1), N(70, "on", "A♯"), N(73, "on", "C♯")] },
+           { name: "G", sub: "+3, after round 9", aria: "G major", notes: [N(67, "on", "G", "", 1), N(71, "on", "B"), N(74, "on", "D")] }] },
+  ];
+  function renderFig(box, F) {
+    const fig = document.createElement("figure"); fig.className = "kfig";
+    const hd = document.createElement("div"); hd.className = "hd";
+    const h = document.createElement("h3"); h.textContent = F.t;
+    const pb = document.createElement("button"); pb.type = "button"; pb.textContent = "▶ Hear it"; pb.setAttribute("aria-label", "Hear: " + F.t);
+    pb.addEventListener("click", () => playChords(F.ch.map((c) => c.notes.map((m) => m.n))));
+    hd.append(h, pb);
+    const row = document.createElement("div"); row.className = "krow";
+    row.innerHTML = F.ch.map((c) => '<div class="kc">' + kbd(c, F.lo, F.hi) + '<span class="nm">' + c.name + "</span>" + (c.sub ? '<span class="sub">' + c.sub + "</span>" : "") + "</div>").join("");
+    const cap = document.createElement("figcaption"); cap.textContent = F.say;
+    fig.append(hd, row, cap); box.appendChild(fig);
+  }
+  FIGS_A.forEach((F) => renderFig($("figsA"), F));
+  /* the swoon, drawn: two sags, the deep one (Vertigine) and the gentle one (Ninna Nanna), over their seconds */
+  {
+    const fig = document.createElement("figure"); fig.className = "kfig";
+    fig.innerHTML = '<div class="hd"><h3>The swoon: the whole band sagging in pitch</h3><button type="button" id="swoonBtn" aria-label="Hear the swoon">▶ Hear it</button></div><div class="fig" id="swoonFig"></div><figcaption>The deep swoon (Vertigine) sinks half a semitone to about a whole one over 7 to 13 seconds, the first after 12 seconds and then with 14 to 30 seconds between; the gentle one (Ninna Nanna) a quarter to half a semitone over 5 to 9 seconds, the first after 24 seconds and then 30 to 60 between. In renders the deep one came round every 30 to 35 seconds. A slow wobble rides on each, three times over, like a reel catching. The reverb and the echo keep ringing at the old pitch as the band bends, so for a few seconds the room disagrees with the music. Hear it plays one held E minor chord bending as Vertigine does.</figcaption>';
+    $("figsA").appendChild(fig);
+    $("swoonBtn").addEventListener("click", playSwoon);
+    const box = $("swoonFig");
+    const draw = () => {
+      const W = box.clientWidth, H = box.clientHeight, ml = 64, mr = 16, mt = 14, mb = 34, iw = W - ml - mr, ih = H - mt - mb;
+      if (iw < 50) return;
+      const X = (s) => ml + s / 12 * iw, Y = (c) => mt + (-c) / 100 * ih;
+      const path = (depth, len, n) => { const c = swoonCurve(depth, n); return Array.from(c, (v, i) => (i ? "L" : "M") + X(len * i / (n - 1)).toFixed(1) + " " + Y(v).toFixed(1)).join(" "); };
+      let s = "";
+      [0, -25, -50, -75, -100].forEach((c) => { s += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(c) + '" y2="' + Y(c) + '" stroke="var(--line)"/><text x="' + (ml - 8) + '" y="' + (Y(c) + 4) + '" text-anchor="end">' + (c ? c + "¢" : "in tune") + "</text>"; });
+      for (let t = 0; t <= 12; t += W < 520 ? 4 : 2) s += '<text x="' + X(t) + '" y="' + (H - 10) + '" text-anchor="middle">' + t + " s</text>";
+      s += '<path d="' + path(0.35, 7, 140) + '" fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="5 4"/>';
+      s += '<path d="' + path(0.85, 11, 200) + '" fill="none" stroke="var(--blood)" stroke-width="3.5"/>';
+      s += '<text x="' + X(5.6) + '" y="' + (Y(-86) + 22) + '" style="fill:var(--blood)">deep (Vertigine)</text><text x="' + X(3.5) + '" y="' + (Y(-35) + 20) + '" text-anchor="middle">gentle (Ninna Nanna)</text>';
+      box.innerHTML = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Two pitch sags over time: the deep one to about minus 100 cents over 11 seconds, the gentle one to about minus 40 cents over 7 seconds">' + s + "</svg>";
+    };
+    const swoonRO = new ResizeObserver(draw); swoonRO.observe(box);
+  }
+  /* the beats: the Wall's and the 12/8 ballad's, as grids */
+  {
+    const fig = document.createElement("figure"); fig.className = "kfig";
+    const grid = (title, n, beats, rows) => '<div class="grid16" style="--n:' + n + '"><div class="lab">' + title + "</div>" +
+      '<div class="r n"><span></span>' + Array.from({ length: n }, (_, i) => "<span>" + (i % (n / 4) === 0 ? i / (n / 4) + 1 : "") + "</span>").join("") + "</div>" +
+      rows.map(([nm, cells]) => '<div class="r"><span>' + nm + "</span>" + Array.from({ length: n }, (_, i) => '<span class="c' + (i % (n / 4) === 0 ? " bt" : "") + (cells[i] ? " " + cells[i] : "") + '"></span>').join("") + "</div>").join("") + "</div>";
+    const wall = grid("The Wall's beat, in sixteenths (Echo Chamber Heart, Chapel Bells)", 16, 4, [
+      ["Kick", { 0: "x", 4: "x", 6: "x" }], ["Snare", { 4: "o", 12: "x" }], ["Hats", { 0: "h", 2: "h", 4: "h", 6: "h", 8: "h", 10: "h", 12: "h", 14: "h" }]]);
+    const trip = grid("The 12/8 ballad, in triplets (Tomorrow Night)", 12, 4, [
+      ["Kick", { 0: "x", 6: "x" }], ["Snare", { 3: "x", 9: "x" }], ["Hats", Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i, "h"]))]]);
+    fig.innerHTML = '<div class="hd"><h3>The beats</h3></div>' + wall + trip + '<figcaption>The Wall\'s beat is the Be My Baby intro\'s shape: a kick on one, two more on two and its "and", a snare on four; in the chorus rounds the snare also hits two (the red outline). The 12/8 ballad puts the hats on every triplet with a kick on one and three and the snare on two and four; the piano plays triplets with it. In Glag both run through the Chamber reverb.</figcaption>';
+    $("figsB").appendChild(fig);
+  }
+  FIGS_B.forEach((F) => renderFig($("figsB"), F));
+  show(0);
+  $("nowT").textContent = "Press Play all eight, or a preset";
+}
+</script>

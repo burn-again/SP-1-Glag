@@ -178,6 +178,18 @@ static uint8_t scale_x;                    /* 0 the Mode control's; n: XSCALE[n 
  * room's decay time is room_noir of the usual and the echo's feedback echo_noir of it (1, 1: the
  * old)) */
 static float room_x = 1.0f, room_noir = 0.38f, echo_x = 1.0f, echo_noir = 0.62f;
+/* (audition: the giallo and girl-group pieces, 171 on (glag_gg.h): which one (1..8, 0 none) and its
+ * devices; the key lifted, the rounds played, the chorus's backbeat) */
+static uint8_t gg_x, gg_f, gg_chorus, gg_rounds;
+static int8_t gg_key;
+#define GGF_VOX 1u                         /* the choir on the lead's channel: one wordless soprano line */
+#define GGF_BOX 2u                         /* the music box on the lead's channel: the phrases (a lullaby's hook) */
+#define GGF_POUND 4u                       /* the piano pounds the chord in eighths, the left hand's root on 1 and 3 */
+#define GGF_TRIP 8u                        /* ... in triplets (12/8) */
+#define GGF_LIFT 16u                       /* the key up a semitone every third round, on round the twelve, never down */
+#define GGF_SWOON 32u                      /* now and then the whole band sags in pitch and comes back (vertigo) */
+#define GGF_DEEP 64u                       /* (the swoon deeper and more often) */
+static void gg_round(void);
 void gl_room_noir(float k, float e)
 {
 	room_noir = k > 0.05f ? k : 0.05f;
@@ -486,7 +498,7 @@ static uint8_t rv_hold;                    /* the reverb held: frozen, or its ho
 static void harmony_update(void)
 {
 	int mode = stepped(P.g[GP_MODE], GL_NMODES);
-	int root = (stepped(P.g[GP_ROOT], 12) + key_off + cp2_key + 24) % 12;
+	int root = (stepped(P.g[GP_ROOT], 12) + key_off + cp2_key + gg_key + 24) % 12;
 	if (mode_swap && !scale_x) {
 		/* the relative major / minor: the same notes, another home. Where each mode sits in its
 		 * major scale (Ionian .. Aeolian; the pentatonics as major and minor) */
@@ -545,6 +557,8 @@ static void chord_next(void)
 	static const uint8_t W[6] = {30, 22, 20, 14, 7, 7};
 	if (prog_x) {                              /* the piece's progression: its next chord */
 		prog_i = (uint8_t)((prog_i + 1) % prog_len());
+		if (gg_x && prog_i == 0)
+			gg_round();                        /* (the giallo and girl-group pieces: a round played) */
 		chord_build();
 		return;
 	}
@@ -679,6 +693,7 @@ static void arp_held_control(chan *c, int ch, float dt, float tone, float len);
 /* the chosen ways (picked by ear from three each): Juno PWM strings, warm Glow, subtractive
  * Ribbon, the noise-plucked Harp */
 static uint8_t alt_m[GV_COUNT] = {[GV_STRINGS] = 2, [GV_GLOW] = 2, [GV_RIBBON] = 1, [GV_HARP] = 1};
+#define STR_ALT (gg_x ? 3 : alt_m[GV_STRINGS])   /* (the girl groups' strings: bowed) */
 /* Strings, thinned (bits): 1 no chorus, 2 one filter for the chord, 4 a two-pole filter, 8 one saw
  * (no PWM), 16 two notes at most */
 static uint8_t str_thin;
@@ -846,6 +861,11 @@ void note_trace(int ch, float note, float vel, int kind);   /* (a test build's h
 static uint32_t nl_t[NL_MAX], nl_i[NL_MAX], nl_st[NL_STEPS], nl_clock;
 static int nl_n, nl_sn;
 static uint8_t nl_on, nl_open[GL_NCH][NV], nl_ost[GL_NCH][NV], nl_voice[GL_NCH];
+static uint8_t nl_hit[GL_NCH][NV];   /* (struck since the last look: a short attack, over before it, is still a note) */
+static void nl_struck(const nvoice *v);
+static uint8_t nl_kso[GL_NCH][KS_N];  /* (the strings: each one's note while it rings) */
+static float nl_ksv[GL_NCH][KS_N];
+static void nl_pluck(const chan *c, int k, float hz, float vel);
 static void nl_add(int ch, int note, float vel, int kind)
 {
 	if (!nl_on || nl_n >= NL_MAX)
@@ -865,7 +885,9 @@ void gl_nlog(int on)
 	for (int c = 0; c < GL_NCH; c++) {
 		nl_voice[c] = 255;
 		for (int k = 0; k < NV; k++)
-			nl_open[c][k] = nl_ost[c][k] = 0;
+			nl_open[c][k] = nl_ost[c][k] = nl_hit[c][k] = 0;
+		for (int k = 0; k < KS_N; k++)
+			nl_kso[c][k] = 0;
 	}
 }
 int gl_nlog_n(void) { return nl_n; }
@@ -888,6 +910,9 @@ static void nv_trigger(nvoice *v, float note, float vel, float ratio, int side)
 	v->vel = vel;
 	v->ratio = ratio;
 	v->side = (uint8_t)(side & 1);
+#ifdef GL_NOTE_LOG
+	nl_struck(v);
+#endif
 	v->stage = ST_ATT;
 	v->menv = 1.0f;
 	v->menv2 = 1.0f;
@@ -1040,6 +1065,32 @@ static int chan_of(const nvoice *v)
 			return c;
 	return -1;
 }
+#ifdef GL_NOTE_LOG
+static void nl_struck(const nvoice *v)
+{
+	const int c = chan_of(v);
+	if (c >= 0)
+		nl_hit[c][v - CH[c].v] = 1;
+}
+/* a string plucked: its note begun (the last on that string ended); it ends when it has fallen
+ * 24 dB or stopped */
+static void nl_pluck(const chan *c, int k, float hz, float vel)
+{
+	const int ch = (int)(c - CH);
+	const float sp = speed * pbend;
+	if (!nl_on || ch < 0 || ch >= GL_NCH || sp <= 0.0f || hz <= 0.0f)
+		return;
+	if (nl_kso[ch][k])
+		nl_add(ch, nl_kso[ch][k], 0.0f, 0);
+	const float f = hz / sp;
+	int nt = 1;                                    /* (the nearest note: no log here) */
+	while (nt < 127 && mtof((float)nt + 0.5f) < f)
+		nt++;
+	nl_add(ch, nt, vel > 1.0f ? 1.0f : vel, 1);
+	nl_kso[ch][k] = (uint8_t)nt;
+	nl_ksv[ch][k] = vel;
+}
+#endif
 static int thin_note(const nvoice *v, float vel) { return thin_drop(thin_what(CH[chan_of(v)].voice), vel); }
 /* the channel's interval (GL_CHX_IVL): the note moved up that many steps of the scale, a third,
  * fifth, seventh or ninth above, so a channel can play the harmony line to another */
@@ -1587,6 +1638,9 @@ static void ks_pluck(chan *c, int k, float hz, float vel, float ea, float a, flo
 	c->ks_a[k] = a;
 	c->ks_hold[k] = 0.0f;
 	notes_fired++;
+#ifdef GL_NOTE_LOG
+	nl_pluck(c, k, hz, vel);
+#endif
 }
 /* the quietest of the channel's strings (an idle one first); -1 if none is free and the budget
  * is full */
@@ -1887,7 +1941,7 @@ static void strings_step(chan *c, int ch, uint32_t step, float act, int base)
 }
 static void strings_control(chan *c, int ch, float sdt, float tone, float len)
 {
-	const int m = alt_m[GV_STRINGS];
+	const int m = STR_ALT;
 	const float chr = P.ch[ch][CP_CHAR];
 	const float att = 0.12f + 0.55f * len, rel = 0.8f + 2.2f * len;
 	static const float GAIN[4] = {0.0f, 0.6f, 0.5f, 1.0f};
@@ -2141,8 +2195,22 @@ static void esh_note(int c, int note, float vel, float hold);
  * formants varied) */
 static uint32_t esh_vph[GL_NCH][3];
 static float esh_vk[GL_NCH][3];
+static void vox_fire(chan *c, int ch, int note, float vel, float hold, float emph);   /* (glag_gg.h) */
 #include "glag_new.h"
 #include "glag_new2.h"
+#ifdef GL_DEMO_PIECES
+#include "glag_gg.h"
+#else
+static void vox_fire(chan *c, int ch, int note, float vel, float hold, float emph) { (void)c; (void)ch; (void)note; (void)vel; (void)hold; (void)emph; }
+static int gg_vox_on(int ch) { (void)ch; return 0; }
+static int gg_step(chan *c, int ch, uint32_t step, float act, int base) { (void)c; (void)ch; (void)step; (void)act; (void)base; return 0; }
+static void gg_piano_control(chan *c, int ch, float sdt) { (void)c; (void)ch; (void)sdt; }
+static void vox_control(chan *c, int ch, float dt) { (void)c; (void)ch; (void)dt; }
+static int vox_render(chan *c, float *A, float *B) { (void)c; (void)A; (void)B; return 0; }
+static float gg_swoon(float dt) { (void)dt; return 1.0f; }
+static void gg_fresh(void) {}
+static void gg_round(void) {}
+#endif
 
 /* ---- the sixteenth-note step: every voice's sequencer ---- */
 static void chan_step(chan *c, int ch, uint32_t step)
@@ -2168,6 +2236,10 @@ static void chan_step(chan *c, int ch, uint32_t step)
 		break;
 	case GV_HAZE:
 		haze_step(c, ch, step);
+		break;
+	case GV_CHOIR:
+		if (gg_vox_on(ch))
+			phrase_step(c, ch, step, base);   /* (the giallo and girl-group pieces: the soprano's lines) */
 		break;
 	case GV_TRUMPET:
 	case GV_SAX:
@@ -2274,6 +2346,8 @@ static void chan_step(chan *c, int ch, uint32_t step)
 	case GV_BREATH:
 	case GV_CHIP:
 	case GV_KOTO: {
+		if (gg_x && gg_step(c, ch, step, act, base))
+			break;                            /* (the giallo and girl-group pieces' piano and music box) */
 		static const float PMAX[GV_COUNT] = {0, 0, 0, 0.14f, 0.2f, 0, 0.28f, 0.07f, 0,
 		                                     0, 0.14f, 0, 0, 0.07f, 0.08f, 0, 0, 0.12f, 0, 0, 0, 0, 0, 0, 0,
 		                                     0, 0.22f, 0, 0.14f, 0.06f, 0.24f, 0, 0.2f, 0,
@@ -2380,7 +2454,7 @@ static void chan_step(chan *c, int ch, uint32_t step)
 		break;
 	}
 	case GV_STRINGS: {
-		if (alt_m[GV_STRINGS]) {
+		if (STR_ALT) {
 			strings_step(c, ch, step, act, base);
 			break;
 		}
@@ -2717,7 +2791,7 @@ static void chan_control(chan *c, int ch, float dt)
 		c->glow *= 0.95f;
 		break;
 	case GV_STRINGS: {
-		if (alt_m[GV_STRINGS]) {
+		if (STR_ALT) {
 			strings_control(c, ch, sdt, tone, len);
 			if (playing)
 				lead_prepare(c, HOME[c->voice] + 12 * (stepped(P.ch[ch][CP_REGISTER], 5) - 2));   /* the next voicing, while it's quiet (no dice: an octave leap on the beat chooses then) */
@@ -3144,6 +3218,8 @@ static void chan_control(chan *c, int ch, float dt)
 	case GV_PIANO:
 	case GV_MARIMBA:
 	case GV_ARP: {
+		if (gg_x && c->voice == GV_PIANO)
+			gg_piano_control(c, ch, sdt);         /* (the girl groups' triplets, waiting their moment) */
 		float dec, mdec, imax;
 		if (c->voice == GV_PIANO) {
 			dec = expmap(len, 0.8f, 8.0f);
@@ -3394,6 +3470,8 @@ static void chan_control(chan *c, int ch, float dt)
 		perc_control(c, ch, dt);
 		break;
 	case GV_MBOX:
+		if (gg_x)
+			ph_pending(c, ch, sdt);               /* (the giallo pieces' music box: a phrase's note due) */
 		mbox_control(c, ch, dt);
 		break;
 	case GV_BREATH:
@@ -3404,7 +3482,10 @@ static void chan_control(chan *c, int ch, float dt)
 		break;
 	case GV_ORGAN:
 	case GV_CHOIR:
-		held_control(c, ch, dt);
+		if (c->voice == GV_CHOIR && gg_vox_on(ch))
+			vox_control(c, ch, dt);           /* (the giallo and girl-group pieces' soprano) */
+		else
+			held_control(c, ch, dt);
 		break;
 	case GV_TRUMPET:
 	case GV_SAX:
@@ -4031,7 +4112,7 @@ static int chan_render(chan *c, float *A, float *B)
 			}
 		break;
 	case GV_STRINGS: {
-		const int m = alt_m[GV_STRINGS];
+		const int m = STR_ALT;
 		if (m == 2 && LITE(c - CH) && !str_thin && !cho_share) {
 			float ha[VSUB / 2], hb[VSUB / 2];
 			for (uint32_t i = 0; i < VSUB / 2u; i++)
@@ -4245,7 +4326,7 @@ static int chan_render(chan *c, float *A, float *B)
 		break;
 	case GV_ORGAN:
 	case GV_CHOIR:
-		any = held_render(c, A, B);
+		any = c->voice == GV_CHOIR && gg_vox_on((int)(c - CH)) ? vox_render(c, A, B) : held_render(c, A, B);
 		break;
 	case GV_GRAINS:
 		any = grains_render(c, A, B);
@@ -4947,6 +5028,7 @@ static void control(float dt)
 			sp_was[k] = P.space[k];
 		{
 			const uint8_t sx = scale_x, px = prog_x, tx = tide_x, pp = ph_piece, pd = ph_d;   /* (the posted piece's scale, progression, tide and manner, kept across this reset) */
+			const uint8_t gx = gg_x, gf = gg_f;
 			const uint8_t c2 = cp2_on, c2f = cp2_fretless, c2d = cp2_disco, c2p = cp2_pc, c2m = cp2_epm;
 			const float rx = room_x, ex = echo_x;
 			const uint8_t epc = esh_pc;
@@ -4964,7 +5046,12 @@ static void control(float dt)
 			room_x = rx;
 			echo_x = ex;
 			esh_pc = epc;
+			gg_x = gx;
+			gg_f = gf;
 		}
+		gg_key = 0;                               /* (the giallo and girl-group pieces from their first round) */
+		gg_rounds = gg_chorus = 0;
+		gg_fresh();
 		if (keep) {                               /* the space as it was: its room, echo and amounts, ringing */
 			for (int k = 0; k < GL_NSP; k++)
 				P.space[k] = sp_was[k];
@@ -5449,7 +5536,9 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 					int nt = (int)(v->note + 0.5f);
 					nt = nt < 1 ? 1 : nt > 127 ? 127 : nt;
 					const int op = nl_open[c][k];
-					if (op && (!act || op != nt || (v->stage == ST_ATT && nl_ost[c][k] != ST_ATT))) {
+					const int hit = nl_hit[c][k];
+					nl_hit[c][k] = 0;
+					if (op && (!act || op != nt || hit || (v->stage == ST_ATT && nl_ost[c][k] != ST_ATT))) {
 						nl_add(c, op, 0.0f, 0);
 						nl_open[c][k] = 0;
 					}
@@ -5459,6 +5548,11 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 					}
 					nl_ost[c][k] = v->stage;
 				}
+				for (int k = 0; k < KS_N; k++)
+					if (nl_kso[c][k] && (!C->ks_len[k] || C->ks_env[k] < 0.063f * nl_ksv[c][k])) {
+						nl_add(c, nl_kso[c][k], 0.0f, 0);
+						nl_kso[c][k] = 0;
+					}
 			}
 			nl_clock += GL_SUB;
 		}
@@ -5483,6 +5577,8 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 		const float sk = VOICE_HALF ? 1.0f : 0.5f;
 		int pulses = 0;
 		const float pg = pump_gain(dt, gl_tempo_bpm(P.g[GP_TEMPO]) * speed);   /* Playworld's pump */
+		if (gg_x)
+			pbend *= gg_swoon(dt);                /* (the giallo pieces' swoon: the band's pitch sagging) */
 		sp_duck = (1.0f - W.pspace * (1.0f - pg)) * form_space;
 		PROF_MARK(p_v);
 		for (int c = 0; c < GL_NCH; c++) {
@@ -6852,6 +6948,61 @@ static const recipe PIECES[GL_NPIECES] = {
 	{"Afterglow, Last Stop", {GV_KIT, GV_BASS, GV_RHODES, GV_TRUMPET},
 	 {{40, 40, 40, 50, 0, 10, 50, 15, 56}, {40, 30, 75, 50, 0, 12, 50, 25, 43}, {40, 40, 75, 50, 15, 45, 58, 35, 60}, {45, 30, 75, 50, 30, 55, 45, 70, 78}},
 	 {64, 30, 50, 48, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
+#ifdef GL_DEMO_PIECES
+	/* ---- giallo (171 to 174): after the Italian thriller scores of the late 60s and the 70s (glag_gg.h):
+	 * a wordless soprano, a lullaby turned, prog rock's ostinato and organ, chords sliding away
+	 * underfoot, a lounge's minor bossa; long rooms ---- */
+	/* a lullaby sung without words, a music box twinkling, a harpsichord's figures, the tape's whisper;
+	 * the line cliche, bVI, an augmented V; the swoon now and then; A harmonic minor, 62 */
+	{"Ninna Nanna", {GV_CHOIR, GV_MBOX, GV_HARPSI, GV_HAZE},
+	 {{50, 40, 60, 50, 30, 70, 50, 25, 62}, {70, 40, 60, 50, 45, 65, 65, 30, 62},
+	  {40, 35, 40, 50, 15, 50, 35, 30, 50}, {50, 50, 80, 50, 0, 30, 50, 55, 62}},
+	 {42, 40, 80, 46, 9, 5, 20, 30}, {GR_HALL, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* prog-rock giallo: the drums, a sequencer's ostinato in broken thirds, a gothic organ's full stops,
+	 * a music box's nenia keeping its hook; i, bVI, the Neapolitan, V7(b9); D harmonic minor, 104 */
+	{"Profondo", {GV_KIT, GV_SEQ, GV_ORGAN, GV_MBOX},
+	 {{55, 45, 40, 50, 0, 20, 50, 30, 58}, {85, 45, 35, 50, 20, 30, 50, 30, 50},
+	  {60, 45, 50, 50, 10, 55, 50, 75, 38}, {50, 45, 55, 50, 40, 60, 60, 30, 88}},
+	 {84, 30, 55, 48, 2, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* vertigo: a heartbeat on soft timpani, a choir gliding down through the chords, a cello's sighs, the
+	 * tape's grains; minor-major sevenths falling a semitone at a time; the swoon deep; E Hungarian minor, 54 */
+	{"Vertigine", {GV_TIMPANI, GV_CHOIR, GV_CELLO, GV_GRAINS},
+	 {{30, 35, 70, 50, 25, 55, 50, 10, 56}, {70, 35, 70, 50, 20, 70, 50, 20, 45},
+	  {40, 30, 80, 50, 25, 55, 40, 30, 42}, {55, 50, 55, 50, 0, 45, 50, 55, 60}},
+	 {34, 50, 85, 44, 4, 5, 30, 30}, {GR_BLOOM, GS_OCTAVE, 2}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* a lounge's minor bossa: brushes, the double bass, a Rhodes answering a soprano singing without words;
+	 * home to the minor chord with its major seventh; C melodic minor, 88 */
+	{"Bossa Macabra", {GV_BRUSH, GV_UPRIGHT, GV_RHODES, GV_CHOIR},
+	 {{40, 25, 55, 50, 0, 32, 52, 35, 85}, {40, 30, 75, 50, 0, 22, 50, 35, 69},
+	  {35, 40, 70, 50, 15, 45, 58, 35, 50}, {50, 45, 55, 50, 30, 55, 45, 35, 70}},
+	 {68, 30, 62, 47, 0, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* ---- the girl groups and the Wall of Sound (175 to 178): the early 60s; a lead sung (wordless here),
+	 * pianos pounding, the drums and everything in an echo chamber, a key that climbs ---- */
+	/* the Wall: three kicks and a snare on four (two and four in the chorus), a piano pounding eighths, bowed
+	 * strings, the lead; I, vi, IV, V7; up a semitone every third round; E, 118 */
+	{"Echo Chamber Heart", {GV_KIT, GV_PIANO, GV_STRINGS, GV_CHOIR},
+	 {{60, 45, 50, 50, 10, 45, 50, 30, 45}, {70, 40, 30, 50, 5, 45, 45, 0, 32},
+	  {55, 35, 70, 50, 10, 55, 55, 40, 38}, {50, 50, 50, 50, 25, 55, 50, 40, 68}},
+	 {98, 35, 70, 52, 4, 0, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {60, 0, 0, 0}, 0},
+	/* a 12/8 ballad: the drums in triplets, the piano's triplets, a choir's oohs behind, the lead; the major
+	 * line rising (I, I+, I6, I7), IV, the minor iv; B-flat, 66 */
+	{"Tomorrow Night", {GV_KIT, GV_PIANO, GV_CHOIR, GV_CHOIR},
+	 {{40, 40, 45, 50, 0, 40, 50, 20, 50}, {60, 35, 35, 50, 5, 45, 40, 0, 36},
+	  {60, 30, 70, 50, 15, 60, 60, 15, 42}, {50, 45, 55, 50, 25, 55, 45, 35, 68}},
+	 {46, 30, 72, 48, 10, 0, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {56, 0, 0, 0}, 0},
+	/* a teen melodrama in minor: timpani, the piano's triplets, the rain (the tape's tail), the lead; i, bVI,
+	 * bVII, iv, V7; up a semitone every third round; G minor, 70 */
+	{"Rain on the Boulevard", {GV_TIMPANI, GV_PIANO, GV_HAZE, GV_CHOIR},
+	 {{40, 35, 70, 50, 20, 55, 50, 10, 52}, {60, 35, 40, 50, 10, 50, 45, 0, 34},
+	  {50, 50, 85, 50, 0, 30, 50, 60, 62}, {50, 45, 55, 50, 30, 60, 50, 30, 76}},
+	 {50, 40, 80, 46, 7, 5, 20, 30}, {GR_HALL, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* the Wall's beat a little slower, the bass, bells doubling the chords, a tenor's break; I, III7, vi, IV,
+	 * iv, VI7, ii7, V7; up a semitone every third round; F, 100 */
+	{"Chapel Bells", {GV_KIT, GV_BASS, GV_BELLS, GV_SAX},
+	 {{55, 45, 45, 50, 10, 40, 50, 30, 50}, {35, 30, 80, 50, 0, 12, 50, 25, 40},
+	  {45, 40, 60, 50, 35, 55, 60, 20, 50}, {45, 30, 75, 50, 25, 50, 42, 55, 58}},
+	 {80, 35, 68, 50, 5, 0, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {60, 0, 0, 0}, 0},
+#endif
 };
 
 #ifdef GL_DEMO_PIECES
@@ -7201,7 +7352,25 @@ void gl_piece(int i, gl_patch *out)
 		prog_x = PIECE_SPACE[i - 145][0];
 		tide_x = PIECE_SPACE[i - 145][1];
 	}
+	/* (the giallo and girl-group pieces, 171 on: a progression, a manner, their devices, a room and
+	 * an echo of their own, a scale) */
+	gg_x = gg_f = 0;
+	gg_key = 0;
+	gg_rounds = gg_chorus = 0;
+	if ((unsigned)(i - 171) < 8u) {
+		const gg_def *d = &GG[i - 171];
+		gg_x = (uint8_t)(i - 170);
+		gg_f = d->f;
+		prog_x = d->prog;
+		ph_piece = (uint8_t)(32 + (i - 171));
+		room_x = d->room;
+		echo_x = d->echo;
+		scale_x = d->scale;
+		esh_pc = 0;
+		gg_fresh();
+	}
 #else
+	gg_x = gg_f = 0;
 	tide_x = 0;
 	scale_x = 0;
 	prog_x = 0;
@@ -7224,7 +7393,7 @@ void gl_piece(int i, gl_patch *out)
 #endif
 	out->g[GP_ROOT] = (float)r->g[GP_ROOT] / 11.0f;
 	out->g[GP_MODE] = (float)r->g[GP_MODE] / (float)(GL_NMODES - 1);
-	if (kit_rule)
+	if (kit_rule && !gg_x)                     /* (the giallo and girl-group auditions are let be, as the CPU test's) */
 		preset_rules(out);
 }
 
