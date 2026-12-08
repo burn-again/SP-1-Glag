@@ -1,0 +1,871 @@
+<meta charset="utf-8">
+<title>Glag Outer Edge</title>
+<meta name="claude:search" content="A playable test album of fourteen experimental pieces made by the Glag engine: auditory illusions, phasing, Xenakis-style glissandi, musique concrète tape tricks, tape decay, just-intonation drone, liquid drum and bass, breakcore, free improvisation, powerviolence, power electronics, harsh noise and a noise wall. Each track plays live in the browser over its own sonogram, with liner notes, the effects it auditions, measurements, a play history and MIDI export.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE occasion with working parts: a test pressing of an experimental record, to listen to and judge
+   IDEA a sonogram printed as the sleeve: the album's own score, each track drawn as frequency over time
+   PICTURE the playing track's whole sonogram, full width, sections marked, this play painted over it live
+   COLOUR white paper and black ink; cobalt for side A (the ear), signal red for side B (the body)
+   TYPE Big Shoulders Display (condensed, industrial) for titles, Figtree for text, JetBrains Mono for figures
+   LAYOUT laptop: title and controls across the top, the sonogram full width, now-playing under it, the two sides in two columns; phone: title, sonogram, controls, list */
+:root { color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0f0f10); --ink: light-dark(#121212, #ecebe6); --muted: light-dark(#5b5a56, #a6a5a0);
+  --line: light-dark(#dedcd6, #2e2e2d); --soft: light-dark(#f4f3ef, #19191b);
+  --a: light-dark(#2236e8, #8b96ff); --b: light-dark(#e2340f, #ff6d4b);
+  --a-soft: light-dark(#e8eaff, #1c1f3d); --b-soft: light-dark(#ffe9e3, #3a1a12);
+  --display: "Big Shoulders Display", "Arial Narrow", Arial, sans-serif; --body: "Figtree", "Helvetica Neue", Arial, sans-serif; --mono: "JetBrains Mono", ui-monospace, Menlo, monospace }
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); margin: 0; overflow-x: clip }
+.in { max-width: 1240px; margin: 0 auto; padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)) }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.02; letter-spacing: -0.01em; font-weight: 800 }
+h1 { font-size: clamp(3rem, 8vw, 5.6rem); font-weight: 900 }
+h2 { font-size: clamp(2rem, 4.4vw, 2.9rem) }
+h3 { font-size: 1.75rem }
+p { margin: 0; max-width: 70ch }
+.muted { color: var(--muted) }
+.A { --acc: var(--a); --acc-soft: var(--a-soft) }
+.B { --acc: var(--b); --acc-soft: var(--b-soft) }
+button { font: 600 0.95rem var(--body); color: var(--ink); background: var(--bg); border: 1.5px solid var(--ink); border-radius: 6px; padding: 9px 16px; min-height: 44px; cursor: pointer }
+button:hover { background: var(--soft) }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--a); outline-offset: 2px }
+button.go { background: var(--ink); color: var(--bg) }
+button.go:hover { background: color-mix(in srgb, var(--ink) 85%, var(--bg)) }
+button:disabled { opacity: 0.45; cursor: default }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+label.vol { display: flex; gap: 8px; align-items: center; font-size: 0.92rem; color: var(--muted) }
+input[type=range] { accent-color: var(--ink); width: 130px }
+.tag { display: inline-block; font: 600 0.8rem/1 var(--body); padding: 5px 8px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap }
+.tag.hp { color: var(--a) }
+.tag.ld { color: var(--b) }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums }
+
+/* top */
+header { padding-top: calc(env(safe-area-inset-top, 0px) + 28px); padding-bottom: 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 32px; align-items: end }
+header .sub { margin-top: 10px; font-size: 1.05rem }
+header .ctl { display: grid; gap: 10px; justify-items: end }
+.warn { font-size: 0.9rem; color: var(--muted); margin-top: 8px }
+
+/* the player */
+.player { padding-bottom: 8px }
+.fig { position: relative; height: clamp(250px, 34vw, 380px); border-top: 2px solid var(--ink) }
+.fig canvas, .fig svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.player.on #sono { opacity: 0.3 }
+.fig svg text { font: 500 13px var(--body); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px }
+.fig svg .sn { font-weight: 700; fill: var(--ink) }
+.fig svg .sn.on { fill: var(--bg); stroke: none }
+.fig svg .pill { fill: var(--acc) }
+.fig svg .sec { stroke: var(--ink); stroke-opacity: 0.28; stroke-width: 1 }
+.fig svg .ph { stroke: var(--acc); stroke-width: 2.5 }
+.fig svg .tick { stroke: var(--muted); stroke-opacity: 0.5 }
+.now { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 36px; padding-top: 14px }
+.now .k { font: 600 0.95rem var(--body); color: var(--acc) }
+.now h2 { margin-top: 2px }
+.now .g { margin-top: 4px; font-size: 1.05rem }
+.devs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px }
+.devs span { font-size: 0.85rem; background: var(--soft); border-radius: 4px; padding: 4px 8px }
+.line { font-size: 1.02rem; min-height: 4.6em }
+.line b { color: var(--acc) }
+.meter { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; margin-top: 12px }
+.meter i { display: block; height: 100%; width: 0; background: var(--acc); transition: width 0.08s linear }
+.mst { font-size: 0.9rem; color: var(--muted) }
+.note { font-size: 0.88rem; color: var(--muted); margin-top: 6px }
+
+/* the sides */
+.band { padding-block: clamp(30px, 4vw, 56px) }
+.sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px 36px }
+.side h3 { color: var(--acc); padding-bottom: 6px; border-bottom: 3px solid var(--acc) }
+.side > p { margin: 8px 0 10px; font-size: 0.95rem; color: var(--muted) }
+.trk { display: grid; grid-template-columns: 2.2em minmax(0, 1fr) 112px 3.4em; gap: 10px; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 4px; background: transparent; font-weight: 400 }
+.trk:hover { background: var(--acc-soft) }
+.trk[data-on=true] { background: var(--acc-soft); box-shadow: inset 4px 0 0 var(--acc) }
+.trk .n { font: 800 1.5rem/1 var(--display); color: var(--acc) }
+.trk b { display: block; font-weight: 700; font-size: 1rem }
+.trk small { display: block; color: var(--muted); font-size: 0.85rem; line-height: 1.3 }
+.trk canvas { width: 112px; height: 32px; display: block }
+.trk .len { font-family: var(--mono); font-size: 0.85rem; color: var(--muted); text-align: right }
+.trk .tags { display: flex; gap: 5px; margin-top: 3px; flex-wrap: wrap }
+.trk .tag { font-size: 0.72rem; padding: 3px 5px }
+
+/* liner notes */
+.liner { display: grid; gap: 0 }
+.ln { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 18px 36px; padding-block: 30px; border-top: 1px solid var(--line) }
+.ln .hd { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px }
+.ln .hd .n { font: 900 2.6rem/1 var(--display); color: var(--acc) }
+.ln .hd h3 { font-size: 2.2rem }
+.ln .hd .g { color: var(--muted) }
+.ln .hd .row { margin-left: auto }
+.ln .pic { position: relative; height: 170px; border-top: 2px solid var(--acc) }
+.ln .pic canvas, .ln .pic svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.ln .pic svg text { font: 700 13px var(--body); fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px }
+.ln .pic svg line { stroke: var(--ink); stroke-opacity: 0.3 }
+.ln ol { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 0.93rem }
+.ln ol li { display: grid; grid-template-columns: 1.6em 3.2em minmax(0, 1fr); gap: 6px }
+.ln ol .i { font-weight: 700; color: var(--acc) }
+.ln ol .t { font-family: var(--mono); font-size: 0.85rem; color: var(--muted); padding-top: 1px }
+.ln .txt { display: grid; gap: 12px; align-content: start }
+.ln .txt h4 { margin: 0 0 2px; font: 700 0.95rem var(--body) }
+.ln .txt .ms { font-size: 0.9rem; color: var(--muted) }
+
+/* tables */
+.scroll { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font-weight: 700; border-bottom: 2px solid var(--ink) }
+td.r, th.r { text-align: right; white-space: nowrap }
+td .tn { font-weight: 600 }
+.lede { margin-top: 8px; font-size: 1.02rem }
+
+/* plays */
+.hist { display: grid; gap: 6px; margin-top: 14px }
+.hrow { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line) }
+.hrow[data-on=true] { border-color: var(--ink) }
+.hrow .when { font-family: var(--mono); font-size: 0.85rem; color: var(--muted) }
+.hrow .what b { display: block }
+.hrow .what span { font-size: 0.85rem; color: var(--muted) }
+.hrow .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+.hrow button { min-height: 40px; padding: 6px 12px; font-size: 0.88rem }
+.star[aria-pressed=true] { background: var(--ink); color: var(--bg) }
+footer { padding-block: 30px 50px; color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line) }
+
+@media (max-width: 860px) {
+  .ln { grid-template-columns: minmax(0, 1fr) }
+  .now { grid-template-columns: minmax(0, 1fr); gap: 8px }
+}
+@media (max-width: 720px) {
+  header { grid-template-columns: minmax(0, 1fr) }
+  header .ctl { justify-items: start }
+  .sides { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 600px) {
+  .trk { grid-template-columns: 1.8em minmax(0, 1fr) 76px }
+  .trk canvas { width: 76px }
+  .trk .len { display: none }
+  .ln .hd .row { margin-left: 0 }
+  .hrow { grid-template-columns: minmax(0, 1fr) }
+  .hrow .acts { justify-content: flex-start }
+  table { font-size: 13px }
+  th, td { padding: 6px 4px }
+  .stack thead { display: none }
+  .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--line) }
+  .stack td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 0 }
+  .stack td::before { content: attr(data-l); color: var(--muted); font-weight: 600; flex: none }
+}
+@media (prefers-reduced-motion: reduce) { .meter i { transition: none } }
+</style>
+
+<span id="probe" style="position:absolute;width:0;height:0;overflow:hidden;color:var(--ink)"></span>
+<span id="probeA" style="position:absolute;width:0;height:0;overflow:hidden;color:var(--a)"></span>
+<span id="probeB" style="position:absolute;width:0;height:0;overflow:hidden;color:var(--b)"></span>
+
+<div class="in">
+  <header>
+    <div>
+      <h1>Outer Edge</h1>
+      <p class="sub">Fourteen pieces from the edges of music, played live by the Glag engine. Side A is about the ear: illusions, processes, tape and tuning. Side B is about the body: drum and bass, breakcore, free improvisation, powerviolence, power electronics and noise.</p>
+    </div>
+    <div class="ctl">
+      <div class="row"><button type="button" class="go" id="play">Play all fourteen</button><button type="button" id="next">Next track</button></div>
+      <label class="vol" for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+    </div>
+  </header>
+</div>
+
+<section class="player in A" id="player" aria-label="Now playing">
+  <div class="fig" id="fig"><canvas id="sono"></canvas><canvas id="live"></canvas><svg id="ov" aria-hidden="true"></svg></div>
+  <p class="note" id="figNote">The sonogram is the whole track, low notes at the bottom, from one play (seed 1234). While a track plays, this play is painted over it in full ink as it happens; the band under it shows stereo width.</p>
+  <div class="now">
+    <div>
+      <span class="k" id="nowK">Side A · The ear · 1</span>
+      <h2 id="nowT">Endless Stair</h2>
+      <p class="g" id="nowG"></p>
+      <div class="devs" id="nowD"></div>
+    </div>
+    <div>
+      <p class="line" id="nowLine" aria-live="polite"></p>
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <div class="row" style="margin-top:12px"><button type="button" id="midiNow" disabled>Save this play as MIDI</button><span class="mst" id="midiSt" aria-live="polite"></span></div>
+    </div>
+  </div>
+  <p class="warn">Headphones: Two Ears needs them nearly throughout, Endless Stair for its fifth section. Short Fuse, Pressure Room, Scrap and Wall are level-matched with the rest but harsh: start with the volume low.</p>
+</section>
+
+<section class="band in" aria-labelledby="h-sides">
+  <h2 id="h-sides" class="vh" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">The tracks</h2>
+  <div class="sides" id="sides"></div>
+</section>
+
+<section class="band in" aria-labelledby="h-liner" style="padding-top:0">
+  <h2 id="h-liner">Liner notes</h2>
+  <p class="lede">What each track does, section by section, what to listen for, which of the engine's effects it puts on audition, and where the idea comes from. Each picture is that track's sonogram with its sections numbered.</p>
+  <div class="liner" id="liner"></div>
+</section>
+
+<section class="band in" aria-labelledby="h-fx" style="padding-top:0">
+  <h2 id="h-fx">Effects on audition</h2>
+  <p class="lede">The album doubles as a test of the engine's effects and seven new sound devices. Each row says where to hear one on its own and what it should sound like.</p>
+  <div class="scroll" style="margin-top:14px"><table class="stack" id="fxT"><thead><tr><th>Effect</th><th>Where</th><th>Listen for</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="band in" aria-labelledby="h-ms" style="padding-top:0">
+  <h2 id="h-ms">Measured</h2>
+  <p class="lede">Every track rendered in full (seed 1234) and measured. The levels are matched to the other Glag albums (about −23.5 dB); the four harshest are a dB under, because brightness sounds louder. Brightness is the share of energy above 2.5 kHz. Device CPU is counted instruction by instruction on the SP-1's 64 MHz Cortex-M4 (a floor: keep 25% spare); these pieces are lab-only and are not in the device's firmware. Three go past 100% in their busiest moments, when six to eight drum hits start at once: Liquid, Break Mosaic and Short Fuse. On the device they would need lighter drums.</p>
+  <div class="scroll" style="margin-top:14px"><table id="msT"><thead><tr><th>Track</th><th class="r">Length</th><th class="r">Level dB</th><th class="r">Peak dB</th><th class="r">Bright dB</th><th class="r">CPU avg</th><th class="r">CPU worst</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="band in" aria-labelledby="h-hist" style="padding-top:0">
+  <h2 id="h-hist">Your plays</h2>
+  <p class="lede" id="histNote">Tracks with random parts (No Memory, Scrap, Break Mosaic, Short Fuse, the clouds in Glissandi) come out differently on every play; each play's seed is listed here, newest first. Play one again to hear exactly that play, or save its MIDI: a zip with a MIDI file (a marker at each section, the instruments on General MIDI, drums on channel 10) and a text file listing the sections. The illusion devices and noise make no notes, so Two Ears and Wall have no MIDI. Star a play to keep it past the last 200.</p>
+  <div class="hist" id="hist"></div>
+</section>
+
+<footer class="in">Glag Outer Edge · the engine's lab build in WebAssembly, rendering at 48 kHz in your browser. Names in the liner notes are the artists and researchers each idea comes from; no music of theirs is copied here.</footer>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const SIDE = [{ n: "Side A", t: "The ear", d: "Illusions, processes, tape and tuning: music about how hearing works." },
+                { n: "Side B", t: "The body", d: "Tempo, force and texture: from liquid drum and bass to a wall of noise." }];
+  /* the tracks: names, sections (sn) with what happens (sd), headphone sections (hp), loud, devices, notes */
+  const PH = []; for (let k = 1; k <= 12; k++) PH.push("Shift " + k);
+  const TR = [
+    { t: "Endless Stair", g: "Auditory illusion: pitch that climbs for ever", side: 0, vn: ["Shepard tones", "Shepard tones", "Piano, low", "Piano, high"], midi: [2, 3], gm: [0, 0, 0, 0], bpm: [60],
+      dev: ["Shepard device: 9 octave partials under a bell curve", "Risset beat: 5 layers on one clock", "Reverb: endless rise"],
+      sn: ["Shepard scale", "Endless glissando", "Tritone paradox", "Piano stair", "Two stairs", "Eternal accelerando", "Endless room"],
+      sd: ["A semitone up every 0.42 s. Twelve steps bring it back exactly where it began, and it still sounds as if it never stopped climbing.",
+        "The same trick as one slide: an octave every ten seconds, rising for ever.",
+        "Pairs of tones half an octave apart. Some listeners hear each pair go up, others down, and each listener stays consistent.",
+        "Two pianos play a major scale in every octave at once, loudest in the middle of the keyboard: the stair on real instruments.",
+        "Up in the left ear and down in the right, half an octave apart. Headphones.",
+        "A beat that keeps speeding up and never gets faster: as the fastest layer fades out, a new one fades in at half its speed.",
+        "The stair and its beat thin out in a straight line while the reverb's tail keeps rising."],
+      hp: [4], about: "Every tone here is nine sine waves an octave apart, weighted by a bell curve over the range of hearing. When the set moves up, the top partial fades out as a new bottom one fades in, so the note keeps rising while the overall height goes nowhere. The same idea is then applied to a beat and to the reverb.",
+      listen: "In the tritone paradox, decide for each pair whether it went up or down. The answer depends on the listener, not on the sound.",
+      from: "Roger Shepard's circular tones (1964); Jean-Claude Risset's endless glissando and accelerating beat; Diana Deutsch's tritone paradox (1986)." },
+    { t: "Two Ears", g: "Auditory illusion: what the ears disagree about", side: 0, vn: ["Ear device"], midi: [], gm: [], bpm: [60],
+      dev: ["Ear device: six tone slots, noise, a binaural pair", "Huggins all-pass on one ear"],
+      sn: ["Octave illusion", "Scale illusion", "Binaural beat", "Streaming", "Missing fundamental", "Continuity", "Huggins pitch"],
+      sd: ["400 and 800 Hz alternate four times a second, always opposite in the two ears. Most people hear one tone hopping from ear to ear instead, high in one and low in the other.",
+        "A scale going up and one going down, every other note sent to the other ear. The brain regroups them by pitch into two smooth lines that meet in the middle.",
+        "220 Hz in the left ear, a slightly higher tone in the right. The beat between them glides from 3 to 8 a second and back down to 1.5, and it exists only inside your head.",
+        "A gallop: high, low, high, rest. As the low note moves away and the tempo quickens, the gallop splits into two separate streams.",
+        "A tune played only with its 4th to 8th harmonics: you still hear its low notes, which are not there. Then the plain tune, for comparison.",
+        "A tone with gaps, then the gaps filled with bursts of noise. With the noise in them, the tone seems to carry on unbroken.",
+        "The same noise in both ears, except one narrow band shifted in phase in one ear. A tune appears in the middle of your head. Through speakers there is nothing to hear."],
+      hp: [0, 1, 2, 6], about: "Seven classic experiments played as a suite. They work because hearing is interpretation: the brain groups sounds by pitch, by ear and by time, and fills in what it expects. Most need headphones, because the illusion lives in the difference between the ears.",
+      listen: "Huggins pitch, measured: in the left-minus-right signal each note stands 24 to 41 times above the noise at its own pitch; in left-plus-right it is a dip. The binaural pair measures 220.0 Hz left and 227.5 Hz right ten seconds in.",
+      from: "Diana Deutsch's octave illusion (1974) and scale illusion (1975); Heinrich Wilhelm Dove's binaural beats (1839); Leon van Noorden and Albert Bregman on auditory streaming; Richard Warren's continuity studies; Cramer and Huggins (1958)." },
+    { t: "Phase", g: "Process music: one pattern against itself", side: 0, vn: ["Marimba, left", "Marimba, right"], midi: [0, 1], gm: [12, 12], bpm: [142.857],
+      dev: ["Two marimbas, panned left and right", "Own clock: 0.105 s a note"],
+      sn: ["Unison"].concat(PH, ["Coda"]),
+      sd: ["Both marimbas play the same twelve-note pattern together, a note every 0.105 s."].concat(PH.map((_, k) => "The right marimba plays 1/72 faster. After 72 notes it is one note ahead, and it locks there for a while: shift " + (k + 1) + " of 12."), ["Twelve shifts bring the parts back to unison, and they stop."]),
+      hp: [], about: "A process you can hear: nothing is composed after the first bar. The two parts are identical; only their speeds differ for a while. The music is the composite: at each lock a new interlocking tune appears between the marimbas, and during each drift the attacks double into a ripple.",
+      listen: "With headphones, follow the right marimba as it pulls ahead; at each lock, listen for which notes now land together.",
+      from: "Steve Reich's phasing pieces, It's Gonna Rain (1965) and Piano Phase (1967). The pattern here is new." },
+    { t: "Glissandi", g: "Stochastic orchestra: masses of sliding strings", side: 0, vn: ["Glissando mass", "Pizzicato", "Pizzicato", "Timpani"], midi: [1, 2, 3], gm: [48, 45, 45, 47], bpm: [60],
+      dev: ["Glissando device: 16 string tones, each sliding in a straight line", "Pizzicato clouds placed at random"],
+      sn: ["Unison to cluster", "Pizzicato clouds", "Ruled surface", "Masses", "Convergence"],
+      sd: ["Sixteen string tones start on one G and slide apart into a cluster.",
+        "Pizzicato as rain: notes at random moments, ever thicker, the cloud's centre climbing.",
+        "Straight glissando lines crossing, a surface built from straight lines.",
+        "One mass falling through another; the timpani roll harder and faster.",
+        "Every line slides to one D, and a single stroke cuts it off."],
+      hp: [], about: "Shapes instead of notes: each of sixteen tones glides in a straight line from wherever it is to where it is sent, over a set time. The sonogram is the score: each slanted line in it is one glissando.",
+      listen: "In the ruled surface, pick one line and follow it through the crossing; in the clouds, the density rises while no single note matters.",
+      from: "Iannis Xenakis: Metastaseis (1953–54), whose string glissandi he drew as ruled surfaces, and Pithoprakta (1955–56), whose pizzicato clouds were placed by probability." },
+    { t: "Closed Groove", g: "Musique concrète: sound objects and the tape machine", side: 0, vn: ["Kit (objects)", "Gong", "Piano", "Grains"], midi: [0, 1, 2], gm: [0, 14, 0, 89], bpm: [60],
+      dev: ["Tape echo: repeat head, reverse head, tape stop, hold", "Grains read from the tape"],
+      sn: ["Objects", "Closed groove", "Backwards", "Tape stop", "Montage", "Frozen"],
+      sd: ["Single sound objects, one at a time, each kept a moment by the tape echo.",
+        "The echo's repeat head plays the last slice of tape round and round: loops of 0.75, 0.5 and 1.2 s, with new objects falling into them.",
+        "The tape read the other way: each phrase played, then heard backwards.",
+        "A found rhythm whose echo brakes to a stop every six seconds, its pitch sinking with the speed.",
+        "Grains cut from the tape and objects cut fast, a splice every 0.08 to 0.4 s.",
+        "The last of the tape, held and fading."],
+      hp: [], about: "Pierre Schaeffer found that a record groove closed on itself turns any sound into a musical object. Here the engine's tape echo is the studio: the repeat head closes the groove, the reverse head reads backwards, the stop brakes the tape and the hold freezes it.",
+      listen: "Measured: the loops repeat at exactly their set lengths. The waveform matches itself 0.72 after 0.75 s, 0.77 after 0.5 s and 0.68 after 1.2 s (1 is identical).",
+      from: "Pierre Schaeffer's Étude aux chemins de fer (1948) and the closed groove (sillon fermé); Pierre Henry; the tape techniques of the Paris studio." },
+    { t: "Ferrite", g: "Tape decay: one loop, worn away", side: 0, vn: ["Cello", "Trumpet"], midi: [0, 1], gm: [42, 56], bpm: [60],
+      dev: ["Tape echo held: a 3.9 s loop", "Ferrite wear: darker each pass, oxide flaking off"],
+      sn: ["The loop", "Held", "Wear 1", "Wear 2", "Wear 3", "Wear 4", "Wear 5", "Ash"],
+      sd: ["Two cello chords and a trumpet's sigh, recorded four times onto a 3.9 s tape loop.",
+        "The loop held: the tape goes round alone, and nothing new is played from here on.",
+        "Each pass darkens slightly and loses a few flakes of oxide.",
+        "More flakes; short gaps start to open.",
+        "The highs are going and the gaps grow.",
+        "Whole stretches of the loop drop out.",
+        "Only fragments are left.",
+        "The remains fade out."],
+      hp: [], about: "Nothing is played after the first sixteen seconds. Everything after is the same loop going round, worn on each pass by the engine's new ferrite device: a low-pass that closes a little every time, and flakes at two sizes (a 7 ms grain and an 80 ms patch) where the signal drops out.",
+      listen: "Measured: the share above 2.5 kHz falls from −16.4 dB in the first section to −20.1 dB at the end, and the level drops about 5 dB over the five wear sections.",
+      from: "William Basinski's The Disintegration Loops (2002), tape loops that crumbled as they played; Alvin Lucier's I Am Sitting in a Room (1969), a recording re-recorded until only the room is left." },
+    { t: "Just Drone", g: "Just intonation: one root and its harmonics, held", side: 0, vn: ["Partials", "Cello"], midi: [1], gm: [0, 42], bpm: [60],
+      dev: ["Just device: 20 partials of 49 Hz", "Tempered copies against the pure ones", "Reverb: Bloom"],
+      sn: ["Root", "The seventh", "Constellations", "Tempered", "Pure again"],
+      sd: ["49 Hz and its 2nd, 3rd and 4th harmonics, fading in one by one.",
+        "Harmonics 6, 7, 8 and 9, then 12 and 14. The 7th is the flat, blue seventh no piano has.",
+        "High partials come and go, wandering across the stereo field.",
+        "Equal-tempered copies of the 3rd, 5th, 7th and 9th harmonics sound against the pure ones, beating 0.17, 1.9, 6.2 and 1.0 times a second; the cello plays the tempered notes.",
+        "The tempered copies go, and the pure chord narrows back to the root."],
+      hp: [], about: "Every partial is an exact whole-number multiple of 49 Hz, so they fuse into one still tone with no beating at all. The fourth section adds the piano's tempered versions of the same intervals: the beating you hear then is the price of equal temperament.",
+      listen: "Compare the stillness of the second section with the shimmer of the fourth; the fastest beat (6.2 a second) is the tempered 7th.",
+      from: "La Monte Young's drones and The Well-Tuned Piano; Tony Conrad; Éliane Radigue; Harry Partch's writing on just intonation." },
+    { t: "Liquid", g: "Liquid drum and bass at 174 bpm", side: 1, vn: ["Kit", "Bass", "Rhodes", "Breath pad"], midi: [0, 1, 2, 3], gm: [0, 33, 4, 91], bpm: [174],
+      dev: ["DJ filter: opening in the intro, closing in the build", "Section levels: the outro fade"],
+      sn: ["Intro", "Drop", "Break", "Drop 2", "Outro"],
+      sd: ["16 bars: the filter opening over the drums and chords.", "32 bars: the two-step beat, the sub bass, the Rhodes pushing each chord in early.",
+        "16 bars: drums out, Rhodes arpeggios, then a snare build as the filter closes.", "32 bars: the beat back, a Rhodes line on top.", "16 bars: the parts fading out."],
+      hp: [], about: "The smooth side of drum and bass: fast breakbeat drums in a two-step pattern with ghost notes, a deep sub bass, and soul-jazz chords. The chords are D♭maj9, Cm9, B♭m9 and E♭9sus, voiced without roots on the Rhodes while the bass takes the roots.",
+      listen: "The anticipations: each new chord arrives a sixteenth early, before the bar line.",
+      from: "Liquid funk drum and bass from the 2000s on, as made by Calibre, High Contrast and London Elektricity." },
+    { t: "Break Mosaic", g: "Breakcore: a break cut into odd meters", side: 1, vn: ["Kit", "Bass", "Cello", "Trumpet"], midi: [0, 1, 2, 3], gm: [0, 33, 42, 56], bpm: [185],
+      dev: ["Chop engine: stutters, reversed hits, ratchets, 7/8 and 5/8 bars", "Fuzz on the drums only", "Tape brake", "Fuzz bass"],
+      sn: ["Strings", "Cut-up", "Driven", "Brakes", "Shredded", "Strings again"],
+      sd: ["Strings alone: a chord every five seconds, the trumpet's line over them.",
+        "The break chopped bar by bar: bars of 7/8 and 5/8, ratchets, stutters, reversed hits, a drill at each phrase end, fuzz bass on the kicks.",
+        "The same, with fuzz on the drums.", "The tape slows to a halt, a silence, then the drill back in.",
+        "Heavy fuzz on the drums, the chopping at its densest.", "The strings alone again."],
+      hp: [], about: "The source is a two-bar break of our own, 32 sixteenths. Every bar the chop engine decides what to play from it: a slice repeated, a slice reversed, a bar cut to 7/8 or 5/8, a burst of 32nd notes. Against that run slow string chords in D minor: Dm, B♭, Gm, A.",
+      listen: "Count the bars: the downbeat keeps arriving early when a 7/8 or 5/8 bar is drawn.",
+      from: "Breakcore and drill 'n' bass: Venetian Snares (often in 7/8), Squarepusher, Aphex Twin." },
+    { t: "No Memory", g: "Free improvisation: four players, no score", side: 1, vn: ["Upright bass", "Piano", "Sax", "Kit"], midi: [0, 1, 2, 3], gm: [32, 0, 66, 0], bpm: [60],
+      dev: ["Four listening agents: points, runs, long tones, cells, clusters, rests", "Drums as texture: rolls, toms, cymbal swells"],
+      sn: ["Duo", "Trio", "Quartet", "Peak", "Silence", "Afterwards"],
+      sd: ["Bass and piano, sparse.", "The drums join: textures, press rolls, toms.", "The sax comes in, and the intensity keeps rising.",
+        "All four at full intensity.", "Six seconds of nobody.", "Piano, sax and drums, thinning to nothing."],
+      hp: [], about: "Each player is an agent that picks a way of playing for a few seconds at a time: points, runs, long tones, a repeated cell, clusters or rest. Nobody keeps a pulse or a key; the intervals favour 2nds, tritones, 7ths, 9ths and 11ths. After any change there is a 30% chance the next player picks up what the last one started, and nobody rests while all the others are silent.",
+      listen: "The imitation: a run in the piano answered by a run in the sax, a cell taken up by the bass.",
+      from: "Free improvisation: Derek Bailey's non-idiomatic playing, AMM, the Spontaneous Music Ensemble." },
+    { t: "Short Fuse", g: "Powerviolence: four songs in a minute", side: 1, vn: ["Kit", "Guitar", "Bass", "Voice"], midi: [0, 1, 2], gm: [0, 30, 33, 0], bpm: [210, 210, 230, 230, 185, 185, 240, 240],
+      dev: ["Channel fuzz: guitar 0.8, bass 0.35", "Voice device: screams on the fast parts, grunts on the slow", "Fuzz on the drums in song 4"],
+      sn: ["Song 1", "Feedback", "Song 2", "Feedback", "Song 3", "Feedback", "Song 4", "Ring"],
+      sd: ["210 bpm: count-in, blast beat, d-beat, a stop, a sludge breakdown.", "The amp's feedback squealing between songs.", "230 bpm: blast and d-beat in turns.", "Feedback.",
+        "185 bpm: d-beat into a long sludge part.", "Feedback.", "240 bpm, the shortest, with the drums through fuzz too.", "The last chord ringing out."],
+      hp: [], loud: true, about: "Powerviolence lives on extremes of tempo: blast beats (kick and snare alternating every sixteenth) slam into half-time sludge with the chord left ringing, with dead stops in between. Songs rarely last a minute.",
+      listen: "The switch from blast to sludge: the tempo halves but the weight doubles.",
+      from: "Early 1990s powerviolence: Infest, Man Is the Bastard, Crossed Out, Spazz; the d-beat from Discharge." },
+    { t: "Pressure Room", g: "Power electronics: hum, throb, a shouting voice", side: 1, vn: ["Throb", "Voice", "Noise", "Kit (metal)"], midi: [], gm: [], bpm: [60],
+      dev: ["Throb device: two detuned saws, drive, a chopping gate", "Voice device: a buzz through three vowel formants", "Chebyshev distortion on the reverb only"],
+      sn: ["Hum", "Throb", "Feedback", "Address", "Overload", "Cut"],
+      sd: ["A low hum, driven harder and harder.", "The hum chopped into a throb, faster and harder, static underneath.",
+        "A squeal wandering over it, sheet metal struck; distortion on the reverb from here.", "A voice shouting into slapback echo; its words are vowel shapes, not language.",
+        "Everything up, the throb racing, the reverb distortion at full.", "Silence, then the hum alone, fading."],
+      hp: [], loud: true, about: "Power electronics is noise with a body and a voice: low oscillators driven into distortion, feedback, and a shouted voice up front. Here it is built from three of the new devices: the throb, the voice and the noise source, with the kit's metal hits.",
+      listen: "The distortion is on the reverb alone: the dry throb stays clean while its room breaks up.",
+      from: "Whitehouse, Ramleh, Sutcliffe Jügend and Con-Dom, the early 1980s British scene that named the style." },
+    { t: "Scrap", g: "Harsh noise: the cut-up", side: 1, vn: ["Noise", "Noise", "Kit (scrap metal)", "Throb"], midi: [2], gm: [0, 0, 0, 0], bpm: [60],
+      dev: ["Noise device: roar, crackle, screech, chaos, sweep, rumble, bit-crush, stutter", "XOR distortion on everything"],
+      sn: ["Cuts", "Cuts and metal", "Crushed", "Splinters", "Rumble", "Shred"],
+      sd: ["Hard cuts between textures, about one a second on average.", "Faster cuts, with bursts of scrap metal from the kit.",
+        "XOR distortion on everything: harsh digital edges, by design.", "A cut every 0.15 s on average, metal bursts, lighter XOR.",
+        "Long low rumbles and screaming sweeps.", "A cut every 80 ms, then a stop."],
+      hp: [], loud: true, about: "Harsh noise is texture and the edit. Each cut switches one or both noise devices to a new texture; the cuts come at random, spread exponentially (mostly short gaps, sometimes long), so the rhythm never settles.",
+      listen: "Measured: the track's biggest sample-to-sample jumps all fall in the XOR section, which is that effect working as designed.",
+      from: "Japanese noise: Merzbow, Masonna, Hijokaidan, Incapacitants." },
+    { t: "Wall", g: "Harsh noise wall: one texture, three minutes", side: 1, vn: ["Noise", "Crackle", "Sub"], midi: [], gm: [], bpm: [60],
+      dev: ["Noise device: brown and white, driven", "A crackle layer", "Throb device as a sub tone"],
+      sn: ["The wall"],
+      sd: ["Brown and white noise driven hard, a crackle layer and a sub tone, its grain never still and its shape never changing. Then it stops, in 8 ms."],
+      hp: [], loud: true, about: "The opposite of Scrap: no edits at all. A harsh noise wall is a static block of distorted noise, and the listening happens inside it, in the small drifts of its grain.",
+      listen: "Measured: its loudest ten seconds (−24.4 dB) are within 0.1 dB of its average.",
+      from: "Vomir, who named the harsh noise wall in the 2000s; The Rita." }
+  ];
+  /* measured (seed 1234): length s, level dB, brightness dB, peak dB; device CPU avg, worst (%) */
+  const MS = [[228.0, -23.5, -8.6, -4.8], [191.0, -23.4, -6.1, -10.4], [185.5, -23.5, -9.6, -9.8], [172.0, -23.8, -13.3, -4.2], [186.0, -23.6, -12.8, -4.3], [247.4, -23.5, -18.5, -9.2], [210.0, -23.5, -15.1, -7.8],
+    [154.5, -23.4, -22.3, -8.8], [137.7, -23.5, -20.5, -7.1], [200.0, -23.5, -9.6, -4.5], [64.3, -24.0, -10.6, -8.6], [192.0, -24.0, -9.3, -4.5], [160.0, -24.4, -5.9, -10.3], [170.1, -24.5, -10.1, -13.6]];
+  const CPU = [[71.9, 94.0], [47.2, 50.7], [55.0, 56.9], [72.1, 89.2], [58.6, 83.1], [56.3, 71.3], [63.1, 76.8], [81.7, 104.4], [76.7, 101.3], [0, 0], [82.8, 112.5], [0, 0], [0, 0], [0, 0]];
+  const FX = [
+    ["Repeat head (closed groove)", [4, 1], "The tape loop snapping to 0.75, then 0.5, then 1.2 s, objects falling into it."],
+    ["Reverse head", [4, 2], "Each phrase heard again backwards, read from the tape going the other way."],
+    ["Tape stop", [4, 3], "The echo braking every six seconds, its pitch sinking with the speed."],
+    ["Echo hold", [5, 1], "The loop going round with nothing new, every repeat identical."],
+    ["Ferrite wear (new)", [5, 2], "The same loop darker on each pass, flakes of sound dropping out, gaps growing over three minutes."],
+    ["Grains from the tape", [4, 4], "Tiny fragments of what just played, scattered in pitch."],
+    ["Reverb: endless rise", [0, 6], "The tail of the room climbing with no top, as the stair thins."],
+    ["Chebyshev distortion on the reverb", [11, 2], "The dry sound clean while its room breaks up; at full in the overload."],
+    ["Fuzz on the drums only", [8, 2], "The kit driven while the strings and bass stay as they were; heavier in Shredded."],
+    ["XOR distortion on everything", [12, 2], "Harsh digital edges: bits flipped, a sound like a broken converter."],
+    ["Channel fuzz", [10, 0], "Guitar and bass each driven on their own channel, the drums clean (until song 4)."],
+    ["Brake (slow-down)", [8, 3], "The whole band slowing to a halt like a turntable switched off."],
+    ["DJ filter", [7, 0], "The low-pass opening over sixteen bars, closing again in the build."],
+    ["Shepard device (new)", [0, 0], "Nine octave partials under a bell: steps that rise for ever."],
+    ["Ear device (new)", [1, 0], "Tones placed in one ear or the other, noise, binaural pairs, a Huggins all-pass."],
+    ["Glissando device (new)", [3, 2], "Sixteen tones each sliding in a straight line to a set note over a set time."],
+    ["Just device (new)", [6, 3], "Twenty exact harmonics, then tempered copies beating against them."],
+    ["Noise device (new)", [12, 0], "White, brown, crackle, ring-mod screech, chaotic feedback, a screaming filter, bits, gate."],
+    ["Throb device (new)", [11, 1], "Two detuned saws through drive and a chopping gate, racing in the overload."],
+    ["Voice device (new)", [11, 3], "A buzz shaped by three vowel formants: shouts and grunts without words."]
+  ];
+  let SONO = null;
+  const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  const lenOf = (i) => SONO ? SONO[i].len : MS[i][0];
+  const secsOf = (i) => SONO ? SONO[i].secs : [MS[i][0]];
+  const startOf = (i, s) => { let t = 0; const d = secsOf(i); for (let k = 0; k < s && k < d.length; k++) t += d[k]; return t; };
+  const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  /* ---- the sonograms: 160 columns of 48 bands (40 Hz to 16 kHz), 16 levels of ink ---- */
+  const NC = 160, NB = 48, F0 = 40, F1 = 16000;
+  const dec = [];
+  function decode(i) {
+    if (dec[i]) return dec[i];
+    const b = atob(SONO[i].s), q = new Uint8Array(NC * NB);
+    for (let k = 0; k < b.length; k++) { const v = b.charCodeAt(k); q[2 * k] = v >> 4; q[2 * k + 1] = v & 15; }
+    const w = new Uint8Array(NC); for (let c = 0; c < NC; c++) w[c] = parseInt(SONO[i].w[c], 16);
+    return (dec[i] = { q, w });
+  }
+  let colInk = [0, 0, 0], colA = [0, 0, 255], colB = [255, 0, 0];
+  const rgb = (el) => { const m = getComputedStyle(el).color.match(/[\d.]+/g); return m ? m.slice(0, 3).map(Number) : [0, 0, 0]; };
+  function readInk() { colInk = rgb($("probe")); colA = rgb($("probeA")); colB = rgb($("probeB")); offs.length = 0; }
+  const offs = [];
+  function sonoImage(i) {      /* one small canvas per track: the sonogram in ink, low bands at the bottom */
+    if (offs[i]) return offs[i];
+    const { q } = decode(i), c = document.createElement("canvas"); c.width = NC; c.height = NB;
+    const x = c.getContext("2d"), im = x.createImageData(NC, NB);
+    for (let col = 0; col < NC; col++) for (let b = 0; b < NB; b++) {
+      const v = q[col * NB + b], p = ((NB - 1 - b) * NC + col) * 4;
+      im.data[p] = colInk[0]; im.data[p + 1] = colInk[1]; im.data[p + 2] = colInk[2]; im.data[p + 3] = Math.round(255 * Math.pow(v / 15, 1.1));
+    }
+    x.putImageData(im, 0, 0);
+    return (offs[i] = c);
+  }
+  function fitCanvas(cv) {
+    const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    const W = Math.max(1, Math.round(r.width)), H = Math.max(1, Math.round(r.height));
+    if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+    const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
+    return { x, W, H };
+  }
+  function drawThumb(cv, i) {
+    if (!SONO) return;
+    const { x, W, H } = fitCanvas(cv); x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = true; x.drawImage(sonoImage(i), 0, 0, W, H);
+  }
+
+  /* ---- the big picture: plot area, frequency and time axes, sections, width band, playhead ---- */
+  const big = { M: null, i: 0 };
+  function geom(W, H) { const l = W < 520 ? 36 : 46, r = 8, t = 30, wb = 12, b = 30; return { l, r, t, wb, b, pw: W - l - r, ph: H - t - b - wb - 6 }; }
+  function drawBig() {
+    const i = big.i, cv = $("sono"), { x, W, H } = fitCanvas(cv), G = geom(W, H);
+    big.M = { W, H, G };
+    x.clearRect(0, 0, W, H);
+    if (SONO) {
+      x.imageSmoothingEnabled = true; x.drawImage(sonoImage(i), G.l, G.t, G.pw, G.ph);
+      const { w } = decode(i), ac = TR[i].side ? colB : colA, cw = G.pw / NC;
+      for (let c = 0; c < NC; c++) { x.fillStyle = "rgba(" + ac.join(",") + "," + (w[c] / 15 * 0.9 + 0.06).toFixed(3) + ")"; x.fillRect(G.l + c * cw, G.t + G.ph + 6, cw + 0.6, G.wb); }
+    }
+    const lv = $("live"); fitCanvas(lv); live.lastX = -1;
+    drawOverlay();
+  }
+  function drawOverlay() {
+    const M = big.M; if (!M) return;
+    const { W, H, G } = M, i = big.i, L = st.on && st.form ? st.form.len : lenOf(i), secs = st.on && st.form ? st.form.d : secsOf(i);
+    const X = (t) => G.l + Math.min(1, t / L) * G.pw, yF = (f) => G.t + G.ph * (1 - Math.log(f / F0) / Math.log(F1 / F0));
+    let s = "";
+    for (const [f, n] of [[100, "100"], [1000, "1k"], [10000, "10k"]]) { const y = yF(f); s += '<line class="tick" x1="' + (G.l - 5) + '" x2="' + G.l + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/><text x="' + (G.l - 8) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end">' + n + "</text>"; }
+    s += '<text x="' + (G.l - 8) + '" y="' + (G.t + G.ph + 16) + '" text-anchor="end">Hz</text>';
+    const step = L > 150 ? (W < 520 ? 60 : 30) : W < 520 ? 30 : 15;
+    for (let t = 0; t <= L + 0.01; t += step) { const xx = X(t); s += '<text x="' + xx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (t === 0 ? "start" : "middle") + '">' + mmss(t) + "</text>"; }
+    let t0 = 0; const n = secs.length, cur = st.on ? st.sec : -1, room = G.pw / Math.max(1, n);
+    for (let k = 0; k < n; k++) {
+      const xx = X(t0), xm = X(t0 + secs[k] / 2);
+      if (k) s += '<line class="sec" x1="' + xx.toFixed(1) + '" x2="' + xx.toFixed(1) + '" y1="' + (G.t - 4) + '" y2="' + (G.t + G.ph) + '"/>';
+      if (room >= 18 || k % 2 === 0 || k === cur) {
+        if (k === cur) s += '<rect class="pill" x="' + (xm - 13).toFixed(1) + '" y="4" width="26" height="22" rx="4"/>';
+        s += '<text class="sn' + (k === cur ? " on" : "") + '" x="' + xm.toFixed(1) + '" y="20" text-anchor="middle">' + (k + 1) + "</text>";
+      }
+      t0 += secs[k];
+    }
+    s += '<line class="ph" id="ph" x1="-10" x2="-10" y1="' + (G.t - 2) + '" y2="' + (G.t + G.ph + 6 + G.wb) + '"/>';
+    $("ov").setAttribute("viewBox", "0 0 " + W + " " + H);
+    $("ov").innerHTML = s;
+    setPh();
+  }
+  function setPh() {
+    const M = big.M, ph = $("ph"); if (!M || !ph) return;
+    const L = st.form ? st.form.len : lenOf(big.i), x = st.on ? M.G.l + Math.min(1, st.t / L) * M.G.pw : -10;
+    ph.setAttribute("x1", x.toFixed(1)); ph.setAttribute("x2", x.toFixed(1));
+  }
+
+  /* ---- this play, painted live over the reference: the analyser's bands on the same scale ---- */
+  const live = { an: null, buf: null, lastX: -1, bands: null };
+  function liveBands() {
+    if (live.bands) return live.bands;
+    const n = live.an.frequencyBinCount, sr = ctx.sampleRate, hz = sr / 2 / n, out = [];
+    for (let b = 0; b < NB; b++) {
+      const lo = F0 * Math.pow(F1 / F0, b / NB), hi = F0 * Math.pow(F1 / F0, (b + 1) / NB);
+      let a = Math.floor(lo / hz), z = Math.ceil(hi / hz); if (z <= a) z = a + 1; out.push([a, Math.min(n, z)]);
+    }
+    return (live.bands = out);
+  }
+  function paintLive() {
+    if (!live.an || !st.on || !big.M || !st.form) return;
+    const M = big.M, G = M.G, x = (G.l + Math.min(1, st.t / st.form.len) * G.pw);
+    if (live.lastX < 0 || x < live.lastX - 2) { const lv = $("live"); lv.getContext("2d").clearRect(0, 0, lv.width, lv.height); live.lastX = x - 1; }
+    if (x - live.lastX < 0.6) return;
+    live.an.getFloatFrequencyData(live.buf);
+    const c = $("live").getContext("2d"), bh = G.ph / NB, vol = Math.max(0.05, +$("vol").value), off = 73.4 - 20 * Math.log10(vol) - 42;
+    const B = liveBands(), x0 = live.lastX, w = Math.max(1, x - x0);
+    c.globalAlpha = 1; c.fillStyle = "rgb(" + colInk.join(",") + ")";
+    for (let b = 0; b < NB; b++) {
+      const [a, z] = B[b]; let p = 0; for (let k = a; k < z; k++) p += Math.pow(10, live.buf[k] / 10);
+      const db = 10 * Math.log10(p / (z - a) + 1e-20), q = Math.max(0, Math.min(15, Math.round((db + off) / 4.5 + 15)));
+      if (!q) continue;
+      c.globalAlpha = Math.pow(q / 15, 1.1);
+      c.fillRect(x0, G.t + G.ph - (b + 1) * bh, w + 0.5, bh + 0.5);
+    }
+    c.globalAlpha = 1;
+    live.lastX = x;
+  }
+
+  /* ---- the engine in a worklet: renders 48 kHz, reports the track's section and time ---- */
+  class LabCore {
+    constructor(o) { this.mod = new WebAssembly.Module(o.wasm); this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
+      this.sr = typeof sampleRate !== "undefined" && sampleRate > 0 ? sampleRate : (o.sr || 48000); this.ratio = 48000 / this.sr; this.frames = 0; this.sent = 0; this.pk = 0; this.g = 1; this.gt = 1; this.gs = 0; this.formSent = 0; }
+    cmd(m) { if (m.t === "fresh") { this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(m.seed); for (const [f, ...a] of m.calls) this.w[f](...a); this.formSent = 0; return; }
+      const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
+      else if (m.t === "fade") { this.gt = m.to; this.gs = Math.abs(m.to - this.g) / Math.max(1, m.secs * this.sr); if (m.secs <= 0) this.g = m.to; } }
+    run(L, R) {
+      const w = this.w, ratio = this.ratio, need = Math.ceil(this.pos + L.length * ratio) + 2;
+      while (this.n < need) { const a = new Float32Array(w.memory.buffer, w.lab_render(48), 96); for (let i = 0; i < 96; i++) this.fifo[(this.r + this.n * 2 + i) & 4095] = a[i]; this.n += 48; this.frames += 48; }
+      for (let i = 0; i < L.length; i++) {
+        const k = Math.floor(this.pos), fr = this.pos - k, i0 = (this.r + 2 * k) & 4095, i1 = (this.r + 2 * k + 2) & 4095;
+        L[i] = this.fifo[i0] + (this.fifo[i1] - this.fifo[i0]) * fr; R[i] = this.fifo[(i0 + 1) & 4095] + (this.fifo[(i1 + 1) & 4095] - this.fifo[(i0 + 1) & 4095]) * fr;
+        this.pos += ratio;
+        if (this.g !== this.gt) this.g = this.g < this.gt ? Math.min(this.gt, this.g + this.gs) : Math.max(this.gt, this.g - this.gs);
+        L[i] *= this.g; R[i] *= this.g; const a = Math.abs(L[i]) + Math.abs(R[i]); if (a > this.pk) this.pk = a;
+      }
+      const adv = Math.floor(this.pos); this.r = (this.r + 2 * adv) & 4095; this.n -= adv; this.pos -= adv;
+      if (this.frames - this.sent < 1200) return null;
+      this.sent = this.frames; const pk = this.pk; this.pk = 0;
+      const m = { t: "st", glow: pk * 2, xs: w.lab_xp_info(1), xn: w.lab_xp_info(2), xt: w.lab_xp_info(3), xd: w.lab_xp_info(4), xl: w.lab_xp_info(6), xo: w.lab_xp_info(7) };
+      if (!this.formSent && m.xn > 0) { this.formSent = 1; m.form = []; for (let s = 0; s < m.xn; s++) m.form.push(w.lab_xp_sec(s, 1)); }
+      return m;
+    }
+  }
+  const WORKLET = LabCore.toString() + `
+class LabNode extends AudioWorkletProcessor {
+  constructor(o) { super(); this.core = new LabCore(o.processorOptions); this.port.onmessage = (e) => this.core.cmd(e.data); }
+  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m); return true; }
+}
+registerProcessor("glag-outer", LabNode);`;
+  let wasm = null, ctx = null, port = null;
+  const send = (...calls) => { if (port) port.postMessage({ t: "call", calls }); };
+  fetch("glag_lab.wasm").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { wasm = b; }).catch(() => { $("nowLine").textContent = "The engine didn't load. Reload the page to try again."; });
+  async function boot() {
+    if (ctx) { if (ctx.state !== "running") await ctx.resume(); return true; }
+    if (!wasm) { $("nowLine").textContent = "The engine is still loading. Try again in a moment."; return false; }
+    try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
+    const opt = { wasm: wasm.slice(0), seed: (Math.random() * 4294967295) >>> 0, sr: ctx.sampleRate };
+    try { live.an = ctx.createAnalyser(); live.an.fftSize = 4096; live.an.smoothingTimeConstant = 0; live.an.channelCount = 1; live.an.channelCountMode = "explicit"; live.buf = new Float32Array(live.an.frequencyBinCount); } catch (e) { live.an = null; }
+    let src;
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+      const node = new AudioWorkletNode(ctx, "glag-outer", { numberOfOutputs: 1, outputChannelCount: [2], processorOptions: opt });
+      node.port.onmessage = (e) => { if (e.data.t === "st") onSt(e.data); }; port = node.port; src = node;
+    } catch (err) {
+      const core = new LabCore(opt), sp = ctx.createScriptProcessor(1024, 0, 2);
+      sp.onaudioprocess = (e) => { const m = core.run(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); if (m) onSt(m); };
+      port = { postMessage: (m) => core.cmd(m) }; src = sp;
+    }
+    src.connect(ctx.destination); if (live.an) src.connect(live.an);
+    send(["lab_volume", +$("vol").value]);
+    requestAnimationFrame(function loop() { paintLive(); requestAnimationFrame(loop); });
+    return true;
+  }
+
+  /* ---- playing ---- */
+  const st = { on: false, idx: 0, t0: 0, timer: 0, end: null, seed: 0, replay: null, hid: "", form: null, sec: -1, t: 0 };
+  const startCalls = (k, seed) => [["lab_phrase_style", 2], ["lab_key_hold", 1], ["lab_piece", 191 + k, seed], ["lab_keep", 0], ["lab_song", 0]];
+  function secLine() {
+    const P = TR[st.idx], s = st.sec, n = P.sn.length, nl = $("nowLine"); nl.textContent = "";
+    if (s < 0 || s >= n) return;
+    const b = document.createElement("b"); b.textContent = "Section " + (s + 1) + " of " + n + ": " + P.sn[s] + ". ";
+    nl.append(b, document.createTextNode(P.sd[s] + (P.hp.includes(s) ? " (Headphones.)" : "")));
+  }
+  function onSt(m) {
+    $("meter").style.width = Math.round(Math.min(1, m.glow) * 100) + "%";
+    if (!st.on) return;
+    if (m.form && !st.form) { st.form = { d: m.form.map((x) => x / 10), len: m.xl / 10 }; drawOverlay(); }
+    st.t = m.xt / 10;
+    if (m.xs !== st.sec && !m.xo) { st.sec = m.xs; secLine(); drawOverlay(); } else setPh();
+    if (st.end && performance.now() - st.t0 > 4000 && m.xo) st.end();
+  }
+  function show(k) {
+    const P = TR[k];
+    $("player").className = "player in " + (P.side ? "B" : "A") + (st.on ? " on" : "");
+    $("nowK").textContent = SIDE[P.side].n + " · " + SIDE[P.side].t + " · " + (k + 1);
+    $("nowT").textContent = P.t;
+    $("nowG").textContent = P.g + " · " + mmss(lenOf(k));
+    $("nowD").textContent = ""; P.dev.forEach((d) => { const s = document.createElement("span"); s.textContent = d; $("nowD").appendChild(s); });
+    st.idx = k; big.i = k; drawBig();
+    document.querySelectorAll(".trk").forEach((b) => b.dataset.on = String(st.on && +b.dataset.k === k));
+    $("midiNow").disabled = !(st.on && TR[k].midi.length);
+  }
+  function track(first) {
+    clearTimeout(st.timer); st.end = null;
+    const P = TR[st.idx];
+    const go = () => {
+      const again = st.replay, seed = again ? again.seed : (Math.random() * 4294967295) >>> 0;
+      st.replay = null; st.seed = seed; st.form = null; st.sec = -1; st.t = 0;
+      port.postMessage({ t: "fresh", seed: 1, calls: startCalls(st.idx, seed).concat([["lab_volume", +$("vol").value]]) });
+      st.hid = again ? again.id : hist.add({ track: st.idx, seed, at: Date.now() });
+      hist.render();
+      port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: 1, secs: 0.05 });
+      st.t0 = performance.now(); show(st.idx);
+      $("nowLine").textContent = "Starting " + P.t + " (seed " + seed + ").";
+      st.end = () => { st.end = null; clearTimeout(st.timer); port.postMessage({ t: "fade", to: 0, secs: 2.2 }); st.timer = setTimeout(() => { st.idx = (st.idx + 1) % TR.length; track(true); }, 2600); };
+      st.timer = setTimeout(() => { if (st.end) st.end(); }, (lenOf(st.idx) + 20) * 1000);
+    };
+    if (first) go(); else { port.postMessage({ t: "fade", to: 0, secs: 0.8 }); st.timer = setTimeout(go, 900); }
+  }
+  async function playFrom(k, again) { if (!(await boot())) return; const was = st.on; st.on = true; st.idx = k; st.replay = again || null; $("play").textContent = "Stop"; track(!was); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function stop() {
+    clearTimeout(st.timer); st.end = null; st.on = false; st.hid = ""; st.form = null; st.sec = -1; hist.render(); $("play").textContent = "Play all fourteen";
+    if (port) port.postMessage({ t: "fade", to: 0, secs: 1.2 });
+    show(st.idx); const lv = $("live"); lv.getContext("2d").clearRect(0, 0, lv.width, lv.height);
+    $("nowLine").textContent = "Stopped. Press Play to start " + TR[st.idx].t + " again, or pick any track below.";
+  }
+  $("play").addEventListener("click", () => st.on ? stop() : playFrom(st.idx));
+  $("next").addEventListener("click", () => playFrom((st.idx + (st.on ? 1 : 0)) % TR.length));
+  $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
+
+  /* ---- the two sides ---- */
+  function sides() {
+    let h = "";
+    for (let sd = 0; sd < 2; sd++) {
+      h += '<div class="side ' + (sd ? "B" : "A") + '"><h3>' + SIDE[sd].n + ": " + SIDE[sd].t + "</h3><p>" + SIDE[sd].d + "</p>";
+      TR.forEach((P, k) => {
+        if (P.side !== sd) return;
+        const tags = (P.hp.length ? '<span class="tag hp">Headphones</span>' : "") + (P.loud ? '<span class="tag ld">Harsh</span>' : "");
+        h += '<button type="button" class="trk" data-k="' + k + '" data-on="false"><span class="n">' + (k + 1) + '</span><span><b>' + esc(P.t) + "</b><small>" + esc(P.g) + "</small>" + (tags ? '<span class="tags">' + tags + "</span>" : "") +
+          '</span><canvas aria-hidden="true"></canvas><span class="len">' + mmss(lenOf(k)) + "</span></button>";
+      });
+      h += "</div>";
+    }
+    $("sides").innerHTML = h;
+    document.querySelectorAll(".trk").forEach((b) => b.addEventListener("click", () => playFrom(+b.dataset.k)));
+  }
+  function thumbs() { document.querySelectorAll(".trk").forEach((b) => drawThumb(b.querySelector("canvas"), +b.dataset.k)); }
+
+  /* ---- liner notes ---- */
+  function liner() {
+    let h = "";
+    TR.forEach((P, k) => {
+      const tags = (P.hp.length ? '<span class="tag hp">Headphones: section' + (P.hp.length > 1 ? "s " : " ") + P.hp.map((x) => x + 1).join(", ") + "</span>" : "") + (P.loud ? '<span class="tag ld">Harsh: start quiet</span>' : "");
+      const secs = P.sn.map((n, s) => '<li><span class="i">' + (s + 1) + '</span><span class="t">' + mmss(startOf(k, s)) + "</span><span><b>" + esc(n) + ".</b> " + esc(P.sd[s]) + "</span></li>");
+      const short = k === 2 ? [secs[0], '<li><span class="i">2–13</span><span class="t">' + mmss(startOf(k, 1)) + "</span><span><b>Shifts 1 to 12.</b> " + esc(P.sd[1].replace(": shift 1 of 12.", ", twelve times over.")) + "</span></li>", secs[13]] : secs;
+      const m = MS[k];
+      h += '<article class="ln ' + (P.side ? "B" : "A") + '" id="t' + (k + 1) + '"><div class="hd"><span class="n">' + (k + 1) + "</span><h3>" + esc(P.t) + '</h3><span class="g">' + esc(P.g) + " · " + mmss(lenOf(k)) + "</span>" + tags +
+        '<span class="row"><button type="button" class="pl" data-k="' + k + '">Play</button></span></div>' +
+        '<div><div class="pic" data-k="' + k + '"><canvas aria-hidden="true"></canvas><svg aria-hidden="true"></svg></div><ol>' + short.join("") + "</ol></div>" +
+        '<div class="txt"><p>' + esc(P.about) + "</p><div><h4>Listen for</h4><p>" + esc(P.listen) + "</p></div><div><h4>On audition</h4><p>" + esc(P.dev.join("; ")) + ".</p></div><div><h4>Where it comes from</h4><p>" + esc(P.from) + '</p></div><p class="ms">Measured: level ' + m[1].toFixed(1) + " dB, peak " + m[3].toFixed(1) + " dB, brightness " + m[2].toFixed(1) + " dB.</p></div></article>";
+    });
+    $("liner").innerHTML = h;
+    document.querySelectorAll(".ln .pl").forEach((b) => b.addEventListener("click", () => playFrom(+b.dataset.k)));
+  }
+  function linerPics() {
+    document.querySelectorAll(".ln .pic").forEach((box) => {
+      const k = +box.dataset.k, cv = box.querySelector("canvas"); drawThumb(cv, k);
+      const W = box.clientWidth, H = box.clientHeight, L = lenOf(k), d = secsOf(k); let s = "", t = 0;
+      const room = W / Math.max(1, d.length);
+      d.forEach((x, j) => { const a = t / L * W, mid = (t + x / 2) / L * W; if (j) s += '<line x1="' + a.toFixed(1) + '" x2="' + a.toFixed(1) + '" y1="0" y2="' + H + '"/>'; if (room >= 16 || j % 3 === 0) s += '<text x="' + mid.toFixed(1) + '" y="18" text-anchor="middle">' + (j + 1) + "</text>"; t += x; });
+      const sv = box.querySelector("svg"); sv.setAttribute("viewBox", "0 0 " + W + " " + H); sv.innerHTML = s;
+    });
+  }
+
+  /* ---- tables ---- */
+  function tables() {
+    $("fxT").tBodies[0].innerHTML = FX.map(([n, [k, s], l]) => '<tr><td data-l="Effect"><span class="tn">' + esc(n) + '</span></td><td data-l="Where"><a href="#t' + (k + 1) + '">' + (k + 1) + " " + esc(TR[k].t) + "</a>, section " + (s + 1) + ' <span class="num muted">' + mmss(startOf(k, s)) + '</span></td><td data-l="Listen for">' + esc(l) + "</td></tr>").join("");
+    $("msT").tBodies[0].innerHTML = MS.map((m, k) => '<tr><td><span class="tn">' + (k + 1) + " " + esc(TR[k].t) + '</span></td><td class="r num">' + mmss(m[0]) + '</td><td class="r num">' + m[1].toFixed(1) + '</td><td class="r num">' + m[3].toFixed(1) + '</td><td class="r num">' + m[2].toFixed(1) + '</td><td class="r num">' + (CPU[k][0] ? CPU[k][0].toFixed(0) + "%" : "–") + '</td><td class="r num">' + (CPU[k][1] ? CPU[k][1].toFixed(0) + "%" : "–") + "</td></tr>").join("");
+  }
+
+  /* ---- your plays: in this page's private store (data/users/<you>/outer/plays), or in this browser ---- */
+  const hist = (() => {
+    const H = { items: [], col: null, local: false }, KEY = "glag-outer-plays";
+    const loadLocal = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(j) ? j : []; } catch (e) { return []; } };
+    const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(H.items.slice(0, 400))); } catch (e) { } };
+    const base = $("histNote").textContent, note = (t) => { $("histNote").textContent = base + (t ? " " + t : ""); };
+    function useLocal(why) { H.local = true; H.items = loadLocal(); note(why || ""); render(); }
+    function prune() {
+      const old = H.items.filter((x) => !x.keep).slice(200); if (!old.length) return;
+      if (H.local) { H.items = H.items.filter((x) => x.keep || !old.includes(x)); saveLocal(); }
+      else if (H.col) old.slice(0, 5).forEach((x) => H.col.doc(x.id).delete().catch(() => { }));
+    }
+    function add(e) {
+      const id = e.at + "-" + e.seed, rec = Object.assign({ keep: false }, e);
+      H.items = [Object.assign({ id }, rec)].concat(H.items.filter((x) => x.id !== id));
+      if (H.col) H.col.doc(id).set(rec).catch((err) => note(err && err.code === "quota_exceeded" ? "(The store is full: unstar or let old plays go.)" : "(That play couldn't be saved.)"));
+      else saveLocal();
+      prune(); render(); return id;
+    }
+    function star(x) { x.keep = !x.keep; if (H.col) H.col.doc(x.id).update({ keep: x.keep }).catch(() => { }); else saveLocal(); render(); }
+    const two = (n) => String(n).padStart(2, "0");
+    function render() {
+      const box = $("hist"); box.textContent = "";
+      if (!H.items.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Nothing played yet. Your first play will appear here with its seed."; box.appendChild(p); return; }
+      H.items.forEach((x) => {
+        const k = x.track | 0; if (!(k >= 0 && k < TR.length)) return;
+        const P = TR[k], d = new Date(x.at), now = new Date();
+        const r = document.createElement("div"); r.className = "hrow"; r.dataset.on = String(st.on && x.id === st.hid);
+        const w = document.createElement("span"); w.className = "when";
+        w.textContent = (d.toDateString() === now.toDateString() ? "" : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " ") + two(d.getHours()) + ":" + two(d.getMinutes());
+        const what = document.createElement("span"); what.className = "what";
+        const b = document.createElement("b"); b.textContent = (k + 1) + " · " + P.t;
+        const sd = document.createElement("span"); sd.textContent = P.g.split(":")[0] + " · seed " + (x.seed >>> 0); what.append(b, sd);
+        const acts = document.createElement("span"); acts.className = "acts";
+        const sb = document.createElement("button"); sb.type = "button"; sb.className = "star"; sb.textContent = "★"; sb.setAttribute("aria-pressed", String(!!x.keep)); sb.setAttribute("aria-label", "Keep this play"); sb.addEventListener("click", () => star(x));
+        const pb = document.createElement("button"); pb.type = "button"; pb.textContent = "Play again"; pb.addEventListener("click", () => playFrom(k, { seed: x.seed >>> 0, id: x.id }));
+        acts.append(sb, pb);
+        if (P.midi.length) { const mb = document.createElement("button"); mb.type = "button"; mb.textContent = "MIDI"; mb.addEventListener("click", () => saveMidi(k, x.seed >>> 0, x.at)); acts.append(mb); }
+        r.append(w, what, acts); box.appendChild(r);
+      });
+    }
+    (async () => {
+      const c = window.claude;
+      if (!c || !c.use) { useLocal(""); return; }
+      const [db, user] = await Promise.all([c.use("db"), c.use("user")]);
+      const uid = user && user.id ? await user.id() : null;
+      if (!db || !uid) { useLocal("(Kept in this browser only: the page's own store isn't available here.)"); return; }
+      H.col = db.doc("data/users/" + uid + "/outer").collection("plays");
+      let wait = setTimeout(() => note("(Your saved plays can't be reached yet.)"), 10000);
+      H.col.orderBy("at", "desc").limit(400).onSnapshot((q) => {
+        if (!q.metadata.fromCache && wait) { clearTimeout(wait); wait = 0; note(""); }
+        H.items = q.docs.map((d) => Object.assign({ id: d.id }, d.data())); render();
+      }, () => { if (wait) clearTimeout(wait); wait = 0; useLocal("(Your saved plays couldn't be reached: kept in this browser for now.)"); });
+    })();
+    render();
+    return { add, render };
+  })();
+
+  /* ---- MIDI: the play rendered again in a worker until the track ends, written as a type 1 file: a tempo
+   * track (each section a marker, the tempo per section) and one track per instrument ---- */
+  function midiFile(T, I, title, names, CHS, MCH, PROG, MK, BPM) {
+    const PPQ = 480, SR = 48000;
+    const segs = MK.map((x, j) => [x[0], BPM[Math.min(j, BPM.length - 1)]]); if (!segs.length || segs[0][0] > 0) segs.unshift([0, BPM[0]]);
+    const segTick = [0]; for (let j = 1; j < segs.length; j++) segTick.push(segTick[j - 1] + (segs[j][0] - segs[j - 1][0]) / SR * segs[j - 1][1] / 60 * PPQ);
+    const tick = (t) => { let j = segs.length - 1; while (j > 0 && segs[j][0] > t) j--; return Math.round(segTick[j] + (t - segs[j][0]) / SR * segs[j][1] / 60 * PPQ); };
+    const vlq = (n, out) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); out.push(...b); };
+    const str = (s) => Array.from(new TextEncoder().encode(s));
+    const meta = (type, s) => { const b = str(s); const out = [0xff, type]; vlq(b.length, out); return out.concat(b); };
+    function chunk(evs) {
+      evs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const out = []; let last = 0;
+      for (const [t, , by] of evs) { vlq(Math.max(0, t - last), out); last = Math.max(last, t); out.push(...by); }
+      out.push(0, 0xff, 0x2f, 0); const n = out.length;
+      return [0x4d, 0x54, 0x72, 0x6b, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...out];
+    }
+    const tempo = [[0, 0, meta(3, title)], [0, 1, [0xff, 0x58, 4, 4, 2, 24, 8]]];
+    let lastB = 0;
+    segs.forEach(([t, b]) => { if (b !== lastB) { const us = Math.round(60e6 / b); tempo.push([tick(t), 2, [0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255]]); lastB = b; } });
+    for (const [t, name] of MK) tempo.push([tick(t), 1, meta(6, name)]);
+    const tracks = [chunk(tempo)];
+    let end = 0;
+    CHS.forEach((c, j) => {
+      const m = MCH[j], evs = [[0, 0, meta(3, names[j])], [0, 1, [0xc0 | m, PROG[j] & 127]]], on = new Map();
+      for (let i = 0; i < I.length; i++) {
+        const x = I[i]; if ((x & 255) !== c) continue;
+        const kind = x >>> 24, vel = (x >> 16) & 127, t = tick(T[i]), nt = (x >> 8) & 255;
+        end = Math.max(end, t);
+        if (kind === 2) continue;
+        if (kind === 3) { evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]], [t + 60, 2, [0x80 | m, nt, 64]]); continue; }
+        const k = on.get(nt) || 0;
+        if (kind === 1) { if (k) evs.push([t, 2, [0x80 | m, nt, 64]]); evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]]); on.set(nt, k + 1); }
+        else if (k) { if (k === 1) evs.push([t, 2, [0x80 | m, nt, 64]]); on.set(nt, k - 1); }
+      }
+      for (const [nt, k] of on) if (k) evs.push([end + PPQ, 2, [0x80 | m, nt, 64]]);
+      tracks.push(chunk(evs));
+    });
+    const head = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, (PPQ >> 8) & 255, PPQ & 255];
+    return new Uint8Array(head.concat(...tracks));
+  }
+  function zipFiles(files) {   /* stored, not compressed */
+    const crcT = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = (d) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    const now = new Date(), dt = u16((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = u16(((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+    const parts = [], cen = []; let off = 0;
+    for (const f of files) {
+      const nm = new TextEncoder().encode(f.name), c = crc(f.data), sz = f.data.length;
+      const loc = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...nm];
+      cen.push(...[0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...nm]);
+      parts.push(new Uint8Array(loc), f.data); off += loc.length + sz;
+    }
+    const endr = [0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cen.length), ...u32(off), ...u16(0)];
+    const all = new Uint8Array(off + cen.length + endr.length); let p = 0;
+    for (const x of parts) { all.set(x, p); p += x.length; }
+    all.set(cen, p); all.set(endr, p + cen.length);
+    return all;
+  }
+  function renderPlay(m) {
+    const w = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), {}).exports;
+    w.lab_init(1);
+    for (const [f, ...a] of m.calls) w[f](...a);
+    w.lab_nlog(1);
+    let b = 0, last = -1;
+    const MK = [];
+    for (; b < 600000; b++) {
+      w.lab_render(48);
+      if (w.lab_xp_info(7)) break;
+      const s = w.lab_xp_info(1);
+      if (s !== last) { last = s; MK.push([b * 48, (s + 1) + " " + (m.sn[s] || "")]); }
+      if (b % 20000 === 0) postMessage({ t: "prog", secs: b / 1000 });
+    }
+    const n = w.lab_nlog_n();
+    const T = new Uint32Array(w.memory.buffer, w.lab_nlog_t(), n).slice(), I = new Uint32Array(w.memory.buffer, w.lab_nlog_i(), n).slice();
+    const mid = midiFile(T, I, m.title, m.names, m.chs, m.mch, m.prog, MK, m.bpm);
+    const mm = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+    const txt = m.info + "\nLength: " + mm(b / 1000) + "\nNotes: " + I.filter((x) => (x >>> 24) === 1 || (x >>> 24) === 3).length + "\n\nThe sections as played:\n" + MK.map((x) => mm(x[0] / 48000) + "  " + x[1]).join("\n") + "\n";
+    const zip = zipFiles([{ name: m.base + ".mid", data: mid }, { name: m.base + ".txt", data: new TextEncoder().encode(txt) }]);
+    postMessage({ t: "done", zip, secs: b / 1000 }, [zip.buffer]);
+  }
+  const WORKER = [midiFile, zipFiles, renderPlay].map((f) => f.toString()).join("\n") + "\nonmessage = (e) => { try { renderPlay(e.data); } catch (err) { postMessage({ t: \"err\", msg: String(err) }); } };";
+  let dlNs = null, dlTried = false, midiBusy = false;
+  async function saveMidi(k, seed, at) {
+    if (midiBusy) return;
+    const P = TR[k], st0 = $("midiSt");
+    if (!P.midi.length) { st0.textContent = P.t + " makes no notes, so there is no MIDI for it."; return; }
+    if (!wasm) { st0.textContent = "The engine is still loading. Try again in a moment."; return; }
+    if (!dlTried) { dlTried = true; dlNs = window.claude && window.claude.use ? await window.claude.use("downloads") : null; }
+    midiBusy = true;
+    const d = new Date(at || Date.now()), slug = P.t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const base = "glag-outer-edge-" + (k + 1) + "-" + slug + "-seed" + seed;
+    const chs = P.midi, mch = chs.map((c) => /^Kit/.test(P.vn[c]) ? 9 : c), prog = chs.map((c) => P.gm[c] || 0), names = chs.map((c) => P.vn[c]);
+    const info = "Glag Outer Edge, track " + (k + 1) + ": " + P.t + " (" + SIDE[P.side].n + ", " + SIDE[P.side].t + ")\n" + P.g + "\nSeed: " + seed + "\nPlayed: " + d.toLocaleString() +
+      "\nTracks: 1 tempo (a marker at each section), then " + names.map((n, j) => (j + 2) + " " + n + (mch[j] === 9 ? " (channel 10)" : "")).join(", ") +
+      "\nTempo: " + (P.bpm.length > 1 ? "each song at its own tempo" : Math.round(P.bpm[0] * 10) / 10 + " bpm") + (P.bpm[0] === 60 ? " (a beat is a second: this piece keeps no beat)" : "") + "; the file is written in 4/4.";
+    st0.textContent = "Rendering " + P.t + " (seed " + seed + ")…";
+    const wk = new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })));
+    wk.onmessage = async (e) => {
+      const m = e.data;
+      if (m.t === "prog") { st0.textContent = "Rendering " + P.t + ": " + Math.min(99, Math.round(m.secs / lenOf(k) * 100)) + "%"; return; }
+      wk.terminate(); midiBusy = false;
+      if (m.t === "err") { st0.textContent = "The MIDI couldn't be made (" + m.msg + ")."; return; }
+      const blob = new Blob([m.zip], { type: "application/zip" });
+      if (dlNs) {
+        try { await dlNs.save({ filename: base + ".zip", data: blob }); st0.textContent = "Saved " + base + ".zip (the MIDI file is inside)."; }
+        catch (err) { const c = err && err.code; st0.textContent = c === "declined" ? "Not saved." : c === "rate_limited" ? "Another save is waiting. Try again in a moment." : c === "host_unavailable" ? "This app can't save files. Open the page in a browser to save the MIDI." : "The file couldn't be saved."; }
+      } else {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = base + ".zip"; document.body.appendChild(a); a.click(); a.remove();
+        st0.textContent = "Saved " + base + ".zip (the MIDI file is inside).";
+      }
+    };
+    wk.onerror = () => { wk.terminate(); midiBusy = false; st0.textContent = "The MIDI couldn't be made."; };
+    wk.postMessage({ wasm: wasm.slice(0), calls: startCalls(k, seed), title: "Glag " + P.t + " (seed " + seed + ")", names, chs, mch, prog, base, info, sn: P.sn, bpm: P.bpm });
+  }
+  $("midiNow").addEventListener("click", () => { if (st.on) saveMidi(st.idx, st.seed, Date.now()); });
+
+  /* ---- start ---- */
+  function redrawAll() { readInk(); drawBig(); thumbs(); linerPics(); }
+  readInk(); sides(); liner(); tables(); show(0); secLine();
+  $("nowLine").textContent = "Press Play all fourteen to hear the album from the start, or pick any track. Each section is described here as it plays.";
+  fetch("outer_sono.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => { SONO = j; liner(); tables(); sides(); redrawAll(); show(st.idx); if (!st.on) $("nowLine").textContent = "Press Play all fourteen to hear the album from the start, or pick any track. Each section is described here as it plays."; })
+    .catch(() => { $("figNote").textContent = "The sonograms didn't load; the music still plays."; });
+  let rz = 0, lastW = 0; const ro = new ResizeObserver(() => { const w = document.body.clientWidth; if (w === lastW) return; lastW = w; cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { drawBig(); thumbs(); linerPics(); }); }); ro.observe(document.body);
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redrawAll);
+  new MutationObserver(redrawAll).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+}
+</script>

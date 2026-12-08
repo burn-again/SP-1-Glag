@@ -193,6 +193,8 @@ int gl_wm_info(int k);                   /* the world pieces: 0 the pulse's plac
                                           * World II: 5 the section, 6 its kind, 7 cycles into it, 8 sections, 9 songs ended, 10 on */
 void gl_world_style(int v);              /* (audition) the world pieces as songs (World II): 1, from the next piece set; 0 World I */
 int gl_wm_sec(int s, int what);          /* World II's form drawn for this play: section s's 0 kind, 1 bars, 2 tempo %, 3 players, 4 flags; -1 none */
+int gl_xp_info(int k);                   /* the outer album: 0 which (1..14), 1 the section, 2 sections, 3 seconds in (tenths), 4 times ended, 5 into the section, 6 length, 7 ended */
+int gl_xp_sec(int s, int what);          /* ... section s's 0 start, 1 length (tenths of a second); -1 none */
 #endif
 #ifdef GL_NOTE_LOG
 void gl_nlog(int on);                    /* (the lab's note log, for a MIDI file: started afresh, or stopped) */
@@ -353,7 +355,7 @@ extern uint8_t gl_scope_on;
 
 /* ---- pieces ---- */
 #ifdef GL_DEMO_PIECES
-#define GL_NPIECES 191                  /* an audition build: a hundred and two more (five of them labs), fourteen on the light voices, thirteen late rooms, ten space pieces, eight city pop, eight City Pop II, four giallo, four girl groups, twelve world rhythms */
+#define GL_NPIECES 205                  /* an audition build: a hundred and two more (five of them labs), fourteen on the light voices, thirteen late rooms, ten space pieces, eight city pop, eight City Pop II, four giallo, four girl groups, twelve world rhythms, fourteen outer pieces */
 #elif defined(GL_TEST_PIECES)
 #define GL_NPIECES 20                   /* the CPU test build: the sixteen and the four heaviest auditions */
 #else

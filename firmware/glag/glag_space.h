@@ -159,6 +159,10 @@ static void tape_block(const float *X, float *EL, float *ER, uint32_t n)
 			} else if (hold) {
 				/* frozen: the loop goes round as it is, nothing in, nothing lost */
 				w++;
+#ifdef GL_DEMO_PIECES
+				if (xp_wear)
+					h1 = xp_wear_f(h1, w);          /* (the outer album's Ferrite: the loop worn each pass) */
+#endif
 				TAPE_PUT(w & (TAPE_N - 1u), h1);
 			} else {
 				/* ping-pong and the string: only the long head feeds back */

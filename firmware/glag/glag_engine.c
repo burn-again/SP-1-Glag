@@ -186,6 +186,15 @@ static uint8_t gg_x, gg_f, gg_chorus, gg_rounds;
  * in pulses (a cycle or two of the piece's meter); each channel's detuning, semitones) */
 #define WM_N 12
 static uint8_t wm_x;
+/* (audition: the outer album, 191 on (glag_xp.h): which piece (1..14, 0 none); each channel's device
+ * (0: its voice plays); the echo's held loop worn each pass (Ferrite)) */
+static uint8_t xp_x;
+#ifdef GL_DEMO_PIECES
+static uint8_t xp_dv[GL_NCH], xp_wear;
+static float xp_trim = 1.0f;                 /* (the outer album: each track's level, matched) */
+static int xp_render(int ch, float *A, float *B);
+static float xp_wear_f(float y, uint32_t w);
+#endif
 #ifdef GL_DEMO_PIECES
 static uint16_t wm_bar = 16;
 static float wm_det[GL_NCH];
@@ -2245,6 +2254,8 @@ static void chan_step(chan *c, int ch, uint32_t step)
 #ifdef GL_DEMO_PIECES
 	if (wm_x && wm_step(c, ch))
 		return;                               /* (the world pieces: their patterns and players) */
+	if (xp_x)
+		return;                               /* (the outer album: its own clock places every note) */
 #endif
 	float act = eff_activity(ch);
 	int base = reg_base(c, ch);
@@ -4095,6 +4106,10 @@ static int chan_render(chan *c, float *A, float *B)
 	int any = 0;
 	if (!STEREO[c->voice])
 		B = A;                                  /* mono voice: both sides are one buffer */
+#ifdef GL_DEMO_PIECES
+	if (xp_x && xp_dv[c - CH])
+		return xp_render((int)(c - CH), A, B);  /* (the outer album's devices, on the Haze's two sides) */
+#endif
 	switch (c->voice) {
 	case GV_KIT:
 		any = kit_render(c, A, B);
@@ -4893,8 +4908,10 @@ static inline float macro_trem(int c)
 #include "glag_play.h"
 #ifdef GL_DEMO_PIECES
 #include "glag_wm.h"
+#include "glag_xp.h"
 #else
 static void wm_fresh(void) {}
+static void xp_fresh(void) {}
 #endif
 
 /* which channels play light (above, LITE): past the budget (the same 68 model points shuffle keeps
@@ -5040,6 +5057,8 @@ static void control(float dt)
 #ifdef GL_DEMO_PIECES
 	if (wm_x)
 		wm_tick(dt);                          /* (the world pieces: notes waiting, the tempo's creep) */
+	if (xp_x)
+		xp_tick(dt);                          /* (the outer album: its clock, its sections, its devices) */
 #endif
 	if (blk_since_step < 255)
 		blk_since_step++;
@@ -5072,7 +5091,7 @@ static void control(float dt)
 			sp_was[k] = P.space[k];
 		{
 			const uint8_t sx = scale_x, px = prog_x, tx = tide_x, pp = ph_piece, pd = ph_d;   /* (the posted piece's scale, progression, tide and manner, kept across this reset) */
-			const uint8_t gx = gg_x, gf = gg_f, wx = wm_x;
+			const uint8_t gx = gg_x, gf = gg_f, wx = wm_x, xx = xp_x;
 			const uint8_t c2 = cp2_on, c2f = cp2_fretless, c2d = cp2_disco, c2p = cp2_pc, c2m = cp2_epm;
 			const float rx = room_x, ex = echo_x;
 			const uint8_t epc = esh_pc;
@@ -5104,11 +5123,13 @@ static void control(float dt)
 			gg_x = gx;
 			gg_f = gf;
 			wm_x = wx;
+			xp_x = xx;
 		}
 		gg_key = 0;                               /* (the giallo and girl-group pieces from their first round) */
 		gg_rounds = gg_chorus = 0;
 		gg_fresh();
 		wm_fresh();                               /* (the world pieces: their cycle from its start) */
+		xp_fresh();                               /* (the outer album: the piece from its start) */
 		if (keep) {                               /* the space as it was: its room, echo and amounts, ringing */
 			for (int k = 0; k < GL_NSP; k++)
 				P.space[k] = sp_was[k];
@@ -5572,6 +5593,10 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 	const float dt = (float)GL_SUB / GL_SR;
 	float peak = gl_peak * 0.9f;
 	cpu_opts_take();
+#ifdef GL_DEMO_PIECES
+	if (xp_x)
+		gain *= xp_trim;
+#endif
 #ifdef GL_PROF
 	uint32_t p_ctl = 0, p_vox = 0, p_kit = 0, p_spc = 0;
 	const uint32_t p_t0 = PROF_NOW(), m_t0 = prof_miss ? *prof_miss : 0u;
@@ -7134,6 +7159,77 @@ static const recipe PIECES[GL_NPIECES] = {
 	 {{65, 55, 40, 50, 0, 20, 50, 30, 58}, {75, 40, 55, 50, 0, 10, 50, 30, 53},
 	  {70, 45, 35, 50, 10, 30, 38, 40, 48}, {65, 65, 55, 50, 45, 45, 60, 40, 96}},
 	 {75, 50, 55, 50, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* ---- the outer album (glag_xp.h): its own clocks; its devices on the Haze (the centre pan: its sides hard left and right) ---- */
+	/* Shepard and Risset: the stair, the glissando, the tritone paradox, the accelerando; the piano's stair */
+	{"Endless Stair", {GV_HAZE, GV_HAZE, GV_PIANO, GV_PIANO},
+	 {{0, 50, 50, 50, 0, 35, 50, 50, 75}, {0, 50, 50, 50, 0, 35, 50, 50, 75},
+	  {0, 55, 50, 50, 0, 30, 40, 0, 70}, {0, 55, 50, 50, 0, 30, 60, 0, 70}},
+	 {50, 0, 55, 50, 0, 0, 0, 0}, {GR_HALL, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Deutsch's illusions, binaural beats, streaming, the missing fundamental, continuity, Huggins pitch: dry */
+	{"Two Ears", {GV_HAZE, GV_HAZE, GV_HAZE, GV_HAZE},
+	 {{0, 50, 50, 50, 0, 0, 50, 50, 75}, {0, 50, 50, 50, 0, 0, 50, 50, 0},
+	  {0, 50, 50, 50, 0, 0, 50, 50, 0}, {0, 50, 50, 50, 0, 0, 50, 50, 0}},
+	 {50, 0, 0, 50, 0, 0, 0, 0}, {GR_CHAMBER, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* two marimbas, one drifting a sixteenth ahead and locking there, twelve times round */
+	{"Phase", {GV_MARIMBA, GV_MARIMBA, GV_HAZE, GV_HAZE},
+	 {{0, 50, 45, 50, 0, 22, 22, 40, 72}, {0, 50, 45, 50, 0, 22, 78, 40, 72},
+	  {0, 50, 50, 50, 0, 0, 50, 50, 0}, {0, 50, 50, 50, 0, 0, 50, 50, 0}},
+	 {60, 0, 40, 50, 5, 1, 0, 0}, {GR_CHAMBER, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* a sound mass: sixteen glissandi, pizzicato clouds, the timpani */
+	{"Glissandi", {GV_HAZE, GV_PIZZ, GV_PIZZ, GV_TIMPANI},
+	 {{0, 50, 50, 50, 0, 40, 50, 50, 72}, {0, 55, 40, 50, 0, 30, 30, 50, 70},
+	  {0, 55, 40, 50, 0, 30, 72, 50, 70}, {0, 50, 60, 50, 0, 40, 50, 50, 75}},
+	 {50, 0, 60, 50, 2, 1, 0, 0}, {GR_HALL, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* musique concrete: objects onto the echo's tape; its loop, its reversal, its stop; grains of it */
+	{"Closed Groove", {GV_KIT, GV_GONG, GV_PIANO, GV_GRAINS},
+	 {{0, 55, 50, 50, 70, 25, 45, 50, 70}, {0, 50, 70, 50, 60, 35, 60, 50, 68},
+	  {0, 50, 60, 50, 60, 25, 40, 0, 70}, {80, 50, 50, 50, 0, 30, 55, 60, 75}},
+	 {60, 55, 40, 50, 0, 0, 0, 0}, {GR_CHAMBER, GS_OCTAVE, 4}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* a tape loop: played four times onto the echo, held, worn away pass by pass */
+	{"Ferrite", {GV_CELLO, GV_TRUMPET, GV_HAZE, GV_HAZE},
+	 {{0, 40, 80, 50, 100, 45, 40, 40, 66}, {0, 40, 70, 50, 100, 40, 60, 40, 58},
+	  {0, 50, 50, 50, 0, 0, 50, 50, 0}, {0, 50, 50, 50, 0, 0, 50, 50, 0}},
+	 {60, 50, 60, 45, 1, 0, 0, 0}, {GR_HALL, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* harmonics of G1 in just intonation; then tempered copies, and a cello, beating against them */
+	{"Just Drone", {GV_HAZE, GV_CELLO, GV_HAZE, GV_HAZE},
+	 {{0, 50, 50, 50, 0, 45, 50, 50, 78}, {0, 45, 80, 50, 0, 40, 35, 40, 55},
+	  {0, 50, 50, 50, 0, 0, 50, 50, 0}, {0, 50, 50, 50, 0, 0, 50, 50, 0}},
+	 {40, 0, 55, 50, 7, 0, 0, 0}, {GR_BLOOM, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* liquid drum and bass, 174: two-step, a sub, Rhodes ninths, a breathy pad */
+	{"Liquid", {GV_KIT, GV_BASS, GV_RHODES, GV_BREATH},
+	 {{0, 60, 45, 50, 0, 15, 50, 40, 66}, {0, 35, 85, 50, 0, 0, 50, 30, 72},
+	  {0, 45, 60, 50, 15, 35, 40, 40, 58}, {0, 35, 80, 50, 10, 45, 60, 40, 50}},
+	 {90, 25, 55, 50, 1, 1, 0, 0}, {GR_HALL, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* breakcore, 185: a break cut up and rolled, odd bars, a fuzz bass, strings and a horn */
+	{"Break Mosaic", {GV_KIT, GV_BASS, GV_CELLO, GV_TRUMPET},
+	 {{0, 60, 40, 50, 0, 15, 50, 50, 70}, {0, 40, 50, 50, 0, 0, 50, 40, 60},
+	  {0, 40, 80, 50, 0, 45, 40, 40, 58}, {0, 40, 70, 50, 15, 45, 62, 40, 55}},
+	 {90, 20, 50, 50, 2, 1, 0, 0}, {GR_HALL, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* free improvisation: four players listening, no key, no meter */
+	{"No Memory", {GV_UPRIGHT, GV_PIANO, GV_SAX, GV_KIT},
+	 {{0, 50, 60, 50, 0, 25, 35, 40, 72}, {0, 55, 60, 50, 0, 30, 60, 0, 66},
+	  {0, 50, 60, 50, 10, 35, 70, 50, 58}, {0, 50, 50, 50, 0, 30, 45, 50, 62}},
+	 {60, 15, 50, 50, 0, 0, 0, 0}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* powerviolence: four short songs, blasts and sludge, fuzz, a voice screaming, feedback between */
+	{"Short Fuse", {GV_KIT, GV_GUITAR, GV_BASS, GV_HAZE},
+	 {{0, 65, 40, 50, 0, 10, 50, 50, 74}, {0, 60, 60, 50, 0, 10, 35, 50, 62},
+	  {0, 50, 50, 50, 0, 0, 60, 50, 62}, {0, 50, 50, 50, 15, 15, 50, 50, 55}},
+	 {80, 20, 35, 50, 4, 1, 0, 0}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* power electronics: a sub throbbing, feedback, a voice shouted into a slapback, sheet metal */
+	{"Pressure Room", {GV_HAZE, GV_HAZE, GV_HAZE, GV_KIT},
+	 {{0, 50, 50, 50, 0, 20, 50, 50, 68}, {0, 50, 50, 50, 50, 30, 50, 50, 62},
+	  {0, 50, 50, 50, 0, 30, 50, 50, 55}, {0, 50, 60, 50, 20, 45, 50, 50, 66}},
+	 {50, 45, 50, 50, 1, 1, 0, 0}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, GL_FLAG_PINGPONG, {0, 0, 0, 0}, 0},
+	/* harsh noise, cut up: textures switched without warning, scrap metal */
+	{"Scrap", {GV_HAZE, GV_HAZE, GV_KIT, GV_HAZE},
+	 {{0, 50, 50, 50, 0, 15, 50, 50, 62}, {0, 50, 50, 50, 0, 15, 50, 50, 62},
+	  {0, 60, 50, 50, 0, 20, 50, 50, 66}, {0, 50, 50, 50, 0, 15, 50, 50, 60}},
+	 {60, 0, 35, 50, 0, 0, 0, 0}, {GR_CHAMBER, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* harsh noise wall: one static mass, never still, never changing */
+	{"Wall", {GV_HAZE, GV_HAZE, GV_HAZE, GV_HAZE},
+	 {{0, 50, 50, 50, 0, 10, 50, 50, 62}, {0, 50, 50, 50, 0, 10, 50, 50, 58},
+	  {0, 50, 50, 50, 0, 0, 50, 50, 60}, {0, 50, 50, 50, 0, 0, 50, 50, 0}},
+	 {50, 0, 25, 50, 0, 0, 0, 0}, {GR_CHAMBER, GS_OCTAVE, 3}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
 #endif
 };
 
@@ -7596,6 +7692,15 @@ void gl_piece(int i, gl_patch *out)
 		for (int c = 0; c < GL_NCH; c++)
 			wm_det[c] = 0.0f;
 	}
+	/* (the outer album, 191 on: each piece's clock and devices; left, its effects put back) */
+	if ((unsigned)(i - 191) < (unsigned)XP_N) {
+		tide_x = scale_x = prog_x = ph_piece = ph_d = esh_pc = 0;
+		xp_x = (uint8_t)(i - 190);
+		xp_setup();
+	} else if (xp_x) {
+		xp_x = 0;
+		xp_leave();
+	}
 #else
 	gg_x = gg_f = 0;
 	wm_x = 0;
@@ -7621,7 +7726,7 @@ void gl_piece(int i, gl_patch *out)
 #endif
 	out->g[GP_ROOT] = (float)r->g[GP_ROOT] / 11.0f;
 	out->g[GP_MODE] = (float)r->g[GP_MODE] / (float)(GL_NMODES - 1);
-	if (kit_rule && !gg_x && !wm_x)            /* (the giallo, girl-group and world auditions are let be, as the CPU test's) */
+	if (kit_rule && !gg_x && !wm_x && !xp_x)   /* (the giallo, girl-group, world and outer auditions are let be, as the CPU test's) */
 		preset_rules(out);
 }
 

@@ -129,6 +129,8 @@ EXPORT int lab_gg_info(int k) { return gl_gg_info(k); }
 EXPORT int lab_wm_info(int k) { return gl_wm_info(k); }
 EXPORT void lab_world_style(int v) { gl_world_style(v); }
 EXPORT int lab_wm_sec(int s, int w) { return gl_wm_sec(s, w); }
+EXPORT int lab_xp_info(int k) { return gl_xp_info(k); }
+EXPORT int lab_xp_sec(int s, int w) { return gl_xp_sec(s, w); }
 EXPORT float lab_glow(int c) { return gl_glow[c & 3]; }
 EXPORT float lab_beat(void) { return gl_beat; }
 EXPORT int lab_ducked(void) { return gl_ducked(); }

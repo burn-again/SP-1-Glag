@@ -921,12 +921,12 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		lane = 2;
 	else if (kit_hat_mute && !kit_from_midi && (lane == 2 || lane == 6))
 		return;                                     /* (a hat fill's bar: the groove's hats held) */
-	if (k->rot_r && k->rot_r < 4 && !wm_x)        /* (4: armed, not turning yet; the world pieces' patterns kept) */
+	if (k->rot_r && k->rot_r < 4 && !wm_x && !xp_x)   /* (4: armed, not turning yet; the world and outer pieces' patterns kept) */
 		lane = kit_rot(lane, k->rot_r);
 	if (kit_solo && !KSOLO(lane))
 		return;
 	/* the director's dropout bar: the kick, the hats or all but the hats left out */
-	if (!kit_from_midi && KD.drop_mask && KD.bar == KD.drop_bar && !wm_x) {
+	if (!kit_from_midi && KD.drop_mask && KD.bar == KD.drop_bar && !wm_x && !xp_x) {
 		const unsigned bit = lane == 7 || lane == 9 ? 2u : 1u << lane;
 		if (KD.drop_mask & bit)
 			return;
@@ -963,7 +963,7 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		}
 	}
 	/* the velocity groove and scatter (the sequencer's hits; the groove deeper in a weird window) */
-	if (!kit_from_midi && vel < 0.99f && !wm_x) {   /* (the world pieces: their patterns' own accents) */
+	if (!kit_from_midi && vel < 0.99f && !wm_x && !xp_x) {   /* (the world and outer pieces: their patterns' own accents) */
 		const int g = (int)(KT[KT_VEL_GROOVE] + 0.5f);
 		if (g >= 1 && g <= 3) {
 			const float d = clampf(KT[KT_VEL_GDEPTH] + 0.3f * k->weird, 0.0f, 1.0f);
