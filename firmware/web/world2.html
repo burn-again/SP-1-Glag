@@ -360,7 +360,7 @@ td.n { font-family: var(--mono); font-size: 0.84rem; white-space: nowrap }
       <thead><tr><th>Song</th><th>Length</th><th>Level, whole song (dB)</th><th>Loudest 10 s, I → II (dB)</th><th>Brightness, I → II (dB)</th><th>Silent gaps</th><th>Largest jump</th><th>CPU estimate</th><th>Device CPU, I → II</th></tr></thead>
       <tbody></tbody>
     </table></div>
-    <p class="muted" style="font-size:.92rem">Three plays each (seeds 1, 77 and 4242), rendered on the computer; the first record's over 150 seconds, the songs whole. Level is dB RMS. The songs start and end quietly, so their whole-song level is 1 to 2 dB under the first record's; their loudest 10 seconds match it within 1 dB (−21.7 to −24.1 dB), and the page evens out the rest. A silent gap is 0.4 seconds below −55 dB: none inside any song (Mbira Cycle's drum break was one, about a second near the end of the break, and is gone: its drums are too quiet to stand alone). A jump is the largest change in slope from one sample to the next, in 16-bit sample units; the large ones are plucked attacks (kalimba, harp, saz). CPU estimate is the engine's model, budget 68. Device CPU is the average and the worst block of an emulated nRF52840 running 90 seconds, on a build from just before the last three changes; where it says pending, the run hadn't finished when this page was published.</p>
+    <p class="muted" style="font-size:.92rem">Three plays each (seeds 1, 77 and 4242), rendered on the computer; the first record's over 150 seconds, the songs whole. Level is dB RMS. The songs start and end quietly, so their whole-song level is 1 to 2 dB under the first record's; their loudest 10 seconds match it within 1 dB (−21.7 to −24.1 dB), and the page evens out the rest. A silent gap is 0.4 seconds below −55 dB: none inside any song (Mbira Cycle's drum break was one, about a second near the end of the break, and is gone: its drums are too quiet to stand alone). A jump is the largest change in slope from one sample to the next, in 16-bit sample units; the large ones are plucked attacks (kalimba, harp, saz). CPU estimate is the engine's model, budget 68. Device CPU is the average and the worst block of an emulated nRF52840 running 90 seconds, on a build from just before the last three changes.</p>
   </section>
 
   <section class="band in notes" aria-labelledby="h-eng" style="padding-top:0">
@@ -517,7 +517,7 @@ td.n { font-family: var(--mono); font-size: 0.84rem; white-space: nowrap }
       now: "Variation: three versions of the interlocking and of the drums, laid out like a kebyar piece: a sudden burst to open, a slow pengawak at 78% tempo, then the faster pengecet at 110 to 114%, and an outro that slows. The highs: both vibes on a much darker tone (55 → 12), played more softly, and notes above E4 softened further.",
       figs: [["Vibes alone", "−27.4, −29.1 → −30.6, −32.9 dB"], ["Their velocity", "84, 84 → 66, 56 avg"], ["Mix's brightness", "−16.6 → −17.7 dB"], ["Tempo", "78% to 114%"]],
       dyn: ["Polos, pengawak dense (B), first half", "1.12.21.2.23.32.", "7.46.45.6.46.45."],
-      M: ["3:30", "−25.3 to −25.2", "−22.2 → −22.4", "−16.6 → −17.7", "none", "1,068", "68"], C: null },
+      M: ["3:30", "−25.3 to −25.2", "−22.2 → −22.4", "−16.6 → −17.7", "none", "1,068", "68"], C: [88.7, 108.3, 86.5, 116.6] },
     { i: 190, side: 1, t: "Chicha Mirage", pl: "Peru · chicha, cumbia amazónica", meter: "4/4 · cumbia", len: 16, grp: "4444", bpm: 95, tk: 1, cyc: 1, swing: 0.06, ts: [4, 4, 4],
       scale: "A minor", rv: "Chamber", v: [24, 21, 10, 43], vn: ["Kit (güiro, timbal, congas)", "Bass", "Electric piano", "Guitar"], gm: [], dm: { 44: 56, 39: 74, 47: 64, 50: 63 },
       form: "I4 V8 C8 G2 V8 C8 R8 S8 K4/3 G2 C8+ O6 E2", stag: "2230", ihead: 1, glue: "DUSKF", lead: 3, trade: 2, head: 1,
@@ -528,7 +528,7 @@ td.n { font-family: var(--mono); font-size: 0.84rem; white-space: nowrap }
       now: "Every part's dynamics are written: the bass's notes are short or let ring by turns with accents on the downbeats, the piano's chops are accented and its chords held long in the bridge, the guitar's notes vary in length, and the congas fill. The guitar's head opens the song and comes back in each chorus.",
       figs: [["Bass note lengths", "144 ± 0 → 194 ± 246 ms"], ["Bass velocity", "81–127 → 53–127"], ["Piano's lengths", "594 ± 274 → 619 ± 644 ms"], ["Guitar's lengths", "148 ± 0 → 169 ± 96 ms"]],
       dyn: ["Bass, verse (A)", "1..c.c..1..c.c..1..c.c..1..3.5..", "8..e.F..7..e.E..8..e.F..7..5.G.."],
-      M: ["3:13", "−24.3 to −24.2", "−22.8 → −22.6", "−14.8 → −15.3", "none", "1,355", "62"], C: null },
+      M: ["3:13", "−24.3 to −24.2", "−22.8 → −22.6", "−14.8 → −15.3", "none", "1,355", "62"], C: [74.7, 104.7, 76.1, 108.5] },
   ];
   /* brightness, first record → second: each mix (three plays) and the instruments named (alone, one play) */
   const BR_MIX = [[-12.7, -17.1], [-14.5, -15.5], [-6.4, -9.3], [-11.5, -17.5], [-11.0, -15.9], [-11.1, -13.3], [-16.4, -16.0], [-16.2, -16.8], [-16.1, -14.5], [-8.9, -13.9], [-16.6, -17.7], [-14.8, -15.3]];
