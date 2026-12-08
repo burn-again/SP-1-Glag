@@ -213,7 +213,7 @@ footer { padding-block: 30px 50px; color: var(--muted); font-size: 0.9rem; borde
 
 <section class="band in" aria-labelledby="h-ms" style="padding-top:0">
   <h2 id="h-ms">Measured</h2>
-  <p class="lede">Every track rendered in full (seed 1234) and measured. The levels are matched to the other Glag albums (about −23.5 dB); the four harshest are a dB under, because brightness sounds louder. Brightness is the share of energy above 2.5 kHz. Device CPU is counted instruction by instruction on the SP-1's 64 MHz Cortex-M4 (a floor: keep 25% spare); these pieces are lab-only and are not in the device's firmware. Three go past 100% in their busiest moments, when six to eight drum hits start at once: Liquid, Break Mosaic and Short Fuse. On the device they would need lighter drums.</p>
+  <p class="lede">Every track rendered in full (seed 1234) and measured. The levels are matched to the other Glag albums (about −23.5 dB); the four harshest are a dB under, because brightness sounds louder. Brightness is the share of energy above 2.5 kHz. Device CPU is counted instruction by instruction on the SP-1's 64 MHz Cortex-M4 (a floor: keep 25% spare); these pieces are lab-only and are not in the device's firmware. Five go past 100% (101 to 113%) in their busiest moments, when several drum hits ring at once on top of everything else: Liquid, Break Mosaic, Short Fuse, Pressure Room and Scrap. On the device they would need lighter drums.</p>
   <div class="scroll" style="margin-top:14px"><table id="msT"><thead><tr><th>Track</th><th class="r">Length</th><th class="r">Level dB</th><th class="r">Peak dB</th><th class="r">Bright dB</th><th class="r">CPU avg</th><th class="r">CPU worst</th></tr></thead><tbody></tbody></table></div>
 </section>
 
@@ -377,7 +377,7 @@ footer { padding-block: 30px 50px; color: var(--muted); font-size: 0.9rem; borde
   /* measured (seed 1234): length s, level dB, brightness dB, peak dB; device CPU avg, worst (%) */
   const MS = [[228.0, -23.5, -8.6, -4.8], [191.0, -23.4, -6.1, -10.4], [185.5, -23.5, -9.6, -9.8], [172.0, -23.8, -13.3, -4.2], [186.0, -23.6, -12.8, -4.3], [247.4, -23.5, -18.5, -9.2], [210.0, -23.5, -15.1, -7.8],
     [154.5, -23.4, -22.3, -8.8], [137.7, -23.5, -20.5, -7.1], [200.0, -23.5, -9.6, -4.5], [64.3, -24.0, -10.6, -8.6], [192.0, -24.0, -9.3, -4.5], [160.0, -24.4, -5.9, -10.3], [170.1, -24.5, -10.1, -13.6]];
-  const CPU = [[71.9, 94.0], [47.2, 50.7], [55.0, 56.9], [72.1, 89.2], [58.6, 83.1], [56.3, 71.3], [63.1, 76.8], [81.7, 104.4], [76.7, 101.3], [0, 0], [82.8, 112.5], [0, 0], [0, 0], [0, 0]];
+  const CPU = [[71.9, 94.0], [47.2, 50.7], [55.0, 56.9], [72.1, 89.2], [58.6, 83.1], [56.3, 71.3], [63.1, 76.8], [81.7, 104.4], [76.7, 101.3], [63.2, 84.0], [82.8, 112.5], [73.8, 110.2], [80.3, 112.6], [78.2, 80.5]];
   const FX = [
     ["Repeat head (closed groove)", [4, 1], "The tape loop snapping to 0.75, then 0.5, then 1.2 s, objects falling into it."],
     ["Reverse head", [4, 2], "Each phrase heard again backwards, read from the tape going the other way."],
