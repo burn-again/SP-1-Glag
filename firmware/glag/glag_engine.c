@@ -189,11 +189,19 @@ static uint8_t wm_x;
 #ifdef GL_DEMO_PIECES
 static uint16_t wm_bar = 16;
 static float wm_det[GL_NCH];
+/* (World II, gl_world_style 1: asked for; on for the piece playing (its song form); each channel's
+ * brightness as the section has it; a channel's own fuzz, 0 none) */
+static uint8_t wm_v2, wm_sf;
+static float wm_tone[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, wm_fz[GL_NCH];
 #define WM_DET(ch) (wm_x ? wm_det[ch] : 0.0f)
 #define WM_BAR0 (wm_x ? step_n % wm_bar == 0u : (step_n & 15) == 0)
+#define WM_TONE(ch) (wm_sf ? wm_tone[ch] : 1.0f)
+#define WM_SF wm_sf
 #else
 #define WM_DET(ch) 0.0f
 #define WM_BAR0 ((step_n & 15) == 0)
+#define WM_TONE(ch) 1.0f
+#define WM_SF 0
 #endif
 static int8_t gg_key;
 #define GGF_VOX 1u                         /* the choir on the lead's channel: one wordless soprano line */
@@ -848,7 +856,7 @@ static struct {
 static uint32_t pf_rng = 0x6C8E9CF5u;
 static float eff_tone(int ch)
 {
-	float t = P.ch[ch][CP_TONE] + 0.15f * arc;
+	float t = P.ch[ch][CP_TONE] * WM_TONE(ch) + 0.15f * arc;   /* (World II: darker or brighter by section) */
 	if (pf.regc > 0.0f)                   /* register as a coordinate: darker low, brighter high */
 		t += pf.regc * 0.12f * (float)(stepped(P.ch[ch][CP_REGISTER], 5) - 2);
 	return clampf(t, 0.0f, 1.0f);
@@ -4958,6 +4966,10 @@ static void clock_step(int play)
 	}
 	if (cp2_on)
 		cp2_tick();                           /* City Pop II: the song's form */
+#ifdef GL_DEMO_PIECES
+	if (wm_sf && play)
+		wm_clock();                           /* (World II: the song's form) */
+#endif
 	if (WM_BAR0 && chord_pending == 2) {   /* drifted: on the bar (the world pieces: on their cycle) */
 		chord_pending = 0;
 		chord_next();
@@ -5064,7 +5076,18 @@ static void control(float dt)
 			const uint8_t c2 = cp2_on, c2f = cp2_fretless, c2d = cp2_disco, c2p = cp2_pc, c2m = cp2_epm;
 			const float rx = room_x, ex = echo_x;
 			const uint8_t epc = esh_pc;
+#ifdef GL_DEMO_PIECES
+			const uint8_t wsf = wm_sf;                /* (World II: the piece's songs, its fuzz) */
+			float wfz[GL_NCH];
+			for (int c = 0; c < GL_NCH; c++)
+				wfz[c] = wm_fz[c];
+#endif
 			gl_piece(0, &P);
+#ifdef GL_DEMO_PIECES
+			wm_sf = wsf;
+			for (int c = 0; c < GL_NCH; c++)
+				wm_fz[c] = wfz[c];
+#endif
 			scale_x = sx;
 			prog_x = px;
 			tide_x = tx;
@@ -5281,8 +5304,8 @@ static void control(float dt)
 		float l = P.ch[c][CP_LEVEL];
 		const float dg = (duck_mask >> c) & 1u ? -dt / 0.15f : dt / 2.0f;   /* the duck (duck_gov) */
 		duck_g[c] = clampf(duck_g[c] + dg, 0.0f, 1.0f);
-		if (cp2_on) {
-			/* City Pop II: the section's gain, glided; a phrase end thrown into the echo for a moment */
+		if (cp2_on || WM_SF) {
+			/* City Pop II (and World II): the section's gain, glided; a phrase end thrown into the echo for a moment */
 			cp2_g[c] += (cp2_gt[c] - cp2_g[c]) * (1.0f - dcoef(cp2_glue ? 2.5f : 0.6f, dt));   /* (C+: the levels glide over a beat or two) */
 			if (cp2_thr[c] > 0.0f) {
 				cp2_thr[c] -= dt;
@@ -5697,6 +5720,10 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				}
 			}
 			pump_prev[c] = pc;
+#ifdef GL_DEMO_PIECES
+			if (wm_fz[c] > 0.0f)
+				wm_fuzz(c, ca, st ? cb : 0);    /* (World II: a channel's own fuzz, Karsilama's guitar) */
+#endif
 			if ((vo == GV_PULSE || vo == GV_KIT) && dist.amt && dist.post == 3) {   /* the drums only: kick and click */
 				dist_block(ca, VSUB, 6);
 				dist_block(cb, VSUB, 7);
@@ -7321,6 +7348,70 @@ static const recipe CPB[8] = {
 	  {35, 50, 60, 55, 25, 50, 60, 45, 80}, {30, 35, 80, 50, 15, 50, 42, 40, 46}},
 	 {64, 30, 45, 50, 9, 5, 20, 35}, {GR_CHAMBER, GS_OCTAVE, 0}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 16, 0, {16, 0, 0, 0}, 0},
 };
+/* the world pieces as songs (World II, gl_world_style 1): the recipes, their sounds changed where
+ * the first take's were too bright or too plain */
+static const recipe WM2R[WM_N] = {
+	/* Lagos as a song: the guitar darker and softer (its notes leaned on one in four) */
+	{"Lagos Ostinato", {GV_KIT, GV_FUNK, GV_GUITAR, GV_SAX},
+	 {{70, 50, 40, 50, 0, 15, 50, 30, 60}, {80, 40, 50, 50, 0, 8, 50, 30, 55},
+	  {75, 24, 30, 50, 10, 25, 35, 30, 99}, {60, 45, 60, 50, 25, 35, 62, 50, 60}},
+	 {88, 30, 40, 50, 2, 1, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Addis as a song: the bass shuffling, the vibes and the trumpet trading */
+	{"Addis Chik-Chika", {GV_KIT, GV_FUNK, GV_VIBES, GV_TRUMPET},
+	 {{55, 45, 45, 50, 0, 20, 50, 30, 55}, {75, 35, 60, 50, 0, 10, 50, 30, 54},
+	  {65, 45, 60, 50, 20, 45, 38, 40, 68}, {60, 40, 70, 50, 25, 45, 62, 60, 51}},
+	 {44, 35, 55, 48, 5, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Mbira as a song: the kalimbas dark and shorter, the left thumb leaned on */
+	{"Mbira Cycle", {GV_KIT, GV_KALIMBA, GV_KALIMBA, GV_CHOIR},
+	 {{50, 50, 40, 50, 0, 20, 50, 30, 71}, {90, 16, 40, 50, 10, 40, 38, 25, 72},
+	  {90, 18, 40, 50, 10, 40, 62, 25, 96}, {55, 45, 60, 50, 20, 55, 50, 30, 52}},
+	 {80, 30, 60, 50, 7, 4, 20, 30}, {GR_HALL, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Gnawa as a song: the guembri on the Funk bass (its pulls and slaps), a sax for the voice */
+	{"Gnawa Lila", {GV_KIT, GV_FUNK, GV_SAX, GV_PERC},
+	 {{65, 55, 35, 50, 0, 20, 50, 30, 52}, {85, 40, 55, 50, 0, 12, 50, 40, 55},
+	  {60, 35, 60, 50, 20, 45, 50, 40, 55}, {60, 40, 50, 50, 10, 30, 60, 37, 59}},
+	 {55, 30, 50, 48, 4, 7, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Sebene as a song: a rumba first, then the sebene; both guitars darker and under the voice */
+	{"Sebene", {GV_KIT, GV_FUNK, GV_GUITAR, GV_KOTO},
+	 {{70, 55, 40, 50, 0, 15, 50, 30, 65}, {80, 45, 50, 50, 0, 8, 50, 30, 56},
+	  {80, 30, 40, 50, 15, 30, 38, 30, 95}, {70, 22, 35, 50, 10, 25, 64, 30, 100}},
+	 {98, 30, 40, 50, 4, 0, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Bell & Kora as a song: the kora darker and lower in the mix, its thumb notes leaned on */
+	{"Bell & Kora", {GV_KIT, GV_HARP, GV_MARIMBA, GV_PERC},
+	 {{60, 55, 40, 50, 0, 20, 50, 30, 52}, {90, 30, 45, 50, 10, 40, 40, 40, 57},
+	  {65, 50, 50, 50, 15, 35, 62, 40, 58}, {60, 40, 50, 50, 10, 30, 50, 37, 62}},
+	 {62, 30, 55, 50, 5, 3, 20, 30}, {GR_HALL, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Lesnoto as a song: its sounds as they were */
+	{"Lesnoto Brass", {GV_KIT, GV_BASS, GV_TRUMPET, GV_SAX},
+	 {{60, 50, 40, 50, 0, 20, 50, 30, 55}, {70, 40, 60, 50, 0, 10, 50, 30, 32},
+	  {65, 50, 65, 50, 20, 40, 42, 60, 49}, {70, 45, 40, 50, 10, 35, 62, 40, 57}},
+	 {55, 30, 55, 48, 7, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 7}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Kopanitsa as a song: three drum patterns, the bass fewer and varied */
+	{"Kopanitsa", {GV_KIT, GV_FUNK, GV_ORGAN, GV_SAX},
+	 {{70, 55, 35, 50, 0, 15, 50, 30, 56}, {80, 45, 45, 50, 0, 8, 50, 30, 56},
+	  {50, 45, 60, 50, 0, 30, 45, 40, 36}, {80, 50, 45, 50, 15, 30, 58, 45, 61}},
+	 {100, 25, 40, 50, 2, 0, 15, 30}, {GR_CHAMBER, GS_OCTAVE, 5}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Karsilama as a song: a saz (the koto) for the organ, the guitar through its own fuzz */
+	{"Karsilama Fuzz", {GV_KIT, GV_FUNK, GV_KOTO, GV_GUITAR},
+	 {{65, 50, 40, 50, 0, 20, 50, 30, 55}, {80, 40, 55, 50, 0, 10, 50, 30, 50},
+	  {70, 40, 55, 50, 10, 35, 40, 70, 86}, {70, 45, 55, 50, 30, 40, 60, 40, 70}},
+	 {60, 40, 55, 50, 4, 0, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Jhaptal as a song: the santoor (the harp) for the koto, the sarangi (the cello) for the flute */
+	{"Jhaptal", {GV_PERC, GV_DRONE, GV_HARP, GV_CELLO},
+	 {{70, 45, 50, 50, 5, 25, 50, 62, 74}, {50, 40, 80, 50, 0, 40, 50, 40, 45},
+	  {70, 40, 50, 50, 15, 40, 40, 40, 74}, {70, 35, 60, 50, 25, 50, 62, 40, 50}},
+	 {45, 30, 60, 48, 1, 0, 20, 30}, {GR_HALL, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Kotekan as a song: the metallophones darker */
+	{"Kotekan", {GV_KIT, GV_GONG, GV_VIBES, GV_VIBES},
+	 {{60, 55, 35, 50, 0, 20, 50, 30, 54}, {50, 40, 80, 50, 0, 40, 50, 40, 34},
+	  {90, 12, 40, 50, 5, 35, 35, 50, 60}, {90, 12, 40, 50, 5, 35, 65, 50, 62}},
+	 {90, 25, 60, 50, 2, 0, 15, 30}, {GR_HALL, GS_OCTAVE, 7}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+	/* Chicha as a song: the piano's notes longer, for its held chords */
+	{"Chicha Mirage", {GV_KIT, GV_FUNK, GV_EP, GV_GUITAR},
+	 {{65, 55, 40, 50, 0, 20, 50, 30, 58}, {75, 40, 55, 50, 0, 10, 50, 30, 53},
+	  {70, 45, 50, 50, 10, 30, 38, 40, 48}, {65, 65, 55, 50, 45, 45, 60, 40, 91}},
+	 {75, 50, 55, 50, 9, 5, 20, 30}, {GR_CHAMBER, GS_OCTAVE, 6}, {0, 0, 0, 0}, 8, {1, 1, 1, 1}, 12, 0, {0, 0, 0, 0}, 0},
+};
 #else
 void gl_citypop_style(int b) { (void)b; }
 #endif
@@ -7402,6 +7493,8 @@ void gl_piece(int i, gl_patch *out)
 		r = cp2_c ? &CP2C[i - 163] : &CP2B[i - 163];   /* (City Pop II, its B or C) */
 	if (cp_style && (unsigned)(i - 155) < 8u)
 		r = cp_style == 3 ? &CPD[i - 155] : cp_style == 2 ? &CPC[i - 155] : &CPB[i - 155];   /* (city pop, version B, C or D) */
+	if (wm_v2 && (unsigned)(i - 179) < (unsigned)WM_N)
+		r = &WM2R[i - 179];                   /* (the world pieces as songs, World II) */
 #endif
 #ifdef GL_DEMO_PIECES
 	/* (audition: the twelve scale pieces carry their scale, 106 on) */
@@ -7476,8 +7569,15 @@ void gl_piece(int i, gl_patch *out)
 	}
 	/* (the world pieces, 179 on: their meter, a progression, a scale, a room and an echo) */
 	wm_x = 0;
+	wm_sf = 0;
+	for (int c = 0; c < GL_NCH; c++) {
+		wm_fz[c] = 0.0f;
+		wm_tone[c] = 1.0f;
+	}
 	if ((unsigned)(i - 179) < (unsigned)WM_N) {
-		const wm_def *d = &WM[i - 179];
+		const wm_def *d = wm_v2 ? &WM2[i - 179] : &WM[i - 179];
+		wm_sf = wm_v2;                        /* (World II: the piece's songs) */
+		wm_d = d;
 		wm_x = (uint8_t)(i - 178);
 		prog_x = d->prog;
 		ph_piece = 0;
@@ -7486,6 +7586,10 @@ void gl_piece(int i, gl_patch *out)
 		echo_x = d->echo;
 		scale_x = d->scale;
 		esh_pc = 0;
+		if (wm_sf)
+			for (int c = 0; c < GL_NCH; c++)
+				if (r->voice[c] == GV_GUITAR && d->fz > 0.0f)
+					wm_fz[c] = d->fz;         /* (a guitar's own fuzz) */
 		wm_setup();
 	} else {
 		wm_bar = 16;

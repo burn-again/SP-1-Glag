@@ -127,6 +127,8 @@ EXPORT const uint32_t *lab_nlog_st(void) { return gl_nlog_st(); }
 EXPORT int lab_cp2_world(void) { return gl_cp2_world(); }
 EXPORT int lab_gg_info(int k) { return gl_gg_info(k); }
 EXPORT int lab_wm_info(int k) { return gl_wm_info(k); }
+EXPORT void lab_world_style(int v) { gl_world_style(v); }
+EXPORT int lab_wm_sec(int s, int w) { return gl_wm_sec(s, w); }
 EXPORT float lab_glow(int c) { return gl_glow[c & 3]; }
 EXPORT float lab_beat(void) { return gl_beat; }
 EXPORT int lab_ducked(void) { return gl_ducked(); }

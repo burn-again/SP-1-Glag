@@ -1209,7 +1209,28 @@ static const prog_step PG_RAGA[] = {{0, 3, {0, 4, 7}, 0, 8}};
 static const prog_step PG_PELOG[] = {{0, 3, {0, 3, 7}, 0, 8}};
 /* 68 cumbia's minor: i, iv, V7 */
 static const prog_step PG_CHICHA[] = {{0, 3, {0, 3, 7}, 0, 2}, {5, 3, {0, 3, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
-static const struct { const prog_step *s; uint8_t n; } PROGS[68] = {
+/* (World II's own: the bridges and the second sections, 69 on) */
+/* 69 Lagos' bridge: IV7, bVII, IV7, i7, two bars each */
+static const prog_step PG_LAGOS_B[] = {{5, 4, {0, 4, 7, 10}, 0, 2}, {10, 3, {0, 4, 7}, 0, 2}, {5, 4, {0, 4, 7, 10}, 0, 2}, {0, 4, {0, 3, 7, 10}, 0, 2}};
+/* 70 Addis' bridge: bVImaj7, i, V7 */
+static const prog_step PG_ADDIS_B[] = {{8, 4, {0, 4, 7, 11}, 0, 2}, {0, 3, {0, 3, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
+/* 71 the mbira's other cycle: IV, I, ii, I */
+static const prog_step PG_MBIRA_B[] = {{5, 3, {0, 4, 7}, 0, 1}, {0, 3, {0, 4, 7}, 0, 1}, {2, 3, {0, 3, 7}, 0, 1}, {0, 3, {0, 4, 7}, 0, 1}};
+/* 72 the lila's lift: bVII, i */
+static const prog_step PG_GNAWA_B[] = {{10, 3, {0, 4, 7}, 0, 2}, {0, 3, {0, 3, 7}, 1u << 5, 2}};
+/* 73 the rumba: I, IV, V7 */
+static const prog_step PG_RUMBA[] = {{0, 3, {0, 4, 7}, 0, 2}, {5, 3, {0, 4, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
+/* 74 the kora's turn: iii, II, I */
+static const prog_step PG_KORA_B[] = {{4, 3, {0, 3, 7}, 0, 1}, {2, 3, {0, 4, 7}, 0, 1}, {0, 3, {0, 4, 7}, 1u << 11, 2}};
+/* 75 the lesnoto's bridge: III, VII, i, V7 */
+static const prog_step PG_LESNOTO_B[] = {{3, 3, {0, 4, 7}, 0, 1}, {10, 3, {0, 4, 7}, 0, 1}, {0, 3, {0, 3, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
+/* 76 the kopanitsa's bridge: III, i, II7, i */
+static const prog_step PG_KOPAN_B[] = {{3, 3, {0, 4, 7}, 0, 1}, {0, 3, {0, 3, 7}, 0, 1}, {2, 4, {0, 4, 7, 10}, 0, 1}, {0, 3, {0, 3, 7}, 0, 1}};
+/* 77 Hijaz's bridge: iv, bVII, bII */
+static const prog_step PG_HIJAZ_B[] = {{5, 3, {0, 3, 7}, 0, 2}, {10, 3, {0, 3, 7}, 0, 1}, {1, 3, {0, 4, 7}, 0, 1}};
+/* 78 the cumbia's bridge: III, VII, i, V7 */
+static const prog_step PG_CHICHA_B[] = {{3, 3, {0, 4, 7}, 0, 1}, {10, 3, {0, 4, 7}, 0, 1}, {0, 3, {0, 3, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
+static const struct { const prog_step *s; uint8_t n; } PROGS[78] = {
 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
 	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
 	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4},
@@ -1219,7 +1240,9 @@ static const struct { const prog_step *s; uint8_t n; } PROGS[68] = {
 	{PG_PIV1, 2}, {PG_PIV2, 2}, {PG_PIV3, 2}, {PG_PIV4, 2}, {PG_PIV5, 2}, {PG_PIV6, 2},
 	{PG_LULLABY, 6}, {PG_PROFONDO, 4}, {PG_VERTIGO, 6}, {PG_BOSSA, 8}, {PG_FIFTIES, 4}, {PG_DOOWOP, 8}, {PG_LAMENT, 6}, {PG_BEAUTY, 9},
 	{PG_LAGOS, 3}, {PG_ADDIS, 3}, {PG_MBIRA, 3}, {PG_GNAWA, 1}, {PG_SEBENE, 4}, {PG_KORA, 2}, {PG_LESNOTO, 3}, {PG_KOPAN, 3},
-	{PG_HIJAZ, 3}, {PG_RAGA, 1}, {PG_PELOG, 1}, {PG_CHICHA, 3}};
+	{PG_HIJAZ, 3}, {PG_RAGA, 1}, {PG_PELOG, 1}, {PG_CHICHA, 3},
+	{PG_LAGOS_B, 4}, {PG_ADDIS_B, 3}, {PG_MBIRA_B, 4}, {PG_GNAWA_B, 2}, {PG_RUMBA, 3}, {PG_KORA_B, 3}, {PG_LESNOTO_B, 4}, {PG_KOPAN_B, 4},
+	{PG_HIJAZ_B, 3}, {PG_CHICHA_B, 4}};
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }

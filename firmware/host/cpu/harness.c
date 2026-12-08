@@ -27,6 +27,9 @@ int main(void)
 #ifdef KITRULE
 	gl_kit_rule(KITRULE);                  /* 0: the pieces as written */
 #endif
+#ifdef WSTYLE
+	gl_world_style(WSTYLE);                /* the world pieces as songs (World II) */
+#endif
 	gl_piece(whole ? cfg_piece : 0, &p);
 #ifdef ALTV
 	gl_alt(ALTV, ALTM);

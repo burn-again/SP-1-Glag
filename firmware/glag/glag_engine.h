@@ -189,7 +189,10 @@ void gl_cp2_shift(int preset);           /* City Pop II's D+: a song that crosse
 int gl_cp2_world(void);                  /* ... and which world it's in now: 0 city pop, 1 noir */
 #ifdef GL_DEMO_PIECES
 int gl_gg_info(int k);                   /* the giallo and girl-group pieces: 0 the key's lift, 1 rounds, 2 chorus, 3 the swoon's sag (cents), 4 which (1..8) */
-int gl_wm_info(int k);                   /* the world pieces: 0 the pulse's place in the cycle, 1 its length, 2 cycles, 3 which (1..12), 4 the tempo's factor (%) */
+int gl_wm_info(int k);                   /* the world pieces: 0 the pulse's place in the cycle, 1 its length, 2 cycles, 3 which (1..12), 4 the tempo's factor (%);
+                                          * World II: 5 the section, 6 its kind, 7 cycles into it, 8 sections, 9 songs ended, 10 on */
+void gl_world_style(int v);              /* (audition) the world pieces as songs (World II): 1, from the next piece set; 0 World I */
+int gl_wm_sec(int s, int what);          /* World II's form drawn for this play: section s's 0 kind, 1 bars, 2 tempo %, 3 players, 4 flags; -1 none */
 #endif
 #ifdef GL_NOTE_LOG
 void gl_nlog(int on);                    /* (the lab's note log, for a MIDI file: started afresh, or stopped) */

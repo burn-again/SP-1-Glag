@@ -1,0 +1,1141 @@
+<meta charset="utf-8">
+<title>Glag World Songs</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* VOICE everyday: a listening page with liner notes, for the person who asked for these changes
+   IDEA the compilation's second record: the twelve cycles as songs, each with an arrangement chart like the one a band tapes to the floor
+   PICTURE the arrangement chart, drawn from the engine for each play: sections at true time, who plays in each, the glue it drew, a playhead
+   COLOUR white ground, saffron (side A) and turquoise (side B) fields, ink, terracotta for the playhead and solos, indigo for bridges
+   TYPE Archivo wide and heavy for display, Figtree for text, JetBrains Mono for figures (the first page's)
+   LAYOUT laptop: the sleeve band, then now playing with the necklace beside it and the chart full width below; phone: title, chart, controls */
+:root {
+  --bg: #ffffff; --paper: #ffffff; --ink: #16130f; --muted: #5d564e; --line: #e7e0d6;
+  --oc: #f2a71b; --ocf: #f2a71b; --oc-soft: #fff1d2; --tq: #3cc1b0; --tqf: #3cc1b0; --tq-soft: #dcf5f1;
+  --terra: #b8410f; --indigo: #2b3a98; --kline: #b9aca0; --on-dark: #ffffff;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Figtree", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12100d; --paper: #1b1814; --ink: #f2ece4; --muted: #b1a79b; --line: #362f28;
+  --ocf: #33240a; --oc-soft: #2d220b; --tqf: #0c2b27; --tq-soft: #0f2d29; --terra: #ff8c5a; --indigo: #9db0ff; --kline: #6a5f55; --on-dark: #16130f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12100d; --paper: #1b1814; --ink: #f2ece4; --muted: #b1a79b; --line: #362f28;
+  --ocf: #33240a; --oc-soft: #2d220b; --tqf: #0c2b27; --tq-soft: #0f2d29; --terra: #ff8c5a; --indigo: #9db0ff; --kline: #6a5f55; --on-dark: #16130f; color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); margin: 0; overflow-x: clip }
+.in { max-width: 1160px; margin: 0 auto; padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px)) }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; font-stretch: 112% }
+h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 850 }
+h3 { font-size: 1.2rem; font-weight: 800 }
+p { margin: 0; max-width: 68ch }
+.muted { color: var(--muted) }
+button { font: 600 0.95rem var(--body); color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 999px; padding: 10px 18px; min-height: 44px; cursor: pointer }
+button:hover { background: var(--oc-soft) }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--indigo); outline-offset: 2px }
+button.go { background: var(--ink); color: var(--bg) }
+button:disabled { opacity: 0.45; cursor: default }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+input[type=range] { accent-color: var(--terra) }
+label { font-size: 0.92rem; color: var(--muted); display: flex; gap: 8px; align-items: center }
+.A { --acc: var(--oc) }
+.B { --acc: var(--tq) }
+
+/* the sleeve */
+.hero { margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 2.2rem); padding-bottom: 1.4rem; background: linear-gradient(90deg, var(--ocf) 50%, var(--tqf) 50%) }
+.hero .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px }
+.hero .sd { font: 600 0.95rem var(--body); margin-bottom: 8px; display: block }
+.hero h1, .hero .h1 { font: 900 clamp(2.5rem, 5.6vw, 4.1rem)/1.05 var(--display); font-stretch: 125%; letter-spacing: -0.02em; margin: 0; max-width: none }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.hero .blurb { margin-top: 12px; font-size: 1rem }
+.strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin-top: 16px }
+.strip button { border: 0; background: transparent; padding: 6px 4px; min-height: 44px; border-radius: 10px; display: grid; gap: 4px; font: 600 0.82rem var(--body); line-height: 1.15; text-align: left }
+.strip button:hover { background: color-mix(in srgb, var(--paper) 45%, transparent) }
+.strip svg { width: 100%; height: 14px; display: block }
+@media (max-width: 680px) {
+  .hero { background: linear-gradient(180deg, var(--ocf) 0 50%, var(--tqf) 50% 100%) }
+  .hero .cols { grid-template-columns: minmax(0, 1fr); gap: 20px }
+  .hero { padding-top: calc(env(safe-area-inset-top, 0px) + 1.5rem); padding-bottom: 1rem }
+  .hero .blurb { display: none }
+  .hero h1, .hero .h1 { font-size: clamp(2.3rem, 11vw, 3.1rem) }
+}
+
+/* the form, as blocks: shared by the chart, the strips and the cards */
+.fm .k-in, .fm .k-out { fill: color-mix(in srgb, var(--acc) 30%, var(--paper)) }
+.fm .k-v { fill: color-mix(in srgb, var(--acc) 58%, var(--paper)) }
+.fm .k-c { fill: var(--acc) }
+.fm .k-br { fill: var(--indigo) }
+.fm .k-so { fill: var(--terra) }
+.fm .k-bk { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5 }
+.fm .k-end { fill: var(--ink) }
+.fm .k-fx { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5 }
+.fm .k-g { fill: url(#hatch); stroke: var(--ink); stroke-width: 1 }
+.fm .k-gx { fill: url(#hatch) }
+.fm text { font: 700 12px var(--body); fill: #16130f }
+.fm text.n { font: 500 10.5px var(--mono) }
+.fm text.lt { fill: var(--on-dark) }
+.fm text.dk { fill: var(--ink) }
+#hatch .h1 { stroke: var(--ink); stroke-width: 1.2; stroke-opacity: 0.55 }
+#hatch .h0 { fill: var(--paper) }
+
+/* the necklace */
+.nk .rg { fill: none; stroke: var(--line); stroke-width: 1.2 }
+.nk .bd { fill: var(--paper); stroke: var(--kline); stroke-width: 1.5 }
+.nk .bd.gs { fill: var(--acc); stroke: var(--ink); stroke-width: 2 }
+.nk .bd.now { fill: var(--terra); stroke: var(--terra) }
+.nk .k1 { fill: var(--ink) }
+.nk .k2 { fill: var(--ink); fill-opacity: 0.55 }
+.nk .kv { fill: none; stroke: var(--ink); stroke-width: 1.5 }
+.nk .r2.k1, .nk .r2.k2 { fill: var(--indigo) }
+.nk .r2.kv { stroke: var(--indigo) }
+.nk .hand { stroke: var(--terra); stroke-width: 3; stroke-linecap: round }
+.nk .hub { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5 }
+.nk .big { font: 850 34px var(--display); fill: var(--ink) }
+.nk .sm { font: 600 12px var(--body); fill: var(--muted) }
+
+/* the player */
+.player { padding-block: 24px 8px; display: grid; grid-template-columns: minmax(0, 1fr) 230px; grid-template-areas: "now neck" "ctl neck" "map map"; gap: 14px 28px; align-items: start }
+.now { grid-area: now; display: grid; gap: 10px; align-content: start }
+.ctl { grid-area: ctl; display: grid; gap: 10px }
+.neckbox { grid-area: neck; display: grid; gap: 6px }
+.mapbox { grid-area: map; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 14px 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper) }
+@media (max-width: 760px) {
+  .player { grid-template-columns: minmax(0, 1fr); grid-template-areas: "now" "map" "ctl" "neck" }
+  .neckbox { max-width: 260px; justify-self: center; width: 100% }
+}
+#neck { width: 100%; aspect-ratio: 1; display: block }
+.readout { display: flex; flex-wrap: wrap; gap: 2px 12px; font: 500 0.82rem var(--mono); color: var(--muted); justify-content: center }
+.readout b { color: var(--ink); font-weight: 500 }
+.tag { justify-self: start; font: 700 0.85rem var(--body); padding: 4px 12px; border-radius: 999px; background: var(--acc); color: #16130f }
+.now .t { font: 850 clamp(1.8rem, 4.4vw, 2.7rem)/1.05 var(--display); font-stretch: 112%; letter-spacing: -0.02em }
+.now .pl { font-weight: 600 }
+.now .m { font-size: 0.97rem; color: var(--muted) }
+.devs { display: flex; flex-wrap: wrap; gap: 6px }
+.dev { font: 600 0.8rem var(--body); padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--ink) }
+.meter { height: 5px; background: var(--line); border-radius: 4px; overflow: hidden }
+.meter > i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .15s }
+.mst { font: 500 0.85rem var(--mono); color: var(--muted) }
+.maphd { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 14px }
+.maphd b { font: 800 1.05rem var(--display); font-stretch: 112% }
+.maphd span { font: 500 0.82rem var(--mono); color: var(--muted) }
+#map { width: 100%; display: block }
+#map svg { width: 100%; height: auto; display: block }
+#map .ln { fill: color-mix(in srgb, var(--ink) 38%, var(--paper)) }
+#map .ln-head { fill: var(--ink) }
+#map .ln-solo { fill: var(--terra) }
+#map .ln-tr { fill: var(--indigo) }
+#map .lane { fill: color-mix(in srgb, var(--ink) 6%, var(--paper)) }
+#map .lbl { font: 600 11px var(--body); fill: var(--muted) }
+#map .ax { font: 500 10.5px var(--mono); fill: var(--muted) }
+#map .tick { stroke: var(--line) }
+#map .ph { stroke: var(--terra); stroke-width: 2.5 }
+#map .phk { fill: var(--terra) }
+#map .done { fill: var(--bg); fill-opacity: 0.45 }
+.nowline { font-size: 0.95rem; min-height: 1.55em }
+.nowline b { font-weight: 700 }
+.mkey { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8rem; color: var(--muted) }
+.mkey i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px }
+
+/* bands */
+.band { padding-block: clamp(26px, 4vw, 50px) }
+.lede { margin-top: 8px; color: var(--muted) }
+.notes { display: grid; gap: 18px }
+
+/* what changed */
+.chg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px }
+@media (max-width: 880px) { .chg { grid-template-columns: minmax(0, 1fr) } }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start; border-top: 6px solid var(--acc) }
+.card .hd { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap }
+.card .hd span { font: 500 0.8rem var(--mono); color: var(--muted) }
+.said { font-size: 0.95rem; padding-left: 12px; border-left: 3px solid var(--acc) }
+.said::before { content: "You said: "; font-weight: 700 }
+.card .now2 { font-size: 0.95rem }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px }
+.fg { background: var(--bg); border-radius: 10px; padding: 8px 10px; display: grid; gap: 2px }
+.fg span { font-size: 0.78rem; color: var(--muted); line-height: 1.25 }
+.fg b { font: 500 0.92rem var(--mono) }
+.dyn { display: grid; gap: 4px }
+.dyn svg { width: 100%; height: 64px; display: block }
+.dyn .cap { font-size: 0.8rem; color: var(--muted) }
+.dyn .bar { fill: var(--ink) }
+.dyn .bar.soft { fill: color-mix(in srgb, var(--ink) 45%, var(--paper)) }
+.dyn .dur { fill: var(--acc) }
+.dyn .grid { stroke: var(--line) }
+.dyn .gl { stroke: var(--muted); stroke-width: 1.2 }
+.card .row button { padding: 6px 14px; min-height: 38px; font-size: 0.86rem }
+
+/* the brightness chart */
+.chart2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; margin-top: 16px }
+@media (max-width: 880px) { .chart2 { grid-template-columns: minmax(0, 1fr) } }
+.chart2 figure { margin: 0; display: grid; gap: 8px }
+.chart2 figcaption { font-size: 0.92rem; color: var(--muted) }
+.chart2 h3 { font-size: 1.05rem }
+.db svg { width: 100%; display: block }
+.db text { font: 500 12px var(--body); fill: var(--ink) }
+.db text.v { font: 500 11px var(--mono); fill: var(--muted) }
+.db .gr { stroke: var(--line) }
+.db .ln1 { stroke: var(--kline); stroke-width: 3 }
+.db .d1 { fill: var(--paper); stroke: var(--muted); stroke-width: 2 }
+.db .d2A { fill: var(--oc); stroke: var(--ink); stroke-width: 1.2 }
+.db .d2B { fill: var(--tq); stroke: var(--ink); stroke-width: 1.2 }
+
+/* how a song is built */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 32px }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) } }
+.two > div { display: grid; gap: 8px; align-content: start }
+.kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 14px }
+.kd { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper) }
+.kd svg { width: 34px; height: 22px; display: block; margin-top: 2px }
+.kd b { display: block; font-weight: 700 }
+.kd span { font-size: 0.88rem; color: var(--muted); line-height: 1.4; display: block }
+.glues { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 14px }
+.gl2 { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); align-content: start }
+.gl2 svg { width: 100%; height: 58px; display: block }
+.gl2 b { font-weight: 700 }
+.gl2 span { font-size: 0.86rem; color: var(--muted); line-height: 1.4 }
+.gl2 .who { font: 500 0.76rem var(--mono); color: var(--muted) }
+.gl2 .g-on { fill: color-mix(in srgb, var(--ink) 55%, var(--paper)) }
+.gl2 .g-lead { fill: var(--terra) }
+.gl2 .g-alt { fill: var(--indigo) }
+.gl2 .g-lane { fill: color-mix(in srgb, var(--ink) 7%, var(--paper)) }
+.gl2 .g-hit { fill: var(--ink) }
+.gl2 .g-ln { stroke: var(--terra); stroke-width: 2; fill: none }
+.gl2 .g-gr { stroke: var(--line) }
+
+/* presets */
+.pres { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px }
+@media (max-width: 880px) { .pres { grid-template-columns: minmax(0, 1fr) } }
+.side { display: grid; gap: 12px; align-content: start }
+.sidehd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 14px; border-radius: 12px; background: var(--acc); color: #16130f }
+.sidehd h3 { font-size: 1.35rem }
+.sidehd span { font-size: 0.9rem; font-weight: 600 }
+.pre { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; align-content: start }
+.pre[data-on="true"] { border-color: var(--ink); border-width: 2px; padding: 15px }
+.pre .k { font: 500 0.82rem var(--mono); color: var(--muted); display: block }
+.pre .pl { font-size: 0.9rem; font-weight: 600; display: block }
+.pre .how { font-size: 0.95rem }
+.pre .vo { font-size: 0.88rem; color: var(--muted) }
+.pre svg.form { width: 100%; height: 40px; display: block }
+.pre .gluel { font-size: 0.84rem; color: var(--muted) }
+
+/* your plays */
+.hist { display: grid; gap: 6px; margin-top: 12px }
+.hrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px }
+.hrow[data-on="true"] { border-color: var(--ink) }
+.hrow .when { font: 500 0.8rem var(--mono); color: var(--muted); white-space: nowrap }
+.hrow .what { display: grid; gap: 1px }
+.hrow .what b { font: 800 1rem var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.hrow .what span { font: 500 0.78rem var(--mono); color: var(--muted) }
+.hrow .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+.hrow button { padding: 6px 12px; min-height: 36px; font-size: 0.85rem }
+.hrow button.star[aria-pressed="true"] { background: var(--oc); color: #16130f }
+@media (max-width: 560px) { .hrow { grid-template-columns: minmax(0, 1fr) } .hrow .acts { justify-content: flex-start } }
+
+/* tables */
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 600 0.8rem var(--body); color: var(--muted) }
+td:first-child { font-weight: 600 }
+td.n { font-family: var(--mono); font-size: 0.84rem; white-space: nowrap }
+@media (max-width: 640px) {
+  table.stack thead { display: none }
+  table.stack tr { display: grid; gap: 4px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+  table.stack td { border: 0; padding: 0 }
+  table.stack td.n { white-space: normal }
+  table.stack td[data-l]::before { content: attr(data-l) ": "; font: 600 0.8rem var(--body); color: var(--muted) }
+}
+.src { font-size: 0.9rem; color: var(--muted); display: grid; gap: 4px }
+.src a { color: var(--ink); overflow-wrap: anywhere }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="h0" width="6" height="6"/><line class="h1" x1="0" y1="0" x2="0" y2="6"/></pattern>
+</defs></svg>
+
+<header class="hero">
+  <div class="in cols">
+    <div class="A">
+      <span class="sd">Side A · Africa</span>
+      <h1>The cycles,<span class="vh"> as songs: twelve world rhythms with intros, verses, choruses, bridges, solos and endings</span></h1>
+      <p class="blurb">The same twelve grooves, each now a song of three to three and a half minutes: an intro the players walk into one by one, verses and choruses on patterns of their own, a bridge on other chords, a solo, a break, an outro and an ending. Between the big sections, glue drawn afresh every play.</p>
+      <div class="strip" id="stripA" aria-label="Side A: play one"></div>
+    </div>
+    <div class="B">
+      <span class="sd">Side B · Beyond</span>
+      <p class="h1" aria-hidden="true">as songs</p>
+      <p class="blurb">Rebuilt from your notes on the first record: the bright guitars, kalimbas, harp and koto pulled back and played with accents; basses that shuffle, push and rest; new voices where the old ones failed; Lesnoto Brass's sound left exactly as it was.</p>
+      <div class="strip" id="stripB" aria-label="Side B: play one"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="in player A" id="player" aria-live="polite">
+    <div class="now">
+      <span class="tag" id="nowS">Side A · Africa</span>
+      <div class="t" id="nowT">Press Play all twelve, or a song</div>
+      <div class="pl" id="nowPl"></div>
+      <div class="m" id="nowM">Sound starts when you press a button. Everything plays live in Glag's engine, and the glue between sections is drawn afresh each play, so no two plays are the same.</div>
+      <div class="devs" id="nowDevs"></div>
+    </div>
+    <div class="ctl">
+      <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+      <div class="row">
+        <button class="go" type="button" id="play">Play all twelve</button>
+        <button type="button" id="next">Next</button>
+        <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
+      </div>
+      <div class="row"><button type="button" id="midiNow" disabled>Save this play as MIDI</button><span class="mst" id="midiSt" aria-live="polite"></span></div>
+    </div>
+    <div class="neckbox">
+      <svg class="nk" id="neck" viewBox="-160 -160 320 320" role="img" aria-label="The rhythm necklace: the cycle's pulses as beads, the groups' first pulses large, two drum parts inside, the pulse playing lit"></svg>
+      <div class="readout"><span>Pulse <b id="roP">–</b></span><span>Tempo <b id="roT">100%</b></span></div>
+    </div>
+    <div class="mapbox">
+      <div class="maphd"><b id="mapT">The arrangement</b><span id="mapS">sections at true time · who plays in each</span></div>
+      <div id="map" role="img" aria-label="The song's arrangement: its sections in order at their length, and under them which of the four channels plays in each"></div>
+      <div class="nowline" id="nowLine">The chart fills in with the glue drawn for the play as soon as it starts.</div>
+      <div class="mkey" aria-hidden="true">
+        <span><i style="background:color-mix(in srgb,var(--acc) 30%,var(--paper));box-shadow:inset 0 0 0 1px var(--line)"></i>intro, outro</span>
+        <span><i style="background:color-mix(in srgb,var(--acc) 58%,var(--paper))"></i>verse</span>
+        <span><i style="background:var(--acc)"></i>chorus</span>
+        <span><i style="background:var(--indigo)"></i>bridge</span>
+        <span><i style="background:var(--terra)"></i>solo</span>
+        <span><i style="box-shadow:inset 0 0 0 1.5px var(--ink)"></i>break, kime, trade</span>
+        <span><svg width="14" height="10" style="vertical-align:-1px;margin-right:5px"><rect width="14" height="10" fill="url(#hatch)" stroke="currentColor" stroke-width="1"/></svg>glue, drawn each play</span>
+        <span><i style="background:var(--ink)"></i>lead plays the head</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="band in" aria-labelledby="h-chg">
+    <h2 id="h-chg">What changed, note by note</h2>
+    <p class="lede">Your notes on each piece, what was done about it, and what a render measures before (the first record) and after. Levels are dB RMS of the channel played alone; brightness is the share of its energy above 2.5 kHz, in dB (lower is darker); note lengths and velocities come from the engine's note log (velocity in MIDI's 0 to 127). The strip under each is the part in question as written now: a bar per note, its height how hard it is played, the coloured line under it how long it lasts.</p>
+    <div class="chg" id="chg"></div>
+  </section>
+
+  <section class="band in" aria-labelledby="h-br" style="padding-top:0">
+    <h2 id="h-br">The bright ones, measured</h2>
+    <p class="lede">Each mix's share of energy above 2.5 kHz, first record to second, and the same for the instruments you named, each played alone. Three plays each for the mixes (seeds 1, 77 and 4242); one for the instruments. Further left is darker.</p>
+    <div class="chart2">
+      <figure><h3>Each song's mix</h3><div class="db" id="dbMix"></div><figcaption>Nine of twelve are darker; Lesnoto Brass is unchanged by design (−16.4 and −16.0 dB). Karsilama is brighter, −16.1 to −14.5 dB: its organ drone, which you found boring, gave way to a saz and a fuzz guitar.</figcaption></figure>
+      <figure><h3>The instruments you named</h3><div class="db" id="dbIns"></div><figcaption>The Bell &amp; Kora harp is barely darker in tone; it was pulled back by level instead (5 dB quieter alone). Kotekan's vibes are likewise softer rather than darker: about 3 to 4 dB quieter alone, played more softly (average velocity 84 to 66 and 56).</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="band in" aria-labelledby="h-pre" style="padding-top:0">
+    <h2 id="h-pre">The twelve songs</h2>
+    <p class="lede">Each card shows the song's form as written; the hatched slots are glue, drawn each play from the piece's own list, never the same kind twice running and each kind once before any comes back. A song plays once, about three to three and a half minutes, and hands over to the next.</p>
+    <div class="pres">
+      <div class="side A" id="sideA"><div class="sidehd"><h3>Side A · Africa</h3><span>Lagos to the West African coast</span></div></div>
+      <div class="side B" id="sideB"><div class="sidehd"><h3>Side B · Beyond</h3><span>Skopje to Lima</span></div></div>
+    </div>
+  </section>
+
+  <section class="band in" aria-labelledby="h-hist" style="padding-top:0">
+    <h2 id="h-hist">Your plays</h2>
+    <p class="lede" id="histNote">Every play draws a new seed, and with it new glue; every seed is listed here, newest first. Play one again to hear exactly that play, or save its MIDI: a zip holding one MIDI file with a tempo track, the piece's own time signature, a marker at each section (Intro, Verse, Drum break…) and the four channels, each with a General MIDI instrument (drums on channel 10), plus a text file listing the form. Star the good ones to keep them past the last 200.</p>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <section class="band in notes" aria-labelledby="h-how" style="padding-top:0">
+    <h2 id="h-how">How a cycle becomes a song</h2>
+    <div class="two">
+      <div><h3>Sections, with three versions of everything</h3><p>Every drum lane and every part is written three times: A for the verses, B for the choruses, C for the bridges. A section picks its versions, its chords (the verse's, the chorus' or the bridge's progression), its level, brightness, busyness and reverb from its kind, and who plays in it. The intro brings the players in one by one, in an order set for each piece; the last chorus lifts a notch; the outro gets wetter and slows; the end is one hit and its ring. A song of about eighty cycles is never the same two minutes running.</p></div>
+      <div><h3>Dynamics written note by note</h3><p>Under every part now sits a second line, one character a pulse: 1 to 9 how hard, a to i the same but short, A to I the same and let ring. That is what makes the Addis bass shuffle (long and strong, then short and soft) and the Kopanitsa bass vary its decay. Plucked strings follow the velocity in brightness as well as level, with make-up gain so a dark pluck still sounds, and a string already ringing is damped for 6 ms before it is plucked again instead of clicking.</p></div>
+    </div>
+    <div class="kinds" id="kinds"></div>
+    <h3 style="margin-top:14px">The glue: ten ways to get from one section to the next</h3>
+    <p class="muted">Four lanes, top to bottom: drums, bass, the lead (terracotta) and the fourth player, over four cycles; indigo marks the bass alone and the lead's partner in a trade. Each piece draws from its own short list, shown on its card.</p>
+    <div class="glues" id="glues"></div>
+  </section>
+
+  <section class="band in notes" aria-labelledby="h-meas" style="padding-top:0">
+    <h2 id="h-meas">Measured</h2>
+    <div class="tbl"><table class="stack" id="measTable">
+      <thead><tr><th>Song</th><th>Length</th><th>Level, whole song (dB)</th><th>Loudest 10 s, I → II (dB)</th><th>Brightness, I → II (dB)</th><th>Silent gaps</th><th>Largest jump</th><th>CPU estimate</th><th>Device CPU, I → II</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="muted" style="font-size:.92rem">Three plays each (seeds 1, 77 and 4242), rendered on the computer; the first record's over 150 seconds, the songs whole. Level is dB RMS. The songs start and end quietly, so their whole-song level is 1 to 2 dB under the first record's; their loudest 10 seconds match it within 1 dB (−21.7 to −24.1 dB), and the page evens out the rest. A silent gap is 0.4 seconds below −55 dB: none inside any song (Mbira Cycle's drum break was one, about a second near the end of the break, and is gone: its drums are too quiet to stand alone). A jump is the largest change in slope from one sample to the next, in 16-bit sample units; the large ones are plucked attacks (kalimba, harp, saz). CPU estimate is the engine's model, budget 68. Device CPU is the average and the worst block of an emulated nRF52840 running 90 seconds, on a build from just before the last three changes; where it says pending, the run hadn't finished when this page was published.</p>
+  </section>
+
+  <section class="band in notes" aria-labelledby="h-eng" style="padding-top:0">
+    <h2 id="h-eng">What it can and can't do</h2>
+    <div class="two">
+      <div><h3>New in the engine</h3><p>World II is a second style for the twelve world pieces (gl_world_style), off unless asked for. It adds the song form (nineteen kinds of section, of which ten are glue), the three versions of each drum lane and part, written dynamics, a head made once per piece for its choruses (rising to its peak three fifths in, ending on the fifth, then the tonic), solos, trades between two players, staggered entries, small fills inside sections, a fuzz for a guitar, and a damper on plucked strings. With it off, every piece renders exactly as before: all 134 fingerprinted renders (the stock pieces, the demos and the audition pieces, the first record's twelve among them) are unchanged.</p></div>
+      <div><h3>What it can't do, and what's still wrong</h3><p>Everything is still equal temperament, and the instruments still stand in for others: a koto for the saz, a harp for the santoor, a cello for the sarangi, a tenor sax for the Gnawa voice. While measuring this page I found that the kit's shaker lane is nearly inaudible in Mbira Cycle (the hosho, about −61 dB alone) and Bell &amp; Kora (the rattle, about −70 dB), on both records, though it measures −41 to −43 dB in Lagos and Chicha; the cause isn't found yet. These are still audition pieces for the lab, not the device: Mbira Cycle (69) and Bell &amp; Kora (70) are over the budget, and on the emulated device several songs have single blocks over 100%, from the drum fills.</p></div>
+    </div>
+    <h3>Sources for the new forms</h3>
+    <div class="src">
+      <span>The forms borrow from these; the history is written from them, not copied. The first record's page lists the sources for the styles themselves.</span>
+      <a href="https://en.wikipedia.org/wiki/Sebene">Wikipedia: Sebene (the sung rumba, then the faster sebene)</a>
+      <a href="https://daily.redbullmusicacademy.com/2018/12/the-roots-of-soukous">Red Bull Music Academy: Seben Heaven, the roots of soukous</a>
+      <a href="https://en.wikipedia.org/wiki/Jor_(music)">Wikipedia: Jor (the pulse entering the alap; jhala the fast end)</a>
+      <a href="https://www.darbar.org/article/performance-format-for-hindustani-instrumental-music-alap-jor-and-jhalla">Darbar: performance format for Hindustani instrumental music</a>
+      <a href="https://thompsong.domains.skidmore.edu/dept/courses/mu309/Campus/2%20North%20India/2-2%20Alap-Gat/05-alp-gt.htm">Skidmore College: ālāp and gat-todā</a>
+      <a href="https://en.wikipedia.org/wiki/Gamelan_gong_kebyar">Wikipedia: Gamelan gong kebyar (kebyar: to flare up)</a>
+      <a href="https://facultystaff.richmond.edu/~amcgraw/gamelan/gamelan%20notations.pdf">University of Richmond: gamelan notations (kawitan, a slow pengawak, pengecet)</a>
+    </div>
+  </section>
+</main>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  /* the twelve as songs (glag_wm.h's WM2 and its forms F_*; glag_engine.c's WM2R): bpm and tk the pulse's
+   * rate (bpm x 4 / 60 x tk a second); cyc cycles to a bar of the form; form the sections as written (I intro,
+   * V verse, C chorus, R bridge, S solo, K break, O outro, E end, T trade, A speed-up, M kime, G glue; then
+   * bars, /on (who plays, a bit a channel, hex), @tempo (percent), + the last chorus' lift); stag each channel's
+   * entry in the intro (its bar; - not in it); glue the kinds it draws from; lead and trade its channels (9 none);
+   * head whether it has one; rings the necklace's two drum lanes; dyn the strip on its card [name, pattern, dynamics];
+   * L its loudest 10 s (dB); M the table's row; C the device CPU [I avg, I worst, II avg, II worst] */
+  const PRE = [
+    { i: 179, side: 0, t: "Lagos Ostinato", pl: "Lagos · Afrobeat", meter: "4/4 · 16 pulses", len: 16, grp: "4444", bpm: 108, tk: 1, cyc: 1, swing: 0.12, ts: [4, 4, 4],
+      scale: "D Dorian", rv: "Chamber", v: [24, 21, 43, 36], vn: ["Kit", "Bass", "Guitar", "Tenor sax"], gm: [], dm: { 44: 75, 39: 82 },
+      form: "I8 V8 C8 G2 V8 C8 R8 G2 S8 K4/3 C8+ O8 E2", stag: "0246", ihead: 1, glue: "DSKUBF", lead: 3, trade: 2, head: 1,
+      rings: [["Kick", "9......68.....5."], ["Clave", "5..4..5...4.5..."]], song: 183, L: -22.1,
+      dev: ["Guitar an octave down", "Accent on the beat's note", "Sax head in the choruses"],
+      how: "The kit, bass, guitar and sax walk in two bars apart, the sax already playing the head it brings back in every chorus. The guitar's scratch, an octave down and darker, leans only on each beat's note.",
+      said: "super bright guitar that blots out all other sounds",
+      now: "The guitar plays an octave lower (notes 53 to 72, were 67 to 84) on a darker tone, its muted scratches short and soft; only the note on each beat is leaned on, so the scratch is a rhythm under the band, not a wall over it. The bass pushes in the chorus; the sax's head opens the song and comes back in every chorus.",
+      figs: [["Guitar alone", "−31.1 → −37.0 dB"], ["Guitar's brightness", "−6.8 → −12.1 dB"], ["Guitar's velocity", "68 → 35 avg"], ["Mix's brightness", "−12.7 → −17.1 dB"]],
+      dyn: ["Guitar, verse (A)", "3.5m3.5m3.5m6m5m", "7.4b5.4b6.4b5b4b"],
+      M: ["3:03", "−24.5 to −24.4", "−22.7 → −22.1", "−12.7 → −17.1", "none", "1,382", "62"], C: [75.8, 112.1, 76.8, 114.3] },
+    { i: 180, side: 0, t: "Addis Chik-Chika", pl: "Addis Ababa · Ethio-jazz", meter: "12/8 · 3+3+3+3", len: 12, grp: "3333", bpm: 64, tk: 1, cyc: 1, swing: 0, ts: [12, 8, 2],
+      scale: "F tizita minor", rv: "Chamber", v: [24, 21, 40, 34], vn: ["Kit", "Bass", "Vibes", "Trumpet"], gm: [], dm: {},
+      form: "I6/7 V8/7 C8 G2 V8/7 C8 R8/7 S8 G2 C8+ O4 E2", stag: "204-", glue: "TSBDWK", lead: 3, trade: 2, head: 0,
+      rings: [["Kick", "9.....6.7..."], ["Snare", "...8..g..8.."]], song: 204, L: -22.3,
+      dev: ["The bass shuffles", "Octave leap in the chorus", "Vibes and trumpet trade"],
+      how: "The bass shuffles through the tizita, long then short in every beat of three, and leaps an octave in the chorus; the vibes improvise in the verses and stab the chords in the choruses; the trumpet's written head.",
+      said: "the bass is very boring, I feel it should shuffle and not plod",
+      now: "The bass shuffles: in each beat of three it plays a long note then a short one (two pulses and one), the long note strong, the short one soft and clipped, so it swings instead of marching. It walks the tizita in the verse and leaps an octave in the chorus. The vibes stab in the choruses, and the trumpet and vibes can trade between sections.",
+      figs: [["Bass note lengths", "220 ± 0 → 156 ± 123 ms"], ["Bass velocity", "108 ± 13 → 86 ± 21"], ["Bass notes a minute", "106 → 160"], ["Mix's brightness", "−14.5 → −15.5 dB"]],
+      dyn: ["Bass, verse (A)", "1.14.54.32.11.34.65.43.2", "8.d7.d8.d6.c8.d7.e8.d6.c"],
+      M: ["3:24", "−24.3", "−21.6 → −22.3", "−14.5 → −15.5", "none", "1,122", "60"], C: [72.5, 98.1, 72.8, 112.2] },
+    { i: 181, side: 0, t: "Mbira Cycle", pl: "Zimbabwe · Shona mbira", meter: "12/8 · a phrase of 48", len: 12, grp: "3333", bpm: 100, tk: 1, cyc: 1, swing: 0, ts: [12, 8, 2],
+      scale: "G Mixolydian", rv: "Hall", v: [24, 6, 6, 31], vn: ["Kit", "Kalimba (kushaura)", "Kalimba (kutsinhira)", "Voice"], gm: [null, null, null, 53], dm: { 39: 70 },
+      form: "I8/7 V16 C8 G4 V16/b R12/7 C8 G4 V12/7 C8+ O8/3 E2", stag: "402-", glue: "WBS", lead: 3, trade: 9, head: 1,
+      rings: [["Kick", "5.....4....."], ["Hosho", "7.36.37.36.3"]], song: 192, L: -22.6,
+      dev: ["Kalimbas far darker", "Left thumb leaned on", "Kushaura alone, then let ring"],
+      how: "Two kalimbas interlock, now dark and short, the left thumb's low notes leaned on and the right thumb's soft; one verse has the kushaura alone under the voice; in the bridge the notes ring.",
+      said: "super, super bright arp'd kalimba sounds that just blot everything else out quickly fatiguing the ear",
+      now: "Both kalimbas pluck much darker (their tone 55 and 60 → 16 and 18) and shorter, and how bright each pluck is now follows how hard it is played: the left thumb's low notes are leaned on, the right thumb's high ones played softly, and the second part (the kutsinhira) sits a step quieter. One verse leaves the kushaura alone under the voice; in the bridge the notes are let ring.",
+      figs: [["Kalimbas alone", "−29.6, −31.2 → −32.4, −35.1 dB"], ["Their brightness", "−4.6, −4.5 → −7.2, −7.5 dB"], ["Their note lengths", "706 → 439 and 372 ms"], ["Mix's brightness", "−6.4 → −9.3 dB"]],
+      dyn: ["Kushaura, verse (A), first cycle", "g.3.e.5.c.7.", "G.3.6.4.6.5."],
+      M: ["3:12", "−26.3 to −25.9", "−23.1 → −22.6", "−6.4 → −9.3", "none", "4,371 (kalimba)", "69"], C: [81.0, 99.3, 78.3, 115.4] },
+    { i: 182, side: 0, t: "Gnawa Lila", pl: "Morocco · Gnawa", meter: "12/8 · speeding up", len: 12, grp: "3333", bpm: 75, tk: 1, cyc: 1, swing: 0, ts: [12, 8, 2],
+      scale: "E minor pentatonic", rv: "Chamber", v: [24, 21, 36, 26], vn: ["Kit", "Bass (guembri)", "Tenor sax (the voice)", "Hand drum"], gm: [null, 32, null, null], dm: { 42: 85, 46: 85, 38: 39 },
+      form: "I8/b@92 V12@98 C8@104 G2@106 V8@108 C8@112 R8@116 S8@120 G2@124 T8@128 C8+@132 O6@134 E2@134", stag: "40-6", glue: "DBSK", lead: 2, trade: 1, head: 1,
+      rings: [["Big drum", "9.....6....."], ["Claps", "...6.....5.6"]], song: 189, L: -21.8,
+      dev: ["A sax for the voice", "Guembri pulls and slaps", "Faster each section, 92% to 134%"],
+      how: "A sax sings the call; the guembri's riff comes in three versions with pulls, slaps and rests; the sax and guembri trade before the last chorus; the night speeds up section by section, 92% to 134%.",
+      said: "the bass isn't interesting and the voice is very shrill (maybe use a sax?)",
+      now: "The voice is a tenor sax. The guembri moved to the Funk bass, whose plucks have more snap, with three versions of its riff: ghosted pulls, accented slaps and rests between. The hand drum adds a rim stroke, and before the last chorus the sax and the guembri trade phrases. The night speeds up section by section instead of in one long ramp.",
+      figs: [["Voice's brightness", "−7.8 → −15.1 dB"], ["Guembri's velocity", "82–127 → 43–127"], ["Guembri's lengths", "166 ± 16 → 144 ± 106 ms"], ["Mix's brightness", "−11.5 → −17.5 dB"]],
+      dyn: ["Guembri, verse (A)", "1.11.21.cb.c1.11.21.53.2", "8.b5.6c.6b.c8.b5.6c.75.6"],
+      M: ["3:09", "−24.2 to −23.8", "−21.5 → −21.8", "−11.5 → −17.5", "none", "923", "60"], C: [73.7, 103.6, 75.1, 108.1] },
+    { i: 183, side: 0, t: "Sebene", pl: "Kinshasa · rumba and soukous", meter: "4/4 · 16 pulses", len: 16, grp: "4444", bpm: 118, tk: 1, cyc: 1, swing: 0, ts: [4, 4, 4],
+      scale: "E major", rv: "Chamber", v: [24, 21, 43, 32], vn: ["Kit", "Bass", "Lead guitar", "Second guitar (koto)"], gm: [null, null, null, 27], dm: {},
+      form: "I4@82 V8@82 C8@82 V8@82 C8@82 A4@100 R16@100 G2 S8@100 K4/b@100 R8+@100 O4@100 E2", stag: "2103",
+      sn: ["Intro", "Rumba verse", "Rumba chorus", "Rumba verse", "Rumba chorus", "Speed-up", "Sebene", null, "Solo", "Break", "Sebene, lifted", "Outro", "End"], glue: "SDBK", lead: 2, trade: 3, head: 0,
+      rings: [["Kick", "9.......6......."], ["Rim", "..4..4.6..4..4.6"]], song: 188, L: -23.6,
+      dev: ["A rumba, then the sebene", "Both guitars darker", "Speeds up 82% to 100%"],
+      how: "A rumba first, slower, the guitars' lines gentle; then the band speeds up into the sebene: four on the floor, the second guitar's arpeggios, the lead's solo.",
+      said: "the two bright guitars … super bright and takes over everything",
+      now: "Both guitars are darker (their tone 60 and 55 → 30 and 22) and sit under the band. The song now follows the rumba's own shape: two verses and choruses at 82% of the tempo, the guitars playing gentle lines, then a speed-up into the sebene at full tempo, where the second guitar takes the arpeggios and the lead solos.",
+      figs: [["Lead guitar alone", "−30.0 → −32.8 dB"], ["Its brightness", "−9.1 → −13.1 dB"], ["Second guitar alone", "−32.1 → −35.5 dB"], ["Its brightness", "−6.9 → −11.4 dB"]],
+      dyn: ["Second guitar, sebene (C)", "1353135313531353", "6b4b5b4b6b4b5c4b"],
+      M: ["3:08", "−25.5 to −25.3", "−24.1 → −23.6", "−11.0 → −15.9", "none", "3,416 (koto)", "62"], C: [82.2, 109.7, 75.1, 104.0] },
+    { i: 184, side: 0, t: "Bell & Kora", pl: "West Africa · bell, kora, balafon", meter: "12/8 · the bell, 7 in 12", len: 12, grp: "3333", bpm: 82, tk: 1, cyc: 1, swing: 0, ts: [12, 8, 2],
+      scale: "F Lydian", rv: "Hall", v: [24, 22, 4, 26], vn: ["Kit", "Harp (kora)", "Marimba (balafon)", "Log drum"], gm: [], dm: { 44: 67, 39: 70, 47: 63 },
+      form: "I8/b V12 C8 G2 V8 C8 R8/b G2 S12 K4/9 C8+ O6 E2", stag: "20-4", glue: "DTSKW", lead: 2, trade: 1, head: 1,
+      rings: [["Kick", "8.....5..5.."], ["Bell", "8.5.66.5.6.5"]], song: 194, L: -24.1,
+      dev: ["Kora darker and lower", "Thumb notes leaned on", "Balafon's head and solo"],
+      how: "The kora, darker and lower in the mix, leans on its thumb notes and plays its fingers' notes short and soft, saving its runs for the bridge; the balafon has the head and the solo.",
+      said: "the bright harp blots everything out",
+      now: "The kora is darker (tone 50 → 30) and, above all, lower in the mix; its thumb notes are leaned on and the fingers' notes short and soft, so the ostinato steps back behind the bell. Its runs are kept for the bridge; the balafon carries the head in the choruses and takes the solo.",
+      figs: [["Harp alone", "−28.5 → −33.4 dB"], ["Its brightness", "−8.5 → −9.6 dB"], ["Its velocity", "106 ± 11 → 94 ± 14"], ["Mix's brightness", "−11.1 → −13.3 dB"]],
+      dyn: ["Kora, verse (A)", "153.85153.75264.96264.85", "7c5.4c6c5.4c7c5.4c6c5.4c"],
+      M: ["3:14", "−26.3 to −26.2", "−23.5 → −24.1", "−11.1 → −13.3", "none", "4,112 (harp)", "70"], C: [97.3, 117.3, 95.5, 132.2] },
+    { i: 185, side: 1, t: "Lesnoto Brass", pl: "North Macedonia · lesnoto", meter: "7/8 · 3+2+2", len: 7, grp: "322", bpm: 75, tk: 1, cyc: 2, swing: 0, ts: [7, 8, 2],
+      scale: "G harmonic minor", rv: "Chamber", v: [24, 2, 34, 36], vn: ["Kit (tapan)", "Tuba", "Trumpet", "Tenor sax"], gm: [null, 58, null, null], dm: {},
+      form: "I4/b V8 C8 G2 V8 R8 C8 G2 S8 C8+ O4 E1", stag: "01-2", glue: "DBSKR", lead: 2, trade: 3, head: 1,
+      rings: [["Beater", "X..x.x."], ["Switch", ".gx.g.x"]], song: 194, L: -21.7,
+      dev: ["Its sound untouched", "A head for the trumpet", "Bridge, solo, ritardando"],
+      how: "As it was (its sounds, its patterns, its dynamics), made a song: the trumpet's line improvised in the verses, a head made for it in the choruses, a bridge on other chords, a solo.",
+      said: "utterly perfect don't touch unless you want to make it more of a song mode",
+      now: "The sounds, the patterns and the dynamics are as they were: the same four voices and settings, the tapan's beats and the sax's afterbeats untouched. What's new is the song around them: an intro, the trumpet improvising in the verses and playing a head written for it in the choruses, a bridge on other chords, a solo, and glue that can be a ritardando.",
+      figs: [["Kit, tuba, trumpet, sax alone", "within 1 dB of before"], ["Mix's brightness", "−16.4 → −16.0 dB"], ["Loudest 10 s", "−22.0 → −21.7 dB"]],
+      dyn: null,
+      M: ["3:14", "−23.4 to −22.9", "−22.0 → −21.7", "−16.4 → −16.0", "none", "963", "62"], C: [70.7, 88.2, 72.9, 96.8] },
+    { i: 186, side: 1, t: "Kopanitsa", pl: "Western Bulgaria · kopanitsa", meter: "11/16 · 2+2+3+2+2", len: 11, grp: "22322", bpm: 120, tk: 1, cyc: 2, swing: 0, ts: [11, 16, 4],
+      scale: "D Ukrainian Dorian", rv: "Chamber", v: [24, 21, 27, 36], vn: ["Kit", "Bass", "Organ", "Tenor sax"], gm: [null, null, 21, null], dm: {},
+      form: "I4/7 V8 C8 G2 V8 C8 R8 G2 S8 T4 C8+ O4 E1", stag: "012-", glue: "DSKBF", lead: 3, trade: 0, head: 1,
+      rings: [["Kick", "9...7......"], ["Snare", "..5....5.6."]], song: 201, L: -22.4,
+      dev: ["Slower, a cycle 1.4 s", "Three drum patterns, fills", "Bass short and let ring"],
+      how: "Slower, with three drum patterns and small fills; the bass's notes fewer, short and let ring by turns; the drums trading with the sax.",
+      said: "drums are too repetitive and bass is too fast and repetitive needs accents variation and variation in decay and release",
+      now: "Slower: a pulse 10.4 → 8.0 times a second, so a cycle takes 1.4 s instead of 1.1. The drums have three patterns (verse, chorus, bridge) and small fills now and then; before the last chorus they trade with the sax. The bass plays well under half as many notes, each written short or let ring, with accents.",
+      figs: [["Bass note lengths", "80 ± 0 → 215 ± 323 ms"], ["Bass velocity", "113 ± 7 → 89 ± 19"], ["Bass notes a minute", "284 → 130"], ["Drum patterns", "1 → 3, with fills"]],
+      dyn: ["Bass, verse (A), two cycles", "1...5......1...3..5...", "8...F......7...5..c..."],
+      M: ["3:21", "−24.7 to −23.8", "−21.6 → −22.4", "−16.2 → −16.8", "none", "1,152", "61"], C: [81.3, 103.9, 78.7, 111.3] },
+    { i: 187, side: 1, t: "Karsilama Fuzz", pl: "Northwest Turkey · karşılama, Anatolian rock", meter: "9/8 · 2+2+2+3", len: 9, grp: "2223", bpm: 80, tk: 1, cyc: 1, swing: 0, ts: [9, 8, 2],
+      scale: "E Hijaz (Phrygian dominant)", rv: "Chamber", v: [24, 21, 32, 43], vn: ["Kit (darbuka)", "Bass", "Saz (koto)", "Fuzz guitar"], gm: [null, null, 104, 30], dm: {},
+      form: "I8 V16 C8 G2 V16 C8 R8 G2 S16 K4/3 C8 C8+ O4 E2", stag: "4200", glue: "DSKTB", lead: 3, trade: 2, head: 0,
+      rings: [["Dum", "9...7...."], ["Tek", "..6...65."]], song: 186, L: -22.7,
+      dev: ["Organ drone gone", "A saz and a fuzz guitar", "Unison riff in the chorus"],
+      how: "The organ's drone gone: a saz (the koto's buzz) and a fuzz guitar with the bass in a unison riff for the choruses; the saz's tremolo in the bridge; the guitar's solo.",
+      said: "fuzz is just boring and too drone-y might need to choose new voices",
+      now: "New voices: the organ's held chord is gone, and a saz (the koto, buzzing) plays the riff, low, with the bass; the guitar now goes through a fuzz of its own (the first record had none). In the choruses all three play one riff in unison; in the bridge the saz plays tremolo; the guitar takes a long solo.",
+      figs: [["Channel 3's notes", "3.3 s drone → 0.43 s saz"], ["Saz notes a minute", "54 → 151"], ["Guitar's brightness", "−15.8 → −13.8 dB (fuzz)"], ["Mix's brightness", "−16.1 → −14.5 dB"]],
+      dyn: ["Saz, verse (A), two cycles", "1.5.1.4.31.5.1.4.3", "7.4.6.4.57.4.6.4.5"],
+      M: ["3:06", "−24.1 to −23.9", "−22.9 → −22.7", "−16.1 → −14.5", "none", "4,696 (saz)", "62"], C: [74.3, 91.8, 79.2, 114.4] },
+    { i: 188, side: 1, t: "Jhaptal", pl: "North India · a tala of ten", meter: "10 beats · 2+3+2+3", len: 20, grp: "4646", bpm: 65, tk: 1, cyc: 1, swing: 0, ts: [10, 4, 2],
+      scale: "C♯ Bhairav (double harmonic)", rv: "Hall", v: [26, 5, 22, 37], vn: ["Tabla (hand drum)", "Drone", "Santoor (harp)", "Sarangi (cello)"], gm: [null, null, 15, 110], dm: {},
+      form: "I6/a@80 V8/e@90 C4@100 G2@100 S8@105 T4@110 C4@112 A6@125 M2@125 E1", stag: "", glue: "DSK", lead: 3, trade: 0, head: 1,
+      sn: ["Alap", "Jor", "Gat", null, "Solo", "Tabla answers", "Gat", "Jhala", "Tihai", "End"],
+      rings: null, theka: "D.n.D.Drn.t.n.D.Drnk", song: 205, L: -23.7,
+      dev: ["Santoor and sarangi", "Te-re, ka, ge in the theka", "Alap to jhala, a tihai"],
+      how: "An alap (the drone and the sarangi alone), a jor (the santoor's pulse), the gat with the tabla, a solo, the tabla answering it, the jhala speeding up, a tihai to end.",
+      said: "doesn't do enough drums are not complex enough the koto is bad the flute is bad",
+      now: "The tabla's theka has more strokes (te-re, ka and ge among them), three versions and far wider dynamics. The koto is replaced by a santoor (the harp, struck lightly) and the flute by a sarangi (the cello, bowed). The song follows a Hindustani recital: an alap with the drone and sarangi alone, a jor where the santoor's pulse enters, the gat with the tabla, a solo, the tabla answering, a jhala speeding up to 125%, and a tihai, a figure played three times, to land on the first beat.",
+      figs: [["Tabla's velocity", "116 ± 15 → 77 ± 33"], ["Plucked line's brightness", "−7.0 → −10.4 dB"], ["Melody's brightness", "−8.9 → −15.9 dB"], ["Tempo", "80% → 125%"]],
+      dyn: ["Tabla, the gat (A)", "D.n.D.Drn.t.n.D.Drnk", "9.5.7.846.4.5.7.8463"],
+      M: ["3:25", "−26.3 to −25.3", "−22.8 → −23.7", "−8.9 → −13.9", "none", "5,735 (harp)", "61"], C: [74.3, 88.0, 75.5, 99.5] },
+    { i: 189, side: 1, t: "Kotekan", pl: "Bali · gamelan gong kebyar", meter: "32 pulses · gong cycle", len: 32, grp: "44444444", bpm: 110, tk: 1, cyc: 1, swing: 0, ts: [4, 4, 4],
+      scale: "D pelog (five notes)", rv: "Hall", v: [24, 11, 40, 40], vn: ["Kit (kendang, ceng-ceng)", "Gong", "Vibes (polos)", "Vibes (sangsih), 18 cents sharp"], gm: [], dm: { 44: 56 },
+      form: "M1@108 V8@78 C4@78 G1 V4@78 R8@110 S8@114 G1 C6+@110 O3@88 E1", stag: "", glue: "SK", lead: 9, trade: 9, head: 0,
+      sn: ["Kebyar burst", "Pengawak", "Pengawak, dense", null, "Pengawak", "Pengecet", "Pengecet, kotekan", null, "Pengecet, full", "Outro", "End"],
+      rings: [["Kendang", "8...............6..............."], ["Kempli", "6...4...5...4...6...4...5...4..."]], song: 210, L: -22.4,
+      dev: ["A kebyar burst to open", "Slow pengawak, fast pengecet", "Vibes darker and softer"],
+      how: "The kebyar's opening burst, the slow pengawak at 78% tempo, the interlocking growing denser, then the fast pengecet at 110 to 114%; the metallophones darker, their notes leaned on by turns.",
+      said: "just needs more variation and maybe the highs could be muted a bit more",
+      now: "Variation: three versions of the interlocking and of the drums, laid out like a kebyar piece: a sudden burst to open, a slow pengawak at 78% tempo, then the faster pengecet at 110 to 114%, and an outro that slows. The highs: both vibes on a much darker tone (55 → 12), played more softly, and notes above E4 softened further.",
+      figs: [["Vibes alone", "−27.4, −29.1 → −30.6, −32.9 dB"], ["Their velocity", "84, 84 → 66, 56 avg"], ["Mix's brightness", "−16.6 → −17.7 dB"], ["Tempo", "78% to 114%"]],
+      dyn: ["Polos, pengawak dense (B), first half", "1.12.21.2.23.32.", "7.46.45.6.46.45."],
+      M: ["3:30", "−25.3 to −25.2", "−22.2 → −22.4", "−16.6 → −17.7", "none", "1,068", "68"], C: null },
+    { i: 190, side: 1, t: "Chicha Mirage", pl: "Peru · chicha, cumbia amazónica", meter: "4/4 · cumbia", len: 16, grp: "4444", bpm: 95, tk: 1, cyc: 1, swing: 0.06, ts: [4, 4, 4],
+      scale: "A minor", rv: "Chamber", v: [24, 21, 10, 43], vn: ["Kit (güiro, timbal, congas)", "Bass", "Electric piano", "Guitar"], gm: [], dm: { 44: 56, 39: 74, 47: 64, 50: 63 },
+      form: "I4 V8 C8 G2 V8 C8 R8 S8 K4/3 G2 C8+ O6 E2", stag: "2230", ihead: 1, glue: "DUSKF", lead: 3, trade: 2, head: 1,
+      rings: [["Kick", "9.......8..5...."], ["Timbal", "....7.......8..g"]], song: 193, L: -22.6,
+      dev: ["Bass short and let ring", "Piano chops accented", "Conga fills, a dub"],
+      how: "The guitar's head opens it; the bass's notes short and let ring by turns; the piano's chops accented and its chords held in the bridge; the congas fill; a dub among the glue.",
+      said: "needs accents, velocity variation, and variation in decay, and release",
+      now: "Every part's dynamics are written: the bass's notes are short or let ring by turns with accents on the downbeats, the piano's chops are accented and its chords held long in the bridge, the guitar's notes vary in length, and the congas fill. The guitar's head opens the song and comes back in each chorus.",
+      figs: [["Bass note lengths", "144 ± 0 → 194 ± 246 ms"], ["Bass velocity", "81–127 → 53–127"], ["Piano's lengths", "594 ± 274 → 619 ± 644 ms"], ["Guitar's lengths", "148 ± 0 → 169 ± 96 ms"]],
+      dyn: ["Bass, verse (A)", "1..c.c..1..c.c..1..c.c..1..3.5..", "8..e.F..7..e.E..8..e.F..7..5.G.."],
+      M: ["3:13", "−24.3 to −24.2", "−22.8 → −22.6", "−14.8 → −15.3", "none", "1,355", "62"], C: null },
+  ];
+  /* brightness, first record → second: each mix (three plays) and the instruments named (alone, one play) */
+  const BR_MIX = [[-12.7, -17.1], [-14.5, -15.5], [-6.4, -9.3], [-11.5, -17.5], [-11.0, -15.9], [-11.1, -13.3], [-16.4, -16.0], [-16.2, -16.8], [-16.1, -14.5], [-8.9, -13.9], [-16.6, -17.7], [-14.8, -15.3]];
+  const BR_INS = [["Lagos: guitar", 0, -6.8, -12.1], ["Mbira: kushaura", 0, -4.6, -7.2], ["Mbira: kutsinhira", 0, -4.5, -7.5], ["Gnawa: the voice (choir → sax)", 0, -7.8, -15.1],
+    ["Sebene: lead guitar", 0, -9.1, -13.1], ["Sebene: second guitar", 0, -6.9, -11.4], ["Bell & Kora: harp", 0, -8.5, -9.6], ["Jhaptal: koto → santoor", 1, -7.0, -10.4],
+    ["Jhaptal: flute → sarangi", 1, -8.9, -15.9], ["Kotekan: polos vibes", 1, -16.3, -16.0], ["Kotekan: sangsih vibes", 1, -12.9, -13.5]];
+
+  /* the kinds of section (glag_wm.h's WS_*): name, short name, class, what it does */
+  const KIND = [
+    ["Intro", "In", "k-in", "The players come in one by one, in the piece's order; quieter and a little darker."],
+    ["Verse", "V", "k-v", "Version A of every part, on the verse's chords; a little under full level."],
+    ["Chorus", "C", "k-c", "Version B, on the chorus' chords, full level and brightness; the lead plays the piece's head."],
+    ["Bridge", "Br", "k-br", "Version C, on the bridge's chords; the drums change pattern."],
+    ["Solo", "So", "k-so", "The lead improvises on its C part, a little louder, its register up."],
+    ["Break", "Bk", "k-bk", "Some players drop out; the rest carry on."],
+    ["Outro", "Out", "k-out", "The head again, getting wetter and quieter through its second half, slowing at the end."],
+    ["End", "E", "k-end", "One hit together and its ring."],
+    ["Drum break", "Dr", "k-g", "The drums alone (with any hand drum), version C, then a fill."],
+    ["Bass alone", "Ba", "k-g", "The bass alone on its C part, over just the kick and hats."],
+    ["Stop time", "St", "k-g", "Everyone on each cycle's downbeat only; the lead plays on through the stops."],
+    ["Kime", "Ki", "k-g", "A figure of strokes played three times by the whole band, its last stroke the next section's first."],
+    ["Wash", "W", "k-g", "All but the lead, soft, drenched in reverb."],
+    ["Trade", "Tr", "k-g", "The lead and its partner take a cycle each, answering."],
+    ["Ritardando", "Rit", "k-g", "The band slows to 82% before the next section."],
+    ["Dub", "Dub", "k-g", "Kick and snare only from the drums, the space opened wide, the parts thinning every other cycle."],
+    ["Filter sweep", "F", "k-g", "The master filter closes and opens again."],
+    ["Speed-up", "Up", "k-g", "The tempo rises 12% (or to the next section's)."],
+    ["Glue", "?", "k-g", "Drawn each play."]];
+  const GL = { D: 8, B: 9, S: 10, K: 11, W: 12, T: 13, R: 14, U: 15, F: 16, A: 17 };
+  const FORM_L = { I: 0, V: 1, C: 2, R: 3, S: 4, K: 5, O: 6, E: 7, T: 13, A: 17, M: 11, G: 18 };
+  const SIDE = ["Side A · Africa", "Side B · Beyond"];
+  const pps = (P) => P.bpm * 4 / 60 * P.tk;
+  const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.round(s % 60) % 60).padStart(2, "0");
+  /* a section's name: the piece's own for that slot where it has one (a glue slot always by its kind), else its kind's; and a short one */
+  const secName = (P, j, k, glue) => {
+    const own = !glue && P.sn && P.sn[j];
+    return own ? [own, own.length <= 5 ? own : own.slice(0, 3) + "."] : [KIND[k][0], KIND[k][1]];
+  };
+  const hex = (s) => parseInt(s, 16);
+  const groupStarts = (g) => { const s = []; let at = 0; for (const c of g) { s.push(at); at += +c; } return s; };
+
+  /* a form as written: [kind, bars, tempo, on, flags (16 the lift), glue] */
+  function formOf(P) {
+    return P.form.split(" ").map((tok) => {
+      const m = tok.match(/^([A-Z])(\d+)(?:\/([0-9a-f]+))?(\+)?(?:@(\d+))?$/);
+      const k = FORM_L[m[1]];
+      return [k, +m[2], m[5] ? +m[5] : 0, m[3] ? hex(m[3]) : 0, m[4] ? 16 : 0, k === 18];
+    });
+  }
+  /* who plays a glue of kind k (glag_wm.h's wm_glue_on) */
+  function glueOn(P, k) {
+    if (k === 8) { let m = 1; for (let c = 1; c < 4; c++) if (P.v[c] === 26 && c === 3 && P.i !== 188) m |= 1 << c; return m; }
+    if (k === 9) return 3;
+    if (k === 12 && P.lead < 4) return 15 & ~(1 << P.lead);
+    return 15;
+  }
+  /* the sections' times: the tempo as the engine moves it (a section's own, or for glue and the end the last
+   * one's; a ritardando 82%, a speed-up 112%) */
+  function timesOf(P, F) {
+    const cs = P.len / pps(P);
+    let t = 0, tk = 1;
+    return F.map(([k, bars, tkp]) => {
+      if (tkp) tk = tkp / 100; else if (k === 14) tk *= 0.82; else if (k === 17) tk *= 1.12; else if (k < 8 && k !== 7) tk = 1;
+      const cyc = bars * P.cyc, d = cyc * cs / tk, r = { t0: t, d, cyc, tk };
+      t += d; return r;
+    });
+  }
+
+  /* ---- the arrangement chart: a row of section blocks, four lanes of who plays, a time axis, a playhead ---- */
+  function laneFill(P, sec, c, kind) {
+    /* the lead's way in this section: the head in choruses and outros (and an intro marked so), a solo, a trade */
+    if (c !== P.lead) return "ln";
+    if (kind === 4) return "ln-solo";
+    if (kind === 13 && P.trade < 4) return "ln-tr";
+    if (P.head && (kind === 2 || kind === 6 || (kind === 0 && P.ihead))) return "ln-head";
+    return "ln";
+  }
+  function mapSVG(P, F, W, opt) {
+    const T = timesOf(P, F), total = T.length ? T[T.length - 1].t0 + T[T.length - 1].d : 1;
+    const small = W < 560, gx = small ? 44 : 78, top = 0, bh = small ? 30 : 38, lh = small ? 9 : 11, lg = 3, ly = top + bh + 6, ax = ly + 4 * (lh + lg) + 4, H = ax + 16;
+    const X = (t) => gx + (t / total) * (W - gx - 2);
+    let s = '<svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" class="fm ' + (P.side ? "B" : "A") + '">';
+    const short = ["Kit", "Ch 2", "Ch 3", "Ch 4"];
+    for (let c = 0; c < 4; c++) {
+      const y = ly + c * (lh + lg);
+      s += '<rect class="lane" x="' + gx + '" y="' + y + '" width="' + (W - gx - 2) + '" height="' + lh + '"/>';
+      s += '<text class="lbl" x="' + (gx - 6) + '" y="' + (y + lh - 1.5) + '" text-anchor="end">' + (small ? ["D", "2", "3", "4"][c] : (P.vn[c].split(" (")[0].split(",")[0])) + "</text>";
+    }
+    F.forEach((sec, j) => {
+      const [k, bars, , on0, fl, glue] = sec, x0 = X(T[j].t0), x1 = X(T[j].t0 + T[j].d), w = Math.max(1, x1 - x0 - 1.5);
+      const real = !glue || opt.live, kk = glue && !opt.live ? 18 : k, cls = (glue && opt.live) || kk === 18 ? "k-g" : k >= 8 ? "k-fx" : KIND[k][2];
+      s += '<rect class="' + cls + '" x="' + x0.toFixed(1) + '" y="' + top + '" width="' + w.toFixed(1) + '" height="' + bh + '" rx="3"><title>' + secName(P, j, kk, glue)[0] + ", " + T[j].cyc + (T[j].cyc === 1 ? " cycle" : " cycles") + "</title></rect>";
+      const dark = cls === "k-br" || cls === "k-so" || cls === "k-end", txtc = dark ? "lt" : cls === "k-fx" || cls === "k-g" || cls === "k-bk" || cls === "k-in" || cls === "k-out" ? "dk" : "";
+      const [nm, sh] = secName(P, j, kk, glue);
+      const lab = w > nm.length * 6.6 + 8 ? nm : w > sh.length * 7 + 6 ? sh : "";
+      if (lab) s += '<text class="' + txtc + '" x="' + (x0 + 4).toFixed(1) + '" y="' + (top + 14) + '">' + lab.replace("&", "&amp;") + "</text>";
+      if (!small && w > 26) s += '<text class="n ' + txtc + '" x="' + (x0 + 4).toFixed(1) + '" y="' + (top + bh - 6) + '">' + T[j].cyc + "</text>";
+      /* the lanes */
+      const on = glue ? (opt.live ? glueOn(P, k) : 15) : (on0 || 15);
+      for (let c = 0; c < 4; c++) {
+        if (!((on >> c) & 1)) continue;
+        let a = x0;
+        if (k === 0 && P.stag && P.stag.length >= 4) {
+          const e = P.stag[c];
+          if (e === "-") continue;
+          a = x0 + (+e / bars) * (x1 - x0);
+        }
+        const y = ly + c * (lh + lg);
+        if (kk === 18) { s += '<rect class="k-gx" x="' + a.toFixed(1) + '" y="' + y + '" width="' + Math.max(1, x1 - a - 1.5).toFixed(1) + '" height="' + lh + '"/>'; continue; }
+        if (k === 13 && (c === P.lead || c === P.trade)) {      /* a trade: a cycle each */
+          const n = T[j].cyc, cw = (x1 - x0) / n;
+          for (let q = 0; q < n; q++) if ((q % 2 === 0) === (c === P.lead)) s += '<rect class="' + (c === P.lead ? "ln-solo" : "ln-tr") + '" x="' + (x0 + q * cw).toFixed(1) + '" y="' + y + '" width="' + Math.max(1, cw - 1).toFixed(1) + '" height="' + lh + '"/>';
+          continue;
+        }
+        if (k === 10 && c !== P.lead) {                         /* stop time: the downbeats */
+          const n = T[j].cyc, cw = (x1 - x0) / n;
+          for (let q = 0; q < n; q++) s += '<rect class="ln" x="' + (x0 + q * cw).toFixed(1) + '" y="' + y + '" width="2.5" height="' + lh + '"/>';
+          continue;
+        }
+        s += '<rect class="' + laneFill(P, sec, c, k) + '" x="' + a.toFixed(1) + '" y="' + y + '" width="' + Math.max(1, x1 - a - 1.5).toFixed(1) + '" height="' + lh + '"/>';
+      }
+    });
+    for (let t = 0; t <= total; t += small ? 60 : 30) {
+      const x = X(t);
+      s += '<line class="tick" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (ax - 3) + '" y2="' + ax + '"/><text class="ax" x="' + x.toFixed(1) + '" y="' + (ax + 12) + '" text-anchor="' + (!t ? "start" : x > W - 18 ? "end" : "middle") + '">' + mmss(t) + "</text>";
+    }
+    if (opt.ph) s += '<rect class="done" id="mapDone" x="' + gx + '" y="0" width="0" height="' + (ax - 2) + '"/><line class="ph" id="mapPh" x1="' + gx + '" x2="' + gx + '" y1="0" y2="' + (ax - 2) + '"/>';
+    return { svg: s + "</svg>", X, T, total, gx };
+  }
+  /* the small form: blocks only, for the strips and the cards */
+  function miniForm(P, h, cls) {
+    const F = formOf(P), T = timesOf(P, F), total = T[T.length - 1].t0 + T[T.length - 1].d, W = 300;
+    let s = '<svg class="' + (cls || "") + ' fm ' + (P.side ? "B" : "A") + '" viewBox="0 0 ' + W + " " + h + '" preserveAspectRatio="none" aria-hidden="true">';
+    F.forEach(([k, , , , , glue], j) => {
+      const x0 = T[j].t0 / total * W, w = Math.max(0.6, T[j].d / total * W - 1.2), cls2 = glue ? "k-g" : k >= 8 ? "k-fx" : KIND[k][2];
+      s += '<rect class="' + cls2 + '" x="' + x0.toFixed(2) + '" y="0.75" width="' + w.toFixed(2) + '" height="' + (h - 1.5) + '" rx="1.5" vector-effect="non-scaling-stroke"/>';
+    });
+    return s + "</svg>";
+  }
+
+  /* ---- the necklace (the first page's): a ring of beads, one a pulse, two drum lanes inside ---- */
+  const dotOf = (c) => {
+    if (!c || c === "." || c === "-") return null;
+    if (c >= "1" && c <= "9") return +c >= 7 ? ["k1", 7] : +c >= 4 ? ["k2", 5] : ["kv", 3.5];
+    if ("vg?".includes(c)) return ["kv", 3.5];
+    return c === c.toUpperCase() ? ["k1", 7] : ["k2", 4.5];
+  };
+  function ringsOf(P) {
+    if (P.rings) return P.rings;
+    const t = P.theka;   /* Jhaptal: the tabla's bass strokes and its treble ones */
+    return [["Dhi (bass)", [...t].map((c) => c === "D" ? "X" : ".").join("")], ["Na, ti, te-re, ka", [...t].map((c) => "nrtk".includes(c) ? "x" : ".").join("")]];
+  }
+  function neck(P) {
+    const len = P.len, gs = new Set(groupStarts(P.grp)), R = [132, 102, 76];
+    const at = (r, j) => { const a = (-90 + j * 360 / len) * Math.PI / 180; return 'cx="' + (r * Math.cos(a)).toFixed(1) + '" cy="' + (r * Math.sin(a)).toFixed(1) + '"'; };
+    let s = R.map((r) => '<circle class="rg" r="' + r + '"/>').join("") + '<line class="hand" id="hand" x1="0" y1="0" x2="0" y2="-114"/>';
+    ringsOf(P).forEach(([, pat], q) => { for (let j = 0; j < len; j++) { const d = dotOf(pat[j]); if (d) s += '<circle class="' + d[0] + (q ? " r2" : "") + '" r="' + d[1] + '" ' + at(R[q + 1], j) + "/>"; } });
+    for (let j = 0; j < len; j++) s += '<circle class="bd' + (gs.has(j) ? " gs" : "") + '" data-j="' + j + '" r="' + (gs.has(j) ? 10.5 : 5.5) + '" ' + at(R[0], j) + "/>";
+    return s + '<circle class="hub" r="50"/><text class="sm" y="-18" text-anchor="middle">pulse</text><text class="big" id="nkC" y="10" text-anchor="middle" dominant-baseline="central">1</text>';
+  }
+
+  /* ---- the engine in a worklet (the first page's, with the song's state in its reports) ---- */
+  class LabCore {
+    constructor(o) { this.mod = new WebAssembly.Module(o.wasm); this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(o.seed); this.fifo = new Float32Array(4096); this.r = 0; this.n = 0; this.pos = 0;
+      this.sr = typeof sampleRate !== "undefined" && sampleRate > 0 ? sampleRate : (o.sr || 48000); this.ratio = 48000 / this.sr; this.frames = 0; this.sent = 0; this.pk = 0; this.g = 1; this.gt = 1; this.gs = 0; this.formSent = 0; }
+    cmd(m) { if (m.t === "fresh") { this.w = new WebAssembly.Instance(this.mod, {}).exports; this.w.lab_init(m.seed); for (const [f, ...a] of m.calls) this.w[f](...a); this.formSent = 0; return; }
+      const w = this.w; if (m.t === "call") { for (const [f, ...a] of m.calls) w[f](...a); }
+      else if (m.t === "fade") { this.gt = m.to; this.gs = Math.abs(m.to - this.g) / Math.max(1, m.secs * this.sr); if (m.secs <= 0) this.g = m.to; } }
+    run(L, R) {
+      const w = this.w, ratio = this.ratio, need = Math.ceil(this.pos + L.length * ratio) + 2;
+      while (this.n < need) { const a = new Float32Array(w.memory.buffer, w.lab_render(48), 96); for (let i = 0; i < 96; i++) this.fifo[(this.r + this.n * 2 + i) & 4095] = a[i]; this.n += 48; this.frames += 48; }
+      for (let i = 0; i < L.length; i++) {
+        const k = Math.floor(this.pos), fr = this.pos - k, i0 = (this.r + 2 * k) & 4095, i1 = (this.r + 2 * k + 2) & 4095;
+        L[i] = this.fifo[i0] + (this.fifo[i1] - this.fifo[i0]) * fr; R[i] = this.fifo[(i0 + 1) & 4095] + (this.fifo[(i1 + 1) & 4095] - this.fifo[(i0 + 1) & 4095]) * fr;
+        this.pos += ratio;
+        if (this.g !== this.gt) this.g = this.g < this.gt ? Math.min(this.gt, this.g + this.gs) : Math.max(this.gt, this.g - this.gs);
+        L[i] *= this.g; R[i] *= this.g; const a = Math.abs(L[i]) + Math.abs(R[i]); if (a > this.pk) this.pk = a;
+      }
+      const adv = Math.floor(this.pos); this.r = (this.r + 2 * adv) & 4095; this.n -= adv; this.pos -= adv;
+      if (this.frames - this.sent < 1200) return null;
+      this.sent = this.frames; const pk = this.pk; this.pk = 0;
+      const m = { t: "st", glow: pk * 2, wp: w.lab_wm_info(0), wt: w.lab_wm_info(4), ws: w.lab_wm_info(5), wk: w.lab_wm_info(6), wsc: w.lab_wm_info(7), wfn: w.lab_wm_info(8), wd: w.lab_wm_info(9) };
+      if (!this.formSent && m.wfn > 0) {
+        this.formSent = 1; m.form = [];
+        for (let s = 0; s < m.wfn; s++) m.form.push([0, 1, 2, 3, 4].map((q) => w.lab_wm_sec(s, q)));
+      }
+      return m;
+    }
+  }
+  const WORKLET = LabCore.toString() + `
+class LabNode extends AudioWorkletProcessor {
+  constructor(o) { super(); this.core = new LabCore(o.processorOptions); this.port.onmessage = (e) => this.core.cmd(e.data); }
+  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m); return true; }
+}
+registerProcessor("glag-world2", LabNode);`;
+  let wasm = null, ctx = null, port = null;
+  const send = (...calls) => { if (port) port.postMessage({ t: "call", calls }); };
+  fetch("glag_lab.wasm").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { wasm = b; }).catch(() => { $("nowM").textContent = "The engine didn't load. Reload the page to try again."; });
+  async function boot() {
+    if (ctx) { if (ctx.state !== "running") await ctx.resume(); return true; }
+    if (!wasm) { $("nowM").textContent = "The engine is still loading. Try again in a moment."; return false; }
+    try { ctx = new AudioContext({ sampleRate: 48000 }); } catch (e) { ctx = new AudioContext(); }
+    const opt = { wasm: wasm.slice(0), seed: (Math.random() * 4294967295) >>> 0, sr: ctx.sampleRate };
+    try {
+      await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+      const node = new AudioWorkletNode(ctx, "glag-world2", { numberOfOutputs: 1, outputChannelCount: [2], processorOptions: opt });
+      node.port.onmessage = (e) => { if (e.data.t === "st") onSt(e.data); }; node.connect(ctx.destination); port = node.port;
+    } catch (err) {
+      const core = new LabCore(opt), sp = ctx.createScriptProcessor(1024, 0, 2);
+      sp.onaudioprocess = (e) => { const m = core.run(e.outputBuffer.getChannelData(0), e.outputBuffer.getChannelData(1)); if (m) onSt(m); };
+      sp.connect(ctx.destination); port = { postMessage: (m) => core.cmd(m) };
+    }
+    send(["lab_volume", +$("vol").value]);
+    return true;
+  }
+
+  /* ---- playing ---- */
+  const st = { on: false, idx: 0, t0: 0, timer: 0, end: null, seed: 0, replay: null, hid: "", wp: -1, form: null, map: null, ws: -1 };
+  const startCalls = (k, seed) => [["lab_phrase_style", 2], ["lab_key_hold", 1], ["lab_world_style", 1], ["lab_piece", PRE[k].i, seed], ["lab_keep", 0], ["lab_song", 0]];
+  const gainOf = (P) => Math.pow(10, Math.max(-4, Math.min(4, -22.6 - P.L)) / 20);
+  function drawMap() {
+    const P = PRE[st.idx], box = $("map"), W = Math.max(280, Math.round(box.clientWidth || 600));
+    const live = !!st.form, F = live ? st.form : formOf(P);
+    st.map = mapSVG(P, F, W, { live, ph: true });
+    st.map.F = F;
+    box.innerHTML = st.map.svg;
+    st.ws = -1;
+  }
+  new ResizeObserver(() => drawMap()).observe($("map"));
+  function setPlayhead(m) {
+    const M = st.map; if (!M) return;
+    const P = PRE[st.idx], s = Math.max(0, Math.min(M.T.length - 1, m.ws)), T = M.T[s];
+    const u = Math.min(1, (m.wsc + (m.wp + 1) / P.len) / Math.max(1, T.cyc));
+    const x = M.X(T.t0 + u * T.d), ph = $("mapPh"), dn = $("mapDone");
+    if (ph) { ph.setAttribute("x1", x.toFixed(1)); ph.setAttribute("x2", x.toFixed(1)); }
+    if (dn) dn.setAttribute("width", Math.max(0, x - M.gx).toFixed(1));
+    if (s !== st.ws) {
+      st.ws = s;
+      const sec = M.F[s], k = sec[0], glue = sec[5], drawn = glue && !!st.form;
+      const on = glue ? (drawn ? glueOn(P, k) : 15) : st.form ? sec[3] : 15, who = P.vn.filter((_, c) => (on >> c) & 1).map((n) => n.split(" (")[0]);
+      const desc = drawn ? "Glue drawn for this play: " + KIND[k][3].charAt(0).toLowerCase() + KIND[k][3].slice(1) : glue ? "Glue, drawn when the play starts." : KIND[k][3];
+      const role = P.lead < 4 && k === 4 ? " The " + P.vn[P.lead].split(" (")[0].toLowerCase() + " solos." : P.lead < 4 && k === 13 ? " The " + P.vn[P.lead].split(" (")[0].toLowerCase() + " and the " + P.vn[P.trade].split(" (")[0].toLowerCase() + " trade." : "";
+      const nl = $("nowLine"); nl.textContent = "";
+      const b = document.createElement("b"); b.textContent = "Section " + (s + 1) + " of " + M.T.length + ": " + secName(P, s, glue && !drawn ? 18 : k, glue)[0] + ". ";
+      nl.append(b, document.createTextNode(desc + role + (on !== 15 && who.length ? " Playing: " + who.join(", ") + "." : "")));
+    }
+  }
+  function onSt(m) {
+    $("meter").style.width = Math.round(Math.min(1, m.glow) * 100) + "%";
+    if (!st.on) return;
+    if (m.form && !st.form) { const W0 = formOf(PRE[st.idx]); st.form = m.form.map((r, j) => [r[0], r[1], r[2], r[3], r[4], !!(W0[j] && W0[j][5])]); drawMap(); }
+    const P = PRE[st.idx];
+    if (m.wp !== st.wp) {
+      const svg = $("neck"), o = svg.querySelector(".bd.now"); if (o) o.classList.remove("now");
+      const bd = svg.querySelector('.bd[data-j="' + m.wp + '"]'); if (bd) bd.classList.add("now");
+      const h = $("hand"); if (h) h.setAttribute("transform", "rotate(" + (m.wp * 360 / P.len).toFixed(2) + ")");
+      st.wp = m.wp; $("roP").textContent = (m.wp + 1) + " of " + P.len; const c = $("nkC"); if (c) c.textContent = String(m.wp + 1);
+    }
+    $("roT").textContent = m.wt + "%";
+    if (m.wfn > 0) setPlayhead(m);
+    if (st.end && performance.now() - st.t0 > 4000 && m.wd >= 1) st.end();
+  }
+  function show(k) {
+    const P = PRE[k];
+    $("player").className = "in player " + (P.side ? "B" : "A");
+    $("nowS").textContent = SIDE[P.side];
+    $("nowT").textContent = (k + 1) + " · " + P.t;
+    $("nowPl").textContent = P.pl;
+    $("nowM").textContent = P.meter + " · " + P.scale + " · " + P.vn.join(", ") + " · " + P.rv + " reverb · about " + mmss(P.song);
+    $("nowDevs").innerHTML = P.dev.map((d) => '<span class="dev">' + d + "</span>").join("");
+    $("mapT").textContent = P.t + ": the arrangement";
+    $("mapS").textContent = formOf(P).length + " sections · about " + mmss(P.song) + " · glue from: " + [...P.glue].map((g) => KIND[GL[g]][0].toLowerCase()).join(", ");
+    $("neck").innerHTML = neck(P); st.wp = -1; $("roP").textContent = "–";
+    st.idx = k; drawMap();
+    document.querySelectorAll(".pre").forEach((b) => b.dataset.on = String(st.on && +b.dataset.k === k));
+  }
+  function track(first) {
+    clearTimeout(st.timer);
+    st.end = null;
+    const P = PRE[st.idx];
+    const go = () => {
+      const again = st.replay;
+      const seed = again ? again.seed : (Math.random() * 4294967295) >>> 0;
+      st.replay = null; st.seed = seed; st.form = null;
+      port.postMessage({ t: "fresh", seed: 1, calls: startCalls(st.idx, seed).concat([["lab_volume", +$("vol").value]]) });
+      st.hid = again ? again.id : hist.add({ preset: st.idx, seed, at: Date.now() });
+      hist.render(); $("midiNow").disabled = false;
+      port.postMessage({ t: "fade", to: 0, secs: 0 }); port.postMessage({ t: "fade", to: gainOf(P), secs: 0.05 });
+      st.t0 = performance.now(); show(st.idx);
+      $("nowLine").textContent = "Starting: the glue for this play is being drawn.";
+      st.end = () => { st.end = null; clearTimeout(st.timer); port.postMessage({ t: "fade", to: 0, secs: 3.5 }); st.timer = setTimeout(() => { st.idx = (st.idx + 1) % PRE.length; track(true); }, 3800); };
+      st.timer = setTimeout(() => { if (st.end) st.end(); }, (P.song + 25) * 1000);   /* (a fallback: the song's end ends it) */
+    };
+    if (first) go(); else { port.postMessage({ t: "fade", to: 0, secs: 1.2 }); st.timer = setTimeout(go, 1300); }
+  }
+  async function playFrom(k, again) { if (!(await boot())) return; const was = st.on; st.on = true; st.idx = k; st.replay = again || null; $("play").textContent = "Stop"; track(!was); }
+  function stop() { clearTimeout(st.timer); st.end = null; st.on = false; st.hid = ""; st.form = null; hist.render(); $("play").textContent = "Play all twelve"; if (port) port.postMessage({ t: "fade", to: 0, secs: 1.5 }); show(st.idx); $("nowM").textContent = "Stopped. Press Play to carry on from this song."; $("nowLine").textContent = "The chart shows the form as written; the glue is drawn when a play starts."; }
+  $("play").addEventListener("click", () => st.on ? stop() : playFrom(st.idx));
+  $("next").addEventListener("click", () => playFrom((st.idx + (st.on ? 1 : 0)) % PRE.length));
+  $("vol").addEventListener("input", () => send(["lab_volume", +$("vol").value]));
+
+  /* ---- your plays: kept in this page's private store for you (data/users/<you>/hist2/plays), or in this
+   * browser where that store isn't served; the newest 200, and every starred one ---- */
+  const hist = (() => {
+    const H = { items: [], col: null, local: false };
+    const KEY = "glag-world2-plays";
+    const loadLocal = () => { try { const j = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(j) ? j : []; } catch (e) { return []; } };
+    const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(H.items.slice(0, 400))); } catch (e) { } };
+    const base = $("histNote").textContent;
+    const note = (t) => { $("histNote").textContent = base + (t ? " " + t : ""); };
+    function useLocal(why) { H.local = true; H.items = loadLocal(); note(why || ""); render(); }
+    function prune() {
+      const old = H.items.filter((x) => !x.keep).slice(200);
+      if (!old.length) return;
+      if (H.local) { H.items = H.items.filter((x) => x.keep || !old.includes(x)); saveLocal(); }
+      else if (H.col) old.slice(0, 5).forEach((x) => H.col.doc(x.id).delete().catch(() => { }));
+    }
+    function add(e) {
+      const id = e.at + "-" + e.seed, rec = Object.assign({ keep: false }, e);
+      H.items = [Object.assign({ id }, rec)].concat(H.items.filter((x) => x.id !== id));
+      if (H.col) H.col.doc(id).set(rec).catch((err) => note(err && err.code === "quota_exceeded" ? "(The store is full: unstar or let old plays go.)" : "(That play couldn't be saved.)"));
+      else saveLocal();
+      prune(); render();
+      return id;
+    }
+    function star(x) { x.keep = !x.keep; if (H.col) H.col.doc(x.id).update({ keep: x.keep }).catch(() => { }); else saveLocal(); render(); }
+    const two = (n) => String(n).padStart(2, "0");
+    function render() {
+      const box = $("hist"); box.textContent = "";
+      if (!H.items.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = "Nothing played yet. Your first play will appear here with its seed."; box.appendChild(p); return; }
+      H.items.forEach((x) => {
+        const k = x.preset | 0; if (!(k >= 0 && k < PRE.length)) return;
+        const P = PRE[k], d = new Date(x.at), now = new Date();
+        const r = document.createElement("div"); r.className = "hrow"; r.dataset.on = String(st.on && x.id === st.hid);
+        const w = document.createElement("span"); w.className = "when";
+        w.textContent = (d.toDateString() === now.toDateString() ? "" : d.toLocaleDateString([], { month: "short", day: "numeric" }) + " ") + two(d.getHours()) + ":" + two(d.getMinutes());
+        const what = document.createElement("span"); what.className = "what";
+        const b = document.createElement("b"); b.textContent = (k + 1) + " · " + P.t;
+        const sd = document.createElement("span"); sd.textContent = P.meter + " · seed " + (x.seed >>> 0);
+        what.append(b, sd);
+        const acts = document.createElement("span"); acts.className = "acts";
+        const sb = document.createElement("button"); sb.type = "button"; sb.className = "star"; sb.textContent = "★"; sb.setAttribute("aria-pressed", String(!!x.keep)); sb.setAttribute("aria-label", "Keep this play"); sb.addEventListener("click", () => star(x));
+        const pb = document.createElement("button"); pb.type = "button"; pb.textContent = "Play again"; pb.addEventListener("click", () => playFrom(k, { seed: x.seed >>> 0, id: x.id }));
+        const mb = document.createElement("button"); mb.type = "button"; mb.textContent = "MIDI"; mb.addEventListener("click", () => saveMidi(k, x.seed >>> 0, x.at));
+        acts.append(sb, pb, mb);
+        r.append(w, what, acts); box.appendChild(r);
+      });
+    }
+    (async () => {
+      const c = window.claude;
+      if (!c || !c.use) { useLocal(""); return; }
+      const [db, user] = await Promise.all([c.use("db"), c.use("user")]);
+      const uid = user && user.id ? await user.id() : null;
+      if (!db || !uid) { useLocal("(Kept in this browser only: the page's own store isn't available here.)"); return; }
+      H.col = db.doc("data/users/" + uid + "/hist2").collection("plays");
+      let wait = setTimeout(() => note("(Your saved plays can't be reached yet.)"), 10000);
+      H.col.orderBy("at", "desc").limit(400).onSnapshot((q) => {
+        if (!q.metadata.fromCache && wait) { clearTimeout(wait); wait = 0; note(""); }
+        H.items = q.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+        render();
+      }, () => { if (wait) clearTimeout(wait); wait = 0; useLocal("(Your saved plays couldn't be reached: kept in this browser for now.)"); });
+    })();
+    render();
+    return { add, render };
+  })();
+
+  /* ---- MIDI: the play rendered again in a worker (a fresh engine, the same calls, the same notes) until the
+   * song's end, written as a Standard MIDI File (type 1: a tempo track with the time signature and a marker at
+   * each section, then the four channels) in a zip with the form as text ---- */
+  function midiFile(T, I, ST, title, names, MCH, PROG, TS, DM, MK) {
+    const PPQ = 480, PQ = TS[2], TPS = PPQ / PQ, SR = 48000, ns = ST.length;
+    const tick = (t) => {
+      if (ns < 2 || t <= ST[0]) return 0;
+      let lo = 0, hi = ns - 1;
+      if (t >= ST[hi]) return Math.round((hi + (t - ST[hi]) / Math.max(1, ST[hi] - ST[hi - 1])) * TPS);
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ST[m] <= t) lo = m; else hi = m; }
+      return Math.round((lo + (t - ST[lo]) / Math.max(1, ST[lo + 1] - ST[lo])) * TPS);
+    };
+    const vlq = (n, out) => { const b = [n & 127]; while ((n >>= 7)) b.unshift((n & 127) | 128); out.push(...b); };
+    const str = (s) => Array.from(new TextEncoder().encode(s));
+    const meta = (type, s) => { const b = str(s); const out = [0xff, type]; vlq(b.length, out); return out.concat(b); };
+    function chunk(evs) {
+      evs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const out = []; let last = 0;
+      for (const [t, , by] of evs) { vlq(Math.max(0, t - last), out); last = Math.max(last, t); out.push(...by); }
+      out.push(0, 0xff, 0x2f, 0);
+      const n = out.length; return [0x4d, 0x54, 0x72, 0x6b, n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255, ...out];
+    }
+    const cc = TS[1] === 8 ? (TS[0] === 12 ? 36 : 12) : TS[1] === 16 ? 6 : 24;
+    const tempo = [[0, 0, meta(3, title)], [0, 1, [0xff, 0x58, 4, TS[0], Math.round(Math.log2(TS[1])), cc, 8]]];
+    for (const [t, name] of MK) tempo.push([tick(t), 1, meta(6, name)]);
+    let lastUs = 0;
+    for (let b = 0; PQ * b + PQ < ns; b++) {
+      const us = Math.round((ST[PQ * b + PQ] - ST[PQ * b]) / SR * 1e6);
+      if (Math.abs(us - lastUs) > lastUs * 0.004) { tempo.push([b * PPQ, 2, [0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255]]); lastUs = us; }
+    }
+    if (!lastUs) tempo.push([0, 2, [0xff, 0x51, 3, 0x07, 0xa1, 0x20]]);
+    const tracks = [chunk(tempo)];
+    let end = 0;
+    for (let c = 0; c < 4; c++) {
+      const m = MCH[c], evs = [[0, 0, meta(3, names[c])], [0, 1, [0xc0 | m, PROG[c] & 127]]], on = new Map();
+      for (let i = 0; i < I.length; i++) {
+        const x = I[i]; if ((x & 255) !== c) continue;
+        const kind = x >>> 24, vel = (x >> 16) & 127, t = tick(T[i]);
+        let nt = (x >> 8) & 255; if (m === 9 && DM && DM[nt] !== undefined) nt = DM[nt];
+        end = Math.max(end, t);
+        if (kind === 2) continue;
+        if (kind === 3) { evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]], [t + 60, 2, [0x80 | m, nt, 64]]); continue; }
+        const k = on.get(nt) || 0;
+        if (kind === 1) { if (k) evs.push([t, 2, [0x80 | m, nt, 64]]); evs.push([t, 3, [0x90 | m, nt, Math.max(1, vel)]]); on.set(nt, k + 1); }
+        else if (k) { if (k === 1) evs.push([t, 2, [0x80 | m, nt, 64]]); on.set(nt, k - 1); }
+      }
+      for (const [nt, k] of on) if (k) evs.push([end + TPS, 2, [0x80 | m, nt, 64]]);
+      tracks.push(chunk(evs));
+    }
+    const head = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, (PPQ >> 8) & 255, PPQ & 255];
+    return new Uint8Array(head.concat(...tracks));
+  }
+  function zipFiles(files) {   /* stored, not compressed */
+    const crcT = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = (d) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const u16 = (n) => [n & 255, (n >> 8) & 255], u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+    const now = new Date(), dt = u16((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = u16(((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+    const parts = [], cen = []; let off = 0;
+    for (const f of files) {
+      const nm = new TextEncoder().encode(f.name), c = crc(f.data), sz = f.data.length;
+      const loc = [0x50, 0x4b, 3, 4, ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...nm];
+      cen.push(...[0x50, 0x4b, 1, 2, ...u16(20), ...u16(20), ...u16(0x800), ...u16(0), ...dt, ...dd, ...u32(c), ...u32(sz), ...u32(sz), ...u16(nm.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off), ...nm]);
+      parts.push(new Uint8Array(loc), f.data); off += loc.length + sz;
+    }
+    const endr = [0x50, 0x4b, 5, 6, ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cen.length), ...u32(off), ...u16(0)];
+    const all = new Uint8Array(off + cen.length + endr.length); let p = 0;
+    for (const x of parts) { all.set(x, p); p += x.length; }
+    all.set(cen, p); all.set(endr, p + cen.length);
+    return all;
+  }
+  function renderPlay(m) {
+    const w = new WebAssembly.Instance(new WebAssembly.Module(m.wasm), {}).exports;
+    w.lab_init(1);
+    for (const [f, ...a] of m.calls) w[f](...a);
+    w.lab_nlog(1);
+    let b = 0, endAt = -1, last = -1;
+    const MK = [], form = [];
+    for (; b < 600000; b++) {
+      w.lab_render(48);
+      if (w.lab_wm_info(8) > 0) {
+        if (!form.length) for (let s = 0; s < w.lab_wm_info(8); s++) form.push([w.lab_wm_sec(s, 0), w.lab_wm_sec(s, 1)]);
+        const s = w.lab_wm_info(5);
+        if (s !== last && endAt < 0 && !(MK.length && MK[MK.length - 1][2] === 7)) { last = s; const k = w.lab_wm_info(6), own = k < 8 || k === 11 || k === 13 || k === 17 ? m.sn[s] : null; MK.push([b * 48, (s + 1) + " " + (own || m.kinds[k]), k, b / 1000]); }
+      }
+      if (endAt < 0 && w.lab_wm_info(9) >= 1) endAt = b + 3000;
+      if (endAt >= 0 && b >= endAt) break;
+      if (b % 20000 === 0) postMessage({ t: "prog", secs: b / 1000 });
+    }
+    const n = w.lab_nlog_n(), sn = w.lab_nlog_sn();
+    const T = new Uint32Array(w.memory.buffer, w.lab_nlog_t(), n).slice(), I = new Uint32Array(w.memory.buffer, w.lab_nlog_i(), n).slice();
+    const ST = new Uint32Array(w.memory.buffer, w.lab_nlog_st(), sn).slice();
+    const mid = midiFile(T, I, ST, m.title, m.names, m.mch, m.prog, m.ts, m.dm, MK.map((x) => [x[0], x[1]]));
+    const mm = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+    const txt = m.info + "\nLength: " + mm(b / 1000) + "\nNotes: " + I.filter((x) => (x >>> 24) === 1 || (x >>> 24) === 3).length + "\n\nThe form as played (each section's start, its kind, its cycles):\n" +
+      MK.map((x, j) => mm(x[3]) + "  " + x[1] + (form[j] ? ", " + form[j][1] * m.cyc + (form[j][1] * m.cyc === 1 ? " cycle" : " cycles") : "")).join("\n") + "\n";
+    const zip = zipFiles([{ name: m.base + ".mid", data: mid }, { name: m.base + ".txt", data: new TextEncoder().encode(txt) }]);
+    postMessage({ t: "done", zip, secs: b / 1000 }, [zip.buffer]);
+  }
+  const WORKER = [midiFile, zipFiles, renderPlay].map((f) => f.toString()).join("\n") + "\nonmessage = (e) => { try { renderPlay(e.data); } catch (err) { postMessage({ t: \"err\", msg: String(err) }); } };";
+  /* General MIDI programs for the voices (glag_engine.h's numbers); the drums on channel 10 */
+  const GMP = { 24: 0, 41: 40, 2: 33, 38: 32, 42: 4, 36: 66, 37: 42, 3: 0, 31: 52, 28: 10, 23: 6, 39: 89, 18: 81, 27: 19, 35: 47, 33: 89, 16: 48, 1: 9,
+    21: 33, 43: 27, 34: 56, 6: 108, 26: 117, 22: 46, 4: 12, 5: 89, 7: 73, 11: 14, 40: 11, 10: 4, 32: 107 };
+  const DRUM = new Set([24, 41]);
+  let dlNs = null, dlTried = false, midiBusy = false;
+  async function saveMidi(k, seed, at) {
+    if (midiBusy) return;
+    if (!wasm) { $("midiSt").textContent = "The engine is still loading. Try again in a moment."; return; }
+    if (!dlTried) { dlTried = true; dlNs = window.claude && window.claude.use ? await window.claude.use("downloads") : null; }
+    midiBusy = true;
+    const P = PRE[k], d = new Date(at || Date.now());
+    const slug = P.t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const base = "glag-world-songs-" + (k + 1) + "-" + slug + "-seed" + seed;
+    const mch = P.v.map((v, c) => DRUM.has(v) ? 9 : c), prog = P.v.map((v, c) => P.gm[c] != null ? P.gm[c] : GMP[v] !== undefined ? GMP[v] : 0);
+    const info = "Glag World Songs, song " + (k + 1) + ": " + P.t + " (" + SIDE[P.side] + ")\nSeed: " + seed + "\nPlayed: " + d.toLocaleString() + "\nMeter: " + P.meter + ", written as " + P.ts[0] + "/" + P.ts[1] + "\nScale: " + P.scale +
+      "\nTracks: 1 tempo (with a marker at each section), then " + P.vn.map((n, c) => (c + 2) + " " + n + (mch[c] === 9 ? " (channel 10)" : "")).join(", ") + "\nThe tempo follows the engine's, beat by beat, through every speed-up and slow-down.";
+    const st0 = $("midiSt"); st0.textContent = "Rendering " + P.t + " (seed " + seed + ")…";
+    const wk = new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })));
+    wk.onmessage = async (e) => {
+      const m = e.data;
+      if (m.t === "prog") { st0.textContent = "Rendering " + P.t + ": " + Math.min(99, Math.round(m.secs / P.song * 100)) + "%"; return; }
+      wk.terminate(); midiBusy = false;
+      if (m.t === "err") { st0.textContent = "The MIDI couldn't be made (" + m.msg + ")."; return; }
+      const blob = new Blob([m.zip], { type: "application/zip" });
+      if (dlNs) {
+        try { await dlNs.save({ filename: base + ".zip", data: blob }); st0.textContent = "Saved " + base + ".zip (the MIDI file is inside)."; }
+        catch (err) { const c = err && err.code; st0.textContent = c === "declined" ? "Not saved." : c === "rate_limited" ? "Another save is waiting. Try again in a moment." : c === "host_unavailable" ? "This app can't save files. Open the page in a browser to save the MIDI." : "The file couldn't be saved."; }
+      } else {
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = base + ".zip"; document.body.appendChild(a); a.click(); a.remove();
+        st0.textContent = "Saved " + base + ".zip (the MIDI file is inside).";
+      }
+    };
+    wk.onerror = () => { wk.terminate(); midiBusy = false; st0.textContent = "The MIDI couldn't be made."; };
+    wk.postMessage({ wasm: wasm.slice(0), calls: startCalls(k, seed), title: "Glag " + P.t + " (seed " + seed + ")", names: P.vn, mch, prog, ts: P.ts, dm: P.dm, base, info, cyc: P.cyc, kinds: KIND.map((x) => x[0]), sn: P.sn || [] });
+  }
+  $("midiNow").addEventListener("click", () => { if (st.seed || st.seed === 0) saveMidi(st.idx, st.seed, Date.now()); });
+
+  /* ---- a part's dynamics, drawn: a bar per note (its height how hard), a line under it (how long: short,
+   * held to the next note, or let ring through the rests) ---- */
+  function dynSVG(P, pat, acc) {
+    const n = pat.length, W = n * 12, H = 64, base = 50, gs = new Set(groupStarts(P.grp).flatMap((s) => { const r = []; for (let c = 0; c < n; c += P.len) r.push(c + s); return r; }));
+    const lv = (a) => { if (a >= "1" && a <= "9") return [0.2 + 0.09 * +a, 0]; if (a >= "a" && a <= "i") return [0.2 + 0.09 * (a.charCodeAt(0) - 96), -1]; if (a >= "A" && a <= "I") return [0.2 + 0.09 * (a.charCodeAt(0) - 64), 1]; return [0.6, 0]; };
+    let s = '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true">';
+    for (let j = 0; j < n; j++) s += '<line class="' + (gs.has(j) ? "gl" : "grid") + '" x1="' + j * 12 + '" x2="' + j * 12 + '" y1="2" y2="' + (H - 2) + '"/>';
+    for (let j = 0; j < n; j++) {
+      const c = pat[j]; if (c === "." || c === "-") continue;
+      let nx = j + 1; while (nx < n && pat[nx] === "-") nx++;
+      let rest = nx; while (rest < n && pat[rest] === ".") rest++;
+      const [v, ln] = lv(acc[j] || "."), muted = c === "m" || c === "M";
+      const dur = muted || ln < 0 ? 0.35 : ln > 0 ? rest - j : nx - j - 0.15;
+      const h = v * 44;
+      s += '<rect class="dur" x="' + (j * 12 + 1) + '" y="' + (base + 4) + '" width="' + Math.max(3, dur * 12 - 2).toFixed(1) + '" height="5" rx="2"/>';
+      s += '<rect class="bar' + (v < 0.6 ? " soft" : "") + '" x="' + (j * 12 + 2) + '" y="' + (base - h).toFixed(1) + '" width="6" height="' + h.toFixed(1) + '" rx="1.5"/>';
+    }
+    return s + "</svg>";
+  }
+
+  /* ---- the brightness dumbbells ---- */
+  function dumbbells(box, rows, lo, hi) {
+    const draw = () => {
+      const W = Math.max(280, box.clientWidth), small = W < 470, lw = small ? 118 : 170, rh = 26, H = rows.length * rh + 30, x0 = lw + 8, x1 = W - 12;
+      const X = (v) => x0 + (v - lo) / (hi - lo) * (x1 - x0);
+      let s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Share of energy above 2.5 kHz, before and after, for each row">';
+      for (let v = Math.ceil(lo / 2) * 2; v <= hi; v += 2) s += '<line class="gr" x1="' + X(v) + '" x2="' + X(v) + '" y1="4" y2="' + (H - 22) + '"/><text class="v" x="' + X(v) + '" y="' + (H - 6) + '" text-anchor="middle">' + String(v).replace("-", "−") + "</text>";
+      rows.forEach(([name, side, a, b], j) => {
+        const y = 14 + j * rh;
+        s += '<text x="' + lw + '" y="' + (y + 4) + '" text-anchor="end">' + name.replace("&", "&amp;") + "</text>";
+        s += '<line class="ln1" x1="' + X(a) + '" x2="' + X(b) + '" y1="' + y + '" y2="' + y + '"/>';
+        s += '<circle class="d1" cx="' + X(a) + '" cy="' + y + '" r="5"><title>first record ' + a + ' dB</title></circle><circle class="d2' + (side ? "B" : "A") + '" cx="' + X(b) + '" cy="' + y + '" r="6.5"><title>second ' + b + " dB</title></circle>";
+        if (!small || Math.abs(b - a) > 0.4) s += '<text class="v" x="' + (b < a ? X(a) + 9 : X(b) + 11) + '" y="' + (y + 4) + '">' + (b - a > 0 ? "+" : "−") + Math.abs(b - a).toFixed(1) + "</text>";
+      });
+      box.innerHTML = s + "</svg>";
+    };
+    new ResizeObserver(draw).observe(box);
+  }
+  dumbbells($("dbMix"), PRE.map((P, k) => [P.t, P.side, BR_MIX[k][0], BR_MIX[k][1]]), -19, -4);
+  dumbbells($("dbIns"), BR_INS, -19, -4);
+
+  /* ---- the kinds and the glue, drawn ---- */
+  {
+    const tiny = (k) => '<svg class="fm A" viewBox="0 0 34 22" aria-hidden="true"><rect class="' + (k >= 8 && k !== 18 ? "k-g" : KIND[k][2]) + '" x="1" y="1" width="32" height="20" rx="3"/></svg>';
+    $("kinds").innerHTML = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => '<div class="kd">' + tiny(k) + "<div><b>" + KIND[k][0] + "</b><span>" + KIND[k][3] + "</span></div></div>").join("");
+    /* four lanes of four cycles: drums, then three melodic channels (the lead the second) */
+    const lanes = (cells) => {
+      let s = '<svg viewBox="0 0 160 58" preserveAspectRatio="none" aria-hidden="true">';
+      for (let c = 0; c < 4; c++) s += '<rect class="g-lane" x="0" y="' + (c * 14 + 1) + '" width="160" height="12"/>';
+      for (let q = 1; q < 4; q++) s += '<line class="g-gr" x1="' + q * 40 + '" x2="' + q * 40 + '" y1="0" y2="58"/>';
+      return s + cells + "</svg>";
+    };
+    const blk = (c, x, w, cls) => '<rect class="' + (cls || "g-on") + '" x="' + x.toFixed(1) + '" y="' + (c * 14 + 1) + '" width="' + w.toFixed(1) + '" height="12"/>';
+    const full = (c, cls) => blk(c, 0, 160, cls);
+    const pic = {
+      8: full(0) + blk(0, 150, 10, "g-hit"),
+      9: full(0) + full(1, "g-alt"),
+      10: [0, 1, 3].map((c) => [0, 1, 2, 3].map((q) => blk(c, q * 40, 4, "g-hit")).join("")).join("") + full(2, "g-lead"),
+      11: [0, 1, 2, 3].map((c) => [0, 1, 2].map((r) => [0, 9, 18].map((o) => blk(c, r * 46 + o, 4, "g-hit")).join("")).join("")).join(""),
+      12: full(0) + full(1) + full(3) + '<path class="g-ln" d="M0 30 Q40 18 80 30 T160 30"/>',
+      13: full(0) + full(1) + [0, 2].map((q) => blk(2, q * 40, 39, "g-lead")).join("") + [1, 3].map((q) => blk(3, q * 40, 39, "g-alt")).join(""),
+      14: [0, 1, 2, 3].map((c) => [[0, 34], [34, 38], [72, 42], [114, 46]].map(([x, w]) => blk(c, x, w - 1, c === 2 ? "g-lead" : "g-on")).join("")).join(""),
+      15: full(0) + full(1) + [0, 2].map((q) => blk(2, q * 40, 39, "g-lead") + blk(3, q * 40, 39)).join(""),
+      16: full(0) + full(1) + full(2, "g-lead") + full(3) + '<path class="g-ln" d="M0 6 L80 52 L160 6"/>',
+      17: [0, 1, 2, 3].map((c) => [[0, 46], [46, 41], [87, 37], [124, 36]].map(([x, w]) => blk(c, x, w - 1, c === 2 ? "g-lead" : "g-on")).join("")).join(""),
+    };
+    const users = (g) => PRE.filter((P) => P.glue.includes(g)).map((P) => P.t.split(" ")[0]).join(", ");
+    $("glues").innerHTML = Object.keys(GL).map((g) => { const k = GL[g]; return '<div class="gl2">' + lanes(pic[k]) + "<b>" + KIND[k][0] + "</b><span>" + KIND[k][3] + '</span><span class="who">' + (users(g) || "a section in Sebene and Jhaptal") + "</span></div>"; }).join("");
+  }
+
+  /* ---- the presets, the hero's strips, the cards answering your notes, the table ---- */
+  PRE.forEach((P, k) => {
+    const sb = document.createElement("button"); sb.type = "button"; sb.setAttribute("aria-label", "Play " + P.t);
+    sb.innerHTML = miniForm(P, 14) + "<span>" + P.t.replace("&", "&amp;") + "</span>";
+    sb.addEventListener("click", () => playFrom(k));
+    $(P.side ? "stripB" : "stripA").appendChild(sb);
+
+    const d = document.createElement("article"); d.className = "pre"; d.dataset.on = "false"; d.dataset.k = String(k);
+    d.innerHTML = "<div><h3>" + (k + 1) + " · " + P.t.replace("&", "&amp;") + '</h3><span class="pl">' + P.pl + '</span><span class="k">' + P.meter + " · " + P.scale + " · about " + mmss(P.song) + "</span></div>" +
+      miniForm(P, 40, "form") + '<span class="gluel">Glue drawn from: ' + [...P.glue].map((g) => KIND[GL[g]][0].toLowerCase()).join(", ") + "</span>" +
+      '<p class="how">' + P.how + '</p><span class="vo">' + P.vn.join(" · ") + '</span><div class="devs">' + P.dev.map((x) => '<span class="dev">' + x + "</span>").join("") + "</div>";
+    const row = document.createElement("div"); row.className = "row";
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "go"; btn.textContent = "Play " + (k + 1); btn.setAttribute("aria-label", "Play song " + (k + 1) + ", " + P.t);
+    btn.addEventListener("click", () => playFrom(k));
+    row.append(btn); d.appendChild(row);
+    $(P.side ? "sideB" : "sideA").appendChild(d);
+
+    const c = document.createElement("article"); c.className = "card " + (P.side ? "B" : "A");
+    c.innerHTML = '<div class="hd"><h3>' + (k + 1) + " · " + P.t.replace("&", "&amp;") + "</h3><span>" + P.vn.join(" · ") + "</span></div>" +
+      '<p class="said">“' + P.said + '”</p><p class="now2">' + P.now + "</p>" +
+      '<div class="figs">' + P.figs.map(([a, b]) => '<div class="fg"><span>' + a + "</span><b>" + b + "</b></div>").join("") + "</div>" +
+      (P.dyn ? '<div class="dyn">' + dynSVG(P, P.dyn[1], P.dyn[2]) + '<span class="cap">' + P.dyn[0] + ": bars how hard, the line how long; a line at each group's start</span></div>" : "");
+    const r2 = document.createElement("div"); r2.className = "row";
+    const b2 = document.createElement("button"); b2.type = "button"; b2.textContent = "Play " + P.t; b2.addEventListener("click", () => playFrom(k));
+    r2.append(b2); c.appendChild(r2);
+    $("chg").appendChild(c);
+  });
+  $("measTable").querySelector("tbody").innerHTML = PRE.map((P, k) => {
+    const C = P.C ? P.C[0].toFixed(1) + " → " + P.C[2].toFixed(1) + "%<br>worst " + P.C[1].toFixed(0) + " → " + P.C[3].toFixed(0) + "%" : "pending";
+    return "<tr><td>" + (k + 1) + " · " + P.t.replace("&", "&amp;") + '</td><td class="n" data-l="Length">' + P.M[0] + '</td><td class="n" data-l="Level, dB">' + P.M[1] + '</td><td class="n" data-l="Loudest 10 s, dB">' + P.M[2] + '</td><td class="n" data-l="Brightness, dB">' + P.M[3] +
+      '</td><td data-l="Silent gaps">' + P.M[4] + '</td><td class="n" data-l="Largest jump">' + P.M[5] + '</td><td class="n" data-l="CPU estimate">' + P.M[6] + '</td><td class="n" data-l="Device CPU">' + C + "</td></tr>";
+  }).join("");
+  show(0);
+  $("nowT").textContent = "Press Play all twelve, or a song";
+  $("nowPl").textContent = "";
+}
+</script>
