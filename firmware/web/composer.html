@@ -232,12 +232,35 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
   .insp .row { grid-template-columns: 8em minmax(0, 1fr); }
   .tlbar .tname { width: 100%; }
 }
+
+/* ---- grow, drift, your hand ---- */
+.grow { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); margin-bottom: 8px; }
+.grow .gsep { width: 1px; align-self: stretch; background: var(--rule); margin: 0 2px; }
+.hand { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.2fr); gap: 14px 22px; border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; background: var(--bg); }
+.hand h3 { font-size: 14px; margin-bottom: 6px; }
+.hand input[type=text] { border: 1px solid var(--rule); background: var(--bg); border-radius: 6px; padding: 4px 8px; font-size: 13.5px; color: var(--ink); }
+.taste { display: grid; gap: 4px; }
+.tr { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(90px, 1fr); gap: 8px; align-items: center; font-size: 13px; color: var(--ink2); }
+.tr .sw { width: 10px; height: 10px; border-radius: 3px; }
+.tr input[type=range] { width: 100%; accent-color: var(--ink); }
+.motif { display: flex; gap: 8px; align-items: center; }
+.learn { display: grid; gap: 4px; }
+.lc { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--rule); border-radius: 999px; padding: 0 7px; margin: 2px 3px 0 0; font-size: 12px; color: var(--ink); background: var(--panel); }
+.lc i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.setmeta { font-size: 12.5px; color: var(--ink3); margin: 2px 2px 4px; min-height: 1.2em; }
+.tcard .rb { display: inline-block; font-family: var(--text); font-size: 10.5px; font-weight: 600; padding: 0 5px; border-radius: 4px; background: var(--panel2); color: var(--ink2); line-height: 16px; }
+.tcard.r-intro, .tcard.r-inter, .tcard.r-outro { min-width: 126px; background: var(--bg); border-style: dashed; }
+.tcard .win.ok { color: var(--ok); }
+.tcard .win.warn { color: var(--warn); font-weight: 600; }
+.drow { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 900px) { .hand { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 600px) { .hand { grid-template-columns: minmax(0, 1fr); } .grow .gsep { display: none; } }
 </style>
 
 <header class="top wrap">
   <div style="min-width:0">
     <h1>Glag Composer</h1>
-    <p class="lede">Lay bars of every idea we've built end to end: noir, doom jazz, city pop, world percussion, the AMB-1 ambient side, the experimental pieces, glue and delay. Reroll a bar you don't like, add a section to stretch it, pick its key, scale and chords, move themes between bars, and punch in effects. Each track hands over to the next with a delay and a fade.</p>
+    <p class="lede">Grow a journey of your own: two-to-three-minute songs in the styles we've built, thirty-second intros, interludes and outros between them, blended with glue and delay, going off the rails before each new chapter. Then make it yours: reroll, stretch, cut, re-key, move themes and punch in effects, and let drift play it differently every time through.</p>
   </div>
   <div class="transport" role="group" aria-label="Playback" style="background:var(--bg);padding:4px 0">
     <button type="button" class="btn pri" id="bPlay" aria-label="Play this track">▶ Play track</button>
@@ -250,6 +273,45 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
 </header>
 
 <div class="wrap">
+  <div class="grow" role="group" aria-label="Grow a journey, and drift">
+    <button type="button" class="btn pri" id="bGrow" title="A new set: intro, songs with interludes between, outro, chosen by your taste">✦ Grow a journey</button>
+    <label class="fld">Length <select id="gLen" aria-label="How many songs"><option value="2">2 songs · about 7 min</option><option value="4" selected>4 songs · about 13 min</option><option value="7">7 songs · about 22 min</option></select></label>
+    <label class="fld">Start in <select id="gStart" aria-label="The first chapter"></select></label>
+    <span class="gsep" aria-hidden="true"></span>
+    <label class="fld" title="How much each run of the set changes. Kept bars never change.">Drift <select id="drift" aria-label="Drift"></select></label>
+    <button type="button" class="btn sm" id="bRun" title="Play the set again differently: every bar you haven't kept gets a new seed">↻ Next run</button>
+    <span class="small muted" id="runInfo" aria-live="polite"></span>
+    <label class="tog" title="Play the set on a loop; with drift on, each pass is the next run"><input type="checkbox" id="endless"> Endless</label>
+    <span style="flex:1"></span>
+    <button type="button" class="btn sm" id="bHand" aria-expanded="false" aria-controls="hand">Your hand ▾</button>
+  </div>
+  <section class="hand" id="hand" hidden aria-label="Your hand">
+    <div>
+      <h3>Who's writing</h3>
+      <label class="fld" style="display:flex">Signed <input type="text" id="hName" maxlength="40" placeholder="your name or alias" style="flex:1;min-width:0" aria-label="Your name or alias"></label>
+      <label class="tr" style="margin-top:10px"><span class="sw" style="background:var(--red)"></span><span>How often it goes off the rails</span><input type="range" id="hWild" min="0" max="1" step="0.05" aria-label="How often it goes off the rails"></label>
+      <p class="small muted" style="margin-top:8px">Grow leans on these. Your name signs the sets you grow and make yours; it stays with your saved sets, private to you.</p>
+    </div>
+    <div>
+      <h3>What you reach for</h3>
+      <div id="hTaste" class="taste"></div>
+    </div>
+    <div>
+      <h3>Your motif</h3>
+      <div class="motif" id="hMotif"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px;align-items:center">
+        <label class="fld">Shape <select id="hShape" aria-label="Motif shape"></select></label>
+        <button type="button" class="btn sm" id="hNewMotif">↻ New motif</button>
+        <button type="button" class="btn sm" id="hFromTheme" title="Use the theme selected on the Themes shelf">From selected theme</button>
+        <button type="button" class="btn sm" id="hAddMotif">Add it to this set</button>
+      </div>
+      <p class="small muted">A short tune of yours that turns up in every song you grow, in each song's key and chords: the thread that makes a set yours.</p>
+      <h3 style="margin-top:10px">What it has learned</h3>
+      <div id="hLearn" class="learn"></div>
+      <button type="button" class="btn sm" id="hForget" style="margin-top:6px">Forget</button>
+    </div>
+  </section>
+  <p class="setmeta" id="setMeta" aria-live="polite"></p>
   <div class="setbar" id="setbar" aria-label="The tracks in this set"></div>
 </div>
 
@@ -265,12 +327,15 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
       <section class="tl" aria-label="Timeline">
         <div class="tlbar">
           <input class="tname" id="tName" aria-label="Track name" maxlength="48">
+          <label class="fld" title="What this track is for, and the length it should land in">Shape <select id="tRole" aria-label="Track shape"><option value="song">Song · 2–3 min</option><option value="intro">Intro · ~30 s</option><option value="inter">Interlude · ~30 s</option><option value="outro">Outro · ~30 s</option><option value="free">Free length</option></select></label>
+          <button type="button" class="btn sm" id="bFitLen" title="Add or drop sections, or cut a bar short, so the track lands inside its shape's length">⇔ Fit length</button>
           <label class="fld">Key <select id="tKey" aria-label="Track key"></select></label>
           <label class="fld">Scale <select id="tScale" aria-label="Track scale"></select></label>
           <label class="fld">Chords <select id="tProg" aria-label="Track chord progression"></select></label>
           <label class="fld">Tempo <select id="tBpm" aria-label="Track tempo"></select></label>
           <label class="fld" title="Surprises drawn into the track at render: dashed pins">Surprise <select id="tSur" aria-label="Surprise level"><option value="0">off</option><option value="1">a little</option><option value="2">some</option><option value="3">lots</option></select></label>
           <button type="button" class="btn sm" id="bSurprise" title="Add one unexpected thing">✦ Surprise me</button>
+          <button type="button" class="btn sm" id="bRails" title="After the selected bar: cut away to something from the edge, then come back changed">⚡ Off the rails</button>
           <span style="flex:1"></span>
           <button type="button" class="btn sm" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
           <button type="button" class="btn sm" id="bRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
@@ -315,8 +380,8 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
   </div>
 
   <section class="band" aria-labelledby="h-demo">
-    <h2 id="h-demo">Demo arrangements</h2>
-    <p class="lede">Five sets made with this page, to show how it goes together. Load one, then change anything: it becomes your working set. Your own work is kept in this browser until you load something else, and you can save sets below.</p>
+    <h2 id="h-demo">Demo journeys</h2>
+    <p class="lede">Five journeys made with this page: an intro, songs of two to three minutes, a thirty-second interlude that goes off the rails and leans into the next chapter, an outro. <b>Make it mine</b> plays one with new seeds throughout and your motif in place of its first theme, with drift on so it keeps changing; <b>Load as written</b> plays it as made. Either becomes your working set, kept in this browser until you load something else.</p>
     <div class="demos" id="demos"></div>
   </section>
 
@@ -342,12 +407,18 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
         <p>Each bar runs one of the engine's pieces from a seed. Pieces with a form (City Pop II, the World II songs, the experimental pieces, the space pieces' tides, the giallo rounds) start at the section you pick, and ＋ adds that piece's own next section, so a bar grows the way the piece would. Pieces without one grow by four-bar phrases. ↻ draws a new seed: the same idea played again differently.</p>
         <h3>Key, scale and chords</h3>
         <p>Bars follow the track's key unless you set their own. A scale or a progression can be put on any piece: one of the eight modes, twelve other scales, or any of the engine's 78 progressions (the noir, city pop, giallo and world ones). The experimental pieces keep their own tuning and clocks.</p>
+        <h3>Journeys</h3>
+        <p>Every track has a shape: a song lands in two to three minutes, an intro, interlude or outro in about thirty seconds, and its card turns amber when it doesn't. ⇔ Fit length adds or drops sections, or cuts a bar short at the first bar line after a time you set. Grow builds a whole journey: an intro, then songs from the chapters you reach for (AMB-1 zones, noir, doom jazz, city pop, world percussion, giallo, the outer edge), never the same chapter twice running, keys walking by fourths, fifths and steps. Between songs an interlude goes off the rails (something from the edge punched in, a stutter, a rewind, a tutti hit) and ends on a bar that leans into the next chapter: a glue moment played by the next song's band in its key, or a tide's hush.</p>
+        <h3>Drift</h3>
+        <p>With drift on, each run of the set plays it again differently. Gentle gives every bar a new seed (bars from one song share theirs, so the song stays one song). Shifting also moves the glue bands, walks the whole set to a new key, and changes a few notes of each theme, so it is the same tune remembered differently. Wild also raises the surprises a level. ⚑ Keep a bar you love and it plays the same in every run. Endless loops the set, a new run each time round.</p>
         <h3>Joins</h3>
         <p>Between two bars the first one rings out under the next by default. Change a join to a crossfade, a hard cut (a punch-in), or a silence, or drop a Delay &amp; space bar there: an echo throw, a reverb freeze, a tape stop, a stutter or a rewind. Glue bars are the City Pop II glue moments, played by one of its bands in your key.</p>
       </div>
       <div>
         <h3>Rendering</h3>
         <p>Every bar is rendered ahead in your browser by the engine's WebAssembly build, in background workers, about two hundred times faster than it plays. So a reroll is ready in a moment, and while a track plays, the next one in the set is rendered so it can follow on time. Levels are matched bar by bar (each bar's level, ignoring silence, set to the same target), and you can trim any bar.</p>
+        <h3>Your hand</h3>
+        <p>The page keeps a small profile for you: a name to sign with, how much you reach for each style, how often things should go off the rails, and your motif. It also counts what you do: a bar you add, extend or keep counts for its piece, one you reroll a little against it, one you remove more. Grow picks pieces with those counts. It is stored privately with your saved sets, and Forget clears what it learned.</p>
         <h3>No shrill</h3>
         <p>With No shrill on, the top end is eased by 3 dB above 6.5 kHz for the whole mix, and any bar whose share of energy above 2.5 kHz is over −15 dB gets a gentle low-pass at 5 kHz. Set a bar's top yourself in its inspector.</p>
         <h3>The device CPU strip</h3>
@@ -485,14 +556,20 @@ function fxSeg(L, R, k, a, d, beatS, ending) {
   if (k === "tape") {
     let p = 0;
     for (let i = 0; i < d; i++) { const t = i / d, rate = Math.pow(1 - t, 1.6), g = Math.pow(1 - t, 0.6); L[a + i] = rd(xL, p) * g; R[a + i] = rd(xR, p) * g; p += rate; }
+    /* (inside a bar the sound comes back after the stop: over 4 ms, not in one sample) */
+    if (!ending) { const F = 192; for (let i = 0; i < F && a + d + i < n; i++) { const g = i / F; L[a + d + i] *= g; R[a + d + i] *= g; } }
   } else if (k === "stutter") {
-    let sl = Math.round(beatS / 4), pos = 0, seam = 0;
+    /* repeats of the segment's first slice; each slice faded in and out over 2 ms, except the first's start,
+     * which carries on from the sound before it, and the end, which crosses back to the sound after it */
+    let sl = Math.round(beatS / 4), pos = 0, first = true;
+    const F = 96, back = ending ? 0 : Math.min(F, d >> 2);
     for (let i = 0; i < d; i++) {
-      if (ending && i > d / 2) sl = Math.round(beatS / 8);
-      if (ending && i > d * 0.8) sl = Math.round(beatS / 16);
-      if (pos >= sl) { pos = 0; seam = 0; }
-      const j = pos % xL.length, fade = Math.min(1, pos / 48, (sl - pos) / 48);
-      L[a + i] = xL[j] * fade; R[a + i] = xR[j] * fade; pos++; seam++;
+      /* (an ending's slices get shorter, but only from one slice to the next, so each one fades out whole) */
+      if (pos >= sl) { pos = 0; first = false; sl = Math.round(beatS / (ending && i > d * 0.8 ? 16 : ending && i > d / 2 ? 8 : 4)); }
+      const j = pos % xL.length, fade = Math.min(1, first ? 1 : pos / F, (sl - pos) / F, ending ? (d - i) / F : 1);
+      let l = xL[j] * fade, r = xR[j] * fade;
+      if (back && i >= d - back) { const u = (i - (d - back)) / back; l = l * (1 - u) + xL[i] * u; r = r * (1 - u) + xR[i] * u; }
+      L[a + i] = l; R[a + i] = r; pos++;
     }
   } else if (k === "reverse") {
     for (let i = 0; i < d; i++) { const j = d - 1 - i, e = edge(i); L[a + i] = xL[j] * e + (1 - e) * L[a + i]; R[a + i] = xR[j] * e + (1 - e) * R[a + i]; }
@@ -616,6 +693,9 @@ function renderBlock(mod, job, onProgress) {
   };
   const POST = { tape: 1, stutter: 1, reverse: 1, filter: 1, drop: 1 };
   const ovBeats = job.out && job.out.k === "xfade" ? Math.max(1, job.out.beats | 0) : 0;
+  /* a cut-at length: the body ends at the first bar line after it (or 6 s on, whichever comes first) */
+  const capF = job.cap > 0 ? Math.round(job.cap * SR) : 0;
+  let capBar = -1, capped = 0;
   while (rec < cap) {
     const bb = (beat + lb) - beat0;
     while (ei < evs.length && evs[ei].b <= bb) noteOn(evs[ei++]);
@@ -625,6 +705,11 @@ function renderBlock(mod, job, onProgress) {
     push(tick());
     if (beat !== lastBeat) { beatF.push(rec); lastBeat = beat; }
     if (sec) { const s = sec.cur(); if (s !== curSec) { curSec = s; changes++; secs.push([rec, s]); readForm(); } }
+    if (capF && rec >= capF) {
+      const bar = Math.floor(((beat + lb) - beat0 + 1e-6) / 4);
+      if (capBar < 0) capBar = bar;
+      else if (bar !== capBar || rec >= capF + SR * 6) { capped = 1; break; }
+    }
     const done = job.kind === "glue" ? changes >= 1 : sec ? changes >= Math.max(1, job.len | 0) : (beat + lb) - beat0 >= lenBeats - 0.001;
     if (done) break;
     if (onProgress && (rec % (SR * 4)) < STEP) onProgress(rec / SR);
@@ -684,7 +769,7 @@ function renderBlock(mod, job, onProgress) {
     for (let i = f0; i < rec; i++) { const g = 1 - (i - f0) / (rec - f0); const gg = g * g; L[i] *= gg; R[i] *= gg; }
   }
   const st = measure(L, R, 0, body);
-  return { L, R, body, ov: ovEnd - body, tail: rec - ovEnd, beatF, secs, form, entry, bpm, keyRoot, scaleMask, st, tailFixed };
+  return { L, R, body, ov: ovEnd - body, tail: rec - ovEnd, beatF, secs, form, entry, bpm, keyRoot, scaleMask, st, tailFixed, capped };
 }
 
 /* ---- themes: short melodies by scale degree, from a seed and a shape ---- */
@@ -910,8 +995,9 @@ function merEvents(type, seed, len) {
   }
   function newBlock(p, o) {
     const it = PAL[p], d = defaults(it);
-    const b = { id: uid(), p, seed: 1 + Math.floor(Math.random() * 99999), entry: d.entry, len: d.len, key: "track", scale: "track", prog: "track", bpm: "track", trim: 0, top: "auto", out: null, band: 166, th: [], pu: [] };
+    const b = { id: uid(), p, seed: 1 + Math.floor(Math.random() * 99999), entry: d.entry, len: d.len, cap: 0, pin: false, key: "track", scale: "track", prog: "track", bpm: "track", trim: 0, top: "auto", out: null, band: 166, th: [], pu: [] };
     if (it.harsh) { b.top = 3500; b.trim = -3; }
+    else if (it.kind === "piece" && it.src === 191) b.top = 3500;          /* (Endless Stair's partials sit high) */
     return Object.assign(b, o || {});
   }
 
@@ -920,7 +1006,47 @@ function merEvents(type, seed, len) {
   let cur = 0;             /* the track in the editor */
   let selB = null, selPin = null;   /* the selected bar (its id), pin ({kind: th|pu, bid, idx}) */
   const TH_COL = ["#d94f2b", "#2a7fd4", "#b0369e", "#1e9e6a", "#c48a10", "#6b4fd8", "#d43d6a", "#2b9bb0"];
-  function newTrack(name) { return { id: uid(), name: name || "Track", key: 2, scale: "own", prog: "own", bpm: "own", sur: 0, gap: 1.5, blocks: [] }; }
+  function newTrack(name, role) { return { id: uid(), name: name || "Track", role: role || "song", key: 2, scale: "own", prog: "own", bpm: "own", sur: 0, gap: 1.5, blocks: [] }; }
+  /* what a track is for, and the length it should land in */
+  const ROLES = {
+    song: { n: "Song", lo: 120, hi: 180, w: "2–3 min" },
+    intro: { n: "Intro", lo: 20, hi: 40, w: "about 30 s" },
+    inter: { n: "Interlude", lo: 20, hi: 40, w: "about 30 s" },
+    outro: { n: "Outro", lo: 20, hi: 45, w: "about 30 s" },
+    free: { n: "Free", lo: 0, hi: 1e9, w: "any length" },
+  };
+  const roleOf = (t) => ROLES[t.role] || ROLES.free;
+
+  /* ---------------- drift: every run of the set plays it again differently ---------------- */
+  const hash32 = (a, b) => { let h = (a ^ Math.imul(b | 0, 0x9E3779B1)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B) >>> 0; h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
+  const DRIFT = ["Off", "Gentle", "Shifting", "Wild"];
+  const KEYWALK = [0, 5, -2, 3, 7, -5, 2, -3, 4, -4, 1, 6];
+  const RUN = () => (W && W.drift ? W.run | 0 : 0);
+  /* a bar as a run plays it. Gentle: unkept bars get a new seed each run (bars of one song share theirs, so
+   * the song stays one song). Shifting: the glue bands change too, and the set moves key together. Wild: and
+   * the surprises go up a level. Kept bars never change. */
+  function eff(t, b, run) {
+    if (run == null) run = RUN();
+    if (!run || !W.drift || b.pin) return b;
+    const h = hash32(b.seed * 131 + (b.p.length << 3) + b.p.charCodeAt(b.p.length - 1), run * 7919 + 17);
+    const o = Object.assign({}, b, { seed: 1 + h % 999998 });
+    if (W.drift >= 2 && PAL[b.p].kind === "glue") o.band = 163 + (h >>> 9) % 8;
+    return o;
+  }
+  const keyShift = (run) => (run && W.drift >= 2 ? KEYWALK[run % KEYWALK.length] : 0);
+  /* a theme as a run plays it: a few steps moved, so it is the same tune remembered differently */
+  function driftTheme(tm, h, lv) {
+    const r = rng(h), notes = tm.notes.map((n) => n.slice());
+    const k = lv >= 3 ? 3 : 2;
+    for (let j = 0; j < k && notes.length > 2; j++) { const i = 1 + Math.floor(r() * (notes.length - 2)); notes[i][1] = clamp(notes[i][1] + (r() < 0.5 ? -1 : 1), -3, 9); }
+    if (lv >= 3 && r() < 0.5) for (const n of notes) n[1] = clamp(n[1] + 2, -3, 9);
+    return { len: tm.len, notes };
+  }
+  function themeNotes(th, run) {
+    const tm = makeTheme(th.seed, th.shape);
+    if (run == null) run = RUN();
+    return run && W.drift >= 2 ? driftTheme(tm, hash32(th.seed, run * 31 + 7), W.drift) : tm;
+  }
   function newTheme(shape, seed) { const n = W ? W.themes.length : 0; return { id: uid(), name: "Theme " + "ABCDEFGHJK"[n % 10], seed: seed || 1 + Math.floor(Math.random() * 9999), shape: shape | 0, color: TH_COL[n % TH_COL.length] }; }
   const T = () => W.tracks[cur];
   const blockById = (id) => { for (const t of W.tracks) for (const b of t.blocks) if (b.id === id) return b; return null; };
@@ -955,6 +1081,7 @@ function merEvents(type, seed, len) {
       for (let i = 0; i < b.len; i++) { s += (f[e][2] || 20); e++; if (e >= n) e = loop; }
       secs = s * k;
     } else secs = b.len * 16 * 60 / bpm;
+    if (b.cap > 0 && it.kind !== "glue") secs = Math.min(secs, b.cap + 2 * 60 / bpm);
     return { secs, bpm, beats: secs * bpm / 60 };
   }
   function formOf(b) {
@@ -975,8 +1102,10 @@ function merEvents(type, seed, len) {
   }
   function themeOf(id) { return W.themes.find((x) => x.id === id) || null; }
   /* the surprises drawn at a level: a few engine and tape moves, from the bar's seed */
-  function ghosts(t, b) {
-    const lv = t.sur | 0; if (!lv) return [];
+  function ghosts(t, b0, run) {
+    if (run == null) run = RUN();
+    const b = eff(t, b0, run);
+    const lv = Math.min(3, (t.sur | 0) + (run && W.drift >= 3 ? 1 : 0)); if (!lv) return [];
     const it = PAL[b.p]; if (it.kind === "glue") return [];
     const beats = estimate(t, b).beats; if (beats < 12) return [];
     const r = rng((b.seed * 2654435761) ^ (lv * 977));
@@ -1005,14 +1134,16 @@ function merEvents(type, seed, len) {
   };
 
   /* the job a bar renders from, and its cache key */
-  function jobFor(t, i) {
-    const b = t.blocks[i], it = PAL[b.p], rs = resolve(t, b);
+  function jobFor(t, i, run) {
+    if (run == null) run = RUN();
+    const b0 = t.blocks[i], b = eff(t, b0, run), it = PAL[b.p], rs = resolve(t, b);
+    if (rs.key >= 0 && keyShift(run)) rs.key = (rs.key + keyShift(run) + 24) % 12;
     const last = i === t.blocks.length - 1;
     let out = b.out ? { k: b.out.k, beats: b.out.beats | 0 } : { k: "ring" };
     if (out.k === "breath") out = { k: "ring" };
     if (out.k === "xfade" && last && !(W.tracks[W.tracks.indexOf(t) + 1])) out = { k: "ring" };
     const job = { kind: it.kind === "glue" ? "glue" : it.kind === "mer" ? "mer" : "piece", src: it.kind === "glue" ? (b.band || 166) : it.src, seed: b.seed >>> 0,
-      key: rs.key, mode: rs.mode, scale: rs.scale, prog: rs.prog, bpm: rs.bpm, entry: b.entry | 0, len: b.len | 0, out };
+      key: rs.key, mode: rs.mode, scale: rs.scale, prog: rs.prog, bpm: rs.bpm, entry: b.entry | 0, len: b.len | 0, out, cap: it.kind === "glue" ? 0 : +b.cap || 0 };
     if (it.kind === "glue") { job.gk = it.gk; job.gv = it.gv; }
     if (it.sk === "xp") job.xpNames = D.XP[it.src - 191].sn;
     let ev = [];
@@ -1020,12 +1151,12 @@ function merEvents(type, seed, len) {
     for (const p of b.th) {
       const th = themeOf(p.tid); if (!th) continue;
       const lc = p.ch >= 0 ? { ch: p.ch, o: REG[voicesOf(job.src)[p.ch]] || 60 } : leadCh(b); if (!lc) continue;
-      ev = ev.concat(themeEvents(makeTheme(th.seed, th.shape), p.at, p.reps, lc.ch, lc.o));
+      ev = ev.concat(themeEvents(themeNotes(th, run), p.at, p.reps, lc.ch, lc.o));
     }
     if (ev.length) job.ev = ev;
-    const pu = b.pu.concat(ghosts(t, b)).map((p) => ({ k: p.k, b: p.b, len: p.len }));
+    const pu = b.pu.concat(ghosts(t, b0, run)).map((p) => ({ k: p.k, b: p.b, len: p.len }));
     if (pu.length) job.punch = pu;
-    const key = JSON.stringify([job.kind, job.src, job.seed, job.key, job.mode, job.scale, job.prog, job.bpm, job.entry, job.len, job.out, job.gk, job.gv, ev.length ? ev.map((e) => [e.b, e.ch, e.d, e.m, e.dur, e.v, e.o, e.snap ? 1 : 0]) : 0, pu]);
+    const key = JSON.stringify([job.kind, job.src, job.seed, job.key, job.mode, job.scale, job.prog, job.bpm, job.entry, job.len, job.cap, job.out, job.gk, job.gv, ev.length ? ev.map((e) => [e.b, e.ch, e.d, e.m, e.dur, e.v, e.o, e.snap ? 1 : 0]) : 0, pu]);
     return { job, key };
   }
 
@@ -1044,7 +1175,7 @@ onmessage = async (e) => {
     for (let i = 0; i < n; i++) { L16[i] = Math.round(r.L[i] * k); R16[i] = Math.round(r.R[i] * k); }
     const P = 1200, np = Math.ceil(n / P), peaks = new Uint8Array(np);
     for (let j = 0; j < np; j++) { let mx = 0; const e2 = Math.min(n, (j + 1) * P); for (let i = j * P; i < e2; i += 3) { const a = Math.abs(r.L[i] + r.R[i]) * 0.5; if (a > mx) mx = a; } peaks[j] = Math.min(255, Math.round(Math.sqrt(mx / sc) * 255)); }
-    const meta = { body: r.body, ov: r.ov, tail: r.tail, beatF: r.beatF, secs: r.secs, form: r.form, entry: r.entry, bpm: r.bpm, keyRoot: r.keyRoot, scaleMask: r.scaleMask, st: r.st, tailFixed: r.tailFixed, n };
+    const meta = { body: r.body, ov: r.ov, tail: r.tail, beatF: r.beatF, secs: r.secs, form: r.form, entry: r.entry, bpm: r.bpm, keyRoot: r.keyRoot, scaleMask: r.scaleMask, st: r.st, tailFixed: r.tailFixed, capped: r.capped, n };
     postMessage({ t: "done", id: m.id, L16, R16, sc, peaks, meta }, [L16.buffer, R16.buffer, peaks.buffer]);
   } catch (err) { postMessage({ t: "err", id: m.id, msg: String(err && err.message || err) }); }
 };`;
@@ -1135,11 +1266,13 @@ onmessage = async (e) => {
   let VER = 0;
   const JMEMO = new Map();
   const jobForRaw = jobFor;
-  jobFor = function (t, i) {
-    const b = t.blocks[i], k = b.id + "|" + i + "|" + t.id;
+  jobFor = function (t, i, run) {
+    if (run == null) run = RUN();
+    const b = t.blocks[i], k = b.id + "|" + i + "|" + t.id + "|" + run;
     const m = JMEMO.get(k);
     if (m && m.ver === VER && m.b === b) return m.v;
-    const v = jobForRaw(t, i); JMEMO.set(k, { ver: VER, b, v }); return v;
+    if (JMEMO.size > 4000) JMEMO.clear();
+    const v = jobForRaw(t, i, run); JMEMO.set(k, { ver: VER, b, v }); return v;
   };
   const isLastTrack = (t) => W.tracks.indexOf(t) === W.tracks.length - 1;
   function effOut(t, i) {
@@ -1148,16 +1281,17 @@ onmessage = async (e) => {
     return o;
   }
   const FIXT = { cut: 1, silence: 1, tape: 1, stutter: 1, reverse: 1 };
-  function lay(t) {
+  function lay(t, run) {
+    if (run == null) run = RUN();
     const L = []; let x = 0;
     t.blocks.forEach((b, i) => {
-      const it = PAL[b.p], { key } = jobFor(t, i);
+      const it = PAL[b.p], { key } = jobFor(t, i, run);
       const c = CACHE.get(key), r = c && c.st === "ok" ? c.res : null;
-      const e = estimate(t, b), bpm = r ? r.m.bpm : e.bpm, beatS = 60 / bpm, o = effOut(t, i);
+      const e = estimate(t, eff(t, b, run)), bpm = r ? r.m.bpm : e.bpm, beatS = 60 / bpm, o = effOut(t, i);
       const ob = o.beats || (o.k === "xfade" ? 4 : o.k === "silence" ? 2 : 8);
       const body = r ? r.m.body / SR : e.secs;
       const ov = r ? r.m.ov / SR : o.k === "xfade" ? ob * beatS : 0;
-      const tail = r ? r.m.tail / SR : (o.k === "throw" || o.k === "freeze") ? (ob + 4) * beatS : FIXT[o.k] || o.k === "xfade" ? 0.05 : 5;
+      const tail = r ? r.m.tail / SR : (o.k === "throw" || o.k === "freeze") ? (ob + 4) * beatS : FIXT[o.k] || o.k === "xfade" ? 0.05 : 7;
       let adv = body;
       if (o.k === "silence" || o.k === "throw" || o.k === "freeze") adv += ob * beatS;
       if (o.k === "breath") adv += o.gap != null ? +o.gap : 2;
@@ -1167,7 +1301,7 @@ onmessage = async (e) => {
     const last = L[L.length - 1];
     const end = last ? last.t0 + last.body + last.ov + last.tail : 0;
     const next = last ? (last.o.k === "xfade" ? last.t0 + last.body : end + (t.gap != null ? +t.gap : 1.5)) : 0;
-    return { L, end, next };
+    return { L, end, next, run };
   }
   /* beats inside a bar <-> seconds from its start */
   function secAtBeat(l, beat) {
@@ -1209,7 +1343,7 @@ onmessage = async (e) => {
     const st = l.r.m.st;
     let g = st.rms > -80 ? Math.pow(10, (TARGET - st.rms) / 20) : 1;
     g = clamp(g, 0.3, 3.2);
-    g = Math.min(g, Math.pow(10, (1 - st.peak) / 20));
+    g = Math.min(g, Math.pow(10, (-1 - st.peak) / 20));            /* (a bar's own peak no higher than -1 dBFS) */
     return g * Math.pow(10, (l.b.trim || 0) / 20);
   }
   function topOf(l) {
@@ -1269,8 +1403,8 @@ onmessage = async (e) => {
       scheduleBlock(ctx, dest, l, when, from, fadeIn, list);
     });
   }
-  async function renderTrack(t, pri, note) {
-    const jobs = t.blocks.map((b, i) => jobFor(t, i));
+  async function renderTrack(t, pri, note, run) {
+    const jobs = t.blocks.map((b, i) => jobFor(t, i, run));
     jobs.forEach((j) => PLAY.keys.add(j.key));
     let done = 0;
     const ps = jobs.map((j) => getRes(j.key, j.job, pri).then((r) => { done++; if (note) note(done, jobs.length); return r; }));
@@ -1301,30 +1435,39 @@ onmessage = async (e) => {
     if (gen !== PLAY.gen) return;
     status("");
     $("bPlay").textContent = mode === "set" ? "▶ Play track" : "↻ From the top"; $("bSet").textContent = mode === "set" ? "↻ Set from here" : "Play the set";
-    const Ly = lay(t), when = ctx.currentTime + 0.12 - (from || 0);
-    PLAY.segs.push({ ti: ti0, when, Ly, end: when + Ly.end });
+    const run0 = RUN(), Ly = lay(t, run0), when = ctx.currentTime + 0.12 - (from || 0);
+    PLAY.segs.push({ ti: ti0, run: run0, when, Ly, end: when + Ly.end });
     scheduleTrack(ctx, ctx.master.bus, t, Ly, when, from || 0, 0, PLAY.srcs);
     PLAY.pending = false;
     PLAY.raf = requestAnimationFrame(tick);
     if (mode !== "set") return;
-    /* the set: each next track rendered while this one plays, then started where this one hands over */
-    let ti = ti0, seg = PLAY.segs[0];
-    while (ti + 1 < W.tracks.length) {
-      const nt = W.tracks[ti + 1];
+    /* the set: each next track rendered while this one plays, then started where this one hands over;
+     * with Endless on, the last track hands over to the first again, as the next run */
+    let ti = ti0, run = run0, seg = PLAY.segs[0];
+    for (;;) {
+      let nti = ti + 1, nrun = run;
+      if (nti >= W.tracks.length) { if (!$("endless").checked) break; nti = 0; nrun = W.drift ? run + 1 : run; }
+      const nt = W.tracks[nti]; if (!nt || !nt.blocks.length) break;
       PLAY.pending = true;
-      try { await renderTrack(nt, 1); } catch (e) { if (gen === PLAY.gen) status("A bar of " + nt.name + " didn't render: " + e.message, true); PLAY.pending = false; return; }
+      try { await renderTrack(nt, 1, null, nrun); } catch (e) { if (gen === PLAY.gen) status("A bar of " + nt.name + " didn't render: " + e.message, true); PLAY.pending = false; return; }
       if (gen !== PLAY.gen) return;
-      const pt = W.tracks[ti], pLy = lay(pt), lastL = pLy.L[pLy.L.length - 1];
+      const pLy = seg.Ly, lastL = pLy.L[pLy.L.length - 1];
       let w2 = seg.when + pLy.next;
       if (w2 < ctx.currentTime + 0.05) { w2 = ctx.currentTime + 0.1; toast(nt.name + " was still rendering, so it starts a little late."); }
-      const nLy = lay(nt), fade = lastL && lastL.o.k === "xfade" ? lastL.ov : 0;
+      const nLy = lay(nt, nrun), fade = lastL && lastL.o.k === "xfade" ? lastL.ov : 0;
       scheduleTrack(ctx, ctx.master.bus, nt, nLy, w2, 0, fade, PLAY.srcs);
-      seg = { ti: ti + 1, when: w2, Ly: nLy, end: w2 + nLy.end };
+      seg = { ti: nti, run: nrun, when: w2, Ly: nLy, end: w2 + nLy.end };
       PLAY.segs.push(seg); PLAY.pending = false;
-      ti++;
+      ti = nti; run = nrun;
       /* wait until that track begins before rendering the one after (keeps memory down) */
       while (gen === PLAY.gen && ctx.currentTime < w2) await new Promise((r) => setTimeout(r, 250));
       if (gen !== PLAY.gen) return;
+      /* let go of what has finished playing */
+      const now = ctx.currentTime, live = new Set();
+      PLAY.segs = PLAY.segs.filter((g) => g.end > now - 1 || g === seg);
+      for (const g of PLAY.segs) for (const l of g.Ly.L) live.add(l.key);
+      for (const k of [...PLAY.bufs.keys()]) if (!live.has(k)) PLAY.bufs.delete(k);
+      PLAY.keys = new Set(live);
     }
   }
   async function playBlock(b) {
@@ -1354,7 +1497,10 @@ onmessage = async (e) => {
     const lastEnd = PLAY.segs.length ? PLAY.segs[PLAY.segs.length - 1].end : 0;
     if (!PLAY.pending && now > lastEnd + 0.3) { stop(); return; }
     if (seg) {
-      if (seg.ti !== cur && W.tracks[seg.ti]) { cur = seg.ti; selB = null; renderAll(); }
+      if ((seg.ti !== cur || (seg.run != null && seg.run !== RUN())) && W.tracks[seg.ti]) {
+        if (seg.run != null && W.drift && seg.run !== W.run) { W.run = seg.run; VER++; saveWork(); }
+        cur = seg.ti; selB = null; renderAll();
+      }
       const tt = now - seg.when;
       const ph = $("ph");
       ph.style.display = "block"; ph.style.left = (X0 + tt * pps) + "px";
@@ -1504,6 +1650,7 @@ onmessage = async (e) => {
     const i = selB ? t.blocks.findIndex((b) => b.id === selB) : -1;
     const nb = newBlock(id);
     edit(() => { t.blocks.splice(i >= 0 ? i + 1 : t.blocks.length, 0, nb); selB = nb.id; selPin = null; });
+    learn(id, 0.12);
     toast("Added " + it.n + ".");
   }
   function setOut(b, k) {
@@ -1532,14 +1679,17 @@ onmessage = async (e) => {
       }
       const Ly = lay(t), c = el("button", "tcard" + (ti === cur ? " cur" : "")); c.type = "button"; c.dataset.ti = ti;
       const mini = Ly.L.map((l) => '<i style="flex:' + Math.max(0.5, l.adv).toFixed(1) + " 0 0;background:" + famColor(l.b.p) + '"></i>').join("");
-      const cp = trackCpu(t, Ly);
-      c.innerHTML = '<span class="tn">' + (ti + 1) + ". " + esc(t.name) + '</span><span class="tm">' + fmt0(Ly.end) + " · " + t.blocks.length + " bar" + (t.blocks.length === 1 ? "" : "s") + (cp.peak ? ' · <span class="' + (cp.peak > 100 ? "hot" : "") + '">' + cp.peak.toFixed(0) + "%</span>" : "") + '</span><span class="mini">' + (mini || '<i style="flex:1;background:var(--rule)"></i>') + "</span>";
+      const cp = trackCpu(t, Ly), R = roleOf(t), inWin = Ly.end >= R.lo && Ly.end <= R.hi;
+      c.classList.add("r-" + (t.role || "free"));
+      c.title = R.n + (t.role && t.role !== "free" ? ": " + fmt0(Ly.end) + (inWin ? ", inside " : Ly.end < R.lo ? ", shorter than " : ", longer than ") + R.w + (inWin ? "" : ". Fit length brings it in.") : "");
+      c.innerHTML = '<span class="tn">' + (ti + 1) + ". " + esc(t.name) + '</span><span class="tm"><span class="rb">' + esc(R.n) + '</span> <span class="' + (t.role && t.role !== "free" ? (inWin ? "win ok" : "win warn") : "") + '">' + fmt0(Ly.end) + "</span> · " + t.blocks.length + " bar" + (t.blocks.length === 1 ? "" : "s") + (cp.peak ? ' · <span class="' + (cp.peak > 100 ? "hot" : "") + '">' + cp.peak.toFixed(0) + "%</span>" : "") + '</span><span class="mini">' + (mini || '<i style="flex:1;background:var(--rule)"></i>') + "</span>";
       c.addEventListener("click", () => { if (cur === ti) return; cur = ti; selB = null; selPin = null; fit = true; renderAll(); scheduleRenders(); });
       box.appendChild(c);
     });
     const tools = el("div", "addtrack"); tools.style.display = "flex"; tools.style.gap = "6px"; tools.style.flexWrap = "wrap";
     const mk = (label, title, fn, dis) => { const b = el("button", "btn sm", esc(label)); b.type = "button"; b.title = title; b.disabled = !!dis; b.addEventListener("click", fn); tools.appendChild(b); };
-    mk("＋ Track", "Add an empty track after this one", () => edit(() => { const nt = newTrack("Track " + (W.tracks.length + 1)); nt.key = T().key; W.tracks.splice(cur + 1, 0, nt); cur++; selB = null; }));
+    mk("＋ Track", "Add an empty song after this one", () => edit(() => { const nt = newTrack("Track " + (W.tracks.length + 1)); nt.key = T().key; W.tracks.splice(cur + 1, 0, nt); cur++; selB = null; }));
+    mk("＋ Interlude", "Add a short off-the-rails interlude after this track", () => { const nt = makeShort("inter", W.tracks[cur + 1] || null, Math.random); edit(() => { W.tracks.splice(cur + 1, 0, nt); cur++; selB = null; }); toast("Added an interlude: " + nt.name + "."); });
     mk("Duplicate", "Copy this track", () => edit(() => { const c = JSON.parse(JSON.stringify(T())); c.id = uid(); c.name = (c.name + " (copy)").slice(0, 48); c.blocks.forEach((b) => b.id = uid()); W.tracks.splice(cur + 1, 0, c); cur++; selB = null; }));
     mk("◀", "Move this track earlier", () => edit(() => { const t = W.tracks.splice(cur, 1)[0]; W.tracks.splice(cur - 1, 0, t); cur--; }), cur === 0);
     mk("▶", "Move this track later", () => edit(() => { const t = W.tracks.splice(cur, 1)[0]; W.tracks.splice(cur + 1, 0, t); cur++; }), cur === W.tracks.length - 1);
@@ -1590,6 +1740,7 @@ onmessage = async (e) => {
     $("tProg").innerHTML = progOpts(false); $("tProg").value = String(t.prog);
     $("tBpm").innerHTML = bpmOpts(false); if (t.bpm !== "own" && !BPMS.includes(+t.bpm)) $("tBpm").insertAdjacentHTML("beforeend", '<option value="' + (+t.bpm) + '">' + (+t.bpm) + " bpm</option>"); $("tBpm").value = String(t.bpm);
     $("tSur").value = String(t.sur | 0);
+    $("tRole").value = t.role && ROLES[t.role] ? t.role : "free";
     $("bUndo").disabled = !UNDO.length; $("bRedo").disabled = !REDO.length;
     if (document.activeElement !== $("setName")) $("setName").value = W.name;
   }
@@ -1598,6 +1749,10 @@ onmessage = async (e) => {
   const X0 = 72;
   let pps = 6, fit = true, followOn = true, LY = null;
   function blockLabel(l) {
+    const s = blockLabel0(l), b = l.b;
+    return s + (b.cap > 0 && l.it.kind !== "glue" ? " · cut at " + b.cap + " s" : "");
+  }
+  function blockLabel0(l) {
     const b = l.b, it = l.it;
     if (it.kind === "glue") return it.bars + " bars · band: " + D.P[b.band || 166][0];
     if (it.kind === "mer") return b.len * 4 + " bars";
@@ -1646,7 +1801,7 @@ onmessage = async (e) => {
       const rs = resolve(t, l.b), keyTxt = l.r ? NOTE[l.r.m.keyRoot] : rs.key >= 0 ? NOTE[rs.key] : "";
       d.setAttribute("aria-label", l.it.n + ", " + blockLabel(l) + ", " + l.body.toFixed(1) + " seconds");
       d.title = l.st === "err" ? "This bar didn't render: " + (CACHE.get(l.key) || {}).msg : l.it.n + " · " + blockLabel(l);
-      d.innerHTML = '<canvas class="wv"></canvas><div class="bt">' + (l.st === "err" ? "⚠ " : "") + esc(l.it.n) + '</div><div class="bs">' + esc(blockLabel(l)) + " · " + l.body.toFixed(0) + " s" + (keyTxt ? " · " + keyTxt : "") + (l.est ? " (est.)" : "") + '</div><div class="secs"></div>' +
+      d.innerHTML = '<canvas class="wv"></canvas><div class="bt">' + (l.st === "err" ? "⚠ " : "") + (l.b.pin && W.drift ? "⚑ " : "") + esc(l.it.n) + '</div><div class="bs">' + esc(blockLabel(l)) + " · " + l.body.toFixed(0) + " s" + (keyTxt ? " · " + keyTxt : "") + (l.est ? " (est.)" : "") + '</div><div class="secs"></div>' +
         '<div class="tools"><button type="button" data-a="reroll" title="Reroll: a new seed" aria-label="Reroll">↻</button><button type="button" data-a="len+" title="Add a section" aria-label="Add a section">＋</button><button type="button" data-a="del" title="Remove" aria-label="Remove">✕</button></div>';
       if (l.r) {
         drawWave(d.querySelector(".wv"), l, w);
@@ -1819,8 +1974,9 @@ onmessage = async (e) => {
       const unit = it.kind === "piece" && it.sk ? (it.sk === "gg" ? "round" : "section") : null;
       const lt = unit ? b.len + " " + unit + (b.len === 1 ? "" : "s") : b.len * 4 + " bars";
       h += '<div class="row"><span>Length</span><span class="stepper"><button type="button" class="btn sm" data-a="len-" aria-label="Shorter"' + (b.len <= 1 ? " disabled" : "") + '>−</button><b>' + b.len + '</b><button type="button" class="btn sm" data-a="len+" aria-label="Longer">＋</button><span class="muted small">' + esc(lt) + "</span></span></div>";
+      h += '<label class="row" title="End the bar early, at the first bar line after this many seconds"><span>Cut at</span>' + sel("cap", [0, 8, 12, 16, 20, 24, 30, 40, 50, 60, 90, 120].map((c) => '<option value="' + c + '">' + (c ? c + " s" : "Whole length") + "</option>").join("")) + "</label>";
     }
-    h += '<div class="row"><span>Seed</span><span class="stepper"><input type="number" data-f="seed" min="0" max="999999" value="' + b.seed + '" style="width:6.5em" aria-label="Seed"><button type="button" class="btn sm" data-a="reroll">↻ Reroll</button></span></div>';
+    h += '<div class="row"><span>Seed</span><span class="stepper"><input type="number" data-f="seed" min="0" max="999999" value="' + b.seed + '" style="width:6.5em" aria-label="Seed"><button type="button" class="btn sm" data-a="reroll">↻ Reroll</button><button type="button" class="btn sm' + (b.pin ? " on" : "") + '" data-a="pin" aria-pressed="' + (b.pin ? "true" : "false") + '" title="A kept bar plays the same in every drift run">⚑ ' + (b.pin ? "Kept" : "Keep") + "</button></span></div>";
     h += '<label class="row"><span>Key</span>' + sel("key", keyOpts(true, t.key)) + "</label>";
     h += '<label class="row"><span>Scale</span>' + sel("scale", scaleOpts(true, t.scale), null, xp ? " disabled title=\"The experimental pieces keep their own tuning\"" : "") + "</label>";
     h += '<label class="row"><span>Chords</span>' + sel("prog", progOpts(true, t.prog), null, xp ? " disabled title=\"The experimental pieces keep their own harmony\"" : "") + "</label>";
@@ -1863,7 +2019,7 @@ onmessage = async (e) => {
     h += "</div>";
     box.innerHTML = h;
     const setV = (f, v) => { const e = box.querySelector('[data-f="' + f + '"]'); if (e) e.value = String(v); };
-    setV("entry", b.entry); setV("key", b.key); setV("scale", b.scale); setV("prog", b.prog); setV("bpm", b.bpm); setV("band", b.band || 166); setV("outk", ok); setV("top", b.top);
+    setV("entry", b.entry); setV("cap", b.cap || 0); setV("key", b.key); setV("scale", b.scale); setV("prog", b.prog); setV("bpm", b.bpm); setV("band", b.band || 166); setV("outk", ok); setV("top", b.top);
     if (b.bpm !== "track" && b.bpm !== "own" && !BPMS.includes(+b.bpm)) { const s = box.querySelector('[data-f="bpm"]'); s.insertAdjacentHTML("beforeend", '<option value="' + (+b.bpm) + '">' + (+b.bpm) + " bpm</option>"); s.value = String(b.bpm); }
     b.th.forEach((p, k) => { const a = box.querySelector('[data-f="th-tid"][data-idx="' + k + '"]'), z = box.querySelector('[data-f="th-ch"][data-idx="' + k + '"]'); if (a) a.value = p.tid; if (z) z.value = String(p.ch); });
     b.pu.forEach((p, k) => { const a = box.querySelector('[data-f="pu-k"][data-idx="' + k + '"]'); if (a) a.value = p.k; });
@@ -1878,6 +2034,7 @@ onmessage = async (e) => {
       switch (f) {
         case "entry": b.entry = clamp(+v | 0, 0, 40); break;
         case "seed": b.seed = clamp(Math.round(+v) || 0, 0, 999999); break;
+        case "cap": b.cap = clamp(+v || 0, 0, 180); break;
         case "key": b.key = kv(v); break;
         case "scale": b.scale = v; break;
         case "prog": b.prog = kv(v); break;
@@ -1911,10 +2068,11 @@ onmessage = async (e) => {
   function blockAction(b, a) {
     const t = T(), i = t.blocks.indexOf(b); if (i < 0) return;
     switch (a) {
-      case "reroll": edit(() => { b.seed = 1 + Math.floor(Math.random() * 999998); selB = b.id; }); break;
-      case "len+": edit(() => { b.len = Math.min(16, b.len + 1); selB = b.id; }); break;
+      case "reroll": edit(() => { b.seed = 1 + Math.floor(Math.random() * 999998); selB = b.id; }); learn(b.p, -0.04); break;
+      case "len+": edit(() => { b.len = Math.min(16, b.len + 1); selB = b.id; }); learn(b.p, 0.08); break;
+      case "pin": edit(() => { b.pin = !b.pin; selB = b.id; }); if (b.pin) learn(b.p, 0.15); toast(b.pin ? (W.drift ? "Kept: this bar plays the same in every run." : "Kept. It will hold still when you turn drift on.") : "This bar drifts with the rest again."); break;
       case "len-": edit(() => { b.len = Math.max(1, b.len - 1); selB = b.id; }); break;
-      case "del": edit(() => { t.blocks.splice(i, 1); const n = t.blocks[i] || t.blocks[i - 1]; selB = n ? n.id : null; selPin = null; }); break;
+      case "del": edit(() => { t.blocks.splice(i, 1); const n = t.blocks[i] || t.blocks[i - 1]; selB = n ? n.id : null; selPin = null; }); learn(b.p, -0.2); break;
       case "dup": edit(() => { const c = JSON.parse(JSON.stringify(b)); c.id = uid(); t.blocks.splice(i + 1, 0, c); selB = c.id; }); break;
       case "left": if (i > 0) edit(() => { t.blocks.splice(i, 1); t.blocks.splice(i - 1, 0, b); }); break;
       case "right": if (i < t.blocks.length - 1) edit(() => { t.blocks.splice(i, 1); t.blocks.splice(i + 1, 0, b); }); break;
@@ -2049,7 +2207,7 @@ onmessage = async (e) => {
       changed(); return;
     }
     if (!tg) return;
-    if (p.type === "pal") { const nb = newBlock(p.id); edit(() => { t.blocks.splice(tg.idx, 0, nb); selB = nb.id; selPin = null; }); }
+    if (p.type === "pal") { const nb = newBlock(p.id); edit(() => { t.blocks.splice(tg.idx, 0, nb); selB = nb.id; selPin = null; }); learn(p.id, 0.12); }
     else if (p.type === "block") {
       const from = t.blocks.findIndex((b) => b.id === p.id); if (from < 0) return;
       let to = tg.idx; if (to > from) to--; if (to === from) return;
@@ -2097,6 +2255,413 @@ onmessage = async (e) => {
     else if (k === "+" || k === "=") blockAction(b, "len+");
     else if (k === "-" || k === "_") blockAction(b, "len-");
   });
+  /* ---------------- your hand: who is writing, and what they keep ---------------- */
+  const TASTE = [["amb", "Chill & AMB-1 zones"], ["noir", "Noir & doom jazz"], ["city", "City pop"], ["world", "World percussion"], ["gg", "Giallo"], ["outer", "Experimental"], ["mer", "Punch & ostinato"]];
+  function defaultProfile() { return { name: "", taste: { amb: 0.75, noir: 0.7, city: 0.7, world: 0.65, gg: 0.45, outer: 0.55, mer: 0.3 }, wild: 0.45, motif: { seed: 1 + Math.floor(Math.random() * 9998), shape: 2 }, like: {}, edits: 0 }; }
+  let PROF = defaultProfile();
+  function cleanProfile(o) {
+    const P = defaultProfile();
+    if (!o || typeof o !== "object") return P;
+    P.name = typeof o.name === "string" ? o.name.replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40) : "";
+    if (o.taste && typeof o.taste === "object") for (const [k] of TASTE) if (Number.isFinite(+o.taste[k])) P.taste[k] = clamp(+o.taste[k], 0, 1);
+    if (Number.isFinite(+o.wild)) P.wild = clamp(+o.wild, 0, 1);
+    if (o.motif && typeof o.motif === "object") { if (Number.isFinite(+o.motif.seed)) P.motif.seed = clamp(Math.round(+o.motif.seed), 0, 999999); if (Number.isFinite(+o.motif.shape)) P.motif.shape = clamp(Math.round(+o.motif.shape), 0, SHAPES.length - 1); }
+    if (o.like && typeof o.like === "object") for (const k of Object.keys(o.like).slice(0, 400)) if (PAL[k] && Number.isFinite(+o.like[k])) P.like[k] = clamp(+o.like[k], -1, 1);
+    P.edits = Number.isFinite(+o.edits) ? Math.max(0, Math.round(+o.edits)) : 0;
+    return P;
+  }
+  const PSTORE = { doc: null, t: 0, busy: false, again: false };
+  function loadProfileLocal() { try { const raw = localStorage.getItem("glag-composer-profile"); if (raw) PROF = cleanProfile(JSON.parse(raw)); } catch (e) { } }
+  function saveProfile() { clearTimeout(PSTORE.t); PSTORE.t = setTimeout(writeProfile, 1200); }
+  async function writeProfile() {
+    try { localStorage.setItem("glag-composer-profile", JSON.stringify(PROF)); } catch (e) { }
+    if (!PSTORE.doc) return;
+    if (PSTORE.busy) { PSTORE.again = true; return; }
+    PSTORE.busy = true;
+    try { await PSTORE.doc.set({ profile: JSON.stringify(PROF), at: Date.now() }); } catch (e) { }
+    PSTORE.busy = false;
+    if (PSTORE.again) { PSTORE.again = false; writeProfile(); }
+  }
+  /* the profile lives beside the saved sets, private to this person */
+  async function profileFromStore(db, id) {
+    try {
+      PSTORE.doc = db.doc("data/users/" + id + "/composer");
+      const got = await Promise.race([PSTORE.doc.get(), new Promise((r) => setTimeout(() => r(null), 10000))]);
+      const d = got && got.exists && typeof got.data === "function" ? got.data() : null;
+      if (d && typeof d.profile === "string") { PROF = cleanProfile(JSON.parse(d.profile)); renderHand(); }
+      else if (PROF.edits || PROF.name) writeProfile();
+    } catch (e) { PSTORE.doc = null; }
+  }
+  /* what the page learns: a bar you add, extend or keep counts for its piece; one you reroll a little
+   * against; one you remove more. The family's taste moves a little with it. */
+  function learn(p, d) {
+    if (!PAL[p] || PAL[p].kind === "fx") return;
+    PROF.like[p] = Math.round(clamp((PROF.like[p] || 0) + d, -1, 1) * 100) / 100;
+    const f = PAL[p].fam; if (PROF.taste[f] != null) PROF.taste[f] = Math.round(clamp(PROF.taste[f] + d * 0.08, 0.05, 1) * 1000) / 1000;
+    PROF.edits++; saveProfile(); renderLearned();
+  }
+  const motifTheme = () => ({ id: "motif", name: PROF.name ? (PROF.name + "’s motif").slice(0, 24) : "Your motif", seed: PROF.motif.seed, shape: PROF.motif.shape, color: TH_COL[0], mine: true });
+
+  /* ---------------- choosing, by taste ---------------- */
+  const rseed = (r) => 1 + Math.floor(r() * 99998);
+  const pickR = (r, a) => a[Math.floor(r() * a.length)];
+  function pickW(r, items, wf) {
+    let tot = 0; const ws = items.map((x) => { const w = Math.max(0, wf(x)); tot += w; return w; });
+    if (tot <= 0) return pickR(r, items);
+    let u = r() * tot;
+    for (let i = 0; i < items.length; i++) { u -= ws[i]; if (u <= 0) return items[i]; }
+    return items[items.length - 1];
+  }
+  const wP = (p) => Math.max(0.05, 1 + 1.6 * (PROF.like[p] || 0));
+  const wS = (src) => wP("p" + src);
+  const OUT = (k, beats, gap) => ({ k, beats: beats || 0, gap });
+  const BK = (r, p, o) => { const b = newBlock(p, Object.assign({ seed: rseed(r) }, o || {})); if (o && o.out) b.out = Object.assign({}, o.out); return b; };
+  const secIdx = (src, name, from) => { const F = D.F[src] || []; for (let i = from || 0; i < F.length; i++) if (F[i][0] === name) return i; return -1; };
+
+  /* the pools (the noise pieces are left out: no shrill) */
+  const AMB_PLAIN = [1, 5, 9, 13, 132, 133, 134, 135, 136, 137], AMB_TIDE = [145, 147, 149, 151, 152, 154];
+  const NOIR = [138, 139, 140, 141, 142, 143], CITY = [163, 164, 165, 166, 167, 168, 169, 170];
+  const WORLD = [179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190], GG = [171, 172, 173, 174, 176, 177, 178];
+  const EDGE = [198, 199, 193, 194, 197, 191, 192, 200, 195, 196], CLIP = [191, 192, 193, 194, 195, 196, 197, 199, 200];
+  const SMOOTH_GLUE = ["g15", "g18", "g19", "g23", "g29", "g31", "g33", "g26", "g19b"], ODD_GLUE = ["g20", "g21", "g22", "g17", "g27", "g24", "g34", "g32"];
+  const WORDS = {
+    amb: [["Glass", "Low", "Pale", "Slow", "Snow", "Salt", "Still", "Far", "Soft", "Blue", "Grey"], ["Tide", "Window", "Lake", "Weather", "Hours", "Shore", "Field", "Light", "Water", "Air", "Morning"]],
+    noir: [["Neon", "Late", "Wet", "Velvet", "Smoke", "Harbour", "Hotel", "Last", "Quiet", "Midnight", "Amber"], ["Rain", "Ferry", "Stairwell", "Alley", "Lounge", "Lights", "Window", "Coat", "Taxi", "Dial", "Bar"]],
+    doom: [["Black", "Heavy", "Slow", "Long", "Lead", "Under", "Iron"], ["Velvet", "Wall", "Room", "Hours", "Bell", "Tide", "Choir"]],
+    city: [["Summer", "Lemon", "Mirror", "Coast", "Highway", "Pastel", "Weekend", "Sunset", "Arcade", "Sea", "Plastic"], ["Postcard", "Overpass", "Drive", "Ballroom", "Line", "Radio", "Balcony", "Station", "Glow", "Telephone", "Avenue"]],
+    world: [["Market", "Dust", "Copper", "Red", "River", "Dry", "Bright", "Old", "Night", "Long", "Salt"], ["Cycle", "Road", "Drum", "Caravan", "Monsoon", "Square", "Courtyard", "Dance", "Circle", "Crossing", "Harvest"]],
+    gg: [["Scarlet", "Glass", "Candle", "Chapel", "Silk", "Black", "Paper", "Mirror", "Velvet"], ["Lullaby", "Staircase", "Gloves", "Bells", "Veil", "Balcony", "Corridor", "Doll", "Letter"]],
+    edge: [["Static", "Hollow", "Folded", "Endless", "Pure", "Liquid", "Bent", "Broken", "Ghost", "Inner", "Ruled"], ["Stair", "Signal", "Room", "Drone", "Groove", "Mirror", "Surface", "Spiral", "Field", "Ear", "Fault"]],
+    short: [["Folded", "Static", "Paper", "Ghost", "Hollow", "Inner", "Late", "Glass", "Slow", "Small", "Bent"], ["Signal", "Stair", "Mirror", "Dial", "Ear", "Room", "Weather", "Seam", "Thread", "Door", "Hinge"]],
+    set: [["Night", "Harbour", "Glass", "Paper", "Salt", "Neon", "Slow", "Far", "Low", "Small", "Other"], ["Atlas", "Weather", "Crossings", "Hours", "Postcards", "Lights", "Season", "Signals", "Districts", "Maps", "Rooms"]],
+  };
+  function nameFrom(r, w, used) {
+    for (let k = 0; k < 12; k++) { const n = pickR(r, w[0]) + " " + pickR(r, w[1]); if (!used || !used.has(n)) { if (used) used.add(n); return n; } }
+    return pickR(r, w[0]) + " " + pickR(r, w[1]);
+  }
+
+  /* ---------------- the songs: each chapter's way of making two or three minutes ---------------- */
+  function songAmb(r, key) {
+    const t = newTrack("", "song"); t.key = key;
+    const A = pickW(r, AMB_TIDE, wS), B1 = pickW(r, AMB_PLAIN, wS), C = pickW(r, AMB_PLAIN.filter((x) => x !== B1), wS);
+    const tide = BK(r, "p" + A, { entry: 1, len: 2 }), b1 = BK(r, "p" + B1, { len: 2 }), c = BK(r, "p" + C, { len: 2 });
+    t.blocks = r() < 0.5 ? [tide, b1, c] : [b1, tide, c];
+    if (r() < 0.5) t.blocks[0].out = OUT("breath", 0, 1.5);
+    c.out = OUT(r() < 0.6 ? "freeze" : "throw", 8);
+    return t;
+  }
+  function songNoir(r, key) {
+    const t = newTrack("", "song"); t.key = key;
+    const A = pickW(r, NOIR, wS), B1 = pickW(r, NOIR.filter((x) => x !== A), wS), sd = rseed(r);
+    const a1 = BK(r, "p" + A, { seed: sd, len: 2 }), b1 = BK(r, "p" + B1, { len: 2 }), a2 = BK(r, "p" + A, { seed: sd, entry: 2, len: 1 });
+    a2.out = OUT("freeze", 8);
+    t.blocks = [a1, b1, a2];
+    return t;
+  }
+  function songDoom(r, key) {
+    const t = newTrack("", "song"); t.key = key;
+    const d = BK(r, "p144", { len: 3 }), u = BK(r, "p143", { len: 2 }), j = BK(r, "p197", { entry: pickR(r, [0, 1, 4]), cap: 20, out: OUT("freeze", 8) });
+    t.blocks = [d, u, j];
+    return t;
+  }
+  function songCity(r, key) {
+    const t = newTrack("", "song"); t.key = key;
+    const src = pickW(r, CITY, wS), F = D.F[src], sd = rseed(r);
+    const br = Math.max(0, secIdx(src, "Bridge")), ou = Math.max(br + 1, secIdx(src, "Outro"));
+    const gid = pickW(r, r() < 0.25 + 0.4 * PROF.wild ? ODD_GLUE : SMOOTH_GLUE, wP);
+    const b1 = BK(r, "p" + src, { seed: sd, entry: 0, len: 4 }), gl = BK(r, gid, { band: src });
+    const b2 = BK(r, "p" + src, { seed: sd, entry: br, len: Math.max(1, Math.min(3, ou - br)) });
+    const b3 = BK(r, "p" + src, { seed: sd, entry: Math.min(ou, F.length - 1), len: 1, out: r() < 0.5 ? OUT("throw", 8) : null });
+    t.blocks = [b1, gl, b2, b3];
+    return t;
+  }
+  function songWorld(r, key) {
+    const t = newTrack("", "song"); t.key = key;
+    const src = pickW(r, WORLD, wS), F = D.F[src], sd = rseed(r);
+    const e = r() < 0.5 ? 0 : 1; let n1 = 0, acc = 0;
+    while (e + n1 < F.length - 1 && acc < 70) { acc += F[e + n1][2]; n1++; }
+    const b1 = BK(r, "p" + src, { seed: sd, entry: e, len: n1 });
+    const e2 = Math.min(F.length - 1, e + n1 + 1); let n2 = 0, acc2 = 0;
+    while (e2 + n2 < F.length && acc + acc2 < 135) { acc2 += F[e2 + n2][2]; n2++; }
+    t.blocks = [b1];
+    if (n2) t.blocks.push(BK(r, "p" + src, { seed: sd, entry: e2, len: n2 }));
+    const lastB = t.blocks[t.blocks.length - 1]; lastB.out = OUT(r() < 0.5 ? "freeze" : "throw", 8);
+    b1.pu.push({ k: "filter", b: 4 * Math.max(2, Math.floor(estimate(t, b1).beats / 8)), len: 4 });
+    return t;
+  }
+  function songGiallo(r, key) {
+    const t = newTrack("", "song"); t.key = key;
+    const A = pickW(r, GG, wS), B1 = pickW(r, GG.filter((x) => x !== A), wS);
+    const la = Math.max(1, Math.floor(100 / (D.G[A] || 30))), rest = 150 - la * (D.G[A] || 30), lb = Math.max(1, Math.round(rest / (D.G[B1] || 30)));
+    t.blocks = [BK(r, "p" + A, { len: Math.min(6, la) }), BK(r, "p" + B1, { len: Math.min(6, lb), out: OUT("freeze", 8) })];
+    return t;
+  }
+  function songEdge(r, key) {
+    const t = newTrack("", "song"); t.key = key;
+    const src = pickW(r, EDGE, wS), F = D.F[src]; let n = 0, acc = 0;
+    while (n < F.length && acc < 135) { acc += F[n][2]; n++; }
+    const b = BK(r, "p" + src, { entry: 0, len: Math.max(1, n), out: OUT("freeze", 8) });
+    if (acc > 170) b.cap = 150;
+    const beats = estimate(t, b).beats;
+    b.pu.push({ k: pickR(r, ["hold", "freeze", "deja"]), b: 4 * Math.floor(beats * 0.45 / 4), len: 4 });
+    if (r() < PROF.wild) b.pu.push({ k: pickR(r, ["filter", "reverse", "drop"]), b: 4 * Math.floor(beats * 0.75 / 4), len: 2 });
+    t.blocks = [b];
+    return t;
+  }
+  const CHAP = {
+    amb: { n: "AMB-1 zones", fam: "amb", build: songAmb },
+    noir: { n: "noir", fam: "noir", build: songNoir },
+    doom: { n: "doom jazz", fam: "noir", w: 0.45, build: songDoom },
+    city: { n: "city pop", fam: "city", build: songCity },
+    world: { n: "world percussion", fam: "world", build: songWorld },
+    gg: { n: "giallo", fam: "gg", build: songGiallo },
+    edge: { n: "the outer edge", fam: "outer", build: songEdge },
+  };
+  const chapW = (c) => (PROF.taste[CHAP[c].fam] || 0.3) * (CHAP[c].w || 1);
+
+  /* ---------------- off the rails ---------------- */
+  function derailBlock(r) {
+    if (r() < 0.1 + 0.5 * PROF.taste.mer) {
+      const p = pickW(r, ["m-tutti", "m-marimba", "m-brass", "m-arp"], wP);
+      return BK(r, p, { len: 1, rail: true, out: OUT(pickR(r, ["cut", "silence"]), 2) });
+    }
+    const src = pickW(r, CLIP, wS), n = D.F[src].length;
+    const b = BK(r, "p" + src, { entry: Math.floor(r() * n), len: 1, cap: pickR(r, [8, 12, 12, 16]), rail: true });
+    b.out = OUT(pickR(r, ["stutter", "reverse", "tape", "throw"]), 2);
+    if (b.out.k === "throw") b.out.beats = 4;
+    return b;
+  }
+  /* a derailment after bar i: the bar is cut or tape-stopped, something from the edge punches in, and
+   * the bar after it comes back with a déjà vu, a filter dip or a held echo */
+  function derail(t, r, i) {
+    const prev = t.blocks[i], nb = derailBlock(r);
+    prev.out = OUT(pickR(r, ["cut", "tape", "stutter"]), 2);
+    t.blocks.splice(i + 1, 0, nb);
+    const nx = t.blocks[i + 2];
+    if (nx && PAL[nx.p].kind !== "glue") { const k = pickR(r, ["deja", "filter", "hold"]); nx.pu.push({ k, b: 4, len: PU[k][2] }); }
+    return nb;
+  }
+
+  /* ---------------- the short ones: intros, interludes, outros ---------------- */
+  /* the bar that leads into the next chapter: a glue moment in its band and key, or a tide's hush */
+  function blendInto(next, r) {
+    const ch = next && next.ch;
+    if (ch === "city") { const src = PAL[next.blocks[0].p].src || 166; return BK(r, pickW(r, ["g23", "g19", "g29", "g31", "g15", "g33"], wP), { band: src, out: OUT("ring") }); }
+    if (ch === "world") return BK(r, pickR(r, ["g32", "g33", "g34"]), { band: 168 });
+    if (ch === "noir" || ch === "doom" || ch === "gg") return r() < 0.5 ? BK(r, "g23", { band: 166 }) : BK(r, "p142", { len: 1, cap: 12, out: OUT("breath", 0, 1) });
+    return BK(r, "p" + pickW(r, AMB_TIDE, wS), { entry: 1, len: 1, cap: 12 });
+  }
+  function makeShort(role, next, r, prev) {
+    const used = new Set();
+    const t = newTrack(nameFrom(r, WORDS.short, used), role);
+    t.key = next ? next.key : prev ? prev.key : 2; t.gap = 0.5;
+    if (role === "intro") {
+      const k = Math.floor(r() * 4);
+      let b;
+      if (k === 0) b = BK(r, "p" + pickW(r, AMB_TIDE, wS), { entry: 0, len: 2, cap: 22 });
+      else if (k === 1) b = BK(r, "p192", { entry: pickR(r, [0, 2, 5]), cap: 20 });
+      else if (k === 2) b = BK(r, "p197", { entry: 0, cap: 20 });
+      else b = BK(r, "p" + pickW(r, AMB_PLAIN, wS), { len: 1 });
+      b.out = OUT(r() < 0.6 ? "freeze" : "throw", 8);
+      t.blocks = [b];
+    } else if (role === "outro") {
+      const k = Math.floor(r() * 3);
+      let b;
+      if (k === 0) b = BK(r, "p197", { entry: pickR(r, [3, 4]), cap: 20 });
+      else if (k === 1) { const src = pickW(r, AMB_TIDE, wS), F = D.F[src]; b = BK(r, "p" + src, { entry: F.length - 1, len: 1 }); }
+      else b = BK(r, "p" + pickW(r, AMB_PLAIN, wS), { len: 1 });
+      b.out = OUT("freeze", 8);
+      t.blocks = [b];
+    } else {
+      const a = derailBlock(r);
+      if (a.cap) a.cap = Math.min(a.cap, 14);
+      const z = blendInto(next, r);
+      t.blocks = [a, z];
+      if (r() < PROF.wild) { const m = BK(r, pickW(r, ["m-tutti", "m-marimba"], wP), { len: 1, rail: true, out: OUT("cut") }); t.blocks.splice(1, 0, m); }
+    }
+    fitTrack(t, 0);
+    return t;
+  }
+
+  /* ---------------- fitting a track to its length ---------------- */
+  /* adds or drops sections, or cuts a bar short, until the track lands inside its window */
+  function fitTrack(t, run) {
+    const R = roleOf(t); if (R.hi > 1e8 || !t.blocks.length) return 0;
+    const short = R.hi < 60, lo = R.lo + (short ? 4 : 4), hi = R.hi - (short ? 6 : 5), target = short ? (R.lo + R.hi) / 2 - 1 : (R.lo + R.hi) / 2;
+    const est = (b) => estimate(t, b).secs, full = (b) => estimate(t, Object.assign({}, b, { cap: 0 })).secs;
+    const maxLen = (b) => { const it = PAL[b.p]; if (it.kind === "piece" && it.sk === "xp") return Math.max(1, (D.F[it.src] || []).length - b.entry); return 16; };
+    for (let n = 0; n < 48; n++) {
+      VER++;                                  /* (the bars changed: their render keys with them) */
+      const L = lay(t, run).end;
+      if (L >= lo && L <= hi) return 1;
+      const all = t.blocks.filter((b) => PAL[b.p].kind !== "glue" && !b.pin);
+      if (!all.length) return 0;
+      /* a derailment stays short while there is anything else to stretch or trim */
+      const fs = all.some((b) => !b.rail) ? all.filter((b) => !b.rail) : all;
+      if (L < lo) {
+        const need = target - L, capped = fs.filter((b) => b.cap > 0);
+        if (capped.length) { const b = capped[0], f = full(b); b.cap = Math.round(Math.min(180, b.cap + need)); if (b.cap >= f - 1) b.cap = 0; continue; }
+        let best = null, bd = Infinity, gain = 0;
+        for (const b of fs) { if (b.len >= maxLen(b)) continue; const e0 = est(b); b.len++; const g = est(b) - e0; b.len--; const d = Math.abs(need - g); if (d < bd) { bd = d; best = b; gain = g; } }
+        if (!best) return 0;
+        const e0 = est(best); best.len++;
+        if (L + gain > hi) best.cap = Math.max(6, Math.round(e0 + need));
+      } else if (!shrink(fs, L) && (fs === all || !shrink(all, L))) return 0;
+    }
+    return 0;
+    function shrink(list, L) {
+      const over = L - target, multi = list.filter((b) => b.len > 1 && !b.cap);
+      let best = null, bd = Infinity, loss = 0;
+      for (const b of multi) { const e0 = est(b); b.len--; const g = e0 - est(b); b.len++; const d = Math.abs(over - g); if (d < bd) { bd = d; best = b; loss = g; } }
+      if (best && L - loss >= lo) { best.len--; return true; }
+      const b = list.reduce((a, x) => (est(x) > est(a) ? x : a));
+      const nc = Math.max(6, Math.round(est(b) - over));
+      if (b.cap && nc >= b.cap) return false;
+      if (!b.cap && nc >= est(b) - 0.5) return false;
+      b.cap = nc; return true;
+    }
+  }
+
+  /* ---------------- growing a journey ---------------- */
+  /* intro → song → an interlude that goes off the rails and then leans into the next chapter → song … → outro.
+   * Chapters come by your taste, never the same twice running; keys walk by fourths, fifths and steps; your
+   * motif turns up in every song. */
+  function grow(o) {
+    o = o || {};
+    const seed = o.seed || 1 + Math.floor(Math.random() * 999998), r = rng(seed * 2654435761);
+    const nSongs = clamp(o.songs || 4, 1, 8), ids = Object.keys(CHAP), order = [], used = new Set();
+    let last = null;
+    for (let k = 0; k < nSongs; k++) {
+      let cand = ids.filter((c) => c !== last && !used.has(c) && !(c === "doom" && last === "noir") && !(c === "noir" && last === "doom"));
+      if (!cand.length) { used.clear(); cand = ids.filter((c) => c !== last); }
+      const c = k === 0 && o.start && CHAP[o.start] ? o.start : pickW(r, cand, chapW);
+      order.push(c); used.add(c); last = c;
+    }
+    let key = pickR(r, [2, 4, 7, 9, 5, 0, 11]);
+    const names = new Set();
+    const songs = order.map((c, k) => {
+      if (k) key = (key + pickR(r, [5, 7, 2, 10, 9, 3])) % 12;
+      const t = CHAP[c].build(r, key); t.ch = c; t.name = nameFrom(r, WORDS[c] || WORDS.edge, names);
+      return t;
+    });
+    const motif = motifTheme(), th2 = { id: "t1", name: "The night’s theme", seed: rseed(r), shape: pickR(r, [0, 1, 5, 3]), color: TH_COL[1] };
+    songs.forEach((t, k) => {
+      if (t.ch !== "edge" && t.blocks.length >= 2 && r() < 0.3 + 0.55 * PROF.wild) derail(t, r, Math.max(0, Math.ceil(t.blocks.length * 0.6) - 1));
+      t.sur = PROF.wild > 0.72 ? 2 : PROF.wild > 0.3 ? 1 : 0;
+      const leads = t.blocks.filter((b) => leadCh(b) && PAL[b.p].kind !== "glue" && !b.cap && PAL[b.p].kind !== "mer");
+      if (leads.length) leads[0].th.push({ tid: motif.id, at: 8, reps: 2, ch: -1 });
+      if (k % 2 === 1 && leads.length > 1) leads[leads.length - 1].th.push({ tid: th2.id, at: 4, reps: 2, ch: -1 });
+      fitTrack(t, 0);
+    });
+    const tracks = [makeShort("intro", songs[0], r)];
+    songs.forEach((t, k) => { t.gap = 0.8; tracks.push(t); if (k < songs.length - 1) tracks.push(makeShort("inter", songs[k + 1], r)); });
+    tracks.push(makeShort("outro", null, r, songs[songs.length - 1]));
+    tracks.forEach((t) => { if (t.role !== "song") t.name = nameFrom(r, WORDS.short, names); });
+    return { name: nameFrom(r, WORDS.set), by: PROF.name, grown: seed, drift: o.drift == null ? 1 : o.drift, run: 0, themes: [motif, th2], tracks };
+  }
+  /* a template made yours: new seeds throughout (bars that shared one still share one), your motif in place
+   * of its first theme, and drift on, so it goes on changing */
+  function makeMine(S) {
+    const seed = 1 + Math.floor(Math.random() * 999998), r = rng(seed * 40503), map = new Map();
+    for (const t of S.tracks) for (const b of t.blocks) { const k = b.p + "|" + b.seed; if (!map.has(k)) map.set(k, rseed(r)); b.seed = map.get(k); }
+    const m = motifTheme();
+    if (S.themes.length) Object.assign(S.themes[0], { name: m.name, seed: m.seed, shape: m.shape, mine: true });
+    else { m.id = "motif"; S.themes.push(m); for (const t of S.tracks) { if (t.role !== "song") continue; const b = t.blocks.find((x) => leadCh(x) && PAL[x.p].kind !== "glue" && !x.cap); if (b) b.th.push({ tid: m.id, at: 8, reps: 2, ch: -1 }); } }
+    S.by = PROF.name; S.grown = seed; S.drift = Math.max(1, S.drift | 0); S.run = 0;
+    S.name = (S.name + " · " + (PROF.name || "yours")).slice(0, 60);
+    return S;
+  }
+
+  /* ---------------- the controls ---------------- */
+  function setMeta() {
+    const bits = [];
+    if (W.by) bits.push("by " + W.by);
+    if (W.grown) bits.push("grown from seed " + W.grown);
+    bits.push(W.drift ? "drift " + DRIFT[W.drift].toLowerCase() + ", run " + (W.run | 0) : "drift off: plays as written");
+    const songs = W.tracks.filter((t) => t.role === "song").length, short = W.tracks.filter((t) => t.role && t.role !== "song" && t.role !== "free").length;
+    if (songs || short) bits.push(songs + " song" + (songs === 1 ? "" : "s") + (short ? ", " + short + " short" : ""));
+    let tot = 0; for (const t of W.tracks) { const Ly = lay(t); tot += Ly.next || Ly.end; }
+    bits.push("about " + fmt0(tot) + " in all");
+    $("setMeta").textContent = bits.join(" · ");
+    $("drift").value = String(W.drift | 0);
+    $("runInfo").textContent = W.drift ? "run " + (W.run | 0) : "";
+  }
+  function railsHere() {
+    const t = T(); if (!t.blocks.length) { toast("Add a bar first."); return; }
+    let i = selB ? t.blocks.findIndex((b) => b.id === selB) : Math.max(0, Math.ceil(t.blocks.length * 0.6) - 1);
+    if (i < 0) i = t.blocks.length - 1;
+    let nb = null;
+    edit(() => { nb = derail(t, Math.random, i); selB = nb.id; selPin = null; });
+    toast("Off the rails: " + PAL[nb.p].n + " punches in after " + PAL[t.blocks[i].p].n + ".");
+  }
+  function fitHere() {
+    const t = T(), R = roleOf(t);
+    if (!t.role || t.role === "free") { toast("Pick a shape for this track first: song, intro, interlude or outro."); return; }
+    let ok = 0; edit(() => { ok = fitTrack(t); });
+    const L = lay(t).end;
+    toast(ok ? "Fitted: " + fmt0(L) + ", inside " + R.w + "." : "Couldn't fit it inside " + R.w + " (" + fmt0(L) + "): kept bars and glue keep their length. Try removing a bar.");
+  }
+  function themeChip(th) { return themeSvg(th); }
+  function renderHand() {
+    if (!$("hand")) return;
+    if (document.activeElement !== $("hName")) $("hName").value = PROF.name;
+    $("hWild").value = String(PROF.wild);
+    $("hTaste").innerHTML = TASTE.map(([k, n]) => '<label class="tr"><span class="sw" style="background:var(--' + k + ')"></span><span>' + esc(n) + '</span><input type="range" min="0" max="1" step="0.05" data-k="' + k + '" value="' + PROF.taste[k] + '" aria-label="' + esc(n) + '"></label>').join("");
+    $("hShape").value = String(PROF.motif.shape);
+    $("hMotif").innerHTML = themeChip(motifTheme()) + '<span class="small muted">' + esc(SHAPES[PROF.motif.shape]) + " · seed " + PROF.motif.seed + "</span>";
+    renderLearned();
+  }
+  function renderLearned() {
+    const box = $("hLearn"); if (!box) return;
+    const ks = Object.keys(PROF.like).filter((k) => PAL[k]);
+    const up = ks.filter((k) => PROF.like[k] > 0.05).sort((a, b) => PROF.like[b] - PROF.like[a]).slice(0, 6);
+    const dn = ks.filter((k) => PROF.like[k] < -0.05).sort((a, b) => PROF.like[a] - PROF.like[b]).slice(0, 6);
+    if (!up.length && !dn.length) { box.innerHTML = '<span class="small muted">Nothing yet. As you add, extend, keep, reroll and remove bars, the pieces you hold on to come up more often when you grow a journey.</span>'; return; }
+    const chip = (k) => '<span class="lc"><i style="background:' + famColor(k) + '"></i>' + esc(PAL[k].n) + "</span>";
+    box.innerHTML = (up.length ? '<div class="small"><span class="muted">You hold on to</span> ' + up.map(chip).join("") + "</div>" : "") + (dn.length ? '<div class="small"><span class="muted">You let go of</span> ' + dn.map(chip).join("") + "</div>" : "") + '<div class="small muted">From ' + PROF.edits + " edit" + (PROF.edits === 1 ? "" : "s") + ".</div>";
+  }
+  function initJourney() {
+    $("hShape").innerHTML = SHAPES.map((s, i) => '<option value="' + i + '">' + s + "</option>").join("");
+    $("gStart").innerHTML = '<option value="">by your taste</option>' + Object.keys(CHAP).map((c) => '<option value="' + c + '">' + esc(CHAP[c].n) + "</option>").join("");
+    $("drift").innerHTML = DRIFT.map((d, i) => '<option value="' + i + '">' + d + "</option>").join("");
+    $("bGrow").addEventListener("click", () => {
+      const S = grow({ songs: +$("gLen").value, start: $("gStart").value, drift: +$("drift").value || 1 });
+      loadSet(S, "a new journey, " + S.name);
+      if (PLAY.on) stop();
+    });
+    $("drift").addEventListener("change", (e) => { const v = clamp(+e.target.value, 0, 3); edit(() => { W.drift = v; }); toast(v ? DRIFT[v] + " drift: each run plays the unkept bars again differently. ↻ Next run, or Endless, moves it on." : "Drift off: the set plays exactly as written."); });
+    $("bRun").addEventListener("click", () => { edit(() => { if (!W.drift) W.drift = 1; W.run = (W.run | 0) + 1; }); toast("Run " + W.run + ": every bar you haven't kept plays again differently."); });
+    $("bRails").addEventListener("click", railsHere);
+    $("bFitLen").addEventListener("click", fitHere);
+    $("bHand").addEventListener("click", () => { const h = $("hand"), open = h.hidden; h.hidden = !open; $("bHand").setAttribute("aria-expanded", open ? "true" : "false"); $("bHand").textContent = open ? "Your hand ▴" : "Your hand ▾"; if (open) renderHand(); });
+    $("hName").addEventListener("change", (e) => { PROF.name = String(e.target.value).replace(/[\u0000-\u001f]/g, "").trim().slice(0, 40); saveProfile(); renderHand(); });
+    $("hWild").addEventListener("change", (e) => { PROF.wild = clamp(+e.target.value, 0, 1); saveProfile(); });
+    $("hTaste").addEventListener("change", (e) => { const k = e.target.dataset.k; if (k && PROF.taste[k] != null) { PROF.taste[k] = clamp(+e.target.value, 0, 1); saveProfile(); } });
+    $("hShape").addEventListener("change", (e) => { PROF.motif.shape = clamp(+e.target.value, 0, SHAPES.length - 1); saveProfile(); renderHand(); syncMotif(); });
+    $("hNewMotif").addEventListener("click", () => { PROF.motif.seed = 1 + Math.floor(Math.random() * 9998); saveProfile(); renderHand(); syncMotif(); });
+    $("hFromTheme").addEventListener("click", () => { const th = themeOf(selTheme); if (!th) { toast("Select a theme on the Themes shelf first."); return; } PROF.motif = { seed: th.seed, shape: th.shape }; saveProfile(); renderHand(); syncMotif(); toast(th.name + " is your motif now."); });
+    $("hAddMotif").addEventListener("click", () => {
+      let n = 0;
+      edit(() => {
+        let m = W.themes.find((x) => x.mine);
+        if (!m) { m = motifTheme(); m.id = "motif" + uid(); W.themes.unshift(m); }
+        for (const t of W.tracks) { if (t.role === "inter" || t.role === "intro" || t.role === "outro") continue; if (t.blocks.some((b) => b.th.some((p) => p.tid === m.id))) continue; const b = t.blocks.find((x) => leadCh(x) && PAL[x.p].kind !== "glue" && !x.cap); if (b) { b.th.push({ tid: m.id, at: 8, reps: 2, ch: -1 }); n++; } }
+        selTheme = m.id;
+      });
+      toast(n ? "Your motif is on " + n + " more track" + (n === 1 ? "" : "s") + "." : "Your motif is already on every song here.");
+    });
+    $("hForget").addEventListener("click", (e) => {
+      const b = e.currentTarget;
+      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Forget what it learned?"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Forget"; }, 4000); return; }
+      b.dataset.sure = ""; b.textContent = "Forget";
+      PROF.like = {}; PROF.edits = 0; saveProfile(); renderLearned(); toast("Forgotten. Your taste sliders and motif stay.");
+    });
+  }
+  /* the motif in this set follows yours */
+  function syncMotif() {
+    const m = W.themes.find((x) => x.mine); if (!m) return;
+    edit(() => { m.seed = PROF.motif.seed; m.shape = PROF.motif.shape; m.name = motifTheme().name; });
+  }
 
   /* ---------------- sets from files and the store: checked field by field ---------------- */
   const str = (v, n) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").trim().slice(0, n) : "");
@@ -2108,21 +2673,21 @@ onmessage = async (e) => {
   const bpmV = (v, blk) => (blk && v === "track" ? "track" : v === "own" ? "own" : Number.isFinite(+v) && +v >= 20 && +v <= 120 ? Math.round(+v) : blk ? "track" : "own");
   function sanitize(o) {
     if (!o || typeof o !== "object" || !Array.isArray(o.tracks)) return null;
-    const S = { name: str(o.name, 60) || "Untitled set", tracks: [], themes: [] };
+    const S = { name: str(o.name, 60) || "Untitled set", by: str(o.by, 40), grown: int(o.grown, 0, 999999, 0), drift: int(o.drift, 0, 3, 0), run: int(o.run, 0, 99999, 0), tracks: [], themes: [] };
     (Array.isArray(o.themes) ? o.themes : []).slice(0, 12).forEach((th, i) => {
       if (!th || typeof th !== "object") return;
-      S.themes.push({ id: str(th.id, 16) || uid(), name: str(th.name, 24) || "Theme " + (i + 1), seed: int(th.seed, 0, 999999, 1), shape: int(th.shape, 0, SHAPES.length - 1, 0), color: /^#[0-9a-fA-F]{6}$/.test(th.color) ? th.color : TH_COL[i % TH_COL.length] });
+      S.themes.push({ id: str(th.id, 16) || uid(), name: str(th.name, 24) || "Theme " + (i + 1), seed: int(th.seed, 0, 999999, 1), shape: int(th.shape, 0, SHAPES.length - 1, 0), color: /^#[0-9a-fA-F]{6}$/.test(th.color) ? th.color : TH_COL[i % TH_COL.length], mine: !!th.mine });
     });
     const tids = new Set(S.themes.map((x) => x.id));
     o.tracks.slice(0, 16).forEach((t, ti) => {
       if (!t || typeof t !== "object") return;
-      const nt = { id: uid(), name: str(t.name, 48) || "Track " + (ti + 1), key: keyV(t.key), scale: scaleV(t.scale), prog: progV(t.prog), bpm: bpmV(t.bpm), sur: int(t.sur, 0, 3, 0), gap: num(t.gap, 0, 10, 1.5), blocks: [] };
+      const nt = { id: uid(), name: str(t.name, 48) || "Track " + (ti + 1), role: ROLES[t.role] ? t.role : "free", ch: CHAP[t.ch] ? t.ch : undefined, key: keyV(t.key), scale: scaleV(t.scale), prog: progV(t.prog), bpm: bpmV(t.bpm), sur: int(t.sur, 0, 3, 0), gap: num(t.gap, 0, 10, 1.5), blocks: [] };
       (Array.isArray(t.blocks) ? t.blocks : []).slice(0, 80).forEach((b) => {
         if (!b || typeof b !== "object" || typeof b.p !== "string" || !PAL[b.p] || PAL[b.p].kind === "fx") return;
         let out = null;
         if (b.out && typeof b.out === "object" && JN[b.out.k] && b.out.k !== "ring") out = { k: b.out.k, beats: int(b.out.beats, 0, 32, 2), gap: b.out.k === "breath" ? num(b.out.gap, 0, 10, 2) : undefined };
         const top = b.top === "off" || b.top === "auto" ? b.top : Number.isFinite(+b.top) && +b.top >= 500 && +b.top <= 16000 ? Math.round(+b.top) : "auto";
-        const nb = { id: uid(), p: b.p, seed: int(b.seed, 0, 999999, 1), entry: int(b.entry, 0, 40, 0), len: int(b.len, 1, 16, 1), key: keyV(b.key, 1), scale: scaleV(b.scale, 1), prog: progV(b.prog, 1), bpm: bpmV(b.bpm, 1), trim: num(b.trim, -12, 6, 0), top, out, band: int(b.band, 163, 170, 166), th: [], pu: [] };
+        const nb = { id: uid(), p: b.p, seed: int(b.seed, 0, 999999, 1), entry: int(b.entry, 0, 40, 0), len: int(b.len, 1, 16, 1), cap: int(b.cap, 0, 180, 0), pin: !!b.pin, rail: !!b.rail, key: keyV(b.key, 1), scale: scaleV(b.scale, 1), prog: progV(b.prog, 1), bpm: bpmV(b.bpm, 1), trim: num(b.trim, -12, 6, 0), top, out, band: int(b.band, 163, 170, 166), th: [], pu: [] };
         (Array.isArray(b.th) ? b.th : []).slice(0, 16).forEach((p) => { if (p && tids.has(p.tid)) nb.th.push({ tid: p.tid, at: int(p.at, 0, 252, 0) - int(p.at, 0, 252, 0) % 4, reps: int(p.reps, 1, 16, 2), ch: int(p.ch, -1, 3, -1) }); });
         (Array.isArray(b.pu) ? b.pu : []).slice(0, 32).forEach((p) => { if (p && PU[p.k]) nb.pu.push({ k: p.k, b: Math.round(num(p.b, 0, 511, 0) * 2) / 2, len: num(p.len, 0, 32, PU[p.k][2]) }); });
         nt.blocks.push(nb);
@@ -2152,6 +2717,7 @@ onmessage = async (e) => {
       const [db, user] = await Promise.all([c.use("db"), c.use("user")]);
       const id = user && user.id ? await user.id() : null;
       if (!db || !id) { useLocal("Saved sets are kept in this browser only: the page's own store isn't available here."); return; }
+      profileFromStore(db, id);
       STORE.col = db.doc("data/users/" + id + "/composer").collection("sets");
       let wait = setTimeout(() => { $("saveNote").textContent = "Your saved sets can't be reached yet."; }, 10000);
       STORE.col.orderBy("at", "desc").limit(100).onSnapshot((q) => {
@@ -2206,92 +2772,126 @@ onmessage = async (e) => {
       nb.pu = (b && b.pu || []).map(([k, at, len]) => ({ k, b: at, len: len == null ? PU[k][2] : len }));
       return nb;
     }) }));
-    return { name, themes: th, tracks: tr };
+    return { name, by: "", grown: 0, drift: 0, run: 0, themes: th, tracks: tr };
   }
   const O = (k, beats, gap) => ({ k, beats: beats || 0, gap });
   const DEMOS = [
-    { n: "Harbour Lights", d: "Noir into city pop. Rain Window's sax states Theme A, a glue key change lifts the set a step into Neon Postcard's chorus, and an echo throw hands over to the second track, which ends on Velvet Doom under a reverb freeze.", tags: "noir · city pop · glue · themes",
+    { n: "Harbour Lights", d: "Noir into city pop. A ferry's foghorn of an intro; Rain Window's sax states Theme A and a glue key change lifts the song into Neon Postcard's chorus. Then it goes off the rails (Closed Groove backwards, tutti punches) and leans into Glass Elevator's band, ending on Velvet Doom under a reverb freeze and a pure drone.", tags: "noir · city pop · glue · themes",
       build: () => demoSet("Harbour Lights", [["Theme A", 0, 11], ["Theme B", 1, 23]], [
-        ["Rain Window to Neon", { key: 2, sur: 1 }, [
+        ["Harbour Fog", { role: "intro", key: 2, gap: 0.5 }, [
+          ["p142", { seed: 3, len: 1, out: O("freeze", 8) }]]],
+        ["Rain Window to Neon", { key: 2, sur: 1, gap: 0.8, ch: "noir" }, [
           ["p138", { seed: 4, len: 2, th: [[0, 0, 2]] }],
           ["p141", { seed: 7, len: 2 }],
           ["g28", { seed: 3, band: 163 }],
           ["p163", { seed: 5, entry: 3, len: 1, key: 4, th: [[1, 8, 2]] }],
           ["p165", { seed: 9, entry: 2, len: 1, key: 4, pu: [["deja", 16, 4]], out: O("throw", 8) }]]],
-        ["Elevator After Hours", { key: 9 }, [
+        ["Static Ferry", { role: "inter", key: 9, gap: 0.5 }, [
+          ["p195", { seed: 2, entry: 2, len: 1, cap: 12, out: O("stutter", 2) }],
+          ["m-tutti", { seed: 4, len: 1, out: O("silence", 2) }],
+          ["g23", { seed: 2, band: 166 }]]],
+        ["Elevator After Hours", { key: 9, gap: 0.8, ch: "city" }, [
           ["p139", { seed: 2, len: 2, out: O("breath", 0, 1) }],
           ["p166", { seed: 6, entry: 1, len: 3, th: [[0, 16, 2]] }],
           ["g15", { seed: 4, band: 166 }],
-          ["p144", { seed: 8, len: 2, out: O("freeze", 8) }]]]]) },
-    { n: "Market of Small Hours", d: "World percussion end to end: the mbira cycle, a gnawa chorus, dub space as glue, gamelan kotekan with a filter dip, Bell & Kora carrying an ostinato theme. The second track trades Jhaptal, Sebene and Lagos through a 5/4 glue and a stutter.", tags: "world · glue · ostinato",
+          ["p144", { seed: 8, len: 2, out: O("freeze", 8) }]]],
+        ["Last Light", { role: "outro", key: 9 }, [
+          ["p197", { seed: 3, entry: 4, len: 1, cap: 20, out: O("freeze", 8) }]]]]) },
+    { n: "Market of Small Hours", d: "World percussion into city pop. Jhaptal's opening cycle, then a song of cycles: mbira, a gnawa chorus, dub space as glue, gamelan kotekan with a filter dip, Bell & Kora's ostinato thrown into the echo. Phase and an accelerating marimba knock it sideways, a 5/4 glue finds Seaside Overpass's band, and the song plays out to a chicha ending.", tags: "world · city pop · glue · ostinato",
       build: () => demoSet("Market of Small Hours", [["Ostinato", 3, 5]], [
-        ["Cycles", { key: 7 }, [
+        ["Dust Road", { role: "intro", key: 7, gap: 0.5 }, [
+          ["p188", { seed: 2, entry: 0, len: 1, cap: 24 }]]],
+        ["Cycles", { key: 7, gap: 0.8, ch: "world" }, [
           ["p181", { seed: 3, entry: 1, len: 1, out: O("breath", 0, 1) }],
           ["p182", { seed: 5, entry: 2, len: 1 }],
           ["g33", { seed: 2, band: 168 }],
           ["p189", { seed: 4, entry: 1, len: 1, pu: [["filter", 24, 4]] }],
           ["p184", { seed: 6, entry: 2, len: 1, th: [[0, 0, 4]], out: O("throw", 8) }]]],
-        ["Dusk Trade", { key: 2, sur: 1 }, [
-          ["p188", { seed: 2, entry: 1, len: 1, out: O("breath", 0, 1) }],
-          ["p183", { seed: 7, entry: 1, len: 2 }],
-          ["g21", { seed: 5, band: 164 }],
-          ["p179", { seed: 3, entry: 2, len: 1, out: O("stutter", 2) }],
-          ["p190", { seed: 5, entry: 1, len: 1, out: O("freeze", 8) }]]]]) },
-    { n: "Glass Weather", d: "The chill side: AMB-1 pads and the space pieces' tides, crossfaded slowly, a music-box theme in the fog, and Just Drone's pure root at the end of the first track. The second moves to A and closes on Deep Water.", tags: "AMB-1 · ambient · drone",
+        ["Copper Signal", { role: "inter", key: 2, gap: 0.5 }, [
+          ["p193", { seed: 1, entry: 3, len: 1, cap: 6, out: O("reverse", 2) }],
+          ["m-marimba", { seed: 3, len: 1, out: O("cut") }],
+          ["g21", { seed: 5, band: 164 }]]],
+        ["Seaside Overpass", { key: 2, sur: 1, gap: 0.8, ch: "city" }, [
+          ["p164", { seed: 7, entry: 0, len: 4 }],
+          ["g26", { seed: 3, band: 164 }],
+          ["p164", { seed: 7, entry: 8, len: 3, th: [[0, 0, 2]] }],
+          ["p164", { seed: 7, entry: 11, len: 1, out: O("freeze", 8) }]]],
+        ["Night Market", { role: "outro", key: 2 }, [
+          ["p190", { seed: 5, entry: 11, len: 2, out: O("freeze", 8) }]]]]) },
+    { n: "Glass Weather", d: "The chill side. Koto Rain's seed and hush to open; a song of AMB-1 pads, Glass Hours and Music Box Fog carrying the Arch theme. A missing-fundamental illusion and Just Drone's pure intervals make the interlude, and then giallo: Vertigine's rounds and a lullaby, ending in Deep Water.", tags: "AMB-1 · giallo · drone",
       build: () => demoSet("Glass Weather", [["Arch", 2, 31]], [
-        ["Window Light", { key: 4 }, [
-          ["p1", { seed: 2, len: 2, out: O("xfade", 8) }],
+        ["Window Light", { role: "intro", key: 4, gap: 0.5 }, [
+          ["p149", { seed: 5, entry: 0, len: 2 }]]],
+        ["Glass Hours", { key: 4, gap: 0.8, ch: "amb" }, [
+          ["p1", { seed: 2, len: 2 }],
           ["p134", { seed: 3, len: 2 }],
-          ["p149", { seed: 5, entry: 1, len: 2 }],
-          ["p154", { seed: 4, entry: 1, len: 2, th: [[0, 4, 2]] }],
-          ["p197", { seed: 1, entry: 0, len: 1, out: O("freeze", 8) }]]],
-        ["Low Water", { key: 9 }, [
-          ["p5", { seed: 6, len: 2 }],
-          ["p135", { seed: 2, len: 2 }],
-          ["p152", { seed: 3, entry: 1, len: 2, out: O("breath", 0, 2) }],
-          ["p140", { seed: 7, len: 2, th: [[0, 0, 2]] }],
-          ["p13", { seed: 1, len: 2 }]]]]) },
-    { n: "Meredith Machine", d: "Punch and ostinato: the growing brass figure cuts dead into Liquid's drop, which tape-stops into Phase; tutti punches, a rest, Break Mosaic, the accelerating marimba with a fanfare on the bells, and Endless Stair thrown into the echo.", tags: "punch-ins · cuts · experimental",
+          ["p154", { seed: 4, entry: 1, len: 2, th: [[0, 4, 2]], out: O("freeze", 8) }]]],
+        ["Paper Ear", { role: "inter", key: "own", gap: 0.5 }, [
+          ["p192", { seed: 1, entry: 4, len: 1, cap: 12, out: O("throw", 4) }],
+          ["p197", { seed: 2, entry: 1, len: 1, cap: 8, out: O("freeze", 4) }]]],
+        ["Vertigo Lullaby", { key: 9, gap: 0.8, ch: "gg" }, [
+          ["p173", { seed: 3, len: 2, th: [[0, 8, 2]] }],
+          ["p171", { seed: 2, len: 1, out: O("freeze", 8) }]]],
+        ["Low Water", { role: "outro", key: 9 }, [
+          ["p13", { seed: 1, len: 1, out: O("freeze", 8) }]]]]) },
+    { n: "Meredith Machine", d: "Punch and ostinato. Endless Stair thrown into the echo, then the growing brass figure cuts dead into Liquid's drop, which tape-stops into Phase; tutti punches, a rest, Break Mosaic, the accelerating marimba with a fanfare on the bells. A short circuit of Ferrite and tutti, then liquid drum and bass that slows into doom jazz.", tags: "punch-ins · cuts · liquid · doom",
       build: () => demoSet("Meredith Machine", [["Fanfare", 4, 7]], [
-        ["Growing Figure", { key: 5, sur: 2 }, [
+        ["Endless Stair", { role: "intro", key: 5, gap: 0.3 }, [
+          ["p191", { seed: 1, entry: 0, len: 1, cap: 20, out: O("throw", 8) }]]],
+        ["Growing Figure", { key: 5, sur: 2, gap: 0.8, ch: "edge" }, [
           ["m-brass", { seed: 3, len: 2, out: O("cut") }],
           ["p198", { seed: 4, entry: 1, len: 1, pu: [["stab", 16], ["drop", 31, 1]], out: O("tape", 2) }],
           ["p193", { seed: 1, entry: 1, len: 2, out: O("cut") }],
           ["m-tutti", { seed: 5, len: 1, out: O("silence", 2) }],
           ["p199", { seed: 2, entry: 1, len: 1, out: O("cut") }],
-          ["m-marimba", { seed: 6, len: 2, th: [[0, 16, 2, 2]] }],
-          ["p191", { seed: 1, entry: 0, len: 1, out: O("throw", 8) }]]],
-        ["Arp Weather", { key: 5 }, [
-          ["m-arp", { seed: 2, len: 2, out: O("throw", 4) }],
-          ["p200", { seed: 3, entry: 1, len: 1 }],
-          ["m-tutti", { seed: 9, len: 1, out: O("cut") }],
-          ["p201", { seed: 1, entry: 2, len: 1, out: O("tape", 2) }],
-          ["p196", { seed: 2, entry: 1, len: 1 }]]]]) },
-    { n: "Pressure Garden", d: "The experimental side, kept soft at the top: Two Ears' binaural beat, Glissandi's ruled surface, Pressure Room's throb low-passed and thrown into the echo, Just Drone's constellations frozen. Then a garden of tides, a closed groove played backwards, and a lament on the vibes.", tags: "illusions · drone · no shrill",
+          ["m-marimba", { seed: 6, len: 2, th: [[0, 16, 2, 2]], out: O("throw", 8) }]]],
+        ["Short Circuit", { role: "inter", key: 5, gap: 0.3 }, [
+          ["p196", { seed: 2, entry: 1, len: 1, out: O("stutter", 2) }],
+          ["m-tutti", { seed: 9, len: 1, out: O("silence", 2) }],
+          ["g27", { seed: 3, band: 169 }]]],
+        ["Liquid Doom", { key: 5, gap: 0.8, ch: "doom" }, [
+          ["p198", { seed: 3, entry: 0, len: 3, out: O("tape", 2) }],
+          ["p144", { seed: 8, len: 2, out: O("freeze", 8) }]]],
+        ["Ferrite Ash", { role: "outro", key: 5 }, [
+          ["p196", { seed: 3, entry: 7, len: 1, cap: 20, out: O("freeze", 8) }]]]]) },
+    { n: "Pressure Garden", d: "The experimental side, kept soft at the top. Two Ears' binaural beat, Glissandi's ruled surface into Just Drone's constellations, a closed groove played backwards and a dub throw, then Lesnoto's brass in 7/8 knocked off course by Phase, and a lament on the vibes. Glass Workshop's ring to close.", tags: "illusions · world · AMB-1 · no shrill",
       build: () => demoSet("Pressure Garden", [["Lament", 5, 13]], [
-        ["Illusions", { key: "own" }, [
-          ["p192", { seed: 1, entry: 2, len: 1, out: O("xfade", 8) }],
-          ["p194", { seed: 1, entry: 2, len: 1 }],
-          ["p202", { seed: 1, entry: 1, len: 1, trim: -4, out: O("throw", 8) }],
-          ["p197", { seed: 2, entry: 2, len: 1, out: O("freeze", 8) }]]],
-        ["Garden After", { key: 7 }, [
-          ["p145", { seed: 4, entry: 1, len: 2 }],
-          ["p195", { seed: 1, entry: 1, len: 1, out: O("reverse", 2) }],
-          ["p152", { seed: 2, entry: 2, len: 2, th: [[0, 0, 2]] }],
-          ["p133", { seed: 3, len: 2 }]]]]) },
+        ["Two Ears", { role: "intro", key: "own", gap: 0.5 }, [
+          ["p192", { seed: 1, entry: 2, len: 1, cap: 20, out: O("freeze", 8) }]]],
+        ["Ruled Surface", { key: "own", gap: 0.8, ch: "edge" }, [
+          ["p194", { seed: 1, entry: 1, len: 3, pu: [["hold", 48, 4]] }],
+          ["p197", { seed: 2, entry: 2, len: 1, cap: 30, out: O("freeze", 8) }]]],
+        ["Closed Groove", { role: "inter", key: 0, gap: 0.5 }, [
+          ["p195", { seed: 1, entry: 1, len: 1, cap: 12, out: O("reverse", 2) }],
+          ["g34", { seed: 2, band: 168, out: O("throw", 4) }]]],
+        ["Lesnoto Garden", { key: 0, sur: 1, gap: 0.8, ch: "world" }, [
+          ["p185", { seed: 4, entry: 0, len: 4, out: O("cut") }],
+          ["p193", { seed: 2, entry: 5, len: 1, cap: 10, out: O("stutter", 2) }],
+          ["p185", { seed: 4, entry: 5, len: 3, pu: [["deja", 4, 4]], out: O("freeze", 8) }]]],
+        ["Lament After Midnight", { key: 7, gap: 0.8, ch: "amb" }, [
+          ["p140", { seed: 7, len: 2 }],
+          ["p152", { seed: 2, entry: 1, len: 4, th: [[0, 0, 2]] }],
+          ["p133", { seed: 3, len: 2, out: O("freeze", 8) }]]],
+        ["Glass Workshop", { role: "outro", key: 7 }, [
+          ["p145", { seed: 4, entry: 7, len: 1, out: O("freeze", 8) }]]]]) },
   ];
   function renderDemos() {
     const box = $("demos"); box.innerHTML = "";
     DEMOS.forEach((dm, k) => {
       const S = dm.build();
       let secs = 0, peak = 0; const strip = [];
-      for (const t of S.tracks) { for (const b of t.blocks) { const e = estimate(t, b); secs += e.secs; strip.push([b.p, e.secs]); const c = cpuOf(b); if (c && c.w > peak) peak = c.w; } secs += t.gap; }
+      for (const t of S.tracks) { for (const b of t.blocks) { const e = estimate(t, b); secs += e.secs; strip.push([b.p, e.secs]); const c = cpuOf(b); if (c && c.w > peak) peak = c.w; } secs += t.gap + 5; }
       const c = el("div", "demo");
+      const shape = S.tracks.map((t) => (ROLES[t.role] || ROLES.free).n.toLowerCase()).join(", ");
       c.innerHTML = '<div class="strip">' + strip.map(([p, s]) => '<i style="flex:' + s.toFixed(0) + " 0 0;background:" + famColor(p) + '"></i>').join("") + "</div>" +
-        "<h3>" + esc(dm.n) + '</h3><p>' + esc(dm.d) + '</p><div class="tl2">' + S.tracks.length + " tracks · about " + fmt0(secs) + " · " + esc(dm.tags) + ' · worst block <span class="' + (peak > 100 ? "hot" : "") + '">' + peak.toFixed(0) + "%</span></div>";
-      const b = el("button", "btn", "Load " + esc(dm.n)); b.type = "button"; b.style.justifySelf = "start";
+        "<h3>" + esc(dm.n) + '</h3><p>' + esc(dm.d) + '</p><div class="tl2">' + esc(shape) + " · about " + fmt0(secs) + " · " + esc(dm.tags) + ' · worst block <span class="' + (peak > 100 ? "hot" : "") + '">' + peak.toFixed(0) + "%</span></div>";
+      const row = el("div", "drow");
+      const b = el("button", "btn", "Load as written"); b.type = "button";
       b.addEventListener("click", () => { loadSet(dm.build(), dm.n); window.scrollTo({ top: $("setbar").getBoundingClientRect().top + scrollY - 10, behavior: "smooth" }); });
-      c.appendChild(b); box.appendChild(c);
+      const m = el("button", "btn pri", "Make it mine"); m.type = "button";
+      m.title = "New seeds throughout, your motif in place of its first theme, and drift on so it keeps changing";
+      m.addEventListener("click", () => { const S2 = makeMine(dm.build()); loadSet(S2, S2.name); window.scrollTo({ top: $("setbar").getBoundingClientRect().top + scrollY - 10, behavior: "smooth" }); });
+      row.append(m, b); c.appendChild(row); box.appendChild(c);
     });
   }
 
@@ -2329,12 +2929,13 @@ onmessage = async (e) => {
   }
 
   /* ---------------- drawing everything, and boot ---------------- */
-  function renderAll() { renderSetbar(); renderToolbar(); renderTimeline(); renderInspector(true); renderThemes(); renderFoot(); }
+  function renderAll() { renderSetbar(); renderToolbar(); renderTimeline(); renderInspector(true); renderThemes(); renderFoot(); setMeta(); }
   let rrq = 0;
-  onRendered = function () { if (rrq) return; rrq = requestAnimationFrame(() => { rrq = 0; renderTimeline(); renderFoot(); renderSetbar(); renderInspector(false); }); };
+  onRendered = function () { if (rrq) return; rrq = requestAnimationFrame(() => { rrq = 0; renderTimeline(); renderFoot(); renderSetbar(); renderInspector(false); setMeta(); }); };
   function boot() {
     $("tlfoot").innerHTML = '<span id="footStats" style="display:contents"></span><span id="footMsg" class="stat" style="margin-left:auto" role="status"></span>';
     $("thShape").innerHTML = SHAPES.map((s, i) => '<option value="' + i + '">' + s + "</option>").join("");
+    loadProfileLocal(); initJourney();
     renderPalette(); renderPunches(); renderTables();
     let S = null;
     try { const raw = localStorage.getItem("glag-composer-work"); if (raw) S = sanitize(JSON.parse(raw)); } catch (e) { S = null; }
@@ -2347,6 +2948,7 @@ onmessage = async (e) => {
     T2("tProg", (v) => { T().prog = v === "own" ? "own" : +v; });
     T2("tBpm", (v) => { T().bpm = v === "own" ? "own" : +v; });
     T2("tSur", (v) => { T().sur = clamp(+v, 0, 3); });
+    T2("tRole", (v) => { T().role = ROLES[v] ? v : "free"; });
     T2("tName", (v) => { T().name = str(v, 48) || "Track"; });
     T2("setName", (v) => { W.name = str(v, 60) || "Untitled set"; });
     $("bSurprise").addEventListener("click", surprise);
@@ -2384,6 +2986,8 @@ onmessage = async (e) => {
     renderAll();
     bootEngine().then(() => scheduleRenders());
     initStore();
+    /* for the page's own checks */
+    window.__glag = Object.freeze({ grow, fitTrack, lay: (t, run) => lay(t, run), set: () => W, demos: () => DEMOS.map((d) => d.build()), estimate, roleOf, makeMine, eff, jobFor: (t, i, run) => jobFor(t, i, run), load: (S) => loadSet(S, S.name) });
   }
   boot();
 })();
