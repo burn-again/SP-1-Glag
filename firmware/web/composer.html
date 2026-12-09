@@ -255,6 +255,16 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
 .drow { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 900px) { .hand { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (max-width: 600px) { .hand { grid-template-columns: minmax(0, 1fr); } .grow .gsep { display: none; } }
+
+/* timeline: undo, redo and zoom wrap together; joins that would collide become dots; drop targets */
+.tlnav { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+.tlnav .gsep { width: 1px; height: 18px; background: var(--rule); margin: 0 2px; }
+.join.dot { width: 10px; height: 10px; padding: 0; top: 4px; min-width: 0; border-color: var(--ink3); }
+.gapfx span, .capfx span { max-width: calc(100% - 6px); overflow: hidden; text-overflow: ellipsis; }
+.tcard .tm { white-space: nowrap; }
+.tcard { max-width: 270px; }
+.droptg { outline: 2px dashed var(--ink); outline-offset: 2px; }
+.thL, .puL { transition: height .12s; }
 </style>
 
 <header class="top wrap">
@@ -336,12 +346,14 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
           <label class="fld" title="Surprises drawn into the track at render: dashed pins">Surprise <select id="tSur" aria-label="Surprise level"><option value="0">off</option><option value="1">a little</option><option value="2">some</option><option value="3">lots</option></select></label>
           <button type="button" class="btn sm" id="bSurprise" title="Add one unexpected thing">✦ Surprise me</button>
           <button type="button" class="btn sm" id="bRails" title="After the selected bar: cut away to something from the edge, then come back changed">⚡ Off the rails</button>
-          <span style="flex:1"></span>
+          <span class="tlnav">
           <button type="button" class="btn sm" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
           <button type="button" class="btn sm" id="bRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+          <span class="gsep" aria-hidden="true"></span>
           <button type="button" class="btn sm" id="zOut" aria-label="Zoom out">−</button>
           <button type="button" class="btn sm" id="zFit">Fit</button>
           <button type="button" class="btn sm" id="zIn" aria-label="Zoom in">+</button>
+          </span>
         </div>
         <div class="lanes-wrap" id="lw">
           <div class="lanes" id="lanes">
@@ -406,15 +418,17 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
         <h3>A bar is a piece, started where you ask</h3>
         <p>Each bar runs one of the engine's pieces from a seed. Pieces with a form (City Pop II, the World II songs, the experimental pieces, the space pieces' tides, the giallo rounds) start at the section you pick, and ＋ adds that piece's own next section, so a bar grows the way the piece would. Pieces without one grow by four-bar phrases. ↻ draws a new seed: the same idea played again differently.</p>
         <h3>Key, scale and chords</h3>
-        <p>Bars follow the track's key unless you set their own. A scale or a progression can be put on any piece: one of the eight modes, twelve other scales, or any of the engine's 78 progressions (the noir, city pop, giallo and world ones). The experimental pieces keep their own tuning and clocks.</p>
+        <p>A bar dropped into a track takes the key and tempo of the bar before it (or after it, at the start): the same tempo, or half or double if that is nearer the bar's own, so a doom bar dropped into a city pop song keeps its weight on the song's pulse. ≈ Match the bar before does it again later; Its own puts a bar back in its own key and tempo. Drop a bar on ＋ Track, or on an empty track, and it starts a track in its own key and tempo; drop it on another track's card and it goes on the end of that track, matched. Otherwise bars follow the track's key unless you set their own. A scale or a progression can be put on any piece: one of the eight modes, twelve other scales, or any of the engine's 78 progressions (the noir, city pop, giallo and world ones). The experimental pieces keep their own tuning and clocks.</p>
         <h3>Journeys</h3>
         <p>Every track has a shape: a song lands in two to three minutes, an intro, interlude or outro in about thirty seconds, and its card turns amber when it doesn't. ⇔ Fit length adds or drops sections, or cuts a bar short at the first bar line after a time you set. Grow builds a whole journey: an intro, then songs from the chapters you reach for (AMB-1 zones, noir, doom jazz, city pop, world percussion, giallo, the outer edge), never the same chapter twice running, keys walking by fourths, fifths and steps. Between songs an interlude goes off the rails (something from the edge punched in, a stutter, a rewind, a tutti hit) and ends on a bar that leans into the next chapter: a glue moment played by the next song's band in its key, or a tide's hush.</p>
         <h3>Drift</h3>
         <p>With drift on, each run of the set plays it again differently. Gentle gives every bar a new seed (bars from one song share theirs, so the song stays one song). Shifting also moves the glue bands, walks the whole set to a new key, and changes a few notes of each theme, so it is the same tune remembered differently. Wild also raises the surprises a level. ⚑ Keep a bar you love and it plays the same in every run. Endless loops the set, a new run each time round.</p>
         <h3>Joins</h3>
-        <p>Between two bars the first one rings out under the next by default. Change a join to a crossfade, a hard cut (a punch-in), or a silence, or drop a Delay &amp; space bar there: an echo throw, a reverb freeze, a tape stop, a stutter or a rewind. Glue bars are the City Pop II glue moments, played by one of its bands in your key.</p>
+        <p>Between two bars the first one rings out under the next by default. Change a join to a crossfade, a hard cut (a punch-in), or a silence, or drop a Delay &amp; space bar there: an echo throw, a reverb freeze, a tape stop, a stutter or a rewind. Glue bars are the City Pop II glue moments, played by one of its bands: between bars of different tempos a glue glides from the tempo of the bar before to the bar after's, and turns to the bar after's key on the bar line nearest its middle. The four crosses go further: they play the bar before and the bar after at once and hand one style to the other. Morph thins the first out as the second fills in, with the tempo gliding and the key turning on the middle bar line; the filter bridge sinks the first under a closing low-pass as the second rises out of an opening one; the tape bridge stops the first and spins the second up from a standstill; the echo bridge throws the first into a dark echo with the second fading up beneath. A cross at the end of a track reaches into the first bar of the next, so an interlude can carry one genre into another. On the device a cross costs both bars at once, like a crossfade.</p>
       </div>
       <div>
+        <h3>Changing it while it plays</h3>
+        <p>Edit a track while it plays and the change is rendered, then playback carries on from the same place in the same bar (or wherever that bar now sits) and crosses over from the old arrangement in a tenth of a second, so what you hear always matches the timeline.</p>
         <h3>Rendering</h3>
         <p>Every bar is rendered ahead in your browser by the engine's WebAssembly build, in background workers, about two hundred times faster than it plays. So a reroll is ready in a moment, and while a track plays, the next one in the set is rendered so it can follow on time. Levels are matched bar by bar (each bar's level, ignoring silence, set to the same target), and you can trim any bar.</p>
         <h3>Your hand</h3>
@@ -446,7 +460,7 @@ footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size:
 </main>
 <footer class="wrap">Glag Composer · the engine's lab build in WebAssembly, rendering at 48 kHz in your browser. Sources: <a href="https://en.wikipedia.org/wiki/Anna_Meredith">Anna Meredith (Wikipedia)</a>, <a href="https://www.thelineofbestfit.com/features/longread/anna-meredith-complete-control">The Line of Best Fit: “Complete control”</a>, <a href="https://daily.bandcamp.com/anna-meredith-fibs-interview">Bandcamp Daily: the FIBS interview</a>.</footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="application/json" id="data">{"P":{"1":["Departures",60,"Pad/Bells/Bass/Pulse",[58.4,63.3]],"5":["Shoreline",64,"Pad/Bells/Bass/Pulse",[60.8,66.1]],"9":["Long Wait",50,"Drone/Flute/Pad/Kalimba",[59.2,66.9]],"13":["Deep Water",48,"Shimmer/Tails/Gong/Pad",[58.4,64.1]],"16":["Sequencer Dawn",118,"Arp/Arp/Arp/Pad",[71.5,77.1]],"117":["Gamelan Night",84,"Kit/Marimba/Bells/Gong",[71.6,93.6]],"132":["Bowed Departures",48,"Pad/Cello/Vibes/Bass",[63.6,73.2]],"133":["Choir Tape",44,"Choir/Music Box/Haze/Bass",[63.7,72.8]],"134":["Glass Hours",40,"Vibes/Cello/Haze/Drone",[67,77.1]],"135":["Low Tide",46,"Pad/Breath/Upright/Haze",[58.1,65.6]],"136":["Paper Organ",50,"Organ/Music Box/Grains/Bass",[65.3,74.8]],"137":["Snow Chip",52,"Chip/Vibes/Pad/Bass",[61,69.4]],"138":["Rain Window",42,"Sax/Rhodes/Upright/Brushes",[72,84.8]],"139":["Elevator, Paris",52,"Trumpet/Upright/Brushes/Rhodes",[73.8,83.6]],"140":["Pine Lake",56,"Vibes/Pad/Upright/Rhodes",[72.5,80.3]],"141":["Neon Rain",58,"Swell/Sax/Bass/Rhodes",[75.8,82.6]],"142":["Last Ferry",54,"Trumpet/Cello/Upright/Brushes",[56.4,68.5]],"143":["Under the Wall",48,"Choir/Pad/Sax/Bass",[73.3,80.5]],"144":["Velvet Doom",40,"Upright/Sax/Rhodes/Brushes",[74.7,84.9]],"145":["Glass Workshop",72,"Perc/Vibes/Grains/Haze",[57.4,74.8]],"146":["Log Drum Night",84,"Perc/Kalimba/Grains/Haze",null],"147":["Brush and Haze",60,"Brushes/Upright/Grains/Haze",[67,79.3]],"148":["Timpani Cathedral",56,"Timpani/Music Box/Grains/Haze",null],"149":["Koto Rain",92,"Koto/Kalimba/Grains/Haze",[53.3,67.7]],"150":["Rhodes Smoke",76,"Perc/Rhodes/Grains/Haze",null],"151":["Dub Bells",70,"Vibes/Upright/Grains/Haze",[58.8,71]],"152":["Vibes After Midnight",58,"Brushes/Vibes/Grains/Haze",[66.6,76.3]],"153":["Marimba Mist",80,"Marimba/Perc/Grains/Haze",null],"154":["Music Box Fog",66,"Music Box/Upright/Grains/Haze",[63,83.5]],"163":["Neon Postcard",104,"Kit/Bass/Rhodes/Sax",[78.1,100.7]],"164":["Seaside Overpass",108,"Kit/Bass/Rhodes/Ribbon",[74.6,97.9]],"165":["Umbrella Season",86,"Kit/Bass/Rhodes/Trumpet",[75.4,99.5]],"166":["Glass Elevator",96,"Kit/Bass/Rhodes/Vibes",[78.7,102.5]],"167":["Midnight Arcade",116,"Kit/Bass/Rhodes/Ribbon",[74.8,95.4]],"168":["Harbor at Seven",100,"Kit/Bass/Rhodes/Cello",[76.4,98.1]],"169":["Mirrorball Weekend",120,"Kit/Bass/Rhodes/Sax",[78.1,107]],"170":["Afterglow, Last Stop",84,"Kit/Bass/Rhodes/Trumpet",[75.3,100.4]],"171":["Ninna Nanna",62,"Choir/Music Box/Harpsichord/Haze",[70.6,83]],"172":["Profondo",104,"Kit/Seq/Organ/Music Box",[80.1,106.4]],"173":["Vertigine",54,"Timpani/Choir/Cello/Grains",[70.4,81.5]],"174":["Bossa Macabra",88,"Brushes/Upright/Rhodes/Choir",[65.7,77.2]],"175":["Echo Chamber Heart",118,"Kit/Piano/Strings/Choir",[82.1,113.1]],"176":["Tomorrow Night",66,"Kit/Piano/Choir/Choir",[77.1,96.7]],"177":["Rain on the Boulevard",70,"Timpani/Piano/Haze/Choir",[71.4,82.2]],"178":["Chapel Bells",100,"Kit/Bass/Bells/Sax",[71,91.6]],"179":["Lagos Ostinato",108,"Kit/Funk/Guitar/Sax",[74.3,110.2]],"180":["Addis Chik-Chika",64,"Kit/Funk/Vibes/Trumpet",[69.1,105.9]],"181":["Mbira Cycle",100,"Kit/Kalimba/Kalimba/Choir",[79.5,111.1]],"182":["Gnawa Lila",75,"Kit/Upright/Choir/Perc",[69.5,102.7]],"183":["Sebene",118,"Kit/Funk/Guitar/Koto",[70.6,103]],"184":["Bell & Kora",82,"Kit/Harp/Marimba/Perc",[93.7,131.5]],"185":["Lesnoto Brass",75,"Kit/Bass/Trumpet/Sax",[71.1,94.5]],"186":["Kopanitsa",120,"Kit/Funk/Organ/Sax",[76.9,105.7]],"187":["Karsilama Fuzz",80,"Kit/Funk/Organ/Guitar",[78.4,113.7]],"188":["Jhaptal",65,"Perc/Drone/Koto/Flute",[65.1,79.7]],"189":["Kotekan",110,"Kit/Gong/Vibes/Vibes",[84.6,113.6]],"190":["Chicha Mirage",95,"Kit/Funk/EP/Guitar",[74.4,107.8]],"191":["Endless Stair",70,"Haze/Haze/Piano/Piano",[71.9,94]],"192":["Two Ears",70,"Haze/Haze/Haze/Haze",[47.2,50.7]],"193":["Phase",80,"Marimba/Marimba/Haze/Haze",[55,56.9]],"194":["Glissandi",70,"Haze/Pizz/Pizz/Timpani",[72.1,89.2]],"195":["Closed Groove",80,"Kit/Gong/Piano/Grains",[58.6,83.1]],"196":["Ferrite",80,"Cello/Trumpet/Haze/Haze",[56.3,71.3]],"197":["Just Drone",60,"Haze/Cello/Haze/Haze",[63.1,76.8]],"198":["Liquid",110,"Kit/Bass/Rhodes/Breath",[81.7,104.4]],"199":["Break Mosaic",110,"Kit/Bass/Cello/Trumpet",[76.7,101.3]],"200":["No Memory",80,"Upright/Piano/Sax/Kit",[63.2,84]],"201":["Short Fuse",100,"Kit/Guitar/Bass/Haze",[82.8,112.5]],"202":["Pressure Room",70,"Haze/Haze/Haze/Kit",[73.8,110.2]],"203":["Scrap",80,"Haze/Haze/Kit/Haze",[80.3,112.6]],"204":["Wall",70,"Haze/Haze/Haze/Haze",[78.2,80.5]]},"F":{"145":[["Seed",2,6.9],["Hush",8,23.3],["Stir",6,16.7],["Build",4,10],["Gap",1,3.3],["Peak",4,10],["Fall",2,6.7],["Ring",6,20]],"147":[["Seed",2,8.3],["Hush",4,12],["Peak",2,8],["Ring",4,16],["Hush",4,20],["Stir",2,8],["Gap",1,4],["Peak",2,8],["Ring",6,28]],"149":[["Seed",2,5.4],["Hush",8,23.5],["Stir",6,13.1],["Build",4,10.4],["Gap",1,2.6],["Peak",4,7.8],["Fall",2,5.2],["Ring",6,13.1]],"151":[["Seed",2,7.1],["Hush",8,30.9],["Stir",8,30.9],["Build",8,24],["Build",4,13.7],["Gap",1,3.4],["Peak",6,20.6],["Fall",2,6.8],["Ring",8,24]],"152":[["Seed",2,8.5],["Hush",4,12.4],["Peak",2,8.3],["Ring",4,12.4],["Hush",4,16.6],["Stir",2,8.3],["Gap",1,4.1],["Peak",2,8.3],["Ring",6,29]],"154":[["Seed",2,7.5],["Hush",8,32.7],["Stir",6,25.5],["Build",4,14.5],["Gap",1,3.6],["Peak",4,10.9],["Fall",2,7.3],["Ring",6,21.8]],"163":[["Intro",4,9.4],["Verse",8,18.5],["Pre-chorus",4,9.2],["Chorus",8,18.5],["Interlude",4,9.2],["Verse",8,18.5],["Pre-chorus",4,9.2],["Chorus",8,18.5],["Bridge",8,17.3],["Break",4,9.2],["Chorus",8,18.5],["Outro",8,18.5],["Ring",4,9.2]],"164":[["Intro",4,9],["Verse",8,17.8],["Pre-chorus",4,8.9],["Chorus",8,17.8],["Interlude",4,8.9],["Verse",8,17.8],["Pre-chorus",4,8.9],["Chorus",8,17.8],["Bridge",8,16.7],["Break",4,8.9],["Chorus",8,17.8],["Outro",8,17.8],["Ring",4,8.9]],"165":[["Intro",4,11.3],["Verse",8,22.3],["Chorus",8,22.3],["Interlude",4,11.2],["Verse",8,22.3],["Chorus",8,22.3],["Bridge",8,22.3],["Chorus",8,22.3],["Outro",4,11.2],["Ring",4,11.2]],"166":[["Intro",4,10.2],["Verse",8,20],["Pre-chorus",4,10],["Chorus",8,20],["Interlude",4,10],["Verse",8,20],["Pre-chorus",4,10],["Chorus",8,20],["Bridge",8,18.8],["Break",4,10],["Chorus",8,20],["Outro",8,20],["Ring",4,10]],"167":[["Intro",4,8.4],["Verse",8,16.6],["Pre-chorus",4,8.3],["Chorus",8,16.6],["Interlude",4,8.3],["Verse",8,16.6],["Pre-chorus",4,8.3],["Chorus",8,16.6],["Bridge",8,15.5],["Break",4,8.3],["Chorus",8,16.6],["Outro",8,16.6],["Ring",4,8.3]],"168":[["Intro",4,9.8],["Verse",8,19.2],["Pre-chorus",4,9.6],["Chorus",8,19.2],["Interlude",4,9.6],["Verse",8,19.2],["Pre-chorus",4,9.6],["Chorus",8,19.2],["Bridge",8,18],["Break",4,9.6],["Chorus",8,19.2],["Outro",8,19.2],["Ring",4,9.6]],"169":[["Intro",4,8.1],["Verse",8,16],["Pre-chorus",4,8],["Chorus",8,16],["Interlude",4,8],["Verse",8,16],["Pre-chorus",4,8],["Chorus",8,16],["Bridge",8,15],["Break",4,8],["Chorus",8,16],["Outro",8,16],["Ring",4,8]],"170":[["Intro",4,11.6],["Verse",8,22.9],["Chorus",8,22.9],["Interlude",4,11.4],["Verse",8,22.9],["Chorus",8,22.9],["Bridge",8,22.9],["Chorus",8,22.9],["Outro",4,11.4],["Ring",4,11.4]],"179":[["Intro",8,17.9],["Verse",8,17.8],["Chorus",8,17.8],["Dub",2,4.4],["Verse",8,17.8],["Chorus",8,17.8],["Bridge",8,17.8],["Bass alone",2,4.5],["Solo",8,17.8],["Break",4,8.9],["Chorus",8,17.8],["Outro",8,18],["End",2,4.9]],"180":[["Intro",6,17.1],["Verse",8,22.5],["Chorus",8,22.5],["Drum break",2,5.6],["Verse",8,22.5],["Chorus",8,22.5],["Bridge",8,22.5],["Solo",8,22.5],["Wash",2,5.6],["Chorus",8,22.5],["Outro",4,11.5],["End",2,6.3]],"181":[["Intro",8,14.6],["Verse",16,28.8],["Chorus",8,14.4],["Wash",4,7.2],["Verse",16,28.8],["Bridge",12,21.6],["Chorus",8,14.4],["Bass alone",4,7.2],["Verse",12,21.6],["Chorus",8,14.4],["Outro",8,14.6],["End",2,4]],"182":[["Intro",8,20.9],["Verse",12,29.5],["Chorus",8,18.6],["Kime",2,4.6],["Verse",8,17.8],["Chorus",8,17.2],["Bridge",8,16.6],["Solo",8,16.1],["Drum break",2,3.9],["Trade",8,15.1],["Chorus",8,14.6],["Outro",6,10.8],["End",2,3.6]],"183":[["Intro",4,10],["Verse",8,19.9],["Chorus",8,19.8],["Verse",8,19.8],["Chorus",8,19.9],["Speed-up",4,8.5],["Bridge",16,32.5],["Kime",2,4.1],["Solo",8,16.3],["Break",4,8.1],["Bridge",8,16.3],["Outro",4,8.3],["End",2,4.5]],"184":[["Intro",8,17.8],["Verse",12,26.3],["Chorus",8,17.6],["Trade",2,4.4],["Verse",8,17.6],["Chorus",8,17.6],["Bridge",8,17.6],["Wash",2,4.4],["Solo",12,26.4],["Break",4,8.8],["Chorus",8,17.6],["Outro",6,13.4],["End",2,4.9]],"185":[["Intro",4,11.4],["Verse",8,22.4],["Chorus",8,22.4],["Bass alone",2,5.6],["Verse",8,22.4],["Bridge",8,22.4],["Chorus",8,22.4],["Ritardando",2,6.6],["Solo",8,22.5],["Chorus",8,22.4],["Outro",4,11.3],["End",1,3.1]],"186":[["Intro",4,11.1],["Verse",8,22],["Chorus",8,22],["Stop time",2,5.5],["Verse",8,22],["Chorus",8,22],["Bridge",8,22],["Filter sweep",2,5.5],["Solo",8,22],["Trade",4,11],["Chorus",8,22],["Outro",4,11.1],["End",1,3.1]],"187":[["Intro",8,13.7],["Verse",16,27],["Chorus",8,13.5],["Stop time",2,3.4],["Verse",16,27],["Chorus",8,13.5],["Bridge",8,13.5],["Bass alone",2,3.4],["Solo",16,27],["Break",4,6.8],["Chorus",8,13.5],["Chorus",8,13.5],["Outro",4,6.9],["End",2,3.8]],"188":[["Intro",6,34.8],["Verse",8,41.1],["Chorus",4,18.5],["Drum break",2,9.2],["Solo",8,35.2],["Trade",4,16.8],["Chorus",4,16.5],["Speed-up",6,22.4],["Kime",2,7.4],["End",1,3.7]],"189":[["Kime",1,4.2],["Verse",8,44.6],["Chorus",4,22.4],["Kime",1,5.6],["Verse",4,22.4],["Bridge",8,31.8],["Solo",8,30.6],["Stop time",1,3.8],["Chorus",6,23.8],["Outro",3,15.3],["End",1,5.5]],"190":[["Intro",4,10.3],["Verse",8,20.2],["Chorus",8,20.2],["Dub",2,5],["Verse",8,20.2],["Chorus",8,20.2],["Bridge",8,20.2],["Solo",8,20.2],["Break",4,10.1],["Filter sweep",2,5],["Chorus",8,20.2],["Outro",6,15.4],["End",2,5.6]],"191":[["Shepard scale",0,28],["Endless glissando",0,44],["Tritone paradox",0,26],["Piano stair",0,30],["Two stairs",0,30],["Eternal accelerando",0,40],["Endless room",0,34]],"192":[["Octave illusion",0,24],["Scale illusion",0,26],["Binaural beat",0,30],["Streaming",0,30],["Missing fundamental",0,26],["Continuity",0,28],["Huggins pitch",0,31]],"193":[["Unison",0,12.6],["Shift 1",0,13.8],["Shift 2",0,13.8],["Shift 3",0,13.8],["Shift 4",0,13.8],["Shift 5",0,13.8],["Shift 6",0,13.8],["Shift 7",0,13.8],["Shift 8",0,13.8],["Shift 9",0,13.8],["Shift 10",0,13.8],["Shift 11",0,13.8],["Shift 12",0,13.8],["Coda",0,11.8]],"194":[["Unison to cluster",0,34],["Pizzicato clouds",0,40],["Ruled surface",0,36],["Masses",0,32],["Convergence",0,34]],"195":[["Objects",0,40],["Closed groove",0,36],["Backwards",0,30],["Tape stop",0,24],["Montage",0,36],["Frozen",0,24]],"196":[["The loop",0,15.6],["Held",0,7.8],["Wear 1",0,40],["Wear 2",0,40],["Wear 3",0,40],["Wear 4",0,40],["Wear 5",0,40],["Ash",0,28]],"197":[["Root",0,30],["The seventh",0,45],["Constellations",0,50],["Tempered",0,45],["Pure again",0,44]],"198":[["Intro",0,22.1],["Drop",0,44.1],["Break",0,22.1],["Drop 2",0,44.1],["Outro",0,26.1]],"199":[["Strings",0,20],["Cut-up",0,31],["Driven",0,31],["Brakes",0,10.7],["Shredded",0,31],["Strings again",0,18]],"200":[["Duo",0,40],["Trio",0,40],["Quartet",0,50],["Peak",0,30],["Silence",0,6],["Afterwards",0,38]],"201":[["Song 1",0,16.1],["Feedback",0,3],["Song 2",0,10.5],["Feedback",0,3],["Song 3",0,19.6],["Feedback",0,3],["Song 4",0,5.1],["Ring",0,8]],"202":[["Hum",0,30],["Throb",0,40],["Feedback",0,35],["Address",0,45],["Overload",0,30],["Cut",0,16]],"203":[["Cuts",0,25],["Cuts and metal",0,40],["Crushed",0,35],["Splinters",0,30],["Rumble",0,25],["Shred",0,9]],"204":[["The wall",0,null]]},"G":{"171":38.7,"172":18.5,"173":53.3,"174":32.7,"175":16.3,"176":29.1,"177":41.1,"178":28.8},"XP":[{"t":"Endless Stair","g":"Auditory illusion: pitch that climbs for ever","sn":["Shepard scale","Endless glissando","Tritone paradox","Piano stair","Two stairs","Eternal accelerando","Endless room"],"sd":["A semitone up every 0.42 s","The same trick as one slide: an octave every ten seconds, rising for ever.","Pairs of tones half an octave apart","Two pianos play a major scale in every octave at once, loudest in the middle of the keyboard: the stair on real instruments.","Up in the left ear and down in the right, half an octave apart","A beat that keeps speeding up and never gets faster: as the fastest layer fades out, a new one fades in at half its speed.","The stair and its beat thin out in a straight line while the reverb's tail keeps rising."],"hp":[4]},{"t":"Two Ears","g":"Auditory illusion: what the ears disagree about","sn":["Octave illusion","Scale illusion","Binaural beat","Streaming","Missing fundamental","Continuity","Huggins pitch"],"sd":["400 and 800 Hz alternate four times a second, always opposite in the two ears","A scale going up and one going down, every other note sent to the other ear","220 Hz in the left ear, a slightly higher tone in the right","A gallop: high, low, high, rest","A tune played only with its 4th to 8th harmonics: you still hear its low notes, which are not there","A tone with gaps, then the gaps filled with bursts of noise","The same noise in both ears, except one narrow band shifted in phase in one ear"],"hp":[0,1,2,6]},{"t":"Phase","g":"Process music: one pattern against itself","sn":["Unison","Shift 1","Shift 2","Shift 3","Shift 4","Shift 5","Shift 6","Shift 7","Shift 8","Shift 9","Shift 10","Shift 11","Shift 12","Coda"],"sd":["Both marimbas play the same twelve-note pattern together, a note every 0.105 s.","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","Twelve shifts bring the parts back to unison, and they stop."],"hp":[]},{"t":"Glissandi","g":"Stochastic orchestra: masses of sliding strings","sn":["Unison to cluster","Pizzicato clouds","Ruled surface","Masses","Convergence"],"sd":["Sixteen string tones start on one G and slide apart into a cluster.","Pizzicato as rain: notes at random moments, ever thicker, the cloud's centre climbing.","Straight glissando lines crossing, a surface built from straight lines.","One mass falling through another; the timpani roll harder and faster.","Every line slides to one D, and a single stroke cuts it off."],"hp":[]},{"t":"Closed Groove","g":"Musique concrète: sound objects and the tape machine","sn":["Objects","Closed groove","Backwards","Tape stop","Montage","Frozen"],"sd":["Single sound objects, one at a time, each kept a moment by the tape echo.","The echo's repeat head plays the last slice of tape round and round: loops of 0.75, 0.5 and 1.2 s, with new objects falling into them.","The tape read the other way: each phrase played, then heard backwards.","A found rhythm whose echo brakes to a stop every six seconds, its pitch sinking with the speed.","Grains cut from the tape and objects cut fast, a splice every 0.08 to 0.4 s.","The last of the tape, held and fading."],"hp":[]},{"t":"Ferrite","g":"Tape decay: one loop, worn away","sn":["The loop","Held","Wear 1","Wear 2","Wear 3","Wear 4","Wear 5","Ash"],"sd":["Two cello chords and a trumpet's sigh, recorded four times onto a 3.9 s tape loop.","The loop held: the tape goes round alone, and nothing new is played from here on.","Each pass darkens slightly and loses a few flakes of oxide.","More flakes; short gaps start to open.","The highs are going and the gaps grow.","Whole stretches of the loop drop out.","Only fragments are left.","The remains fade out."],"hp":[]},{"t":"Just Drone","g":"Just intonation: one root and its harmonics, held","sn":["Root","The seventh","Constellations","Tempered","Pure again"],"sd":["49 Hz and its 2nd, 3rd and 4th harmonics, fading in one by one.","Harmonics 6, 7, 8 and 9, then 12 and 14","High partials come and go, wandering across the stereo field.","Equal-tempered copies of the 3rd, 5th, 7th and 9th harmonics sound against the pure ones, beating 0.17, 1.9, 6.2 and 1.0 times a second; the cello pla","The tempered copies go, and the pure chord narrows back to the root."],"hp":[]},{"t":"Liquid","g":"Liquid drum and bass at 174 bpm","sn":["Intro","Drop","Break","Drop 2","Outro"],"sd":["16 bars: the filter opening over the drums and chords.","32 bars: the two-step beat, the sub bass, the Rhodes pushing each chord in early.","16 bars: drums out, Rhodes arpeggios, then a snare build as the filter closes.","32 bars: the beat back, a Rhodes line on top.","16 bars: the parts fading out."],"hp":[]},{"t":"Break Mosaic","g":"Breakcore: a break cut into odd meters","sn":["Strings","Cut-up","Driven","Brakes","Shredded","Strings again"],"sd":["Strings alone: a chord every five seconds, the trumpet's line over them.","The break chopped bar by bar: bars of 7/8 and 5/8, ratchets, stutters, reversed hits, a drill at each phrase end, fuzz bass on the kicks.","The same, with fuzz on the drums.","The tape slows to a halt, a silence, then the drill back in.","Heavy fuzz on the drums, the chopping at its densest.","The strings alone again."],"hp":[]},{"t":"No Memory","g":"Free improvisation: four players, no score","sn":["Duo","Trio","Quartet","Peak","Silence","Afterwards"],"sd":["Bass and piano, sparse.","The drums join: textures, press rolls, toms.","The sax comes in, and the intensity keeps rising.","All four at full intensity.","Six seconds of nobody.","Piano, sax and drums, thinning to nothing."],"hp":[]},{"t":"Short Fuse","g":"Powerviolence: four songs in a minute","sn":["Song 1","Feedback","Song 2","Feedback","Song 3","Feedback","Song 4","Ring"],"sd":["210 bpm: count-in, blast beat, d-beat, a stop, a sludge breakdown.","The amp's feedback squealing between songs.","230 bpm: blast and d-beat in turns.","Feedback.","185 bpm: d-beat into a long sludge part.","Feedback.","240 bpm, the shortest, with the drums through fuzz too.","The last chord ringing out."],"hp":[]},{"t":"Pressure Room","g":"Power electronics: hum, throb, a shouting voice","sn":["Hum","Throb","Feedback","Address","Overload","Cut"],"sd":["A low hum, driven harder and harder.","The hum chopped into a throb, faster and harder, static underneath.","A squeal wandering over it, sheet metal struck; distortion on the reverb from here.","A voice shouting into slapback echo; its words are vowel shapes, not language.","Everything up, the throb racing, the reverb distortion at full.","Silence, then the hum alone, fading."],"hp":[]},{"t":"Scrap","g":"Harsh noise: the cut-up","sn":["Cuts","Cuts and metal","Crushed","Splinters","Rumble","Shred"],"sd":["Hard cuts between textures, about one a second on average.","Faster cuts, with bursts of scrap metal from the kit.","XOR distortion on everything: harsh digital edges, by design.","A cut every 0.15 s on average, metal bursts, lighter XOR.","Long low rumbles and screaming sweeps.","A cut every 80 ms, then a stop."],"hp":[]},{"t":"Wall","g":"Harsh noise wall: one texture, three minutes","sn":["The wall"],"sd":["Brown and white noise driven hard, a crackle layer and a sub tone, its grain never still and its shape never changing"],"hp":[]}],"PROGS":[[1,"Ascenseur pour l'échafaud","i7 – bVII7",8],[2,"Love theme (after Blade Runner)","IVmaj7 – Imaj7 – IVmaj7 – Imaj7 – ii7 – III7 – vi7 – vi° – bVIImaj7 – V7 – Imaj7",16],[3,"Badalamenti","Imaj7 – vi7 – IVmaj7 – V7 – V",8],[4,"Bohren (doom jazz)","i – bvi – iv7 – v",16],[5,"The noir line cliché","i – imaj7 – i7 – i6 – iv7 – V7",12],[6,"Subterraneans","I – bVI – bVII – i – iv",20],[7,"A ballad, as Chet Baker played it","Imaj7 – vi7 – ii7 – V7 – iii7 – VI7 – ii7 – V7",16],[8,"The line cliché, then away","i – imaj7 – i7 – i6 – iv7 – V7 – i7 – bVImaj7 – iv7 – V",24],[9,"The royal road (oudou shinkou)","IVmaj7 – V7 – iii7 – vi7",8],[10,"Just the Two of Us (marusa)","IVmaj7 – III7 – vi7 – v7 – I7",8],[11,"The turnaround","Imaj7 – VI7 – ii7 – V7",8],[12,"The Dorian vamp","i7 – IV7",4],[13,"The coast","Imaj7 – bVIImaj7 – IVmaj7 – V7",8],[14,"The ballad","Imaj7 – iii7 – IVmaj7 – iv6 – iii7 – VI7 – ii7 – V7",14],[15,"The fall","IVmaj7 – iii7 – VI7 – ii7 – V7 – Imaj7",12],[16,"The minor circle","iv7 – bVII7 – bIIImaj7 – bVImaj7 – iiø – V7 – i7",12],[17,"After Plastic Love","ii7 – V7 – iii7 – vi7 – IV7 – bVIImaj7 – iii7 – VI7",14],[18,"After YMO and Sakamoto","bVImaj7 – bVII – i7",8],[19,"The diminished ballad","Imaj7 – bii° – ii7 – V7 – iii7 – biii° – ii7 – V7",16],[20,"The walk down","IVmaj7 – iii7 – ii7 – Imaj7",8],[21,"Sophisticated","Imaj7 – vi7 – ii7 – V7",4],[22,"Travelling","Imaj7 – VII7 – iii7 – VI7 – ii7 – V7",8],[23,"Wistful","IVmaj7 – III7 – vi7 – ii7",4],[24,"The interchange","Imaj7 – IVmaj7 – iv6 – Imaj7",4],[25,"The Just the Two of Us family","IVmaj7 – III7 – vi7 – ii7 – V7 – Imaj7",8],[26,"The guide's blueprint","Imaj7 – III7 – vi7 – II7 – ii7 – V7 – Imaj7 – vi7",8],[27,"A pre-chorus climbing","ii7 – iii7 – IVmaj7 – V7",4],[28,"A chain of dominants","iii7 – VI7 – ii7 – V7",4],[29,"The diminished passing","IVmaj7 – #iv° – V7 – V7",4],[30,"A bridge on borrowed chords","bVImaj7 – bVII7 – iii7 – VI7",8],[31,"The minor iv and an altered dominant","iv7 – bVII7 – bIIImaj7 – V+",8],[32,"Minor","i7 – iv7 – bVII7 – bIIImaj7",4],[33,"Minor chorus","bVImaj7 – bVII7 – v7 – i7",4],[34,"Minor pre-chorus","iiø – V7",4],[35,"The last chord ringing (major)","Imaj7",4],[36,"The last chord ringing (minor)","i7",4],[37,"A minor ballad","i7 – bVImaj7 – iv7 – V7",4],[38,"Its chorus","bIIImaj7 – bVImaj7 – iiø – V7",4],[39,"Dorian's chorus, a 2-5-3-6 of the major a tone down","i7 – IV7 – ii7 – v7",4],[40,"Its pre-chorus","bIIImaj7 – IV7 – v7",4],[41,"Its bridge","bVImaj7 – bVII7 – i7",8],[42,"Key change: ii–V a step up","iii7 – VI7",2],[43,"Pivot 1","vi7 – III7",4],[44,"Pivot 2","iv7 – V7",4],[45,"Pivot 3","ii7 – III7",4],[46,"Pivot 4","vii° – V7",4],[47,"Pivot 5","bVImaj7 – bVII7",4],[48,"Pivot 6","iv7 – V7",4],[49,"Giallo lullaby","i – imaj7 – bVImaj7 – iv6 – iiø – V+",10],[50,"Prog-rock giallo","i – bVI – bIImaj7 – V7",8],[51,"Vertigo","imaj7 – viimaj7 – bviimaj7 – vi° – bVI+ – V7",12],[52,"Lounge giallo, a minor bossa","i6 – iv7 – bVII7 – bIIImaj7 – bVImaj7 – iiø – V7 – imaj7",12],[53,"The fifties progression of doo-wop and the girl groups","I – vi – IV – V7",8],[54,"A 12/8 ballad","I – I+ – I – I7 – IV – iv – I – V7",8],[55,"The teen melodrama's minor","i – bVI – bVII – i – iv – V7",12],[56,"Pop's secondary dominants","I – III7 – vi – IV – iv – I – VI7 – ii7 – V7",12],[57,"Afrobeat's vamp","i7 – IV7 – i7",8],[58,"Ethio-jazz in the tizita","i – bVImaj7 – i",4],[59,"The mbira's cycle of four phrases","I – IV – ii",4],[60,"The Gnawa's one chord","i",8],[61,"Soukous","I – IV – V – IV",4],[62,"The kora's two chords in Lydian","I – II",2],[63,"The lesnoto's minor","i – iv – V7",4],[64,"The kopanitsa","i – II7 – i",4],[65,"Hijaz","I – bII – I",4],[66,"The raga's drone","I",8],[67,"Pelog","i",8],[68,"Cumbia's minor","i – iv – V7",4],[69,"Lagos' bridge","IV7 – bVII – IV7 – i7",8],[70,"Addis' bridge","bVImaj7 – i – V7",4],[71,"The mbira's other cycle","IV – I – ii – I",4],[72,"The lila's lift","bVII – i",4],[73,"The rumba","I – IV – V7",4],[74,"The kora's turn","iii – II – I",4],[75,"The lesnoto's bridge","bIII – bVII – i – V7",4],[76,"The kopanitsa's bridge","bIII – i – II7 – i",4],[77,"Hijaz's bridge","iv – bvii – bII",4],[78,"The cumbia's bridge","bIII – bVII – i – V7",4]]}</script>
+<script type="application/json" id="data">{"P":{"1":["Departures",60,"Pad/Bells/Bass/Pulse",[58.4,63.3]],"5":["Shoreline",64,"Pad/Bells/Bass/Pulse",[60.8,66.1]],"9":["Long Wait",50,"Drone/Flute/Pad/Kalimba",[59.2,66.9]],"13":["Deep Water",48,"Shimmer/Tails/Gong/Pad",[58.4,64.1]],"16":["Sequencer Dawn",118,"Arp/Arp/Arp/Pad",[71.5,77.1]],"117":["Gamelan Night",84,"Kit/Marimba/Bells/Gong",[71.6,93.6]],"132":["Bowed Departures",48,"Pad/Cello/Vibes/Bass",[63.6,73.2]],"133":["Choir Tape",44,"Choir/Music Box/Haze/Bass",[63.7,72.8]],"134":["Glass Hours",40,"Vibes/Cello/Haze/Drone",[67,77.1]],"135":["Low Tide",46,"Pad/Breath/Upright/Haze",[58.1,65.6]],"136":["Paper Organ",50,"Organ/Music Box/Grains/Bass",[65.3,74.8]],"137":["Snow Chip",52,"Chip/Vibes/Pad/Bass",[61,69.4]],"138":["Rain Window",42,"Sax/Rhodes/Upright/Brushes",[72,84.8]],"139":["Elevator, Paris",52,"Trumpet/Upright/Brushes/Rhodes",[73.8,83.6]],"140":["Pine Lake",56,"Vibes/Pad/Upright/Rhodes",[72.5,80.3]],"141":["Neon Rain",58,"Swell/Sax/Bass/Rhodes",[75.8,82.6]],"142":["Last Ferry",54,"Trumpet/Cello/Upright/Brushes",[56.4,68.5]],"143":["Under the Wall",48,"Choir/Pad/Sax/Bass",[73.3,80.5]],"144":["Velvet Doom",40,"Upright/Sax/Rhodes/Brushes",[74.7,84.9]],"145":["Glass Workshop",72,"Perc/Vibes/Grains/Haze",[57.4,74.8]],"146":["Log Drum Night",84,"Perc/Kalimba/Grains/Haze",null],"147":["Brush and Haze",60,"Brushes/Upright/Grains/Haze",[67,79.3]],"148":["Timpani Cathedral",56,"Timpani/Music Box/Grains/Haze",null],"149":["Koto Rain",92,"Koto/Kalimba/Grains/Haze",[53.3,67.7]],"150":["Rhodes Smoke",76,"Perc/Rhodes/Grains/Haze",null],"151":["Dub Bells",70,"Vibes/Upright/Grains/Haze",[58.8,71]],"152":["Vibes After Midnight",58,"Brushes/Vibes/Grains/Haze",[66.6,76.3]],"153":["Marimba Mist",80,"Marimba/Perc/Grains/Haze",null],"154":["Music Box Fog",66,"Music Box/Upright/Grains/Haze",[63,83.5]],"163":["Neon Postcard",104,"Kit/Bass/Rhodes/Sax",[78.1,100.7]],"164":["Seaside Overpass",108,"Kit/Bass/Rhodes/Ribbon",[74.6,97.9]],"165":["Umbrella Season",86,"Kit/Bass/Rhodes/Trumpet",[75.4,99.5]],"166":["Glass Elevator",96,"Kit/Bass/Rhodes/Vibes",[78.7,102.5]],"167":["Midnight Arcade",116,"Kit/Bass/Rhodes/Ribbon",[74.8,95.4]],"168":["Harbor at Seven",100,"Kit/Bass/Rhodes/Cello",[76.4,98.1]],"169":["Mirrorball Weekend",120,"Kit/Bass/Rhodes/Sax",[78.1,107]],"170":["Afterglow, Last Stop",84,"Kit/Bass/Rhodes/Trumpet",[75.3,100.4]],"171":["Ninna Nanna",62,"Choir/Music Box/Harpsichord/Haze",[70.6,83]],"172":["Profondo",104,"Kit/Seq/Organ/Music Box",[80.1,106.4]],"173":["Vertigine",54,"Timpani/Choir/Cello/Grains",[70.4,81.5]],"174":["Bossa Macabra",88,"Brushes/Upright/Rhodes/Choir",[65.7,77.2]],"175":["Echo Chamber Heart",118,"Kit/Piano/Strings/Choir",[82.1,113.1]],"176":["Tomorrow Night",66,"Kit/Piano/Choir/Choir",[77.1,96.7]],"177":["Rain on the Boulevard",70,"Timpani/Piano/Haze/Choir",[71.4,82.2]],"178":["Chapel Bells",100,"Kit/Bass/Bells/Sax",[71,91.6]],"179":["Lagos Ostinato",108,"Kit/Funk/Guitar/Sax",[74.3,110.2]],"180":["Addis Chik-Chika",64,"Kit/Funk/Vibes/Trumpet",[69.1,105.9]],"181":["Mbira Cycle",100,"Kit/Kalimba/Kalimba/Choir",[79.5,111.1]],"182":["Gnawa Lila",75,"Kit/Upright/Choir/Perc",[69.5,102.7]],"183":["Sebene",118,"Kit/Funk/Guitar/Koto",[70.6,103]],"184":["Bell & Kora",82,"Kit/Harp/Marimba/Perc",[93.7,131.5]],"185":["Lesnoto Brass",75,"Kit/Bass/Trumpet/Sax",[71.1,94.5]],"186":["Kopanitsa",120,"Kit/Funk/Organ/Sax",[76.9,105.7]],"187":["Karsilama Fuzz",80,"Kit/Funk/Organ/Guitar",[78.4,113.7]],"188":["Jhaptal",65,"Perc/Drone/Koto/Flute",[65.1,79.7]],"189":["Kotekan",110,"Kit/Gong/Vibes/Vibes",[84.6,113.6]],"190":["Chicha Mirage",95,"Kit/Funk/EP/Guitar",[74.4,107.8]],"191":["Endless Stair",70,"Haze/Haze/Piano/Piano",[71.9,94]],"192":["Two Ears",70,"Haze/Haze/Haze/Haze",[47.2,50.7]],"193":["Phase",80,"Marimba/Marimba/Haze/Haze",[55,56.9]],"194":["Glissandi",70,"Haze/Pizz/Pizz/Timpani",[72.1,89.2]],"195":["Closed Groove",80,"Kit/Gong/Piano/Grains",[58.6,83.1]],"196":["Ferrite",80,"Cello/Trumpet/Haze/Haze",[56.3,71.3]],"197":["Just Drone",60,"Haze/Cello/Haze/Haze",[63.1,76.8]],"198":["Liquid",110,"Kit/Bass/Rhodes/Breath",[81.7,104.4]],"199":["Break Mosaic",110,"Kit/Bass/Cello/Trumpet",[76.7,101.3]],"200":["No Memory",80,"Upright/Piano/Sax/Kit",[63.2,84]],"201":["Short Fuse",100,"Kit/Guitar/Bass/Haze",[82.8,112.5]],"202":["Pressure Room",70,"Haze/Haze/Haze/Kit",[73.8,110.2]],"203":["Scrap",80,"Haze/Haze/Kit/Haze",[80.3,112.6]],"204":["Wall",70,"Haze/Haze/Haze/Haze",[78.2,80.5]]},"F":{"145":[["Seed",2,6.9],["Hush",8,23.3],["Stir",6,16.7],["Build",4,10],["Gap",1,3.3],["Peak",4,10],["Fall",2,6.7],["Ring",6,20]],"147":[["Seed",2,8.3],["Hush",4,12],["Peak",2,8],["Ring",4,16],["Hush",4,20],["Stir",2,8],["Gap",1,4],["Peak",2,8],["Ring",6,28]],"149":[["Seed",2,5.4],["Hush",8,23.5],["Stir",6,13.1],["Build",4,10.4],["Gap",1,2.6],["Peak",4,7.8],["Fall",2,5.2],["Ring",6,13.1]],"151":[["Seed",2,7.1],["Hush",8,30.9],["Stir",8,30.9],["Build",8,24],["Build",4,13.7],["Gap",1,3.4],["Peak",6,20.6],["Fall",2,6.8],["Ring",8,24]],"152":[["Seed",2,8.5],["Hush",4,12.4],["Peak",2,8.3],["Ring",4,12.4],["Hush",4,16.6],["Stir",2,8.3],["Gap",1,4.1],["Peak",2,8.3],["Ring",6,29]],"154":[["Seed",2,7.5],["Hush",8,32.7],["Stir",6,25.5],["Build",4,14.5],["Gap",1,3.6],["Peak",4,10.9],["Fall",2,7.3],["Ring",6,21.8]],"163":[["Intro",4,9.4],["Verse",8,18.5],["Pre-chorus",4,9.2],["Chorus",8,18.5],["Interlude",4,9.2],["Verse",8,18.5],["Pre-chorus",4,9.2],["Chorus",8,18.5],["Bridge",8,17.3],["Break",4,9.2],["Chorus",8,18.5],["Outro",8,18.5],["Ring",4,9.2]],"164":[["Intro",4,9],["Verse",8,17.8],["Pre-chorus",4,8.9],["Chorus",8,17.8],["Interlude",4,8.9],["Verse",8,17.8],["Pre-chorus",4,8.9],["Chorus",8,17.8],["Bridge",8,16.7],["Break",4,8.9],["Chorus",8,17.8],["Outro",8,17.8],["Ring",4,8.9]],"165":[["Intro",4,11.3],["Verse",8,22.3],["Chorus",8,22.3],["Interlude",4,11.2],["Verse",8,22.3],["Chorus",8,22.3],["Bridge",8,22.3],["Chorus",8,22.3],["Outro",4,11.2],["Ring",4,11.2]],"166":[["Intro",4,10.2],["Verse",8,20],["Pre-chorus",4,10],["Chorus",8,20],["Interlude",4,10],["Verse",8,20],["Pre-chorus",4,10],["Chorus",8,20],["Bridge",8,18.8],["Break",4,10],["Chorus",8,20],["Outro",8,20],["Ring",4,10]],"167":[["Intro",4,8.4],["Verse",8,16.6],["Pre-chorus",4,8.3],["Chorus",8,16.6],["Interlude",4,8.3],["Verse",8,16.6],["Pre-chorus",4,8.3],["Chorus",8,16.6],["Bridge",8,15.5],["Break",4,8.3],["Chorus",8,16.6],["Outro",8,16.6],["Ring",4,8.3]],"168":[["Intro",4,9.8],["Verse",8,19.2],["Pre-chorus",4,9.6],["Chorus",8,19.2],["Interlude",4,9.6],["Verse",8,19.2],["Pre-chorus",4,9.6],["Chorus",8,19.2],["Bridge",8,18],["Break",4,9.6],["Chorus",8,19.2],["Outro",8,19.2],["Ring",4,9.6]],"169":[["Intro",4,8.1],["Verse",8,16],["Pre-chorus",4,8],["Chorus",8,16],["Interlude",4,8],["Verse",8,16],["Pre-chorus",4,8],["Chorus",8,16],["Bridge",8,15],["Break",4,8],["Chorus",8,16],["Outro",8,16],["Ring",4,8]],"170":[["Intro",4,11.6],["Verse",8,22.9],["Chorus",8,22.9],["Interlude",4,11.4],["Verse",8,22.9],["Chorus",8,22.9],["Bridge",8,22.9],["Chorus",8,22.9],["Outro",4,11.4],["Ring",4,11.4]],"179":[["Intro",8,17.9],["Verse",8,17.8],["Chorus",8,17.8],["Dub",2,4.4],["Verse",8,17.8],["Chorus",8,17.8],["Bridge",8,17.8],["Bass alone",2,4.5],["Solo",8,17.8],["Break",4,8.9],["Chorus",8,17.8],["Outro",8,18],["End",2,4.9]],"180":[["Intro",6,17.1],["Verse",8,22.5],["Chorus",8,22.5],["Drum break",2,5.6],["Verse",8,22.5],["Chorus",8,22.5],["Bridge",8,22.5],["Solo",8,22.5],["Wash",2,5.6],["Chorus",8,22.5],["Outro",4,11.5],["End",2,6.3]],"181":[["Intro",8,14.6],["Verse",16,28.8],["Chorus",8,14.4],["Wash",4,7.2],["Verse",16,28.8],["Bridge",12,21.6],["Chorus",8,14.4],["Bass alone",4,7.2],["Verse",12,21.6],["Chorus",8,14.4],["Outro",8,14.6],["End",2,4]],"182":[["Intro",8,20.9],["Verse",12,29.5],["Chorus",8,18.6],["Kime",2,4.6],["Verse",8,17.8],["Chorus",8,17.2],["Bridge",8,16.6],["Solo",8,16.1],["Drum break",2,3.9],["Trade",8,15.1],["Chorus",8,14.6],["Outro",6,10.8],["End",2,3.6]],"183":[["Intro",4,10],["Verse",8,19.9],["Chorus",8,19.8],["Verse",8,19.8],["Chorus",8,19.9],["Speed-up",4,8.5],["Bridge",16,32.5],["Kime",2,4.1],["Solo",8,16.3],["Break",4,8.1],["Bridge",8,16.3],["Outro",4,8.3],["End",2,4.5]],"184":[["Intro",8,17.8],["Verse",12,26.3],["Chorus",8,17.6],["Trade",2,4.4],["Verse",8,17.6],["Chorus",8,17.6],["Bridge",8,17.6],["Wash",2,4.4],["Solo",12,26.4],["Break",4,8.8],["Chorus",8,17.6],["Outro",6,13.4],["End",2,4.9]],"185":[["Intro",4,11.4],["Verse",8,22.4],["Chorus",8,22.4],["Bass alone",2,5.6],["Verse",8,22.4],["Bridge",8,22.4],["Chorus",8,22.4],["Ritardando",2,6.6],["Solo",8,22.5],["Chorus",8,22.4],["Outro",4,11.3],["End",1,3.1]],"186":[["Intro",4,11.1],["Verse",8,22],["Chorus",8,22],["Stop time",2,5.5],["Verse",8,22],["Chorus",8,22],["Bridge",8,22],["Filter sweep",2,5.5],["Solo",8,22],["Trade",4,11],["Chorus",8,22],["Outro",4,11.1],["End",1,3.1]],"187":[["Intro",8,13.7],["Verse",16,27],["Chorus",8,13.5],["Stop time",2,3.4],["Verse",16,27],["Chorus",8,13.5],["Bridge",8,13.5],["Bass alone",2,3.4],["Solo",16,27],["Break",4,6.8],["Chorus",8,13.5],["Chorus",8,13.5],["Outro",4,6.9],["End",2,3.8]],"188":[["Intro",6,34.8],["Verse",8,41.1],["Chorus",4,18.5],["Drum break",2,9.2],["Solo",8,35.2],["Trade",4,16.8],["Chorus",4,16.5],["Speed-up",6,22.4],["Kime",2,7.4],["End",1,3.7]],"189":[["Kime",1,4.2],["Verse",8,44.6],["Chorus",4,22.4],["Kime",1,5.6],["Verse",4,22.4],["Bridge",8,31.8],["Solo",8,30.6],["Stop time",1,3.8],["Chorus",6,23.8],["Outro",3,15.3],["End",1,5.5]],"190":[["Intro",4,10.3],["Verse",8,20.2],["Chorus",8,20.2],["Dub",2,5],["Verse",8,20.2],["Chorus",8,20.2],["Bridge",8,20.2],["Solo",8,20.2],["Break",4,10.1],["Filter sweep",2,5],["Chorus",8,20.2],["Outro",6,15.4],["End",2,5.6]],"191":[["Shepard scale",0,28],["Endless glissando",0,44],["Tritone paradox",0,26],["Piano stair",0,30],["Two stairs",0,30],["Eternal accelerando",0,40],["Endless room",0,34]],"192":[["Octave illusion",0,24],["Scale illusion",0,26],["Binaural beat",0,30],["Streaming",0,30],["Missing fundamental",0,26],["Continuity",0,28],["Huggins pitch",0,31]],"193":[["Unison",0,12.6],["Shift 1",0,13.8],["Shift 2",0,13.8],["Shift 3",0,13.8],["Shift 4",0,13.8],["Shift 5",0,13.8],["Shift 6",0,13.8],["Shift 7",0,13.8],["Shift 8",0,13.8],["Shift 9",0,13.8],["Shift 10",0,13.8],["Shift 11",0,13.8],["Shift 12",0,13.8],["Coda",0,11.8]],"194":[["Unison to cluster",0,34],["Pizzicato clouds",0,40],["Ruled surface",0,36],["Masses",0,32],["Convergence",0,34]],"195":[["Objects",0,40],["Closed groove",0,36],["Backwards",0,30],["Tape stop",0,24],["Montage",0,36],["Frozen",0,24]],"196":[["The loop",0,15.6],["Held",0,7.8],["Wear 1",0,40],["Wear 2",0,40],["Wear 3",0,40],["Wear 4",0,40],["Wear 5",0,40],["Ash",0,28]],"197":[["Root",0,30],["The seventh",0,45],["Constellations",0,50],["Tempered",0,45],["Pure again",0,44]],"198":[["Intro",0,22.1],["Drop",0,44.1],["Break",0,22.1],["Drop 2",0,44.1],["Outro",0,26.1]],"199":[["Strings",0,20],["Cut-up",0,31],["Driven",0,31],["Brakes",0,10.7],["Shredded",0,31],["Strings again",0,18]],"200":[["Duo",0,40],["Trio",0,40],["Quartet",0,50],["Peak",0,30],["Silence",0,6],["Afterwards",0,38]],"201":[["Song 1",0,16.1],["Feedback",0,3],["Song 2",0,10.5],["Feedback",0,3],["Song 3",0,19.6],["Feedback",0,3],["Song 4",0,5.1],["Ring",0,8]],"202":[["Hum",0,30],["Throb",0,40],["Feedback",0,35],["Address",0,45],["Overload",0,30],["Cut",0,16]],"203":[["Cuts",0,25],["Cuts and metal",0,40],["Crushed",0,35],["Splinters",0,30],["Rumble",0,25],["Shred",0,9]],"204":[["The wall",0,null]]},"G":{"171":38.7,"172":18.5,"173":53.3,"174":32.7,"175":16.3,"176":29.1,"177":41.1,"178":28.8},"XP":[{"t":"Endless Stair","g":"Auditory illusion: pitch that climbs for ever","sn":["Shepard scale","Endless glissando","Tritone paradox","Piano stair","Two stairs","Eternal accelerando","Endless room"],"sd":["A semitone up every 0.42 s","The same trick as one slide: an octave every ten seconds, rising for ever.","Pairs of tones half an octave apart","Two pianos play a major scale in every octave at once, loudest in the middle of the keyboard: the stair on real instruments.","Up in the left ear and down in the right, half an octave apart","A beat that keeps speeding up and never gets faster: as the fastest layer fades out, a new one fades in at half its speed.","The stair and its beat thin out in a straight line while the reverb's tail keeps rising."],"hp":[4]},{"t":"Two Ears","g":"Auditory illusion: what the ears disagree about","sn":["Octave illusion","Scale illusion","Binaural beat","Streaming","Missing fundamental","Continuity","Huggins pitch"],"sd":["400 and 800 Hz alternate four times a second, always opposite in the two ears","A scale going up and one going down, every other note sent to the other ear","220 Hz in the left ear, a slightly higher tone in the right","A gallop: high, low, high, rest","A tune played only with its 4th to 8th harmonics: you still hear its low notes, which are not there","A tone with gaps, then the gaps filled with bursts of noise","The same noise in both ears, except one narrow band shifted in phase in one ear"],"hp":[0,1,2,6]},{"t":"Phase","g":"Process music: one pattern against itself","sn":["Unison","Shift 1","Shift 2","Shift 3","Shift 4","Shift 5","Shift 6","Shift 7","Shift 8","Shift 9","Shift 10","Shift 11","Shift 12","Coda"],"sd":["Both marimbas play the same twelve-note pattern together, a note every 0.105 s.","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","Twelve shifts bring the parts back to unison, and they stop."],"hp":[]},{"t":"Glissandi","g":"Stochastic orchestra: masses of sliding strings","sn":["Unison to cluster","Pizzicato clouds","Ruled surface","Masses","Convergence"],"sd":["Sixteen string tones start on one G and slide apart into a cluster.","Pizzicato as rain: notes at random moments, ever thicker, the cloud's centre climbing.","Straight glissando lines crossing, a surface built from straight lines.","One mass falling through another; the timpani roll harder and faster.","Every line slides to one D, and a single stroke cuts it off."],"hp":[]},{"t":"Closed Groove","g":"Musique concr\u00e8te: sound objects and the tape machine","sn":["Objects","Closed groove","Backwards","Tape stop","Montage","Frozen"],"sd":["Single sound objects, one at a time, each kept a moment by the tape echo.","The echo's repeat head plays the last slice of tape round and round: loops of 0.75, 0.5 and 1.2 s, with new objects falling into them.","The tape read the other way: each phrase played, then heard backwards.","A found rhythm whose echo brakes to a stop every six seconds, its pitch sinking with the speed.","Grains cut from the tape and objects cut fast, a splice every 0.08 to 0.4 s.","The last of the tape, held and fading."],"hp":[]},{"t":"Ferrite","g":"Tape decay: one loop, worn away","sn":["The loop","Held","Wear 1","Wear 2","Wear 3","Wear 4","Wear 5","Ash"],"sd":["Two cello chords and a trumpet's sigh, recorded four times onto a 3.9 s tape loop.","The loop held: the tape goes round alone, and nothing new is played from here on.","Each pass darkens slightly and loses a few flakes of oxide.","More flakes; short gaps start to open.","The highs are going and the gaps grow.","Whole stretches of the loop drop out.","Only fragments are left.","The remains fade out."],"hp":[]},{"t":"Just Drone","g":"Just intonation: one root and its harmonics, held","sn":["Root","The seventh","Constellations","Tempered","Pure again"],"sd":["49 Hz and its 2nd, 3rd and 4th harmonics, fading in one by one.","Harmonics 6, 7, 8 and 9, then 12 and 14","High partials come and go, wandering across the stereo field.","Equal-tempered copies of the 3rd, 5th, 7th and 9th harmonics sound against the pure ones, beating 0.17, 1.9, 6.2 and 1.0 times a second; the cello pla","The tempered copies go, and the pure chord narrows back to the root."],"hp":[]},{"t":"Liquid","g":"Liquid drum and bass at 174 bpm","sn":["Intro","Drop","Break","Drop 2","Outro"],"sd":["16 bars: the filter opening over the drums and chords.","32 bars: the two-step beat, the sub bass, the Rhodes pushing each chord in early.","16 bars: drums out, Rhodes arpeggios, then a snare build as the filter closes.","32 bars: the beat back, a Rhodes line on top.","16 bars: the parts fading out."],"hp":[]},{"t":"Break Mosaic","g":"Breakcore: a break cut into odd meters","sn":["Strings","Cut-up","Driven","Brakes","Shredded","Strings again"],"sd":["Strings alone: a chord every five seconds, the trumpet's line over them.","The break chopped bar by bar: bars of 7/8 and 5/8, ratchets, stutters, reversed hits, a drill at each phrase end, fuzz bass on the kicks.","The same, with fuzz on the drums.","The tape slows to a halt, a silence, then the drill back in.","Heavy fuzz on the drums, the chopping at its densest.","The strings alone again."],"hp":[]},{"t":"No Memory","g":"Free improvisation: four players, no score","sn":["Duo","Trio","Quartet","Peak","Silence","Afterwards"],"sd":["Bass and piano, sparse.","The drums join: textures, press rolls, toms.","The sax comes in, and the intensity keeps rising.","All four at full intensity.","Six seconds of nobody.","Piano, sax and drums, thinning to nothing."],"hp":[]},{"t":"Short Fuse","g":"Powerviolence: four songs in a minute","sn":["Song 1","Feedback","Song 2","Feedback","Song 3","Feedback","Song 4","Ring"],"sd":["210 bpm: count-in, blast beat, d-beat, a stop, a sludge breakdown.","The amp's feedback squealing between songs.","230 bpm: blast and d-beat in turns.","Feedback.","185 bpm: d-beat into a long sludge part.","Feedback.","240 bpm, the shortest, with the drums through fuzz too.","The last chord ringing out."],"hp":[]},{"t":"Pressure Room","g":"Power electronics: hum, throb, a shouting voice","sn":["Hum","Throb","Feedback","Address","Overload","Cut"],"sd":["A low hum, driven harder and harder.","The hum chopped into a throb, faster and harder, static underneath.","A squeal wandering over it, sheet metal struck; distortion on the reverb from here.","A voice shouting into slapback echo; its words are vowel shapes, not language.","Everything up, the throb racing, the reverb distortion at full.","Silence, then the hum alone, fading."],"hp":[]},{"t":"Scrap","g":"Harsh noise: the cut-up","sn":["Cuts","Cuts and metal","Crushed","Splinters","Rumble","Shred"],"sd":["Hard cuts between textures, about one a second on average.","Faster cuts, with bursts of scrap metal from the kit.","XOR distortion on everything: harsh digital edges, by design.","A cut every 0.15 s on average, metal bursts, lighter XOR.","Long low rumbles and screaming sweeps.","A cut every 80 ms, then a stop."],"hp":[]},{"t":"Wall","g":"Harsh noise wall: one texture, three minutes","sn":["The wall"],"sd":["Brown and white noise driven hard, a crackle layer and a sub tone, its grain never still and its shape never changing"],"hp":[]}],"PROGS":[[1,"Ascenseur pour l'\u00e9chafaud","i7 \u2013 bVII7",8],[2,"Love theme (after Blade Runner)","IVmaj7 \u2013 Imaj7 \u2013 IVmaj7 \u2013 Imaj7 \u2013 ii7 \u2013 III7 \u2013 vi7 \u2013 vi\u00b0 \u2013 bVIImaj7 \u2013 V7 \u2013 Imaj7",16],[3,"Badalamenti","Imaj7 \u2013 vi7 \u2013 IVmaj7 \u2013 V7 \u2013 V",8],[4,"Bohren (doom jazz)","i \u2013 bvi \u2013 iv7 \u2013 v",16],[5,"The noir line clich\u00e9","i \u2013 imaj7 \u2013 i7 \u2013 i6 \u2013 iv7 \u2013 V7",12],[6,"Subterraneans","I \u2013 bVI \u2013 bVII \u2013 i \u2013 iv",20],[7,"A ballad, as Chet Baker played it","Imaj7 \u2013 vi7 \u2013 ii7 \u2013 V7 \u2013 iii7 \u2013 VI7 \u2013 ii7 \u2013 V7",16],[8,"The line clich\u00e9, then away","i \u2013 imaj7 \u2013 i7 \u2013 i6 \u2013 iv7 \u2013 V7 \u2013 i7 \u2013 bVImaj7 \u2013 iv7 \u2013 V",24],[9,"The royal road (oudou shinkou)","IVmaj7 \u2013 V7 \u2013 iii7 \u2013 vi7",8],[10,"Just the Two of Us (marusa)","IVmaj7 \u2013 III7 \u2013 vi7 \u2013 v7 \u2013 I7",8],[11,"The turnaround","Imaj7 \u2013 VI7 \u2013 ii7 \u2013 V7",8],[12,"The Dorian vamp","i7 \u2013 IV7",4],[13,"The coast","Imaj7 \u2013 bVIImaj7 \u2013 IVmaj7 \u2013 V7",8],[14,"The ballad","Imaj7 \u2013 iii7 \u2013 IVmaj7 \u2013 iv6 \u2013 iii7 \u2013 VI7 \u2013 ii7 \u2013 V7",14],[15,"The fall","IVmaj7 \u2013 iii7 \u2013 VI7 \u2013 ii7 \u2013 V7 \u2013 Imaj7",12],[16,"The minor circle","iv7 \u2013 bVII7 \u2013 bIIImaj7 \u2013 bVImaj7 \u2013 ii\u00f8 \u2013 V7 \u2013 i7",12],[17,"After Plastic Love","ii7 \u2013 V7 \u2013 iii7 \u2013 vi7 \u2013 IV7 \u2013 bVIImaj7 \u2013 iii7 \u2013 VI7",14],[18,"After YMO and Sakamoto","bVImaj7 \u2013 bVII \u2013 i7",8],[19,"The diminished ballad","Imaj7 \u2013 bii\u00b0 \u2013 ii7 \u2013 V7 \u2013 iii7 \u2013 biii\u00b0 \u2013 ii7 \u2013 V7",16],[20,"The walk down","IVmaj7 \u2013 iii7 \u2013 ii7 \u2013 Imaj7",8],[21,"Sophisticated","Imaj7 \u2013 vi7 \u2013 ii7 \u2013 V7",4],[22,"Travelling","Imaj7 \u2013 VII7 \u2013 iii7 \u2013 VI7 \u2013 ii7 \u2013 V7",8],[23,"Wistful","IVmaj7 \u2013 III7 \u2013 vi7 \u2013 ii7",4],[24,"The interchange","Imaj7 \u2013 IVmaj7 \u2013 iv6 \u2013 Imaj7",4],[25,"The Just the Two of Us family","IVmaj7 \u2013 III7 \u2013 vi7 \u2013 ii7 \u2013 V7 \u2013 Imaj7",8],[26,"The guide's blueprint","Imaj7 \u2013 III7 \u2013 vi7 \u2013 II7 \u2013 ii7 \u2013 V7 \u2013 Imaj7 \u2013 vi7",8],[27,"A pre-chorus climbing","ii7 \u2013 iii7 \u2013 IVmaj7 \u2013 V7",4],[28,"A chain of dominants","iii7 \u2013 VI7 \u2013 ii7 \u2013 V7",4],[29,"The diminished passing","IVmaj7 \u2013 #iv\u00b0 \u2013 V7 \u2013 V7",4],[30,"A bridge on borrowed chords","bVImaj7 \u2013 bVII7 \u2013 iii7 \u2013 VI7",8],[31,"The minor iv and an altered dominant","iv7 \u2013 bVII7 \u2013 bIIImaj7 \u2013 V+",8],[32,"Minor","i7 \u2013 iv7 \u2013 bVII7 \u2013 bIIImaj7",4],[33,"Minor chorus","bVImaj7 \u2013 bVII7 \u2013 v7 \u2013 i7",4],[34,"Minor pre-chorus","ii\u00f8 \u2013 V7",4],[35,"The last chord ringing (major)","Imaj7",4],[36,"The last chord ringing (minor)","i7",4],[37,"A minor ballad","i7 \u2013 bVImaj7 \u2013 iv7 \u2013 V7",4],[38,"Its chorus","bIIImaj7 \u2013 bVImaj7 \u2013 ii\u00f8 \u2013 V7",4],[39,"Dorian's chorus, a 2-5-3-6 of the major a tone down","i7 \u2013 IV7 \u2013 ii7 \u2013 v7",4],[40,"Its pre-chorus","bIIImaj7 \u2013 IV7 \u2013 v7",4],[41,"Its bridge","bVImaj7 \u2013 bVII7 \u2013 i7",8],[42,"Key change: ii\u2013V a step up","iii7 \u2013 VI7",2],[43,"Pivot 1","vi7 \u2013 III7",4],[44,"Pivot 2","iv7 \u2013 V7",4],[45,"Pivot 3","ii7 \u2013 III7",4],[46,"Pivot 4","vii\u00b0 \u2013 V7",4],[47,"Pivot 5","bVImaj7 \u2013 bVII7",4],[48,"Pivot 6","iv7 \u2013 V7",4],[49,"Giallo lullaby","i \u2013 imaj7 \u2013 bVImaj7 \u2013 iv6 \u2013 ii\u00f8 \u2013 V+",10],[50,"Prog-rock giallo","i \u2013 bVI \u2013 bIImaj7 \u2013 V7",8],[51,"Vertigo","imaj7 \u2013 viimaj7 \u2013 bviimaj7 \u2013 vi\u00b0 \u2013 bVI+ \u2013 V7",12],[52,"Lounge giallo, a minor bossa","i6 \u2013 iv7 \u2013 bVII7 \u2013 bIIImaj7 \u2013 bVImaj7 \u2013 ii\u00f8 \u2013 V7 \u2013 imaj7",12],[53,"The fifties progression of doo-wop and the girl groups","I \u2013 vi \u2013 IV \u2013 V7",8],[54,"A 12/8 ballad","I \u2013 I+ \u2013 I \u2013 I7 \u2013 IV \u2013 iv \u2013 I \u2013 V7",8],[55,"The teen melodrama's minor","i \u2013 bVI \u2013 bVII \u2013 i \u2013 iv \u2013 V7",12],[56,"Pop's secondary dominants","I \u2013 III7 \u2013 vi \u2013 IV \u2013 iv \u2013 I \u2013 VI7 \u2013 ii7 \u2013 V7",12],[57,"Afrobeat's vamp","i7 \u2013 IV7 \u2013 i7",8],[58,"Ethio-jazz in the tizita","i \u2013 bVImaj7 \u2013 i",4],[59,"The mbira's cycle of four phrases","I \u2013 IV \u2013 ii",4],[60,"The Gnawa's one chord","i",8],[61,"Soukous","I \u2013 IV \u2013 V \u2013 IV",4],[62,"The kora's two chords in Lydian","I \u2013 II",2],[63,"The lesnoto's minor","i \u2013 iv \u2013 V7",4],[64,"The kopanitsa","i \u2013 II7 \u2013 i",4],[65,"Hijaz","I \u2013 bII \u2013 I",4],[66,"The raga's drone","I",8],[67,"Pelog","i",8],[68,"Cumbia's minor","i \u2013 iv \u2013 V7",4],[69,"Lagos' bridge","IV7 \u2013 bVII \u2013 IV7 \u2013 i7",8],[70,"Addis' bridge","bVImaj7 \u2013 i \u2013 V7",4],[71,"The mbira's other cycle","IV \u2013 I \u2013 ii \u2013 I",4],[72,"The lila's lift","bVII \u2013 i",4],[73,"The rumba","I \u2013 IV \u2013 V7",4],[74,"The kora's turn","iii \u2013 II \u2013 I",4],[75,"The lesnoto's bridge","bIII \u2013 bVII \u2013 i \u2013 V7",4],[76,"The kopanitsa's bridge","bIII \u2013 i \u2013 II7 \u2013 i",4],[77,"Hijaz's bridge","iv \u2013 bvii \u2013 bII",4],[78,"The cumbia's bridge","bIII \u2013 bVII \u2013 i \u2013 V7",4]],"K":{"1":1,"5":4,"9":9,"13":2,"16":4,"117":0,"132":9,"133":7,"134":2,"135":4,"136":0,"137":5,"138":9,"139":2,"140":5,"141":1,"142":3,"143":6,"144":4,"145":2,"146":7,"147":2,"148":0,"149":4,"150":9,"151":9,"152":5,"153":7,"154":4,"163":9,"164":5,"165":3,"166":2,"167":0,"168":7,"169":4,"170":9,"171":9,"172":2,"173":4,"174":0,"175":4,"176":10,"177":7,"178":5,"179":2,"180":5,"181":7,"182":4,"183":4,"184":5,"185":7,"186":2,"187":4,"188":1,"189":2,"190":9,"191":0,"192":0,"193":5,"194":2,"195":0,"196":1,"197":7,"198":1,"199":2,"200":0,"201":4,"202":1,"203":0,"204":0}}</script>
 <script id="core">
 /*CORE-START*/
 /* ---- the composer's core: shared by the page's render workers (and the Node checks) ---- */
@@ -612,6 +626,7 @@ function throwEcho(L, R, body, beatS, end) {
  * gk/gv (glue), ev (notes: {b, ch, d|m, dur, v, o, snap}), punch ({b, k, len}), out ({k, beats}),
  * xpNames. Returns the audio and its marks. */
 function renderBlock(mod, job, onProgress) {
+  if (job.kind === "cross") return renderCross(mod, job, onProgress);
   const w = startEngine(mod, job);
   const sec = job.kind === "mer" ? null : secReader(w, job.src, job.kind, job.xpNames);
   const usesMidi = (job.ev && job.ev.length) || job.kind === "mer";
@@ -696,8 +711,16 @@ function renderBlock(mod, job, onProgress) {
   /* a cut-at length: the body ends at the first bar line after it (or 6 s on, whichever comes first) */
   const capF = job.cap > 0 ? Math.round(job.cap * SR) : 0;
   let capBar = -1, capped = 0;
+  /* a glue between two bars of different tempo or key: the tempo glides from the bar before's to the bar
+   * after's over the glue, and the key turns over on the bar line nearest its middle */
+  const gBeats = job.kind === "glue" ? Math.max(4, (job.gbars | 0) * 4) : 0;
+  const glide = gBeats && job.bpm > 0 && job.bpm2 > 0 && Math.abs(job.bpm2 - job.bpm) > 0.5;
+  const pivotB = gBeats && job.key2 >= 0 && job.key2 !== keyNow ? 4 * Math.max(1, Math.round(gBeats / 8)) : -1;
+  let pivoted = false, glideN = 0;
   while (rec < cap) {
     const bb = (beat + lb) - beat0;
+    if (glide && (glideN++ & 15) === 0) setTempo(w, job.bpm * Math.pow(job.bpm2 / job.bpm, smooth01(bb / gBeats)));
+    if (pivotB >= 0 && !pivoted && bb >= pivotB) { pivoted = true; keyNow = job.key2; w.lab_set_gp(4, keyNow / 11); }
     while (ei < evs.length && evs[ei].b <= bb) noteOn(evs[ei++]);
     for (let i = offs.length - 1; i >= 0; i--) if (offs[i][0] <= bb) { w.lab_note(offs[i][1], offs[i][2], 0); offs.splice(i, 1); }
     while (pi < pun.length && pun[pi].b <= bb) { const p = pun[pi++]; if (POST[p.k]) continue; doPunch(p, 1); if (p.len > 0) punOff.push(p); }
@@ -770,6 +793,169 @@ function renderBlock(mod, job, onProgress) {
   }
   const st = measure(L, R, 0, body);
   return { L, R, body, ov: ovEnd - body, tail: rec - ovEnd, beatF, secs, form, entry, bpm, keyRoot, scaleMask, st, tailFixed, capped };
+}
+
+/* ---- crossing from one style into the next ---- */
+function smooth01(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+/* run an engine up to where a side of a cross starts: a section, a glue moment, or a number of 16-beat bars */
+function preroll(w, job) {
+  const STEP = 48, cap = SR * 90;
+  let frames = 0;
+  const sec = job.kind === "mer" ? null : secReader(w, job.src, job.kind, job.xpNames);
+  const tick = () => { w.lab_render(STEP); frames += STEP; };
+  if (job.kind === "glue") {
+    while (frames < cap) { tick(); const s = sec.cur(), k = s >= 0 ? sec.k(s) : -1; if (k === job.gk || (job.gk >= 20 && job.gk <= 22 && k >= 20 && k <= 22)) break; }
+  } else if (sec && (job.entry | 0) > 0) {
+    tick();
+    let n = sec.n(), entry = job.entry | 0;
+    if (n > 0 && entry >= n) entry = n - 1;
+    let last = sec.cur();
+    while (frames < cap && entry > 0) { tick(); const s = sec.cur(); if (s !== last) { last = s; if (s === entry) break; } }
+  } else if (!sec && (job.entry | 0) > 0) {
+    let beat = 0, lb = w.lab_beat();
+    while (frames < cap && beat < (job.entry | 0) * 16) { tick(); const b = w.lab_beat(); if (b < lb - 0.5) beat++; lb = b; }
+  } else { while (frames < SR * 0.25) tick(); }
+}
+/* one side of a cross: `n` frames from the engine, its tempo set by bpmAt(frame), its key changes at
+ * keys [[frame, key]], thinned by thinAt(frame); with out, it then plays on and rings as a bar's tail would */
+function renderSide(mod, job, n, bpmAt, keys, thinAt, out) {
+  const w = startEngine(mod, job);
+  preroll(w, job);
+  const STEP = 48, chunks = [];
+  let rec = 0, ki = 0, thin = -1;
+  const push = (p) => { chunks.push(Float32Array.from(new Float32Array(w.memory.buffer, p, STEP * 2))); rec += STEP; };
+  setTempo(w, bpmAt(0));
+  while (rec < n) {
+    if ((rec & 1023) < STEP) setTempo(w, bpmAt(rec));
+    while (ki < keys.length && keys[ki][0] <= rec) { w.lab_set_gp(4, keys[ki][1] / 11); ki++; }
+    if (thinAt) { const th = Math.round(thinAt(rec) * 40) / 40; if (th !== thin) { thin = th; w.lab_perform(2, th); } }
+    push(w.lab_render(STEP));
+  }
+  const body = rec, bpm = w.lab_tempo(), beatS = 60 / bpm * SR;
+  let ov = 0, tail0 = rec, ringCut = false, tailFixed = 0;
+  if (out) {
+    if (out.k === "xfade") { const e = rec + Math.round(Math.max(1, out.beats | 0) * beatS); while (rec < e) push(w.lab_render(STEP)); }
+    ov = rec - body;
+    w.lab_keep(15); if (thinAt) w.lab_perform(2, 0);
+    tail0 = rec;
+    if (out.k === "xfade" || out.k === "cut") { tailFixed = Math.round(SR * 0.05); while (rec < tail0 + tailFixed) push(w.lab_render(STEP)); }
+    else {
+      let quiet = 0;
+      while (rec < tail0 + SR * 12) {
+        const p = w.lab_render(STEP), a = new Float32Array(w.memory.buffer, p, STEP * 2);
+        let e = 0; for (let i = 0; i < a.length; i++) e += a[i] * a[i];
+        chunks.push(Float32Array.from(a)); rec += STEP;
+        quiet = e / a.length < 4e-8 ? quiet + STEP : 0;
+        if (quiet > SR * 0.3 && rec > tail0 + SR * 0.5) break;
+      }
+      ringCut = rec >= tail0 + SR * 12;
+    }
+  }
+  const L = new Float32Array(rec), R = new Float32Array(rec);
+  let k = 0;
+  for (const c of chunks) for (let i = 0; i < c.length; i += 2) { L[k] = c[i]; R[k] = c[i + 1]; k++; }
+  if (ringCut) { const f0 = Math.max(tail0, rec - SR * 4); for (let i = f0; i < rec; i++) { const g = (rec - i) / (rec - f0), gg = g * g; L[i] *= gg; R[i] *= gg; } }
+  return { L, R, body, ov, tail: rec - body - ov, tailFixed, bpm, keyRoot: w.lab_harm_info(0), scaleMask: w.lab_harm_info(1) };
+}
+/* a two-pole low-pass swept along a stretch: fc(u) for u in [0, 1] over [a, a + d) */
+function sweepLP(L, R, a, d, fc) {
+  let z1 = 0, z2 = 0, y1 = 0, y2 = 0, w1 = 0, w2 = 0, v1 = 0, v2 = 0, b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+  for (let i = 0; i < d && a + i < L.length; i++) {
+    if ((i & 63) === 0) {
+      const f = Math.min(18000, Math.max(80, fc(i / d))), w0 = 2 * Math.PI * f / SR, al = Math.sin(w0) / (2 * 0.8), c = Math.cos(w0);
+      b0 = (1 - c) / 2 / (1 + al); b1 = (1 - c) / (1 + al); b2 = b0; a1 = -2 * c / (1 + al); a2 = (1 - al) / (1 + al);
+    }
+    const l = L[a + i], r = R[a + i];
+    const yl = b0 * l + b1 * z1 + b2 * z2 - a1 * y1 - a2 * y2; z2 = z1; z1 = l; y2 = y1; y1 = yl;
+    const yr = b0 * r + b1 * w1 + b2 * w2 - a1 * v1 - a2 * v2; w2 = w1; w1 = r; v2 = v1; v1 = yr;
+    L[a + i] = yl; R[a + i] = yr;
+  }
+}
+/* Render a cross. job: style (morph | filter | tape | echo), bars, a and b (the jobs of the bar before and
+ * the bar after, as they start here; either may be null), bpmA, bpmB, keyA, keyB, out.
+ *  morph:  A thins and fades as B enters thin and fills; the tempo glides A to B, the key turns on the middle bar line
+ *  filter: A sinks under a closing low-pass as B rises out of an opening one; tempo and key as morph
+ *  tape:   A tape-stops at the middle; half a beat of nothing; B spins up from the stop, in its own tempo and key
+ *  echo:   A's last beat before the middle thrown into a dark echo that trails away as B fades up under it */
+function renderCross(mod, job, onProgress) {
+  const st = job.style || "morph", bars = Math.max(2, job.bars | 0 || 4), beats = bars * 4;
+  const bA = job.bpmA > 0 ? job.bpmA : job.bpmB > 0 ? job.bpmB : 80, bB = job.bpmB > 0 ? job.bpmB : bA;
+  const kA = job.keyA >= 0 ? job.keyA : job.keyB >= 0 ? job.keyB : 0, kB = job.keyB >= 0 ? job.keyB : kA;
+  const glide = st === "morph" || st === "filter";
+  const split = st === "tape" ? 0.5 : st === "echo" ? 0.4 : 1;
+  const bpmAtBeat = (x) => glide ? bA * Math.pow(bB / bA, smooth01(x / beats)) : x < beats * split ? bA : bB;
+  /* where each beat falls */
+  const beatF = [0]; let f = 0;
+  for (let i = 0; i < beats; i++) { for (let q = 0; q < 16; q++) f += 60 / bpmAtBeat(i + (q + 0.5) / 16) / 16 * SR; beatF.push(Math.round(f)); }
+  const body = beatF[beats];
+  const frameBeat = (fr) => { let lo = 0, hi = beats; if (fr >= body) return beats; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (beatF[m] <= fr) lo = m; else hi = m; } return lo + (fr - beatF[lo]) / Math.max(1, beatF[lo + 1] - beatF[lo]); };
+  const pivotB = 4 * Math.max(1, Math.round(beats / 8)), pivotF = beatF[pivotB];
+  const out = job.out || { k: "xfade", beats: 4 };
+  let A = null, B = null, b0 = 0;
+  if (job.a) {
+    const aj = Object.assign({}, job.a, { key: kA, bpm: bA });
+    const nA = st === "tape" || st === "echo" ? beatF[Math.round(beats * split)] : body;
+    A = renderSide(mod, aj, nA, (fr) => bpmAtBeat(frameBeat(fr)), glide && kB !== kA ? [[pivotF, kB]] : [], st === "morph" ? (fr) => 0.85 * smooth01((fr / body - 0.45) / 0.55) : null, null);
+    if (onProgress) onProgress(nA / SR);
+  }
+  if (job.b) {
+    b0 = st === "tape" ? beatF[Math.round(beats * split)] + Math.round(30 / bB * SR) : st === "echo" ? Math.round(body * 0.3) : 0;
+    const bj = Object.assign({}, job.b, { key: glide ? kA : kB, bpm: glide ? bA : bB });
+    B = renderSide(mod, bj, Math.max(SR * 0.1, body - b0), (fr) => bpmAtBeat(frameBeat(fr + b0)), glide && kB !== kA ? [[Math.max(0, pivotF - b0), kB]] : [], st === "morph" ? (fr) => 0.85 * (1 - smooth01(((fr + b0) / body) / 0.6)) : null, out);
+  }
+  const tailLen = B ? B.L.length - (body - b0) : SR * 0.05;
+  const n = body + Math.max(0, tailLen);
+  const L = new Float32Array(n), R = new Float32Array(n);
+  const hp = Math.PI / 2;
+  if (A) {
+    const a = A, m = a.L.length;
+    if (st === "filter") sweepLP(a.L, a.R, 0, m, (u) => 16000 * Math.pow(300 / 16000, smooth01(u / 0.7)));
+    if (st === "tape") { const d = Math.min(m, Math.round(1.5 * 60 / bA * SR)); fxSeg(a.L, a.R, "tape", m - d, d, 60 / bA * SR, true); }
+    if (st === "echo") {
+      /* the direct sound stops at the split; its last beat goes on into the echo, which runs to the body's end */
+      const xL = new Float32Array(body), xR = new Float32Array(body);
+      xL.set(a.L.subarray(0, Math.min(m, body))); xR.set(a.R.subarray(0, Math.min(m, body)));
+      const cut = Math.min(m, body), F = 384;
+      for (let i = Math.max(0, cut - F); i < cut; i++) { const g = (cut - i) / F; xL[i] *= g; xR[i] *= g; }
+      throwEcho(xL, xR, cut, 60 / bA * SR, body);
+      const f0 = cut + Math.round((body - cut) * 0.3);
+      for (let i = f0; i < body; i++) { const g = 1 - (i - f0) / (body - f0); xL[i] *= g * g; xR[i] *= g * g; }
+      for (let i = 0; i < body; i++) { L[i] += xL[i]; R[i] += xR[i]; }
+    } else {
+      for (let i = 0; i < m && i < n; i++) {
+        const u = i / body;
+        const g = st === "morph" ? Math.cos(hp * smooth01((u - 0.2) / 0.65)) : st === "filter" ? (u < 0.5 ? 1 : Math.cos(hp * smooth01((u - 0.5) / 0.32))) : 1;
+        L[i] += a.L[i] * g; R[i] += a.R[i] * g;
+      }
+    }
+  }
+  if (B) {
+    const bL = B.L, bR = B.R, m = bL.length;
+    if (st === "filter") sweepLP(bL, bR, 0, Math.min(m, body - b0), (u) => 300 * Math.pow(16000 / 300, smooth01(((u * (body - b0) + b0) / body - 0.35) / 0.65)));
+    let p = 0;
+    const spin = st === "tape" ? Math.round(60 / bB * SR) : 0;
+    for (let i = 0; i < m && b0 + i < n; i++) {
+      const u = (b0 + i) / body;
+      let g = 1;
+      if (st === "morph") g = Math.sin(hp * smooth01((u - 0.2) / 0.65));
+      else if (st === "filter") g = Math.sin(hp * smooth01((u - 0.25) / 0.35));
+      else if (st === "echo") g = Math.sin(hp * smooth01((u - 0.32) / 0.4));
+      let l, r;
+      if (spin && i < spin) {
+        /* a tape starting: the read speed rises from a crawl to full over the first beat */
+        const t = i / spin, rate = 0.04 + 0.96 * Math.pow(t, 1.4), j = Math.floor(p), fr = p - j;
+        l = j + 1 < m ? bL[j] + (bL[j + 1] - bL[j]) * fr : 0; r = j + 1 < m ? bR[j] + (bR[j + 1] - bR[j]) * fr : 0;
+        l *= Math.min(1, t * 6); r *= Math.min(1, t * 6); p += rate;
+      } else if (spin) {
+        const j = Math.floor(p), fr = p - j; l = j + 1 < m ? bL[j] + (bL[j + 1] - bL[j]) * fr : 0; r = j + 1 < m ? bR[j] + (bR[j + 1] - bR[j]) * fr : 0; p += 1;
+      } else { l = bL[i]; r = bR[i]; }
+      L[b0 + i] += l * g; R[b0 + i] += r * g;
+    }
+  }
+  if (!B) { const f0 = Math.round(body * 0.6); for (let i = f0; i < n; i++) { const g = Math.max(0, 1 - (i - f0) / (body - f0)); L[i] *= g * g; R[i] *= g * g; } }
+  const ov = B ? B.ov : 0;
+  const st0 = measure(L, R, 0, body);
+  return { L, R, body, ov, tail: n - body - ov, beatF, secs: [[0, 0]], form: [], entry: 0, bpm: bB, keyRoot: B ? B.keyRoot : kB, scaleMask: B ? B.scaleMask : 0, st: st0, tailFixed: B ? B.tailFixed : 0, capped: 0 };
 }
 
 /* ---- themes: short melodies by scale degree, from a seed and a shape ---- */
@@ -914,7 +1100,7 @@ function merEvents(type, seed, len) {
     { id: "world", n: "World percussion", d: "The World II songs: cycle rhythms in song form, from the Lagos ostinato to gamelan kotekan and Peruvian chicha.", ids: [179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190] },
     { id: "outer", n: "Experimental", d: "The Outer Edge: auditory illusions, phase, glissandi, just-intonation drone, liquid drum and bass, the noise pieces held down.", ids: [191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204] },
     { id: "mer", n: "Punch & ostinato", d: "After Anna Meredith's ways of working: figures that grow, layers that pile up, hard switches. Notes written by this page from the bar's seed.", ids: ["brass", "marimba", "tutti", "arp"] },
-    { id: "glue", n: "Glue", d: "City Pop II's glue moments, played by one of its bands in your key: vamps, solos, odd meters, dub, a key change.", ids: [] },
+    { id: "glue", n: "Glue", d: "Crosses that carry the bar before into the bar after, whatever their styles; then City Pop II's glue moments, played by one of its bands: vamps, solos, odd meters, dub. A glue glides from the tempo of the bar before to the bar after's, and turns to its key halfway.", ids: [] },
     { id: "fx", n: "Delay & space", d: "Ways out of a bar. Drop one on a join (or on a bar's end) to set how that bar hands over.", ids: [] },
   ];
   const GLUE = [
@@ -939,6 +1125,13 @@ function merEvents(type, seed, len) {
     [34, 0, 3, "Dub, the echo throw", "The lead's phrase and a snare on 4 thrown into a bar-long echo."],
     [31, 0, 3, "Cascade", "A descending arpeggio over the bass's drone, falling into the echo."],
   ];
+  /* crosses: the bar before and the bar after, both playing, handed from one to the other */
+  const CROSS = [
+    ["morph", "Cross: morph", "The bar before thins and fades as the bar after comes in thin and fills out. The tempo glides from one to the other and the key turns over on the middle bar line."],
+    ["filter", "Cross: filter bridge", "The bar before sinks under a closing low-pass while the bar after rises out of an opening one; tempo and key glide across as in the morph."],
+    ["tape", "Cross: tape bridge", "The bar before tape-stops halfway; half a beat of nothing; the bar after spins up from a standstill into its own tempo and key."],
+    ["echo", "Cross: echo bridge", "The bar before's last beat is thrown into a dark echo that trails away while the bar after fades up underneath."],
+  ];
   const FX = [
     ["throw", "Echo throw", "The bar's last beat thrown into a dark ping-pong echo that trails over the next bar's start.", 8],
     ["freeze", "Reverb freeze", "The room held as the bar stops, then let go.", 8],
@@ -957,6 +1150,7 @@ function merEvents(type, seed, len) {
   const voicesOf = (src) => (D.P[src] ? D.P[src][2].split("/") : []);
   for (const f of FAMS) {
     if (f.id === "glue") {
+      for (const [xs, n, d] of CROSS) { const id = "x-" + xs; f.ids.push(id); PAL[id] = { id, fam: f.id, n, d, kind: "cross", xs }; }
       for (const [k, v, bars, n, d] of GLUE) { const id = "g" + k + (v ? "b" : ""); f.ids.push(id); PAL[id] = { id, fam: f.id, n, d, kind: "glue", gk: k, gv: v, bars, src: 166 }; }
     } else if (f.id === "fx") {
       for (const [k, n, d, beats] of FX) { const id = "fx-" + k; f.ids.push(id); PAL[id] = { id, fam: f.id, n, d, kind: "fx", fx: k, beats }; }
@@ -974,15 +1168,24 @@ function merEvents(type, seed, len) {
     for (const id of f.ids) famOf[id] = f;
   }
   const famColor = (id) => "var(--" + (PAL[id] ? PAL[id].fam : "fx") + ")";
-  const cpuOf = (b) => {
+  const cpuOf = (b, t, i) => {
     const it = PAL[b.p]; if (!it) return null;
-    const src = it.kind === "glue" ? (b.band || 166) : it.src;
+    if (it.kind === "cross") {
+      /* both sides at once: the two loads less the room they share */
+      if (!t || i == null || i < 0) return null;
+      const nb = nbrs(t, i), a = nb.pt && cpuOf(nb.pt.blocks[nb.pi]), z = nb.nt && cpuOf(nb.nt.blocks[nb.ni]);
+      if (!a && !z) return null;
+      if (!a || !z) return a || z;
+      return { a: a.a + z.a - ROOM, w: a.w + z.w - ROOM };
+    }
+    const src = it.kind === "glue" ? (b.band || 166) : it.kind === "mer" ? it.src : it.src;
     const c = D.P[src] && D.P[src][3];
     return c ? { a: c[0], w: c[1] } : null;
   };
   /* how a bar starts and grows by default */
   function defaults(it) {
     if (it.kind === "glue") return { entry: 0, len: 1 };
+    if (it.kind === "cross") return { entry: 0, len: 2 };
     if (it.kind === "mer") return { entry: 0, len: 2 };
     switch (it.sk) {
       case "cp2": return { entry: 1, len: 1 };
@@ -996,6 +1199,7 @@ function merEvents(type, seed, len) {
   function newBlock(p, o) {
     const it = PAL[p], d = defaults(it);
     const b = { id: uid(), p, seed: 1 + Math.floor(Math.random() * 99999), entry: d.entry, len: d.len, cap: 0, pin: false, key: "track", scale: "track", prog: "track", bpm: "track", trim: 0, top: "auto", out: null, band: 166, th: [], pu: [] };
+    if (it.kind === "cross") b.out = { k: "xfade", beats: 4 };
     if (it.harsh) { b.top = 3500; b.trim = -3; }
     else if (it.kind === "piece" && it.src === 191) b.top = 3500;          /* (Endless Stair's partials sit high) */
     return Object.assign(b, o || {});
@@ -1067,10 +1271,64 @@ function merEvents(type, seed, len) {
     }
     return r;
   }
-  const ownBpm = (it, b) => it.kind === "glue" ? D.P[b.band || 166][1] : it.kind === "mer" ? it.bpm : D.P[it.src][1];
+  const ownBpm = (it, b) => it.kind === "glue" ? D.P[b.band || 166][1] : it.kind === "mer" ? it.bpm : it.kind === "cross" ? 80 : D.P[it.src][1];
+  /* the bars either side of bar i: across a track's ends into the tracks before and after it */
+  function nbrs(t, i) {
+    const ti = W ? W.tracks.indexOf(t) : -1;
+    let pt = t, pi = i - 1, nt = t, ni = i + 1;
+    if (pi < 0) { pt = ti > 0 ? W.tracks[ti - 1] : null; pi = pt ? pt.blocks.length - 1 : -1; }
+    if (ni >= t.blocks.length) { nt = ti >= 0 && ti < W.tracks.length - 1 ? W.tracks[ti + 1] : null; ni = 0; }
+    return { pt: pt && pi >= 0 ? pt : null, pi, nt: nt && ni < nt.blocks.length ? nt : null, ni };
+  }
+  const srcOf = (b) => { const it = PAL[b.p]; return it.kind === "glue" ? (b.band || 166) : it.src; };
+  /* the tempo and key a bar plays at, from its settings (never from its render, so render keys stay put) */
+  function plainBpm(tt, b) { const it = PAL[b.p]; if (it.kind === "cross") return 0; return resolve(tt, b).bpm || ownBpm(it, b); }
+  function plainKey(tt, b, run) {
+    const it = PAL[b.p]; if (it.kind === "cross") return -1;
+    const rs = resolve(tt, b);
+    if (rs.key >= 0) return (rs.key + keyShift(run || 0) + 24) % 12;
+    const k = D.K && D.K[srcOf(b)]; return k == null ? -1 : k;
+  }
+  /* the nearest piece or ostinato from bar k, stepping by dir, inside one track */
+  function edgeBar(tt, k, dir) {
+    for (let j = k, n = 0; tt && j >= 0 && j < tt.blocks.length && n < 6; j += dir, n++) { const it = PAL[tt.blocks[j].p]; if (it.kind === "piece" || it.kind === "mer") return tt.blocks[j]; }
+    return null;
+  }
+  /* a tempo near a bar's own that keeps the track's pulse: the same, half or double */
+  function relTempo(T0, own) {
+    let best = T0, bd = 9;
+    for (const c of [T0, T0 / 2, T0 * 2]) { if (c < 20 || c > 120) continue; const d = Math.abs(Math.log(c / own)); if (d < bd) { bd = d; best = c; } }
+    return Math.round(best);
+  }
+  /* a bar coming into a track at idx takes the key and tempo of the bar before it (or after, at the start) */
+  function matchTo(t, idx, nb, inPlace) {
+    const it = PAL[nb.p]; if (it.kind !== "piece" && it.kind !== "mer") return null;
+    const ref = edgeBar(t, idx - 1, -1) || edgeBar(t, idx + (inPlace ? 1 : 0), 1); if (!ref) return null;
+    const T0 = plainBpm(t, ref), k = plainKey(t, ref, 0), bpm = relTempo(T0, ownBpm(it, nb));
+    nb.bpm = t.bpm !== "own" && +t.bpm === bpm ? "track" : bpm;
+    if (k >= 0) nb.key = t.key !== "own" && +t.key === k ? "track" : k;
+    return { ref, bpm, T0, k, rel: bpm < T0 - 1 ? "half time" : bpm > T0 + 1 ? "double time" : "" };
+  }
+  /* what a glue glides between: the tempo and key of the nearest bars either side */
+  function bridgeOf(t, i, run) {
+    const nb = nbrs(t, i);
+    const a = nb.pt && (edgeBar(nb.pt, nb.pi, -1) || nb.pt.blocks[nb.pi]), z = nb.nt && (edgeBar(nb.nt, nb.ni, 1) || nb.nt.blocks[nb.ni]);
+    return { a, z, pt: nb.pt, nt: nb.nt, bpmA: a ? plainBpm(nb.pt, a) : 0, bpmB: z ? plainBpm(nb.nt, z) : 0, keyA: a ? plainKey(nb.pt, a, run) : -1, keyB: z ? plainKey(nb.nt, z, run) : -1 };
+  }
+  const glideSecs = (beats, a, z, split) => { let s = 0; for (let x = 0; x < beats; x += 0.25) { const u = (x + 0.125) / beats, bpm = split ? (u < split ? a : z) : a * Math.pow(z / a, u * u * (3 - 2 * u)); s += 15 / bpm; } return s; };
+  const crossBars = (b) => 2 * Math.max(1, b.len | 0);
   /* a bar's length before it is rendered, from the measured section times */
   function estimate(t, b) {
     const it = PAL[b.p], rs = resolve(t, b), own = ownBpm(it, b), bpm = rs.bpm || own, k = own / bpm;
+    if (it.kind === "cross" || it.kind === "glue") {
+      const i = t.blocks.findIndex((x) => x.id === b.id), br = i >= 0 ? bridgeOf(t, i, 0) : null;
+      if (it.kind === "cross") {
+        const a = br && br.bpmA || br && br.bpmB || 80, z = br && br.bpmB || a, beats = crossBars(b) * 4, sp = it.xs === "tape" ? 0.5 : it.xs === "echo" ? 0.4 : 0;
+        return { secs: glideSecs(beats, a, z, sp) + (it.xs === "tape" ? 30 / z : 0), bpm: z, beats };
+      }
+      const g = glueTempo(t, b, br), beats = it.bars * 4;
+      return { secs: g.b2 ? glideSecs(beats, g.b1, g.b2, 0) : beats * 60 / g.b1, bpm: g.b2 || g.b1, beats };
+    }
     let secs;
     if (it.kind === "glue") secs = it.bars * 4 * 60 / bpm;
     else if (it.kind === "mer") secs = b.len * 16 * 60 / bpm;
@@ -1084,6 +1342,12 @@ function merEvents(type, seed, len) {
     if (b.cap > 0 && it.kind !== "glue") secs = Math.min(secs, b.cap + 2 * 60 / bpm);
     return { secs, bpm, beats: secs * bpm / 60 };
   }
+  /* a glue's tempo: its own setting, or from the bar before's to the bar after's */
+  function glueTempo(t, b, br) {
+    const rs = resolve(t, b), own = ownBpm(PAL[b.p], b);
+    if (b.bpm !== "track" || t.bpm !== "own" || !br || !br.bpmA) return { b1: rs.bpm || own, b2: 0 };
+    return { b1: Math.min(120, br.bpmA), b2: br.bpmB && Math.abs(br.bpmB - br.bpmA) > 0.5 ? Math.min(120, br.bpmB) : 0 };
+  }
   function formOf(b) {
     const it = PAL[b.p];
     const r = resOf(b);
@@ -1095,6 +1359,7 @@ function merEvents(type, seed, len) {
   /* the voice a theme plays on */
   function leadCh(b) {
     const it = PAL[b.p];
+    if (it.kind === "cross") return null;
     const src = it.kind === "glue" ? (b.band || 166) : it.src;
     const vs = voicesOf(src);
     for (const L of LEAD) { const c = vs.indexOf(L); if (c >= 0 && REG[L]) return { ch: c, o: REG[L], v: L }; }
@@ -1106,7 +1371,7 @@ function merEvents(type, seed, len) {
     if (run == null) run = RUN();
     const b = eff(t, b0, run);
     const lv = Math.min(3, (t.sur | 0) + (run && W.drift >= 3 ? 1 : 0)); if (!lv) return [];
-    const it = PAL[b.p]; if (it.kind === "glue") return [];
+    const it = PAL[b.p]; if (it.kind === "glue" || it.kind === "cross") return [];
     const beats = estimate(t, b).beats; if (beats < 12) return [];
     const r = rng((b.seed * 2654435761) ^ (lv * 977));
     const kinds = lv >= 3 ? ["deja", "hold", "filter", "thin", "stutter", "lift", "hold", "deja"] : lv === 2 ? ["deja", "hold", "filter", "thin", "hold"] : ["deja", "hold", "thin"];
@@ -1142,9 +1407,31 @@ function merEvents(type, seed, len) {
     let out = b.out ? { k: b.out.k, beats: b.out.beats | 0 } : { k: "ring" };
     if (out.k === "breath") out = { k: "ring" };
     if (out.k === "xfade" && last && !(W.tracks[W.tracks.indexOf(t) + 1])) out = { k: "ring" };
+    if (it.kind === "cross") {
+      const br = bridgeOf(t, i, run);
+      const side = (tt, x, dir) => {
+        if (!x) return null;
+        const xb = eff(tt, x, run), xi = PAL[xb.p], rs2 = resolve(tt, xb);
+        if (xi.kind === "cross" || xi.kind === "fx") return null;
+        const j = { kind: xi.kind === "glue" ? "glue" : "piece", src: xi.kind === "glue" ? (xb.band || 166) : xi.src, seed: xb.seed >>> 0, key: -1, mode: rs2.mode, scale: rs2.scale, prog: rs2.prog, bpm: 0, entry: 0, len: 1 };
+        if (xi.kind === "glue") { j.gk = xi.gk; j.gv = xi.gv; }
+        else if (xi.kind === "mer") j.entry = dir < 0 ? 2 : 0;
+        else if (xi.kind === "piece") { j.entry = dir < 0 ? (xb.entry | 0) + (xb.len | 0) : Math.max(0, (xb.entry | 0) - 1); if (xi.sk === "xp") j.xpNames = D.XP[xi.src - 191].sn; }
+        return j;
+      };
+      if (out.k !== "xfade" && out.k !== "cut" && out.k !== "ring") out = { k: "ring" };
+      const job = { kind: "cross", style: it.xs, bars: crossBars(b), a: side(br.pt, br.a, -1), b: side(br.nt, br.z, 1), bpmA: br.bpmA, bpmB: br.bpmB, keyA: br.keyA, keyB: br.keyB, seed: b.seed >>> 0, out };
+      return { job, key: JSON.stringify(["x", job]) };
+    }
     const job = { kind: it.kind === "glue" ? "glue" : it.kind === "mer" ? "mer" : "piece", src: it.kind === "glue" ? (b.band || 166) : it.src, seed: b.seed >>> 0,
       key: rs.key, mode: rs.mode, scale: rs.scale, prog: rs.prog, bpm: rs.bpm, entry: b.entry | 0, len: b.len | 0, out, cap: it.kind === "glue" ? 0 : +b.cap || 0 };
-    if (it.kind === "glue") { job.gk = it.gk; job.gv = it.gv; }
+    if (it.kind === "glue") {
+      job.gk = it.gk; job.gv = it.gv; job.gbars = it.bars;
+      const br = bridgeOf(t, i, run), g = glueTempo(t, b, br);
+      if (g.b2) { job.bpm = g.b1; job.bpm2 = g.b2; } else if (b.bpm === "track" && t.bpm === "own" && br.bpmA) job.bpm = g.b1;
+      /* (the key change glue makes its own modulation) */
+      if (b.key === "track" && br.keyA >= 0) { job.key = br.keyA; if (br.keyB >= 0 && br.keyB !== br.keyA && it.gk !== 28) job.key2 = br.keyB; }
+    }
     if (it.sk === "xp") job.xpNames = D.XP[it.src - 191].sn;
     let ev = [];
     if (it.kind === "mer") { const M = MER[it.mer]; ev = merEvents(it.mer, b.seed, b.len); job.drum = M.drum; job.reg = M.reg; }
@@ -1156,7 +1443,7 @@ function merEvents(type, seed, len) {
     if (ev.length) job.ev = ev;
     const pu = b.pu.concat(ghosts(t, b0, run)).map((p) => ({ k: p.k, b: p.b, len: p.len }));
     if (pu.length) job.punch = pu;
-    const key = JSON.stringify([job.kind, job.src, job.seed, job.key, job.mode, job.scale, job.prog, job.bpm, job.entry, job.len, job.cap, job.out, job.gk, job.gv, ev.length ? ev.map((e) => [e.b, e.ch, e.d, e.m, e.dur, e.v, e.o, e.snap ? 1 : 0]) : 0, pu]);
+    const key = JSON.stringify([job.kind, job.src, job.seed, job.key, job.mode, job.scale, job.prog, job.bpm, job.entry, job.len, job.cap, job.out, job.gk, job.gv, job.bpm2 || 0, job.key2 == null ? -1 : job.key2, ev.length ? ev.map((e) => [e.b, e.ch, e.d, e.m, e.dur, e.v, e.o, e.snap ? 1 : 0]) : 0, pu]);
     return { job, key };
   }
 
@@ -1321,7 +1608,14 @@ onmessage = async (e) => {
 
   /* ---------------- playback ---------------- */
   let AC = null;
-  const PLAY = { on: false, gen: 0, segs: [], srcs: [], keys: new Set(), bufs: new Map(), raf: 0, solo: null, pending: false };
+  const PLAY = { on: false, gen: 0, segs: [], srcs: [], keys: new Set(), bufs: new Map(), raf: 0, solo: null, pending: false, bus: null, mode: null };
+  /* each start of playback has its own bus, so it can fade out under the next one */
+  function newBus(ctx, from0) { const g = ctx.createGain(); g.gain.value = from0 ? 0 : 1; g.connect(ctx.master.bus); return g; }
+  function fadeBus(ctx, bus, srcs, at, d) {
+    if (!bus) { for (const x of srcs) { try { x.stop(); } catch (e) { } } return; }
+    try { bus.gain.cancelScheduledValues(at); bus.gain.setValueAtTime(bus.gain.value, at); bus.gain.linearRampToValueAtTime(0, at + d); } catch (e) { }
+    setTimeout(() => { for (const x of srcs) { try { x.stop(); } catch (e) { } } try { bus.disconnect(); } catch (e) { } }, Math.max(0, (at - ctx.currentTime + d) * 1000) + 80);
+  }
   function audio() {
     if (AC) return AC;
     try { AC = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000, latencyHint: "playback" }); }
@@ -1411,9 +1705,9 @@ onmessage = async (e) => {
     await Promise.all(ps);
   }
   function stop(silent) {
-    PLAY.gen++;
-    for (const s of PLAY.srcs) { try { s.stop(); } catch (e) { } }
-    PLAY.srcs = []; PLAY.segs = []; PLAY.on = false; PLAY.solo = null; PLAY.pending = false; PLAY.keys = new Set(); PLAY.bufs.clear();
+    PLAY.gen++; clearTimeout(replanT);
+    if (AC) fadeBus(AC, PLAY.bus, PLAY.srcs, AC.currentTime, 0.025); else for (const s of PLAY.srcs) { try { s.stop(); } catch (e) { } }
+    PLAY.srcs = []; PLAY.bus = null; PLAY.segs = []; PLAY.on = false; PLAY.solo = null; PLAY.pending = false; PLAY.keys = new Set(); PLAY.bufs.clear();
     cancelAnimationFrame(PLAY.raf);
     $("ph").style.display = "none"; $("bStop").disabled = true;
     $("bPlay").textContent = "▶ Play track"; $("bSet").textContent = "Play the set";
@@ -1426,7 +1720,7 @@ onmessage = async (e) => {
     stop(true);
     const gen = PLAY.gen, ti0 = cur, t = T();
     if (!t.blocks.length) { toast("Add a bar first."); return; }
-    PLAY.on = true; PLAY.pending = true; $("bStop").disabled = false;
+    PLAY.on = true; PLAY.pending = true; PLAY.mode = mode; $("bStop").disabled = false;
     const ctx = audio(); try { await ctx.resume(); } catch (e) { }
     (mode === "set" ? $("bSet") : $("bPlay")).textContent = "Rendering…";
     try {
@@ -1435,14 +1729,25 @@ onmessage = async (e) => {
     if (gen !== PLAY.gen) return;
     status("");
     $("bPlay").textContent = mode === "set" ? "▶ Play track" : "↻ From the top"; $("bSet").textContent = mode === "set" ? "↻ Set from here" : "Play the set";
-    const run0 = RUN(), Ly = lay(t, run0), when = ctx.currentTime + 0.12 - (from || 0);
-    PLAY.segs.push({ ti: ti0, run: run0, when, Ly, end: when + Ly.end });
-    scheduleTrack(ctx, ctx.master.bus, t, Ly, when, from || 0, 0, PLAY.srcs);
+    startFrom(gen, mode, ti0, RUN(), from || 0, null);
+  }
+  /* schedule track ti from `from` seconds, on a fresh bus (fading in over the old one if handed one), then
+   * in a set each next track as this one hands over; with Endless on, the last hands over to the first again */
+  async function startFrom(gen, mode, ti0, run0, from, old) {
+    const ctx = AC, t = W.tracks[ti0];
+    const Ly = lay(t, run0), when = ctx.currentTime + 0.12 - from;
+    PLAY.bus = newBus(ctx, !!old);
+    if (old) {
+      const at = when + from;
+      PLAY.bus.gain.setValueAtTime(0, ctx.currentTime); PLAY.bus.gain.setValueAtTime(0, at); PLAY.bus.gain.linearRampToValueAtTime(1, at + 0.12);
+      fadeBus(ctx, old.bus, old.srcs, at, 0.12);
+    }
+    PLAY.segs = [{ ti: ti0, run: run0, when, Ly, end: when + Ly.end }];
+    scheduleTrack(ctx, PLAY.bus, t, Ly, when, from, 0, PLAY.srcs);
     PLAY.pending = false;
-    PLAY.raf = requestAnimationFrame(tick);
+    if (Ly.L.some((l) => !l.r)) scheduleReplan();            /* (changed while it rendered: catch up) */
+    cancelAnimationFrame(PLAY.raf); PLAY.raf = requestAnimationFrame(tick);
     if (mode !== "set") return;
-    /* the set: each next track rendered while this one plays, then started where this one hands over;
-     * with Endless on, the last track hands over to the first again, as the next run */
     let ti = ti0, run = run0, seg = PLAY.segs[0];
     for (;;) {
       let nti = ti + 1, nrun = run;
@@ -1455,7 +1760,7 @@ onmessage = async (e) => {
       let w2 = seg.when + pLy.next;
       if (w2 < ctx.currentTime + 0.05) { w2 = ctx.currentTime + 0.1; toast(nt.name + " was still rendering, so it starts a little late."); }
       const nLy = lay(nt, nrun), fade = lastL && lastL.o.k === "xfade" ? lastL.ov : 0;
-      scheduleTrack(ctx, ctx.master.bus, nt, nLy, w2, 0, fade, PLAY.srcs);
+      scheduleTrack(ctx, PLAY.bus, nt, nLy, w2, 0, fade, PLAY.srcs);
       seg = { ti: nti, run: nrun, when: w2, Ly: nLy, end: w2 + nLy.end };
       PLAY.segs.push(seg); PLAY.pending = false;
       ti = nti; run = nrun;
@@ -1470,6 +1775,37 @@ onmessage = async (e) => {
       PLAY.keys = new Set(live);
     }
   }
+  /* an edit while a track plays: render what changed, then carry on from the same place in the same bar
+   * (or where that bar now sits), crossing over from the old arrangement in a tenth of a second */
+  let replanT = 0;
+  function scheduleReplan() { if (!PLAY.on || PLAY.solo || !AC) return; clearTimeout(replanT); replanT = setTimeout(replan, 120); }
+  const segAt = (segs, at) => { let g = null; for (const x of segs) if (x.when <= at) g = x; return g || segs[0] || null; };
+  async function replan() {
+    if (!PLAY.on || PLAY.solo || !AC || !PLAY.segs.length) return;
+    const ctx = AC, gen = ++PLAY.gen, mode = PLAY.mode, oldSegs = PLAY.segs;
+    const old = { bus: PLAY.bus, srcs: PLAY.srcs };
+    let seg = null;
+    for (let k = 0; k < 3; k++) {
+      seg = segAt(oldSegs, ctx.currentTime + 0.5);
+      const tt = seg && W.tracks[seg.ti]; if (!tt || !tt.blocks.length) { if (gen === PLAY.gen) stop(); return; }
+      PLAY.pending = true;
+      try { await renderTrack(tt, 0, (d, n) => { if (gen === PLAY.gen && d < n) status("Rendering the change: " + d + " of " + n + " bars"); }, seg.run); } catch (e) { if (gen === PLAY.gen) status("A bar didn't render: " + e.message, true); return; }
+      if (gen !== PLAY.gen || !PLAY.on) return;
+      if (segAt(oldSegs, ctx.currentTime + 0.12) === seg) break;
+    }
+    status("");
+    const tt = W.tracks[seg.ti], at = ctx.currentTime + 0.12 - seg.when, oL = seg.Ly.L, nLy = lay(tt, seg.run);
+    let pos = 0;
+    if (oL.length && nLy.L.length) {
+      let ol = oL[0]; for (const l of oL) if (at >= l.t0) ol = l;
+      const off = at - ol.t0, nl = nLy.L.find((l) => l.b.id === ol.b.id);
+      if (nl) pos = nl.t0 + Math.min(off, nl.adv + nl.ov + nl.tail - 0.05);
+      else pos = nLy.L[Math.min(ol.i, nLy.L.length - 1)].t0;
+    }
+    PLAY.srcs = []; PLAY.bus = null;
+    if (pos >= nLy.end - 0.05) { fadeBus(ctx, old.bus, old.srcs, ctx.currentTime, 0.1); if (mode !== "set") { stop(); return; } }
+    startFrom(gen, mode, seg.ti, seg.run, Math.max(0, pos), old);
+  }
   async function playBlock(b) {
     stop(true);
     const t = T(), i = t.blocks.indexOf(b); if (i < 0) return;
@@ -1483,7 +1819,8 @@ onmessage = async (e) => {
     const Ly = lay(t), l = Ly.L[i];
     const solo = { L: [Object.assign({}, l, { t0: 0 })], end: l.body + l.ov + l.tail };
     const when = ctx.currentTime + 0.1;
-    scheduleBlock(ctx, ctx.master.bus, solo.L[0], when, 0, 0, PLAY.srcs);
+    PLAY.bus = newBus(ctx);
+    scheduleBlock(ctx, PLAY.bus, solo.L[0], when, 0, 0, PLAY.srcs);
     PLAY.solo = { i, off: l.t0 };
     PLAY.segs.push({ ti: cur, when: when - l.t0, Ly, end: when + solo.end, solo: true });
     PLAY.raf = requestAnimationFrame(tick);
@@ -1593,7 +1930,7 @@ onmessage = async (e) => {
   function changed() {
     VER++;
     clearTimeout(saveT); saveT = setTimeout(saveWork, 500);
-    renderAll(); scheduleRenders();
+    renderAll(); scheduleRenders(); scheduleReplan();
   }
   function edit(fn) {
     UNDO.push(snap()); if (UNDO.length > 100) UNDO.shift(); REDO.length = 0;
@@ -1611,6 +1948,7 @@ onmessage = async (e) => {
   /* ---------------- the palette ---------------- */
   const openFams = new Set(FAMS.map((f) => f.id));
   function palMeta(it) {
+    if (it.kind === "cross") return "4 bars · " + it.d;
     if (it.kind === "glue") return it.bars + " bars · " + it.d;
     if (it.kind === "mer") return it.bpm + " bpm · " + voicesOf(it.src).join(" ");
     if (it.kind === "fx") return it.d;
@@ -1632,7 +1970,7 @@ onmessage = async (e) => {
         const b = el("button", "pi"); b.type = "button"; b.dataset.p = id;
         b.title = (it.d ? it.d + " " : "") + (it.kind === "fx" ? "Drop it on a join." : "Drag onto the timeline, or tap to add after the selected bar.");
         b.innerHTML = '<span class="bar" style="background:' + famColor(id) + '"></span><span style="min-width:0"><span class="pn">' + esc(it.n) + (it.harsh ? ' <span class="muted">· tamed</span>' : "") + '</span><span class="pm">' + esc(palMeta(it)) + "</span></span>" +
-          (c ? '<span class="cpu' + (c.w > 100 ? " hot" : "") + '" title="Device CPU: ' + c.a.toFixed(0) + "% average, " + c.w.toFixed(0) + '% worst block">' + c.a.toFixed(0) + "·" + c.w.toFixed(0) + "</span>" : '<span class="cpu"></span>');
+          (c ? '<span class="cpu' + (c.w > 100 ? " hot" : "") + '" title="Device CPU: ' + c.a.toFixed(0) + "% average, " + c.w.toFixed(0) + '% worst block">' + c.a.toFixed(0) + "·" + c.w.toFixed(0) + "</span>" : it.kind === "cross" ? '<span class="cpu" title="Device CPU: both bars at once, their two loads less the room they share">A+B</span>' : '<span class="cpu"></span>');
         dragSource(b, { type: it.kind === "fx" ? "fx" : "pal", id }, () => tapAdd(id));
         items.appendChild(b);
       }
@@ -1648,11 +1986,12 @@ onmessage = async (e) => {
       setOut(t.blocks[i], it.fx); return;
     }
     const i = selB ? t.blocks.findIndex((b) => b.id === selB) : -1;
-    const nb = newBlock(id);
-    edit(() => { t.blocks.splice(i >= 0 ? i + 1 : t.blocks.length, 0, nb); selB = nb.id; selPin = null; });
+    const nb = newBlock(id), at = i >= 0 ? i + 1 : t.blocks.length, m = matchTo(t, at, nb);
+    edit(() => { t.blocks.splice(at, 0, nb); selB = nb.id; selPin = null; });
     learn(id, 0.12);
-    toast("Added " + it.n + ".");
+    toast("Added " + it.n + (m ? matchNote(m) : "") + ".");
   }
+  const matchNote = (m) => ", in " + (m.k >= 0 ? NOTE[m.k] : "its key") + " at " + m.bpm + " bpm" + (m.rel ? " (" + m.rel + " to " + PAL[m.ref.p].n + "’s " + Math.round(m.T0) + ")" : " like " + PAL[m.ref.p].n);
   function setOut(b, k) {
     const f = FX.find((x) => x[0] === k);
     edit(() => { b.out = k === "ring" ? null : { k, beats: f ? f[3] : 0, gap: k === "breath" ? 2 : undefined }; selB = b.id; });
@@ -1687,8 +2026,8 @@ onmessage = async (e) => {
       box.appendChild(c);
     });
     const tools = el("div", "addtrack"); tools.style.display = "flex"; tools.style.gap = "6px"; tools.style.flexWrap = "wrap";
-    const mk = (label, title, fn, dis) => { const b = el("button", "btn sm", esc(label)); b.type = "button"; b.title = title; b.disabled = !!dis; b.addEventListener("click", fn); tools.appendChild(b); };
-    mk("＋ Track", "Add an empty song after this one", () => edit(() => { const nt = newTrack("Track " + (W.tracks.length + 1)); nt.key = T().key; W.tracks.splice(cur + 1, 0, nt); cur++; selB = null; }));
+    const mk = (label, title, fn, dis) => { const b = el("button", "btn sm", esc(label)); b.type = "button"; b.title = title; b.disabled = !!dis; b.addEventListener("click", fn); tools.appendChild(b); return b; };
+    mk("＋ Track", "Add an empty song after this one. Drop a bar here to start a new track in that bar’s own key and tempo.", () => edit(() => { const nt = newTrack("Track " + (W.tracks.length + 1)); nt.key = T().key; W.tracks.splice(cur + 1, 0, nt); cur++; selB = null; })).classList.add("newtrack");
     mk("＋ Interlude", "Add a short off-the-rails interlude after this track", () => { const nt = makeShort("inter", W.tracks[cur + 1] || null, Math.random); edit(() => { W.tracks.splice(cur + 1, 0, nt); cur++; selB = null; }); toast("Added an interlude: " + nt.name + "."); });
     mk("Duplicate", "Copy this track", () => edit(() => { const c = JSON.parse(JSON.stringify(T())); c.id = uid(); c.name = (c.name + " (copy)").slice(0, 48); c.blocks.forEach((b) => b.id = uid()); W.tracks.splice(cur + 1, 0, c); cur++; selB = null; }));
     mk("◀", "Move this track earlier", () => edit(() => { const t = W.tracks.splice(cur, 1)[0]; W.tracks.splice(cur - 1, 0, t); cur--; }), cur === 0);
@@ -1754,7 +2093,14 @@ onmessage = async (e) => {
   }
   function blockLabel0(l) {
     const b = l.b, it = l.it;
-    if (it.kind === "glue") return it.bars + " bars · band: " + D.P[b.band || 166][0];
+    if (it.kind === "cross") {
+      const t = T(), br = bridgeOf(t, l.i, RUN());
+      return crossBars(b) + " bars · " + (br.a ? PAL[br.a.p].n : "silence") + " → " + (br.z ? PAL[br.z.p].n : "silence");
+    }
+    if (it.kind === "glue") {
+      const g = glueTempo(T(), b, bridgeOf(T(), l.i, RUN()));
+      return it.bars + " bars · " + D.P[b.band || 166][0] + "’s band" + (g.b2 ? " · " + Math.round(g.b1) + "→" + Math.round(g.b2) + " bpm" : "");
+    }
     if (it.kind === "mer") return b.len * 4 + " bars";
     const f = formOf(b);
     if (f && it.sk !== "gg") {
@@ -1782,7 +2128,7 @@ onmessage = async (e) => {
   function renderTimeline() {
     const t = T(), Ly = lay(t); LY = Ly;
     const lw = $("lw"), lanes = $("lanes");
-    if (fit) pps = clamp((lw.clientWidth - X0 - 30) / Math.max(30, Ly.end), 0.4, 60);
+    if (fit) pps = clamp((lw.clientWidth - X0 - 84) / Math.max(30, Ly.end), 0.4, 60);
     const width = Math.max(lw.clientWidth, Math.ceil(X0 + Ly.end * pps + 140));
     lanes.style.width = width + "px";
     /* ruler */
@@ -1792,7 +2138,7 @@ onmessage = async (e) => {
     /* bars */
     const bl = $("barsL"); bl.querySelectorAll(".blk,.join,.gapfx,.capfx,.empty").forEach((e) => e.remove());
     if (!Ly.L.length) bl.appendChild(el("div", "empty", "Drag bars here from the left, or load a demo below."));
-    let prevJ = -1e9;
+    const JS = [];
     Ly.L.forEach((l, i) => {
       const x = X0 + l.t0 * pps, w = Math.max(14, l.body * pps - 1);
       const d = el("div", "blk" + (l.b.id === selB ? " sel" : "") + (l.st !== "ok" ? " pend" : ""));
@@ -1802,7 +2148,7 @@ onmessage = async (e) => {
       d.setAttribute("aria-label", l.it.n + ", " + blockLabel(l) + ", " + l.body.toFixed(1) + " seconds");
       d.title = l.st === "err" ? "This bar didn't render: " + (CACHE.get(l.key) || {}).msg : l.it.n + " · " + blockLabel(l);
       d.innerHTML = '<canvas class="wv"></canvas><div class="bt">' + (l.st === "err" ? "⚠ " : "") + (l.b.pin && W.drift ? "⚑ " : "") + esc(l.it.n) + '</div><div class="bs">' + esc(blockLabel(l)) + " · " + l.body.toFixed(0) + " s" + (keyTxt ? " · " + keyTxt : "") + (l.est ? " (est.)" : "") + '</div><div class="secs"></div>' +
-        '<div class="tools"><button type="button" data-a="reroll" title="Reroll: a new seed" aria-label="Reroll">↻</button><button type="button" data-a="len+" title="Add a section" aria-label="Add a section">＋</button><button type="button" data-a="del" title="Remove" aria-label="Remove">✕</button></div>';
+        (w >= 100 ? '<div class="tools"><button type="button" data-a="reroll" title="Reroll: a new seed" aria-label="Reroll">↻</button><button type="button" data-a="len+" title="Add a section" aria-label="Add a section">＋</button><button type="button" data-a="del" title="Remove" aria-label="Remove">✕</button></div>' : "");
       if (l.r) {
         drawWave(d.querySelector(".wv"), l, w);
         const sx = d.querySelector(".secs");
@@ -1819,18 +2165,33 @@ onmessage = async (e) => {
       if (o.k === "xfade" && l.ov > 0 && !last) { const c = el("div", "capfx"); c.style.left = bx + "px"; c.style.width = (l.ov * pps) + "px"; bl.appendChild(c); }
       if ((o.k === "tape" || o.k === "stutter" || o.k === "reverse") && o.beats) { const dd = Math.min(l.body, o.beats * l.beatS) * pps; const c = el("div", "capfx"); c.style.left = (bx - dd) + "px"; c.style.width = dd + "px"; bl.appendChild(c); }
       const j = el("button", "join"); j.type = "button";
-      const jx = last ? bx : X0 + Ly.L[i + 1].t0 * pps, nxj = last ? 1e9 : (i + 2 < Ly.L.length ? X0 + Ly.L[i + 2].t0 * pps : X0 + (Ly.L[i + 1].t0 + Ly.L[i + 1].body) * pps);
+      const jx = last ? bx : X0 + Ly.L[i + 1].t0 * pps;
       const full = last ? (isLastTrack(t) ? "end: " + (o.k === "ring" ? "rings out" : outLabel(o, true)) : "→ next: " + outLabel(o, true)) : outLabel(o, true);
-      const room = Math.min(jx - prevJ, nxj - jx);
-      j.textContent = room < full.length * 6.2 + 18 ? (JG[o.k] || "·") : full;
-      prevJ = jx;
+      j.textContent = full; JS.push({ j, full, g: JG[o.k] || "·" });
       j.title = "How " + l.it.n + " hands over. Click to change.";
       j.style.left = jx + "px";
       j.addEventListener("click", (e) => { e.stopPropagation(); joinMenu(j, t, i); });
       bl.appendChild(j);
     });
+    /* join labels never sit on each other: a label that would becomes its sign, then a dot */
+    let prevR = -1e9;
+    for (const q of JS) {
+      let r = q.j.getBoundingClientRect();
+      if (r.left < prevR + 4) { q.j.textContent = q.g; r = q.j.getBoundingClientRect(); }
+      if (r.left < prevR + 3) { q.j.textContent = ""; q.j.classList.add("dot"); q.j.setAttribute("aria-label", q.full); r = q.j.getBoundingClientRect(); }
+      prevR = Math.max(prevR, r.right);
+    }
     renderThemeLane(t, Ly); renderPunchLane(t, Ly); renderCpuLane(t, Ly, width);
     $("ph").style.display = PLAY.on ? "block" : "none";
+  }
+  /* lay items of a lane into rows so none overlap; returns the number of rows */
+  function packRows(items, left, right, top0, rowH) {
+    const ends = [];
+    items.map((d) => ({ d, a: left(d), z: right(d) })).sort((p, q) => p.a - q.a).forEach((x) => {
+      let r = ends.findIndex((e) => e <= x.a - 3); if (r < 0) { r = ends.length; ends.push(0); }
+      ends[r] = x.z; x.d.style.top = (top0 + r * rowH) + "px";
+    });
+    return Math.max(1, ends.length);
   }
   const JG = { ring: "⌒", breath: "‿", xfade: "✕", cut: "┃", silence: "∅", throw: "⟿", freeze: "❄", tape: "⤓", stutter: "≡", reverse: "↺" };
   function joinMenu(anchor, t, i) {
@@ -1859,6 +2220,9 @@ onmessage = async (e) => {
       pinEvents(d, { kind: "th", bid: l.b.id, idx });
       ln.appendChild(d);
     }));
+    const ps = [...ln.querySelectorAll(".thp")];
+    const rows = packRows(ps, (d) => d.offsetLeft, (d) => d.offsetLeft + d.offsetWidth, 6, 26);
+    ln.style.height = (34 + (rows - 1) * 26) + "px";
   }
   function renderPunchLane(t, Ly) {
     const ln = $("puL"); ln.querySelectorAll(".pin").forEach((e) => e.remove());
@@ -1876,15 +2240,19 @@ onmessage = async (e) => {
         ln.appendChild(d);
       }
     });
+    const ps = [...ln.querySelectorAll(".pin")];
+    const rows = packRows(ps, (d) => d.offsetLeft - d.offsetWidth / 2, (d) => { const w = d.querySelector(".pw"); return d.offsetLeft + Math.max(d.offsetWidth / 2, w ? w.offsetWidth : 0); }, 4, 30);
+    ln.style.height = (30 + (rows - 1) * 30) + "px";
   }
   /* the device CPU over the track: each bar's average (filled) and worst block (line); a crossfade is both
    * loads less the shared room; an echo throw, a freeze or a rest is the room alone */
   function cpuSegs(t, Ly) {
     const segs = [];
     Ly.L.forEach((l, i) => {
-      const c = cpuOf(l.b) || { a: 60, w: 70 }, nx = Ly.L[i + 1];
+      const c = cpuOf(l.b, t, l.i) || { a: 60, w: 70 }, nx = Ly.L[i + 1];
       segs.push({ a: l.t0, z: l.t0 + l.body, avg: c.a, worst: c.w, col: famColor(l.b.p), n: l.it.n });
-      if (l.o.k === "xfade" && nx && l.ov > 0) { const c2 = cpuOf(nx.b) || c; segs.push({ a: nx.t0, z: nx.t0 + l.ov, avg: c.a + c2.a - ROOM, worst: c.w + c2.w - ROOM, col: "var(--red)", n: l.it.n + " × " + nx.it.n, x: 1 }); }
+      /* (a cross hands its second side on as the next bar: on the device that is one engine, not two) */
+      if (l.o.k === "xfade" && nx && l.ov > 0 && l.it.kind !== "cross") { const c2 = cpuOf(nx.b, t, nx.i) || c; segs.push({ a: nx.t0, z: nx.t0 + l.ov, avg: c.a + c2.a - ROOM, worst: c.w + c2.w - ROOM, col: "var(--red)", n: l.it.n + " × " + nx.it.n, x: 1 }); }
       if (l.adv > l.body + 0.05) segs.push({ a: l.t0 + l.body, z: l.t0 + l.adv, avg: ROOM, worst: ROOM, col: "var(--fx)", n: outLabel(l.o) });
     });
     return segs;
@@ -1940,10 +2308,13 @@ onmessage = async (e) => {
       return;
     }
     const b = t.blocks[i], it = PAL[b.p], Ly = LY || lay(t), l = Ly.L[i], r = l && l.r, f = famOf[b.p];
-    const src = it.kind === "glue" ? (b.band || 166) : it.src, xp = it.sk === "xp" || src === 204;
-    const c = cpuOf(b);
+    const src = it.kind === "glue" ? (b.band || 166) : it.src, xp = it.sk === "xp" || src === 204, cross = it.kind === "cross";
+    const c = cpuOf(b, t, i);
     let h = '<div class="col"><h3><span class="sw" style="background:' + famColor(b.p) + '"></span>' + esc(it.n) + "</h3>";
-    let desc = f.n + (it.kind === "glue" ? " · " + it.d + " Played by " + D.P[src][0] + "’s band." : it.kind === "mer" ? " · " + it.d : " · " + voicesOf(src).join(", ") + " · " + D.P[src][1] + " bpm") + (it.kind === "piece" && src >= 191 && src <= 203 ? (() => { const x = D.XP[src - 191], e = Math.min(b.entry, x.sn.length - 1); return " Starts at " + x.sn[e] + ": " + x.sd[e]; })() : it.kind === "piece" && it.d ? " " + it.d : "") + (it.harsh ? " Tamed here: a low-pass and 3 dB down by default." : "");
+    const br = it.kind === "glue" || cross ? bridgeOf(t, i, RUN()) : null;
+    const side = (x, tt, bpm, key) => x ? PAL[x.p].n + " (" + Math.round(bpm) + " bpm" + (key >= 0 ? ", " + NOTE[key] : "") + ")" : "silence";
+    let desc = cross ? it.d + " From " + side(br.a, br.pt, br.bpmA, br.keyA) + " to " + side(br.z, br.nt, br.bpmB, br.keyB) + "." :
+      f.n + (it.kind === "glue" ? " · " + it.d + " Played by " + D.P[src][0] + "’s band." : it.kind === "mer" ? " · " + it.d : " · " + voicesOf(src).join(", ") + " · " + D.P[src][1] + " bpm.") + (it.kind === "piece" && src >= 191 && src <= 203 ? (() => { const x = D.XP[src - 191], e = Math.min(b.entry, x.sn.length - 1); return " Starts at " + x.sn[e] + ": " + x.sd[e]; })() : it.kind === "piece" && it.d ? " " + it.d : "") + (it.harsh ? " Tamed here: a low-pass and 3 dB down by default." : "");
     h += '<p class="desc">' + esc(desc) + "</p>";
     const form = formOf(b);
     if (form && it.kind === "piece" && it.sk !== "gg") {
@@ -1970,29 +2341,41 @@ onmessage = async (e) => {
       else for (let s = 0; s < 8; s++) eo += '<option value="' + s + '">' + (s ? "From bar " + (s * 4 + 1) : "From the start") + "</option>";
       h += '<label class="row"><span>Start at</span>' + sel("entry", eo) + "</label>";
     }
+    if (cross) h += '<label class="row"><span>Cross</span>' + sel("xs", CROSS.map(([x, n]) => '<option value="' + x + '">' + esc(n.replace("Cross: ", "")) + "</option>").join("")) + "</label>";
     if (it.kind !== "glue") {
       const unit = it.kind === "piece" && it.sk ? (it.sk === "gg" ? "round" : "section") : null;
-      const lt = unit ? b.len + " " + unit + (b.len === 1 ? "" : "s") : b.len * 4 + " bars";
+      const lt = cross ? crossBars(b) + " bars" : unit ? b.len + " " + unit + (b.len === 1 ? "" : "s") : b.len * 4 + " bars";
       h += '<div class="row"><span>Length</span><span class="stepper"><button type="button" class="btn sm" data-a="len-" aria-label="Shorter"' + (b.len <= 1 ? " disabled" : "") + '>−</button><b>' + b.len + '</b><button type="button" class="btn sm" data-a="len+" aria-label="Longer">＋</button><span class="muted small">' + esc(lt) + "</span></span></div>";
-      h += '<label class="row" title="End the bar early, at the first bar line after this many seconds"><span>Cut at</span>' + sel("cap", [0, 8, 12, 16, 20, 24, 30, 40, 50, 60, 90, 120].map((c) => '<option value="' + c + '">' + (c ? c + " s" : "Whole length") + "</option>").join("")) + "</label>";
+      if (!cross) h += '<label class="row" title="End the bar early, at the first bar line after this many seconds"><span>Cut at</span>' + sel("cap", [0, 8, 12, 16, 20, 24, 30, 40, 50, 60, 90, 120].map((c) => '<option value="' + c + '">' + (c ? c + " s" : "Whole length") + "</option>").join("")) + "</label>";
     }
     h += '<div class="row"><span>Seed</span><span class="stepper"><input type="number" data-f="seed" min="0" max="999999" value="' + b.seed + '" style="width:6.5em" aria-label="Seed"><button type="button" class="btn sm" data-a="reroll">↻ Reroll</button><button type="button" class="btn sm' + (b.pin ? " on" : "") + '" data-a="pin" aria-pressed="' + (b.pin ? "true" : "false") + '" title="A kept bar plays the same in every drift run">⚑ ' + (b.pin ? "Kept" : "Keep") + "</button></span></div>";
-    h += '<label class="row"><span>Key</span>' + sel("key", keyOpts(true, t.key)) + "</label>";
-    h += '<label class="row"><span>Scale</span>' + sel("scale", scaleOpts(true, t.scale), null, xp ? " disabled title=\"The experimental pieces keep their own tuning\"" : "") + "</label>";
-    h += '<label class="row"><span>Chords</span>' + sel("prog", progOpts(true, t.prog), null, xp ? " disabled title=\"The experimental pieces keep their own harmony\"" : "") + "</label>";
-    h += '<label class="row"><span>Tempo</span>' + sel("bpm", bpmOpts(true, t.bpm)) + "</label>";
+    if (!cross) {
+      let ko = keyOpts(true, t.key), bo = bpmOpts(true, t.bpm);
+      if (it.kind === "glue") {
+        /* a glue's own settings, left at the track's, glide between its neighbours */
+        const g = glueTempo(t, b, br);
+        if (br.keyA >= 0) ko = ko.replace(/<option value="track">[^<]*<\/option>/, '<option value="track">Glide: ' + NOTE[br.keyA] + (br.keyB >= 0 && br.keyB !== br.keyA && it.gk !== 28 ? " → " + NOTE[br.keyB] : "") + "</option>");
+        if (t.bpm === "own" && br.bpmA) bo = bo.replace(/<option value="track">[^<]*<\/option>/, '<option value="track">Glide: ' + Math.round(g.b1) + (g.b2 ? " → " + Math.round(g.b2) : "") + " bpm</option>");
+      }
+      h += '<label class="row"><span>Key</span>' + sel("key", ko) + "</label>";
+      h += '<label class="row"><span>Scale</span>' + sel("scale", scaleOpts(true, t.scale), null, xp ? " disabled title=\"The experimental pieces keep their own tuning\"" : "") + "</label>";
+      h += '<label class="row"><span>Chords</span>' + sel("prog", progOpts(true, t.prog), null, xp ? " disabled title=\"The experimental pieces keep their own harmony\"" : "") + "</label>";
+      h += '<label class="row"><span>Tempo</span>' + sel("bpm", bo) + "</label>";
+      if (it.kind === "piece" || it.kind === "mer") h += '<div class="row"><span></span><span class="stepper"><button type="button" class="btn sm" data-a="match" title="The key and tempo of the bar before (or after, at the start), at half or double time if that is nearer this bar’s own">≈ Match the bar before</button><button type="button" class="btn sm" data-a="ownkt" title="This bar’s own key and tempo">Its own</button></span></div>';
+    }
     if (it.kind === "glue") h += '<label class="row"><span>Band</span>' + sel("band", FAMS[2].ids.map((id) => '<option value="' + PAL[id].src + '">' + esc(PAL[id].n) + "</option>").join("")) + "</label>";
     h += "</div>";
     /* column 3: how it leaves, level, themes, punch-ins */
     h += '<div class="col">';
     const ok = b.out ? b.out.k : "ring";
-    h += '<label class="row"><span>' + (i === t.blocks.length - 1 ? "Track ends" : "Way out") + "</span>" + sel("outk", ["ring", "breath", "xfade", "cut", "silence", "throw", "freeze", "tape", "stutter", "reverse"].map((k) => '<option value="' + k + '">' + (k === "ring" ? "Ring on" : FX.find((x) => x[0] === k)[1]) + "</option>").join("")) + "</label>";
+    h += '<label class="row"><span>' + (i === t.blocks.length - 1 ? "Track ends" : "Way out") + "</span>" + sel("outk", (cross ? ["xfade", "ring", "cut"] : ["ring", "breath", "xfade", "cut", "silence", "throw", "freeze", "tape", "stutter", "reverse"]).map((k) => '<option value="' + k + '">' + (k === "ring" ? "Ring on" : FX.find((x) => x[0] === k)[1]) + "</option>").join("")) + "</label>";
     if (b.out && b.out.k === "breath") h += '<label class="row"><span>Breath (s)</span><input type="number" data-f="outg" min="0" max="10" step="0.5" value="' + (b.out.gap != null ? b.out.gap : 2) + '"></label>';
     else if (b.out && b.out.k !== "cut" && b.out.k !== "ring") h += '<label class="row"><span>Over (beats)</span><input type="number" data-f="outb" min="1" max="32" step="1" value="' + (b.out.beats || 2) + '"></label>';
     h += '<label class="row"><span>Trim <b class="mono" id="trimV">' + (b.trim > 0 ? "+" : "") + b.trim + ' dB</b></span><input type="range" data-f="trim" min="-12" max="6" step="0.5" value="' + b.trim + '" aria-label="Trim"></label>';
     h += '<label class="row"><span>Top end</span>' + sel("top", '<option value="auto">Auto</option><option value="off">Open</option><option value="8000">8 kHz</option><option value="5000">5 kHz</option><option value="3500">3.5 kHz</option><option value="2200">2.2 kHz</option>') + "</label>";
     /* themes */
-    const lc = leadCh(b), vs = voicesOf(src);
+    const lc = leadCh(b), vs = cross ? [] : voicesOf(src);
+    if (!cross) {
     h += '<div><div class="lbl">Themes on this bar</div><div class="list">';
     if (!b.th.length) h += '<span class="none">' + (lc ? "Drag a theme onto this bar (it plays on the " + esc(lc.v) + ")." : "No voice here can carry a theme.") + "</span>";
     b.th.forEach((p, k) => {
@@ -2015,11 +2398,12 @@ onmessage = async (e) => {
     });
     gh.forEach((p, k) => { h += '<div class="li muted">✦ ' + esc(PU[p.k][0]) + " at beat " + (p.b + 1) + ' (surprise) <button type="button" class="btn sm" data-a="gh-pin" data-idx="' + k + '">Pin it</button></div>'; });
     h += "</div></div>";
+    }
     h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn sm pri" data-a="hear">▶ Hear this bar</button><button type="button" class="btn sm" data-a="dup">Duplicate</button><button type="button" class="btn sm" data-a="left"' + (i === 0 ? " disabled" : "") + '>◀ Move</button><button type="button" class="btn sm" data-a="right"' + (i === t.blocks.length - 1 ? " disabled" : "") + '>Move ▶</button><button type="button" class="btn sm" data-a="del">Remove</button></div>';
     h += "</div>";
     box.innerHTML = h;
     const setV = (f, v) => { const e = box.querySelector('[data-f="' + f + '"]'); if (e) e.value = String(v); };
-    setV("entry", b.entry); setV("cap", b.cap || 0); setV("key", b.key); setV("scale", b.scale); setV("prog", b.prog); setV("bpm", b.bpm); setV("band", b.band || 166); setV("outk", ok); setV("top", b.top);
+    setV("xs", it.xs || ""); setV("entry", b.entry); setV("cap", b.cap || 0); setV("key", b.key); setV("scale", b.scale); setV("prog", b.prog); setV("bpm", b.bpm); setV("band", b.band || 166); setV("outk", ok); setV("top", b.top);
     if (b.bpm !== "track" && b.bpm !== "own" && !BPMS.includes(+b.bpm)) { const s = box.querySelector('[data-f="bpm"]'); s.insertAdjacentHTML("beforeend", '<option value="' + (+b.bpm) + '">' + (+b.bpm) + " bpm</option>"); s.value = String(b.bpm); }
     b.th.forEach((p, k) => { const a = box.querySelector('[data-f="th-tid"][data-idx="' + k + '"]'), z = box.querySelector('[data-f="th-ch"][data-idx="' + k + '"]'); if (a) a.value = p.tid; if (z) z.value = String(p.ch); });
     b.pu.forEach((p, k) => { const a = box.querySelector('[data-f="pu-k"][data-idx="' + k + '"]'); if (a) a.value = p.k; });
@@ -2033,6 +2417,7 @@ onmessage = async (e) => {
     edit(() => {
       switch (f) {
         case "entry": b.entry = clamp(+v | 0, 0, 40); break;
+        case "xs": if (PAL["x-" + v]) b.p = "x-" + v; break;
         case "seed": b.seed = clamp(Math.round(+v) || 0, 0, 999999); break;
         case "cap": b.cap = clamp(+v || 0, 0, 180); break;
         case "key": b.key = kv(v); break;
@@ -2073,6 +2458,8 @@ onmessage = async (e) => {
       case "pin": edit(() => { b.pin = !b.pin; selB = b.id; }); if (b.pin) learn(b.p, 0.15); toast(b.pin ? (W.drift ? "Kept: this bar plays the same in every run." : "Kept. It will hold still when you turn drift on.") : "This bar drifts with the rest again."); break;
       case "len-": edit(() => { b.len = Math.max(1, b.len - 1); selB = b.id; }); break;
       case "del": edit(() => { t.blocks.splice(i, 1); const n = t.blocks[i] || t.blocks[i - 1]; selB = n ? n.id : null; selPin = null; }); learn(b.p, -0.2); break;
+      case "match": { let m = null; edit(() => { m = matchTo(t, i, b, true); selB = b.id; }); toast(m ? PAL[b.p].n + " now plays" + matchNote(m) + "." : "There is no bar next to it to match."); break; }
+      case "ownkt": edit(() => { b.key = "own"; b.bpm = "own"; selB = b.id; }); toast(PAL[b.p].n + " plays in its own key and tempo."); break;
       case "dup": edit(() => { const c = JSON.parse(JSON.stringify(b)); c.id = uid(); t.blocks.splice(i + 1, 0, c); selB = c.id; }); break;
       case "left": if (i > 0) edit(() => { t.blocks.splice(i, 1); t.blocks.splice(i - 1, 0, b); }); break;
       case "right": if (i < t.blocks.length - 1) edit(() => { t.blocks.splice(i, 1); t.blocks.splice(i + 1, 0, b); }); break;
@@ -2170,7 +2557,19 @@ onmessage = async (e) => {
     G.g.style.left = ev.clientX + "px"; G.g.style.top = ev.clientY + "px";
     const hit = laneHit(ev), ins = $("ins"), Ly = LY, p = G.p;
     G.tg = null; ins.style.display = "none";
-    if (!hit) { G.g.textContent = G.base; return; }
+    document.querySelectorAll(".droptg").forEach((e) => e.classList.remove("droptg"));
+    if (!hit) {
+      G.g.textContent = G.base;
+      /* over the set strip: onto another track, or a new one */
+      const pk = p.type === "pal" || (p.type === "block" && PAL[(blockById(p.id) || {}).p]);
+      if (!pk || (p.type === "pal" && PAL[p.id].kind === "fx")) return;
+      const e = document.elementFromPoint(ev.clientX, ev.clientY), tc = e && e.closest(".tcard, .newtrack");
+      if (!tc) return;
+      tc.classList.add("droptg");
+      if (tc.classList.contains("newtrack")) { G.tg = { newTrack: 1 }; G.g.textContent = G.base + " → a new track, in its own key and tempo"; }
+      else { const ti = +tc.dataset.ti, tt = W.tracks[ti]; if (!tt) return; G.tg = { ti }; G.g.textContent = G.base + " → the end of " + tt.name + (tt.blocks.length ? ", matched" : ""); }
+      return;
+    }
     const show = (x) => { ins.style.left = (x - 1) + "px"; ins.style.display = "block"; };
     if (p.type === "pal" || p.type === "block") {
       let idx = 0; Ly.L.forEach((l, i) => { if (hit.time > l.t0 + l.body / 2) idx = i + 1; });
@@ -2198,7 +2597,9 @@ onmessage = async (e) => {
       }
     }
   }
-  function finishDrag(G) { G.g.remove(); $("ins").style.display = "none"; }
+  function finishDrag(G) { G.g.remove(); $("ins").style.display = "none"; document.querySelectorAll(".droptg").forEach((e) => e.classList.remove("droptg")); }
+  /* a track's first bar sets it: the track takes that bar's own key, and each bar keeps its own tempo */
+  function firstBar(tt, nb) { const k = D.K[srcOf(nb)]; if (k != null && PAL[nb.p].kind !== "cross") tt.key = k; tt.bpm = "own"; nb.key = "track"; nb.bpm = "track"; }
   function dropDrag(G) {
     finishDrag(G);
     const p = G.p, tg = G.tg, t = T();
@@ -2207,7 +2608,33 @@ onmessage = async (e) => {
       changed(); return;
     }
     if (!tg) return;
-    if (p.type === "pal") { const nb = newBlock(p.id); edit(() => { t.blocks.splice(tg.idx, 0, nb); selB = nb.id; selPin = null; }); learn(p.id, 0.12); }
+    if (tg.newTrack || tg.ti != null) {
+      const src = p.type === "pal" ? null : t.blocks.findIndex((b) => b.id === p.id);
+      if (p.type === "block" && src < 0) return;
+      const nb = p.type === "pal" ? newBlock(p.id) : t.blocks[src];
+      let note = "", m = null;
+      edit(() => {
+        if (p.type === "block") t.blocks.splice(src, 1);
+        let tt;
+        if (tg.newTrack) { tt = newTrack(PAL[nb.p].n, "song"); W.tracks.splice(cur + 1, 0, tt); firstBar(tt, nb); tt.blocks.push(nb); cur = cur + 1; note = " as a new track, in its own key and tempo"; }
+        else {
+          tt = W.tracks[tg.ti]; if (!tt) return;
+          if (!tt.blocks.length) { firstBar(tt, nb); note = " to " + tt.name + ", in its own key and tempo"; }
+          else { m = matchTo(tt, tt.blocks.length, nb); note = " to the end of " + tt.name + (m ? matchNote(m) : ""); }
+          tt.blocks.push(nb); cur = W.tracks.indexOf(tt);
+        }
+        selB = nb.id; selPin = null; fit = true;
+      });
+      if (p.type === "pal") learn(p.id, 0.12);
+      toast((p.type === "pal" ? "Added " : "Moved ") + PAL[nb.p].n + note + ".");
+      return;
+    }
+    if (p.type === "pal") {
+      const nb = newBlock(p.id); let m = null, first = !t.blocks.length;
+      edit(() => { if (first) firstBar(t, nb); else m = matchTo(t, tg.idx, nb); t.blocks.splice(tg.idx, 0, nb); selB = nb.id; selPin = null; });
+      learn(p.id, 0.12);
+      if (m) toast(PAL[nb.p].n + matchNote(m) + ".");
+    }
     else if (p.type === "block") {
       const from = t.blocks.findIndex((b) => b.id === p.id); if (from < 0) return;
       let to = tg.idx; if (to > from) to--; if (to === from) return;
@@ -2438,7 +2865,7 @@ onmessage = async (e) => {
     prev.out = OUT(pickR(r, ["cut", "tape", "stutter"]), 2);
     t.blocks.splice(i + 1, 0, nb);
     const nx = t.blocks[i + 2];
-    if (nx && PAL[nx.p].kind !== "glue") { const k = pickR(r, ["deja", "filter", "hold"]); nx.pu.push({ k, b: 4, len: PU[k][2] }); }
+    if (nx && PAL[nx.p].kind !== "glue" && PAL[nx.p].kind !== "cross") { const k = pickR(r, ["deja", "filter", "hold"]); nx.pu.push({ k, b: 4, len: PU[k][2] }); }
     return nb;
   }
 
@@ -2475,8 +2902,12 @@ onmessage = async (e) => {
     } else {
       const a = derailBlock(r);
       if (a.cap) a.cap = Math.min(a.cap, 14);
+      /* then across into the next chapter: a cross from the derailment into the song's first bar, or the
+       * blend glue and a short cross after it */
       const z = blendInto(next, r);
-      t.blocks = [a, z];
+      const xs = pickW(r, ["morph", "filter", "tape", "echo"], (x) => ({ morph: 1.2, filter: 1, tape: 0.3 + PROF.wild, echo: 0.8 })[x]);
+      const x = BK(r, "x-" + xs, { len: 2, out: OUT("xfade", 4) });
+      t.blocks = next ? (r() < 0.65 ? [a, x] : [a, z, Object.assign(x, { len: 1 })]) : [a, z];
       if (r() < PROF.wild) { const m = BK(r, pickW(r, ["m-tutti", "m-marimba"], wP), { len: 1, rail: true, out: OUT("cut") }); t.blocks.splice(1, 0, m); }
     }
     fitTrack(t, 0);
@@ -2494,7 +2925,7 @@ onmessage = async (e) => {
       VER++;                                  /* (the bars changed: their render keys with them) */
       const L = lay(t, run).end;
       if (L >= lo && L <= hi) return 1;
-      const all = t.blocks.filter((b) => PAL[b.p].kind !== "glue" && !b.pin);
+      const all = t.blocks.filter((b) => PAL[b.p].kind !== "glue" && PAL[b.p].kind !== "cross" && !b.pin);
       if (!all.length) return 0;
       /* a derailment stays short while there is anything else to stretch or trim */
       const fs = all.some((b) => !b.rail) ? all.filter((b) => !b.rail) : all;
@@ -2546,6 +2977,12 @@ onmessage = async (e) => {
     });
     const motif = motifTheme(), th2 = { id: "t1", name: "The night’s theme", seed: rseed(r), shape: pickR(r, [0, 1, 5, 3]), color: TH_COL[1] };
     songs.forEach((t, k) => {
+      /* one song keeps one pulse: each bar at the first bar's tempo, or half or double it */
+      const f = edgeBar(t, 0, 1);
+      if (f) for (const b of t.blocks) {
+        const it = PAL[b.p]; if (b === f || b.rail || (it.kind !== "piece" && it.kind !== "mer")) continue;
+        const bpm = relTempo(plainBpm(t, f), ownBpm(it, b)); if (Math.abs(bpm - plainBpm(t, b)) > 0.5) b.bpm = bpm;
+      }
       if (t.ch !== "edge" && t.blocks.length >= 2 && r() < 0.3 + 0.55 * PROF.wild) derail(t, r, Math.max(0, Math.ceil(t.blocks.length * 0.6) - 1));
       t.sur = PROF.wild > 0.72 ? 2 : PROF.wild > 0.3 ? 1 : 0;
       const leads = t.blocks.filter((b) => leadCh(b) && PAL[b.p].kind !== "glue" && !b.cap && PAL[b.p].kind !== "mer");
@@ -2557,7 +2994,18 @@ onmessage = async (e) => {
     songs.forEach((t, k) => { t.gap = 0.8; tracks.push(t); if (k < songs.length - 1) tracks.push(makeShort("inter", songs[k + 1], r)); });
     tracks.push(makeShort("outro", null, r, songs[songs.length - 1]));
     tracks.forEach((t) => { if (t.role !== "song") t.name = nameFrom(r, WORDS.short, names); });
-    return { name: nameFrom(r, WORDS.set), by: PROF.name, grown: seed, drift: o.drift == null ? 1 : o.drift, run: 0, themes: [motif, th2], tracks };
+    const S = { name: nameFrom(r, WORDS.set), by: PROF.name, grown: seed, drift: o.drift == null ? 1 : o.drift, run: 0, themes: [motif, th2], tracks };
+    /* the crosses reach into the next track, so the short ones are fitted again with the whole set in place */
+    const W0 = W; W = S;
+    try {
+      tracks.forEach((t) => {
+        if (t.role === "song" || fitTrack(t, 0)) return;
+        /* still too long with every bar at its shortest: the extra off-the-rails bar goes */
+        const k = t.blocks.findIndex((b, i) => i > 0 && b.rail);
+        if (k > 0 && lay(t, 0).end > roleOf(t).hi) { t.blocks.splice(k, 1); fitTrack(t, 0); }
+      });
+    } finally { W = W0; VER++; }
+    return S;
   }
   /* a template made yours: new seeds throughout (bars that shared one still share one), your motif in place
    * of its first theme, and drift on, so it goes on changing */
@@ -2987,7 +3435,7 @@ onmessage = async (e) => {
     bootEngine().then(() => scheduleRenders());
     initStore();
     /* for the page's own checks */
-    window.__glag = Object.freeze({ grow, fitTrack, lay: (t, run) => lay(t, run), set: () => W, demos: () => DEMOS.map((d) => d.build()), estimate, roleOf, makeMine, eff, jobFor: (t, i, run) => jobFor(t, i, run), load: (S) => loadSet(S, S.name) });
+    window.__glag = Object.freeze({ grow, fitTrack, lay: (t, run) => lay(t, run), layIn: (S, t, run) => { const W0 = W; W = S; VER++; try { return lay(t, run); } finally { W = W0; VER++; } }, set: () => W, demos: () => DEMOS.map((d) => d.build()), estimate, roleOf, makeMine, eff, jobFor: (t, i, run) => jobFor(t, i, run), load: (S) => loadSet(S, S.name), bridgeOf, matchTo, playing: () => ({ on: PLAY.on, ti: cur, segs: PLAY.segs.map((g) => ({ ti: g.ti, when: g.when, L: g.Ly.L.map((l) => [l.b.id, l.t0, l.adv]) })), now: AC ? AC.currentTime : 0 }) });
   }
   boot();
 })();
