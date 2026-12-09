@@ -195,6 +195,9 @@ void gl_world_style(int v);              /* (audition) the world pieces as songs
 int gl_wm_sec(int s, int what);          /* World II's form drawn for this play: section s's 0 kind, 1 bars, 2 tempo %, 3 players, 4 flags; -1 none */
 int gl_xp_info(int k);                   /* the outer album: 0 which (1..14), 1 the section, 2 sections, 3 seconds in (tenths), 4 times ended, 5 into the section, 6 length, 7 ended */
 int gl_xp_sec(int s, int what);          /* ... section s's 0 start, 1 length (tenths of a second); -1 none */
+void gl_prog_force(int n);               /* the composer: any piece on progression n (1..78), 0 its own; from the next gl_piece */
+void gl_scale_force(int n);              /* ... and a scale: -1 its own, 0 the Mode control's, n one of the twelve audition scales */
+int gl_harm_info(int k);                 /* the harmony now: 0 the key's root, 1 the scale, 2 the chord, 3 the melody's notes (bits by pitch class), 4 the progression's step */
 #endif
 #ifdef GL_NOTE_LOG
 void gl_nlog(int on);                    /* (the lab's note log, for a MIDI file: started afresh, or stopped) */

@@ -30,6 +30,15 @@ int main(void)
 #ifdef WSTYLE
 	gl_world_style(WSTYLE);                /* the world pieces as songs (World II) */
 #endif
+#ifdef PHSTYLE
+	gl_phrase_style(PHSTYLE);              /* the phrasing the album pages play (2: C) */
+#endif
+#ifdef CPSTYLE
+	gl_citypop_style(CPSTYLE);             /* city pop's version (3: D) */
+#endif
+#ifdef CP2STYLE
+	gl_cp2_style(CP2STYLE);                /* City Pop II's version (0: A, the songs) */
+#endif
 	gl_piece(whole ? cfg_piece : 0, &p);
 #ifdef ALTV
 	gl_alt(ALTV, ALTM);
@@ -95,6 +104,10 @@ int main(void)
 		for (int c = 0; c < 4; c++)
 			gl_macro(c, (float)st[c] / 4.0f, per);
 	}
+#ifdef SONGOFF
+	gl_world(GW_SONG, 0.0f);               /* as the album pages start a piece: song mode off, the key its own */
+	gl_world(GW_KEY_HOLD, 1.0f);
+#endif
 	if (cfg_dist != 0xFFFF)
 		gl_dist(cfg_dist & 15, (cfg_dist >> 4) & 15, (cfg_dist >> 8) & 1);
 	for (uint32_t b = 0; b < cfg_blocks; b++) {

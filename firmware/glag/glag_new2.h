@@ -1246,7 +1246,7 @@ static const struct { const prog_step *s; uint8_t n; } PROGS[78] = {
 static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
 static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
 void gl_phrase_style(int st) { ph_style = (uint8_t)st; }
-static int prog_eff(void) { return ph_style && prog_x == 5 ? 8 : prog_x; }
+static int prog_eff(void) { return prog_force ? prog_force : ph_style && prog_x == 5 ? 8 : prog_x; }
 /* the noir pieces (138 on) and their progressions */
 static const uint8_t PIECE_PROG[7] = {4, 1, 3, 2, 7, 6, 5};
 static int prog_len(void) { return prog_x ? PROGS[prog_eff() - 1].n : 1; }

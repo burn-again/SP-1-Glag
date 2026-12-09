@@ -435,6 +435,8 @@ static uint8_t chord_pending;
  * the chord in it, the bars it has had; and under it, the melody's notes (the scale with the
  * chord's own in place of their neighbours) and the chord's colour tones */
 static uint8_t prog_x, prog_i, prog_bars;
+static uint8_t prog_force;                 /* (the composer: a progression put on any piece, 1..78; 0 the piece's own) */
+static int8_t scale_force = -1;            /* (the composer: -1 the piece's own scale, 0 the Mode control's, n XSCALE[n - 1]) */
 /* city pop's D take (glag_new2.h has its phrasing): ph_d on; ph_slur_now the note being fired is
  * slurred. Its clock: a chord pushed ahead of the bar (d_push: this bar is its first), and in the
  * middle of a track now and then a bar of 7/8, one of 5/4 or two of 3/4 (d_odd the kind, d_odd_left
@@ -530,7 +532,8 @@ static void harmony_update(void)
 {
 	int mode = stepped(P.g[GP_MODE], GL_NMODES);
 	int root = (stepped(P.g[GP_ROOT], 12) + key_off + cp2_key + gg_key + 24) % 12;
-	if (mode_swap && !scale_x) {
+	const int sx = scale_force >= 0 ? scale_force : scale_x;   /* (the composer may choose the scale) */
+	if (mode_swap && !sx) {
 		/* the relative major / minor: the same notes, another home. Where each mode sits in its
 		 * major scale (Ionian .. Aeolian; the pentatonics as major and minor) */
 		static const int8_t AT[8] = {0, 2, 4, 5, 7, 9, 0, 9};
@@ -540,15 +543,15 @@ static void harmony_update(void)
 		else if (mode == 0 || mode == 3 || mode == 4) { mode = 5; root = (maj + 9) % 12; }
 		else { mode = 0; root = maj; }
 	}
-	if (scale_x)
-		mode = 100 + scale_x;                  /* (an audition scale: the relative swap left alone) */
+	if (sx)
+		mode = 100 + sx;                  /* (an audition scale: the relative swap left alone) */
 	if (mode == mode_cur && root == root_cur)
 		return;
 	int rel[12];
-	if (scale_x) {
+	if (sx) {
 		scale_n = 0;
 		for (int i = 0; i < 12; i++)
-			if (XSCALE[scale_x - 1] & (1u << i))
+			if (XSCALE[sx - 1] & (1u << i))
 				rel[scale_n++] = i;
 	} else
 		scale_n = gl_scale(mode, rel);
@@ -7581,6 +7584,23 @@ static void preset_rules(gl_patch *p)
 		p->ch[c][CP_LEVEL] = clampf(p->ch[c][CP_LEVEL] * up, 0.0f, 1.0f);
 	}
 }
+#ifdef GL_DEMO_PIECES
+/* (the composer's page: a progression or a scale put on any piece, from the next gl_piece or chord;
+ * and the harmony as it stands, for the notes it plays into a piece) */
+void gl_prog_force(int n) { prog_force = (uint8_t)((unsigned)n <= 78u ? n : 0); }
+void gl_scale_force(int n) { scale_force = (int8_t)(n >= 0 && n <= GL_NXSCALES ? n : -1); mode_cur = -1; }
+int gl_harm_info(int k)
+{
+	switch (k) {
+	case 0: return root_pc;
+	case 1: return scale_mask;
+	case 2: return chord_mask;
+	case 3: return mel_mask ? mel_mask : scale_mask;
+	case 4: return prog_x ? (int)(prog_i % prog_len()) : -1;
+	default: return 0;
+	}
+}
+#endif
 void gl_piece(int i, gl_patch *out)
 {
 	const recipe *r = &PIECES[(unsigned)i < GL_NPIECES ? i : 0];
@@ -7701,6 +7721,8 @@ void gl_piece(int i, gl_patch *out)
 		xp_x = 0;
 		xp_leave();
 	}
+	if (prog_force && !xp_x)
+		prog_x = prog_force;                  /* (the composer's progression, on whatever piece) */
 #else
 	gg_x = gg_f = 0;
 	wm_x = 0;

@@ -1,0 +1,2391 @@
+<title>Glag Composer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Glag Composer: arrange tracks from bars of every Glag style (noir, doom jazz, city pop, world percussion, AMB-1 ambient, experimental, glue, delay), with themes, punch-ins, transitions, a linked set and a device CPU estimate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a studio tool, exact and a little playful
+   IDEA a splicing desk: lengths of coloured tape (one per idea) laid end to end, joins marked, a meter strip below
+   PICTURE the timeline itself: coloured bars with their sections, theme ribbons, punch-in pins, the device CPU strip, the playhead
+   COLOUR white paper (night: deep ink), black ink, the nine family colours as the working colours, red only for over-budget
+   TYPE Bricolage Grotesque for display, IBM Plex Sans for text, IBM Plex Mono for numbers
+   LAYOUT laptop: title and transport across the top, the set strip, then palette left and timeline right, inspector under the timeline; phone: title, transport, timeline, palette as a strip, inspector */
+:root {
+  --bg: #ffffff; --ink: #15161b; --ink2: #4a4c55; --ink3: #7a7c85; --rule: #e4e2dc; --panel: #f6f5f1; --panel2: #eeece6; --sel: #15161b;
+  --amb: #1f8a7a; --noir: #5a3d8f; --city: #e0625a; --gg: #a8326a; --world: #c98d22; --outer: #2747c8; --mer: #3f9a3a; --glue: #8a7863; --fx: #4c6a84;
+  --red: #d22b2b; --ok: #2f8a4c; --warn: #c27a0c;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --text: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111216; --ink: #eceae4; --ink2: #b9b8b2; --ink3: #8b8a85; --rule: #2a2c33; --panel: #181a1f; --panel2: #20232a; --sel: #ffffff;
+  --amb: #2fb09c; --noir: #8a6bc9; --city: #f07a70; --gg: #d4558f; --world: #e0a53a; --outer: #5a78f0; --mer: #5cbc54; --glue: #a8947c; --fx: #6f8fab; --red: #ff5a5a;
+} }
+:root[data-theme="dark"] {
+  --bg: #111216; --ink: #eceae4; --ink2: #b9b8b2; --ink3: #8b8a85; --rule: #2a2c33; --panel: #181a1f; --panel2: #20232a; --sel: #ffffff;
+  --amb: #2fb09c; --noir: #8a6bc9; --city: #f07a70; --gg: #d4558f; --world: #e0a53a; --outer: #5a78f0; --mer: #5cbc54; --glue: #a8947c; --fx: #6f8fab; --red: #ff5a5a;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--text); }
+.wrap { padding-left: max(4vw, 16px, env(safe-area-inset-left, 0px)); padding-right: max(4vw, 16px, env(safe-area-inset-right, 0px)); max-width: 1480px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -0.02em; line-height: 1.05; margin: 0; }
+h1 { font-size: clamp(32px, 4.6vw, 48px); font-weight: 800; }
+h2 { font-size: 26px; font-weight: 700; }
+h3 { font-size: 18px; font-weight: 700; }
+p { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink3); }
+.small { font-size: 13px; }
+
+/* ---- header ---- */
+header.top { padding-top: 22px; padding-bottom: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 24px; align-items: end; }
+header.top .lede { color: var(--ink2); max-width: 64ch; margin-top: 6px; }
+.transport { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.btn { border: 1px solid var(--rule); background: var(--panel); border-radius: 8px; padding: 7px 12px; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--ink3); }
+.btn.pri { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.on { outline: 2px solid var(--ink); outline-offset: -1px; }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn.sm { padding: 3px 8px; font-size: 13px; border-radius: 6px; }
+.clock { font-family: var(--mono); font-size: 14px; min-width: 9.5ch; text-align: right; }
+.vol { width: 90px; }
+.tog { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); }
+
+/* ---- the set strip ---- */
+.setbar { display: flex; gap: 0; align-items: stretch; overflow-x: auto; padding: 4px 0 12px; scrollbar-width: thin; }
+.tcard { flex: 0 0 auto; min-width: 150px; max-width: 220px; border: 1px solid var(--rule); background: var(--panel); border-radius: 10px; padding: 8px 10px; text-align: left; display: grid; gap: 4px; }
+.tcard.cur { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--bg); }
+.tcard .tn { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard .tm { font-size: 12px; color: var(--ink3); font-family: var(--mono); }
+.tcard .mini { display: flex; height: 8px; border-radius: 3px; overflow: hidden; gap: 1px; }
+.tcard .mini i { display: block; height: 100%; }
+.tcard.playing { box-shadow: inset 0 -3px 0 var(--ink); }
+.link { flex: 0 0 auto; display: grid; place-items: center; padding: 0 6px; min-width: 70px; }
+.link button { border: 1px dashed var(--ink3); background: transparent; border-radius: 999px; padding: 3px 8px; font-size: 11.5px; color: var(--ink2); line-height: 1.25; text-align: center; }
+.addtrack { flex: 0 0 auto; margin-left: 10px; align-self: center; }
+
+/* ---- the desk: palette | timeline ---- */
+.desk { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; align-items: start; }
+.pal { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); padding: 10px; scrollbar-width: thin; }
+.pal .find { width: 100%; padding: 6px 9px; border: 1px solid var(--rule); border-radius: 7px; background: var(--bg); margin-bottom: 6px; }
+.pal .hint { font-size: 12.5px; color: var(--ink3); margin: 2px 2px 8px; }
+.fam { border-top: 1px solid var(--rule); padding: 6px 0 4px; }
+.fam > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; padding: 3px 2px; }
+.fam > summary::-webkit-details-marker { display: none; }
+.fam > summary .sw { width: 14px; height: 14px; border-radius: 4px; flex: 0 0 auto; }
+.fam > summary .cnt { margin-left: auto; font-size: 12px; color: var(--ink3); font-family: var(--mono); font-weight: 400; }
+.fam .fd { font-size: 12.5px; color: var(--ink3); margin: 0 2px 6px; }
+.items { display: grid; gap: 4px; }
+.pi { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 8px 5px 0; border-radius: 7px; background: var(--bg); border: 1px solid var(--rule); text-align: left; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.pi:hover { border-color: var(--ink3); }
+.pi .bar { width: 6px; height: 100%; min-height: 30px; border-radius: 6px 0 0 6px; }
+.pi .pn { font-weight: 500; font-size: 13.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pi .pm { font-size: 11.5px; color: var(--ink3); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pi .cpu { font-family: var(--mono); font-size: 11px; color: var(--ink3); }
+.pi .cpu.hot { color: var(--red); }
+
+/* ---- the timeline ---- */
+.tl { border: 1px solid var(--rule); border-radius: 12px; background: var(--bg); min-width: 0; }
+.tlbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--rule); background: var(--panel); border-radius: 12px 12px 0 0; }
+.tlbar .tname { font-family: var(--display); font-weight: 700; font-size: 20px; border: 1px solid transparent; background: transparent; padding: 2px 6px; border-radius: 6px; min-width: 0; width: 21ch; }
+.tlbar .tname:hover, .tlbar .tname:focus { border-color: var(--rule); background: var(--bg); }
+.fld { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink2); }
+.fld select, .fld input[type=number] { border: 1px solid var(--rule); background: var(--bg); border-radius: 6px; padding: 3px 6px; font-size: 13px; max-width: 190px; }
+.fld input[type=number] { width: 64px; }
+.lanes-wrap { overflow-x: auto; overflow-y: hidden; position: relative; scrollbar-width: thin; }
+.lanes { position: relative; min-width: 100%; }
+.lane { position: relative; border-bottom: 1px solid var(--rule); }
+.lane .lab { position: sticky; left: 0; z-index: 5; display: inline-block; width: 66px; font-size: 11px; color: var(--ink3); background: var(--bg); padding: 1px 6px; border-radius: 0 0 6px 0; pointer-events: none; }
+.ruler { height: 24px; cursor: pointer; }
+.ruler .tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--rule); font-size: 10.5px; font-family: var(--mono); color: var(--ink3); padding-left: 3px; line-height: 22px; }
+.barsL { height: 102px; }
+.blk { position: absolute; top: 20px; height: 76px; border-radius: 8px; overflow: hidden; color: #fff; cursor: grab; touch-action: pan-x; user-select: none; -webkit-user-select: none; outline: none; }
+.blk .wv { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; opacity: 0.5; }
+.blk .bt { position: absolute; left: 8px; right: 6px; top: 5px; font-weight: 600; font-size: 13px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.blk .bs { position: absolute; left: 8px; right: 6px; top: 22px; font-size: 11px; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blk .secs { position: absolute; left: 0; right: 0; top: 40px; height: 4px; }
+.blk .secs i { position: absolute; top: 0; height: 100%; border-left: 2px solid rgba(255,255,255,.75); }
+.blk.sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--sel); z-index: 2; }
+.blk.now { filter: brightness(1.08) saturate(1.1); }
+.blk.pend::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(-45deg, rgba(255,255,255,.18) 0 6px, transparent 6px 12px); animation: slide 0.9s linear infinite; }
+@keyframes slide { to { background-position: 17px 0; } }
+.blk .tools { position: absolute; right: 4px; bottom: 4px; display: none; gap: 3px; z-index: 2; }
+.blk.sel .tools, .blk:hover .tools { display: flex; }
+.blk .tools button { width: 26px; height: 24px; border-radius: 6px; border: 0; background: rgba(0,0,0,.35); color: #fff; font-size: 14px; line-height: 1; padding: 0; }
+.blk .tools button:hover { background: rgba(0,0,0,.6); }
+.gapfx { position: absolute; top: 20px; height: 76px; border-radius: 0 8px 8px 0; background: repeating-linear-gradient(90deg, var(--c) 0 2px, transparent 2px 7px); opacity: 0.55; cursor: pointer; }
+.gapfx span, .capfx span { position: absolute; left: 4px; bottom: 4px; font-size: 10.5px; color: var(--ink); background: var(--bg); padding: 0 4px; border-radius: 4px; white-space: nowrap; }
+.capfx { position: absolute; top: 20px; height: 76px; background: repeating-linear-gradient(-45deg, rgba(0,0,0,.28) 0 3px, transparent 3px 7px); border-radius: 0 8px 8px 0; pointer-events: none; z-index: 1; }
+.join { position: absolute; top: 1px; transform: translateX(-50%); z-index: 4; border: 1px solid var(--rule); background: var(--bg); color: var(--ink2); border-radius: 999px; font-size: 10.5px; padding: 0 6px; line-height: 16px; white-space: nowrap; }
+.join:hover { border-color: var(--ink); color: var(--ink); }
+.ins { position: absolute; top: 2px; width: 3px; height: 98px; background: var(--ink); border-radius: 2px; z-index: 6; display: none; pointer-events: none; }
+.thL { height: 34px; }
+.thp { position: absolute; top: 6px; height: 22px; border-radius: 11px; font-size: 11.5px; line-height: 22px; padding: 0 8px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.thp.sel { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--sel); }
+.puL { height: 30px; }
+.pin { position: absolute; top: 4px; transform: translateX(-50%); height: 22px; min-width: 22px; padding: 0 5px; border-radius: 5px; background: var(--ink); color: var(--bg); font-size: 11px; line-height: 22px; text-align: center; cursor: grab; touch-action: none; white-space: nowrap; }
+.pin.ghost { background: transparent; color: var(--ink2); border: 1px dashed var(--ink3); }
+.pin .pw { position: absolute; left: 50%; top: 22px; height: 3px; background: var(--ink); opacity: 0.5; }
+.cpuL { height: 64px; }
+.cpuL svg { position: absolute; left: 0; top: 0; }
+.ph { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); z-index: 8; pointer-events: none; display: none; }
+.empty { position: absolute; left: 16px; top: 22px; color: var(--ink3); font-size: 14px; pointer-events: none; }
+.tlfoot { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 8px 12px; font-size: 13px; color: var(--ink2); }
+.tlfoot .stat b { font-family: var(--mono); font-weight: 500; color: var(--ink); }
+.tlfoot .hot { color: var(--red); }
+
+/* ---- shelves: themes, punch-ins ---- */
+.shelves { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; margin-top: 14px; }
+.shelf { border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; background: var(--panel); min-width: 0; }
+.shelf h3 { margin-bottom: 4px; }
+.shelf .sd { font-size: 13px; color: var(--ink3); margin-bottom: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.thc { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: center; border: 1px solid var(--rule); background: var(--bg); border-radius: 9px; padding: 5px 8px; touch-action: none; user-select: none; cursor: grab; min-width: 150px; }
+.thc.sel { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.thc svg { grid-row: span 2; }
+.thc .tn { font-weight: 600; font-size: 13px; }
+.thc .ts { font-size: 11.5px; color: var(--ink3); }
+.puc { border: 1px solid var(--rule); background: var(--bg); border-radius: 7px; padding: 4px 9px; font-size: 13px; touch-action: none; user-select: none; cursor: grab; }
+.puc b { font-family: var(--mono); font-weight: 500; margin-right: 4px; }
+
+/* ---- inspector ---- */
+.insp { margin-top: 14px; border: 1px solid var(--rule); border-radius: 12px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px 22px; }
+.insp h3 { display: flex; gap: 8px; align-items: center; }
+.insp h3 .sw { width: 14px; height: 14px; border-radius: 4px; flex: 0 0 auto; }
+.insp .col { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.insp .row { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13.5px; }
+.insp .row > span:first-child { color: var(--ink3); }
+.insp select, .insp input[type=number], .insp input[type=text] { width: 100%; border: 1px solid var(--rule); background: var(--bg); border-radius: 6px; padding: 4px 6px; font-size: 13.5px; }
+.insp select:disabled { opacity: 0.5; cursor: not-allowed; }
+.insp .stepper { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.insp .lbl { color: var(--ink3); font-size: 13.5px; margin-bottom: 4px; }
+.insp .stepper b { font-family: var(--mono); min-width: 2ch; text-align: center; }
+.insp .desc { color: var(--ink2); font-size: 14px; }
+.insp .meas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.insp .meas div { background: var(--panel); border-radius: 7px; padding: 5px 7px; }
+.insp .meas b { display: block; font-family: var(--mono); font-weight: 500; font-size: 15px; }
+.insp .meas span { font-size: 11.5px; color: var(--ink3); }
+.insp .list { display: grid; gap: 5px; }
+.insp .li { display: flex; gap: 6px; align-items: center; font-size: 13px; flex-wrap: wrap; }
+.insp .li select { width: auto; }
+.insp .none { color: var(--ink3); font-size: 13px; }
+.hot { color: var(--red); }
+
+/* ---- bands below ---- */
+section.band { padding-top: 34px; }
+section.band > h2 { margin-bottom: 6px; }
+section.band > .lede { color: var(--ink2); max-width: 75ch; margin-bottom: 14px; }
+.demos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.demo { border: 1px solid var(--rule); border-radius: 12px; padding: 12px; display: grid; gap: 8px; align-content: start; background: var(--bg); }
+.demo .strip { display: flex; height: 10px; border-radius: 4px; overflow: hidden; gap: 1px; }
+.demo .strip i { display: block; height: 100%; }
+.demo p { font-size: 14px; color: var(--ink2); }
+.demo .tl2 { font-size: 12.5px; color: var(--ink3); }
+.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 28px; }
+.cols2 p + p { margin-top: 8px; }
+.cols2 h3 { margin: 12px 0 4px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; color: var(--ink2); font-size: 12.5px; }
+td.r, th.r { text-align: right; font-family: var(--mono); }
+.saves { display: grid; gap: 6px; }
+.save { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--rule); padding: 6px 0; font-size: 14px; }
+.save .sn { font-weight: 600; }
+footer { padding-top: 30px; padding-bottom: 40px; color: var(--ink3); font-size: 13px; }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 9px; font-size: 14px; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: calc(100vw - 32px); }
+.toast.on { opacity: 1; }
+.ghostd { position: fixed; z-index: 60; pointer-events: none; padding: 5px 10px; border-radius: 7px; color: #fff; font-size: 13px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.25); transform: translate(-50%, -120%); white-space: nowrap; }
+.prog { height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; width: 120px; display: inline-block; vertical-align: middle; }
+.prog i { display: block; height: 100%; background: var(--ink); width: 0; transition: width .2s; }
+
+.pi .pn, .pi .pm { display: block; }
+.blk:focus-visible { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink3); }
+.join { cursor: pointer; }
+.menu { position: fixed; z-index: 70; background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; display: grid; gap: 1px; min-width: 190px; max-width: calc(100vw - 16px); max-height: 70vh; overflow: auto; }
+.menu h4 { font-size: 11.5px; color: var(--ink3); margin: 6px 8px 2px; font-weight: 600; }
+.menu button { text-align: left; border: 0; background: transparent; padding: 5px 9px; border-radius: 6px; font-size: 13.5px; color: var(--ink); }
+.menu button:hover, .menu button:focus-visible, .menu button.on { background: var(--panel2); }
+.menu button.on { font-weight: 600; }
+.menu .row2 { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 6px 4px; }
+.menu .row2 button { border: 1px solid var(--rule); padding: 2px 9px; font-family: var(--mono); font-size: 12.5px; }
+@media (max-width: 1080px) {
+  .insp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .insp .col:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .desk { grid-template-columns: minmax(0, 1fr); }
+  .pal { position: static; max-height: none; order: 2; }
+  .pal .famwrap { display: flex; gap: 10px; overflow-x: auto; }
+  .fam { border-top: 0; flex: 0 0 240px; }
+  .shelves { grid-template-columns: minmax(0, 1fr); }
+  .cols2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  header.top { grid-template-columns: minmax(0, 1fr); }
+  .transport { justify-content: flex-start; position: sticky; top: 0; }
+  .insp { grid-template-columns: minmax(0, 1fr); }
+  .insp .row { grid-template-columns: 8em minmax(0, 1fr); }
+  .tlbar .tname { width: 100%; }
+}
+</style>
+
+<header class="top wrap">
+  <div style="min-width:0">
+    <h1>Glag Composer</h1>
+    <p class="lede">Lay bars of every idea we've built end to end: noir, doom jazz, city pop, world percussion, the AMB-1 ambient side, the experimental pieces, glue and delay. Reroll a bar you don't like, add a section to stretch it, pick its key, scale and chords, move themes between bars, and punch in effects. Each track hands over to the next with a delay and a fade.</p>
+  </div>
+  <div class="transport" role="group" aria-label="Playback" style="background:var(--bg);padding:4px 0">
+    <button type="button" class="btn pri" id="bPlay" aria-label="Play this track">▶ Play track</button>
+    <button type="button" class="btn" id="bSet">Play the set</button>
+    <button type="button" class="btn" id="bStop" disabled>■ Stop</button>
+    <span class="clock" id="clock" aria-live="off">0:00.0</span>
+    <label class="tog" title="Volume">Vol <input type="range" class="vol" id="vol" min="0" max="1" step="0.01" value="0.8" aria-label="Volume"></label>
+    <label class="tog"><input type="checkbox" id="shrill" checked> No shrill</label>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="setbar" id="setbar" aria-label="The tracks in this set"></div>
+</div>
+
+<main class="wrap">
+  <div class="desk">
+    <aside class="pal" id="pal" aria-label="Bars to add">
+      <input type="search" class="find" id="find" placeholder="Find a bar…" aria-label="Find a bar">
+      <p class="hint">Drag a bar onto the timeline, or tap it to add it after the selected bar. Delay &amp; space bars attach to the end of the bar before them.</p>
+      <div class="famwrap" id="fams"></div>
+    </aside>
+
+    <div style="min-width:0">
+      <section class="tl" aria-label="Timeline">
+        <div class="tlbar">
+          <input class="tname" id="tName" aria-label="Track name" maxlength="48">
+          <label class="fld">Key <select id="tKey" aria-label="Track key"></select></label>
+          <label class="fld">Scale <select id="tScale" aria-label="Track scale"></select></label>
+          <label class="fld">Chords <select id="tProg" aria-label="Track chord progression"></select></label>
+          <label class="fld">Tempo <select id="tBpm" aria-label="Track tempo"></select></label>
+          <label class="fld" title="Surprises drawn into the track at render: dashed pins">Surprise <select id="tSur" aria-label="Surprise level"><option value="0">off</option><option value="1">a little</option><option value="2">some</option><option value="3">lots</option></select></label>
+          <button type="button" class="btn sm" id="bSurprise" title="Add one unexpected thing">✦ Surprise me</button>
+          <span style="flex:1"></span>
+          <button type="button" class="btn sm" id="bUndo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+          <button type="button" class="btn sm" id="bRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+          <button type="button" class="btn sm" id="zOut" aria-label="Zoom out">−</button>
+          <button type="button" class="btn sm" id="zFit">Fit</button>
+          <button type="button" class="btn sm" id="zIn" aria-label="Zoom in">+</button>
+        </div>
+        <div class="lanes-wrap" id="lw">
+          <div class="lanes" id="lanes">
+            <div class="lane ruler" id="ruler"><span class="lab">time</span></div>
+            <div class="lane barsL" id="barsL"><span class="lab">bars</span><div class="ins" id="ins"></div></div>
+            <div class="lane thL" id="thL"><span class="lab">themes</span></div>
+            <div class="lane puL" id="puL"><span class="lab">punch-ins</span></div>
+            <div class="lane cpuL" id="cpuL"><span class="lab">device CPU</span></div>
+            <div class="ph" id="ph"></div>
+          </div>
+        </div>
+        <div class="tlfoot" id="tlfoot"></div>
+      </section>
+
+      <section class="insp" id="insp" aria-label="The selected bar"></section>
+
+      <div class="shelves">
+        <section class="shelf" aria-labelledby="h-th">
+          <h3 id="h-th">Themes</h3>
+          <p class="sd">A theme is a short melody written in scale steps, so it fits whatever key, scale and chords the bar is in. Drag one onto a bar, and it takes over that bar's lead voice while it plays. Reroll a theme and every bar using it changes.</p>
+          <div class="chips" id="themes"></div>
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center">
+            <label class="fld">Shape <select id="thShape"></select></label>
+            <button type="button" class="btn sm" id="thNew">＋ New theme</button>
+            <button type="button" class="btn sm" id="thRe">↻ Reroll selected</button>
+            <button type="button" class="btn sm" id="thAdd">Add selected to the selected bar</button>
+          </div>
+        </section>
+        <section class="shelf" aria-labelledby="h-pu">
+          <h3 id="h-pu">Punch-ins</h3>
+          <p class="sd">Drop one onto a bar at the beat you want (it snaps to half beats). The tape effects, the filter dip and the drop work on the whole sound; the rest act inside the engine.</p>
+          <div class="chips" id="punches"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <section class="band" aria-labelledby="h-demo">
+    <h2 id="h-demo">Demo arrangements</h2>
+    <p class="lede">Five sets made with this page, to show how it goes together. Load one, then change anything: it becomes your working set. Your own work is kept in this browser until you load something else, and you can save sets below.</p>
+    <div class="demos" id="demos"></div>
+  </section>
+
+  <section class="band" aria-labelledby="h-save">
+    <h2 id="h-save">Your sets</h2>
+    <p class="lede" id="saveNote">Save the working set to come back to it. Saved sets are private to you.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <input type="text" id="setName" class="btn" style="font-weight:400;min-width:200px" aria-label="Set name" maxlength="60">
+      <button type="button" class="btn pri" id="bSave">Save set</button>
+      <button type="button" class="btn" id="bWav">Save this track as WAV</button>
+      <button type="button" class="btn" id="bJson">Save the set as a file</button>
+      <label class="btn" style="font-weight:500">Open a set file<input type="file" id="fJson" accept="application/json,.json" hidden></label>
+      <span id="wavProg" class="small muted"></span>
+    </div>
+    <div class="saves" id="saves"></div>
+  </section>
+
+  <section class="band" aria-labelledby="h-how">
+    <h2 id="h-how">How it works</h2>
+    <div class="cols2">
+      <div>
+        <h3>A bar is a piece, started where you ask</h3>
+        <p>Each bar runs one of the engine's pieces from a seed. Pieces with a form (City Pop II, the World II songs, the experimental pieces, the space pieces' tides, the giallo rounds) start at the section you pick, and ＋ adds that piece's own next section, so a bar grows the way the piece would. Pieces without one grow by four-bar phrases. ↻ draws a new seed: the same idea played again differently.</p>
+        <h3>Key, scale and chords</h3>
+        <p>Bars follow the track's key unless you set their own. A scale or a progression can be put on any piece: one of the eight modes, twelve other scales, or any of the engine's 78 progressions (the noir, city pop, giallo and world ones). The experimental pieces keep their own tuning and clocks.</p>
+        <h3>Joins</h3>
+        <p>Between two bars the first one rings out under the next by default. Change a join to a crossfade, a hard cut (a punch-in), or a silence, or drop a Delay &amp; space bar there: an echo throw, a reverb freeze, a tape stop, a stutter or a rewind. Glue bars are the City Pop II glue moments, played by one of its bands in your key.</p>
+      </div>
+      <div>
+        <h3>Rendering</h3>
+        <p>Every bar is rendered ahead in your browser by the engine's WebAssembly build, in background workers, about two hundred times faster than it plays. So a reroll is ready in a moment, and while a track plays, the next one in the set is rendered so it can follow on time. Levels are matched bar by bar (each bar's level, ignoring silence, set to the same target), and you can trim any bar.</p>
+        <h3>No shrill</h3>
+        <p>With No shrill on, the top end is eased by 3 dB above 6.5 kHz for the whole mix, and any bar whose share of energy above 2.5 kHz is over −15 dB gets a gentle low-pass at 5 kHz. Set a bar's top yourself in its inspector.</p>
+        <h3>The device CPU strip</h3>
+        <p>Each bar's figure is its source piece counted instruction by instruction on a model of the SP-1's 64 MHz Cortex-M4 (average and worst block), with the settings this page uses. Keep 25% spare. A crossfade needs both pieces' voices at once over one shared room, so it is drawn as both loads less the room and output (about 27%, from the counts' breakdown). A bar that rings on under the next is drawn as the next bar alone, since the shared room carries the tail; an echo throw, a freeze or a rest is the room alone. Each figure is a whole piece’s worst moment, so treat a red line as a warning to check, not a certainty. These are estimates for planning: this page itself runs in the browser.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="h-mer">
+    <h2 id="h-mer">The punch-and-ostinato bars</h2>
+    <div class="cols2">
+      <div>
+        <p>Anna Meredith writes as a classically trained composer working in electronic pop: repeated figures in the minimalist manner, heavy brass (her album <i>Varmints</i> opens with “Nautilus”), straight driving beats and sudden switches of force. The four green bars borrow those ways of working, not her music. Their notes are written by this page from the bar's seed and played into four engine voices.</p>
+        <p>The punch-ins and the hard-cut join serve the same idea: a figure grows, everything stops dead, and the next thing arrives at full strength.</p>
+      </div>
+      <div class="scroll"><table id="merT"><thead><tr><th>Bar</th><th>What it does</th><th>Voices</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="h-cpu">
+    <h2 id="h-cpu">Device CPU of every bar</h2>
+    <p class="lede">Average and worst block on the Cortex-M4 model, each piece as this page starts it. Over 75% leaves less than the 25% spare; over 100% would not run as written on the device. Glue bars cost what their band's song costs; the green bars are counted as their source piece.</p>
+    <div class="scroll"><table id="cpuT"><thead><tr><th>Bar</th><th>Family</th><th class="r">Average</th><th class="r">Worst</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<footer class="wrap">Glag Composer · the engine's lab build in WebAssembly, rendering at 48 kHz in your browser. Sources: <a href="https://en.wikipedia.org/wiki/Anna_Meredith">Anna Meredith (Wikipedia)</a>, <a href="https://www.thelineofbestfit.com/features/longread/anna-meredith-complete-control">The Line of Best Fit: “Complete control”</a>, <a href="https://daily.bandcamp.com/anna-meredith-fibs-interview">Bandcamp Daily: the FIBS interview</a>.</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script type="application/json" id="data">{"P":{"1":["Departures",60,"Pad/Bells/Bass/Pulse",[58.4,63.3]],"5":["Shoreline",64,"Pad/Bells/Bass/Pulse",[60.8,66.1]],"9":["Long Wait",50,"Drone/Flute/Pad/Kalimba",[59.2,66.9]],"13":["Deep Water",48,"Shimmer/Tails/Gong/Pad",[58.4,64.1]],"16":["Sequencer Dawn",118,"Arp/Arp/Arp/Pad",[71.5,77.1]],"117":["Gamelan Night",84,"Kit/Marimba/Bells/Gong",[71.6,93.6]],"132":["Bowed Departures",48,"Pad/Cello/Vibes/Bass",[63.6,73.2]],"133":["Choir Tape",44,"Choir/Music Box/Haze/Bass",[63.7,72.8]],"134":["Glass Hours",40,"Vibes/Cello/Haze/Drone",[67,77.1]],"135":["Low Tide",46,"Pad/Breath/Upright/Haze",[58.1,65.6]],"136":["Paper Organ",50,"Organ/Music Box/Grains/Bass",[65.3,74.8]],"137":["Snow Chip",52,"Chip/Vibes/Pad/Bass",[61,69.4]],"138":["Rain Window",42,"Sax/Rhodes/Upright/Brushes",[72,84.8]],"139":["Elevator, Paris",52,"Trumpet/Upright/Brushes/Rhodes",[73.8,83.6]],"140":["Pine Lake",56,"Vibes/Pad/Upright/Rhodes",[72.5,80.3]],"141":["Neon Rain",58,"Swell/Sax/Bass/Rhodes",[75.8,82.6]],"142":["Last Ferry",54,"Trumpet/Cello/Upright/Brushes",[56.4,68.5]],"143":["Under the Wall",48,"Choir/Pad/Sax/Bass",[73.3,80.5]],"144":["Velvet Doom",40,"Upright/Sax/Rhodes/Brushes",[74.7,84.9]],"145":["Glass Workshop",72,"Perc/Vibes/Grains/Haze",[57.4,74.8]],"146":["Log Drum Night",84,"Perc/Kalimba/Grains/Haze",null],"147":["Brush and Haze",60,"Brushes/Upright/Grains/Haze",[67,79.3]],"148":["Timpani Cathedral",56,"Timpani/Music Box/Grains/Haze",null],"149":["Koto Rain",92,"Koto/Kalimba/Grains/Haze",[53.3,67.7]],"150":["Rhodes Smoke",76,"Perc/Rhodes/Grains/Haze",null],"151":["Dub Bells",70,"Vibes/Upright/Grains/Haze",[58.8,71]],"152":["Vibes After Midnight",58,"Brushes/Vibes/Grains/Haze",[66.6,76.3]],"153":["Marimba Mist",80,"Marimba/Perc/Grains/Haze",null],"154":["Music Box Fog",66,"Music Box/Upright/Grains/Haze",[63,83.5]],"163":["Neon Postcard",104,"Kit/Bass/Rhodes/Sax",[78.1,100.7]],"164":["Seaside Overpass",108,"Kit/Bass/Rhodes/Ribbon",[74.6,97.9]],"165":["Umbrella Season",86,"Kit/Bass/Rhodes/Trumpet",[75.4,99.5]],"166":["Glass Elevator",96,"Kit/Bass/Rhodes/Vibes",[78.7,102.5]],"167":["Midnight Arcade",116,"Kit/Bass/Rhodes/Ribbon",[74.8,95.4]],"168":["Harbor at Seven",100,"Kit/Bass/Rhodes/Cello",[76.4,98.1]],"169":["Mirrorball Weekend",120,"Kit/Bass/Rhodes/Sax",[78.1,107]],"170":["Afterglow, Last Stop",84,"Kit/Bass/Rhodes/Trumpet",[75.3,100.4]],"171":["Ninna Nanna",62,"Choir/Music Box/Harpsichord/Haze",[70.6,83]],"172":["Profondo",104,"Kit/Seq/Organ/Music Box",[80.1,106.4]],"173":["Vertigine",54,"Timpani/Choir/Cello/Grains",[70.4,81.5]],"174":["Bossa Macabra",88,"Brushes/Upright/Rhodes/Choir",[65.7,77.2]],"175":["Echo Chamber Heart",118,"Kit/Piano/Strings/Choir",[82.1,113.1]],"176":["Tomorrow Night",66,"Kit/Piano/Choir/Choir",[77.1,96.7]],"177":["Rain on the Boulevard",70,"Timpani/Piano/Haze/Choir",[71.4,82.2]],"178":["Chapel Bells",100,"Kit/Bass/Bells/Sax",[71,91.6]],"179":["Lagos Ostinato",108,"Kit/Funk/Guitar/Sax",[74.3,110.2]],"180":["Addis Chik-Chika",64,"Kit/Funk/Vibes/Trumpet",[69.1,105.9]],"181":["Mbira Cycle",100,"Kit/Kalimba/Kalimba/Choir",[79.5,111.1]],"182":["Gnawa Lila",75,"Kit/Upright/Choir/Perc",[69.5,102.7]],"183":["Sebene",118,"Kit/Funk/Guitar/Koto",[70.6,103]],"184":["Bell & Kora",82,"Kit/Harp/Marimba/Perc",[93.7,131.5]],"185":["Lesnoto Brass",75,"Kit/Bass/Trumpet/Sax",[71.1,94.5]],"186":["Kopanitsa",120,"Kit/Funk/Organ/Sax",[76.9,105.7]],"187":["Karsilama Fuzz",80,"Kit/Funk/Organ/Guitar",[78.4,113.7]],"188":["Jhaptal",65,"Perc/Drone/Koto/Flute",[65.1,79.7]],"189":["Kotekan",110,"Kit/Gong/Vibes/Vibes",[84.6,113.6]],"190":["Chicha Mirage",95,"Kit/Funk/EP/Guitar",[74.4,107.8]],"191":["Endless Stair",70,"Haze/Haze/Piano/Piano",[71.9,94]],"192":["Two Ears",70,"Haze/Haze/Haze/Haze",[47.2,50.7]],"193":["Phase",80,"Marimba/Marimba/Haze/Haze",[55,56.9]],"194":["Glissandi",70,"Haze/Pizz/Pizz/Timpani",[72.1,89.2]],"195":["Closed Groove",80,"Kit/Gong/Piano/Grains",[58.6,83.1]],"196":["Ferrite",80,"Cello/Trumpet/Haze/Haze",[56.3,71.3]],"197":["Just Drone",60,"Haze/Cello/Haze/Haze",[63.1,76.8]],"198":["Liquid",110,"Kit/Bass/Rhodes/Breath",[81.7,104.4]],"199":["Break Mosaic",110,"Kit/Bass/Cello/Trumpet",[76.7,101.3]],"200":["No Memory",80,"Upright/Piano/Sax/Kit",[63.2,84]],"201":["Short Fuse",100,"Kit/Guitar/Bass/Haze",[82.8,112.5]],"202":["Pressure Room",70,"Haze/Haze/Haze/Kit",[73.8,110.2]],"203":["Scrap",80,"Haze/Haze/Kit/Haze",[80.3,112.6]],"204":["Wall",70,"Haze/Haze/Haze/Haze",[78.2,80.5]]},"F":{"145":[["Seed",2,6.9],["Hush",8,23.3],["Stir",6,16.7],["Build",4,10],["Gap",1,3.3],["Peak",4,10],["Fall",2,6.7],["Ring",6,20]],"147":[["Seed",2,8.3],["Hush",4,12],["Peak",2,8],["Ring",4,16],["Hush",4,20],["Stir",2,8],["Gap",1,4],["Peak",2,8],["Ring",6,28]],"149":[["Seed",2,5.4],["Hush",8,23.5],["Stir",6,13.1],["Build",4,10.4],["Gap",1,2.6],["Peak",4,7.8],["Fall",2,5.2],["Ring",6,13.1]],"151":[["Seed",2,7.1],["Hush",8,30.9],["Stir",8,30.9],["Build",8,24],["Build",4,13.7],["Gap",1,3.4],["Peak",6,20.6],["Fall",2,6.8],["Ring",8,24]],"152":[["Seed",2,8.5],["Hush",4,12.4],["Peak",2,8.3],["Ring",4,12.4],["Hush",4,16.6],["Stir",2,8.3],["Gap",1,4.1],["Peak",2,8.3],["Ring",6,29]],"154":[["Seed",2,7.5],["Hush",8,32.7],["Stir",6,25.5],["Build",4,14.5],["Gap",1,3.6],["Peak",4,10.9],["Fall",2,7.3],["Ring",6,21.8]],"163":[["Intro",4,9.4],["Verse",8,18.5],["Pre-chorus",4,9.2],["Chorus",8,18.5],["Interlude",4,9.2],["Verse",8,18.5],["Pre-chorus",4,9.2],["Chorus",8,18.5],["Bridge",8,17.3],["Break",4,9.2],["Chorus",8,18.5],["Outro",8,18.5],["Ring",4,9.2]],"164":[["Intro",4,9],["Verse",8,17.8],["Pre-chorus",4,8.9],["Chorus",8,17.8],["Interlude",4,8.9],["Verse",8,17.8],["Pre-chorus",4,8.9],["Chorus",8,17.8],["Bridge",8,16.7],["Break",4,8.9],["Chorus",8,17.8],["Outro",8,17.8],["Ring",4,8.9]],"165":[["Intro",4,11.3],["Verse",8,22.3],["Chorus",8,22.3],["Interlude",4,11.2],["Verse",8,22.3],["Chorus",8,22.3],["Bridge",8,22.3],["Chorus",8,22.3],["Outro",4,11.2],["Ring",4,11.2]],"166":[["Intro",4,10.2],["Verse",8,20],["Pre-chorus",4,10],["Chorus",8,20],["Interlude",4,10],["Verse",8,20],["Pre-chorus",4,10],["Chorus",8,20],["Bridge",8,18.8],["Break",4,10],["Chorus",8,20],["Outro",8,20],["Ring",4,10]],"167":[["Intro",4,8.4],["Verse",8,16.6],["Pre-chorus",4,8.3],["Chorus",8,16.6],["Interlude",4,8.3],["Verse",8,16.6],["Pre-chorus",4,8.3],["Chorus",8,16.6],["Bridge",8,15.5],["Break",4,8.3],["Chorus",8,16.6],["Outro",8,16.6],["Ring",4,8.3]],"168":[["Intro",4,9.8],["Verse",8,19.2],["Pre-chorus",4,9.6],["Chorus",8,19.2],["Interlude",4,9.6],["Verse",8,19.2],["Pre-chorus",4,9.6],["Chorus",8,19.2],["Bridge",8,18],["Break",4,9.6],["Chorus",8,19.2],["Outro",8,19.2],["Ring",4,9.6]],"169":[["Intro",4,8.1],["Verse",8,16],["Pre-chorus",4,8],["Chorus",8,16],["Interlude",4,8],["Verse",8,16],["Pre-chorus",4,8],["Chorus",8,16],["Bridge",8,15],["Break",4,8],["Chorus",8,16],["Outro",8,16],["Ring",4,8]],"170":[["Intro",4,11.6],["Verse",8,22.9],["Chorus",8,22.9],["Interlude",4,11.4],["Verse",8,22.9],["Chorus",8,22.9],["Bridge",8,22.9],["Chorus",8,22.9],["Outro",4,11.4],["Ring",4,11.4]],"179":[["Intro",8,17.9],["Verse",8,17.8],["Chorus",8,17.8],["Dub",2,4.4],["Verse",8,17.8],["Chorus",8,17.8],["Bridge",8,17.8],["Bass alone",2,4.5],["Solo",8,17.8],["Break",4,8.9],["Chorus",8,17.8],["Outro",8,18],["End",2,4.9]],"180":[["Intro",6,17.1],["Verse",8,22.5],["Chorus",8,22.5],["Drum break",2,5.6],["Verse",8,22.5],["Chorus",8,22.5],["Bridge",8,22.5],["Solo",8,22.5],["Wash",2,5.6],["Chorus",8,22.5],["Outro",4,11.5],["End",2,6.3]],"181":[["Intro",8,14.6],["Verse",16,28.8],["Chorus",8,14.4],["Wash",4,7.2],["Verse",16,28.8],["Bridge",12,21.6],["Chorus",8,14.4],["Bass alone",4,7.2],["Verse",12,21.6],["Chorus",8,14.4],["Outro",8,14.6],["End",2,4]],"182":[["Intro",8,20.9],["Verse",12,29.5],["Chorus",8,18.6],["Kime",2,4.6],["Verse",8,17.8],["Chorus",8,17.2],["Bridge",8,16.6],["Solo",8,16.1],["Drum break",2,3.9],["Trade",8,15.1],["Chorus",8,14.6],["Outro",6,10.8],["End",2,3.6]],"183":[["Intro",4,10],["Verse",8,19.9],["Chorus",8,19.8],["Verse",8,19.8],["Chorus",8,19.9],["Speed-up",4,8.5],["Bridge",16,32.5],["Kime",2,4.1],["Solo",8,16.3],["Break",4,8.1],["Bridge",8,16.3],["Outro",4,8.3],["End",2,4.5]],"184":[["Intro",8,17.8],["Verse",12,26.3],["Chorus",8,17.6],["Trade",2,4.4],["Verse",8,17.6],["Chorus",8,17.6],["Bridge",8,17.6],["Wash",2,4.4],["Solo",12,26.4],["Break",4,8.8],["Chorus",8,17.6],["Outro",6,13.4],["End",2,4.9]],"185":[["Intro",4,11.4],["Verse",8,22.4],["Chorus",8,22.4],["Bass alone",2,5.6],["Verse",8,22.4],["Bridge",8,22.4],["Chorus",8,22.4],["Ritardando",2,6.6],["Solo",8,22.5],["Chorus",8,22.4],["Outro",4,11.3],["End",1,3.1]],"186":[["Intro",4,11.1],["Verse",8,22],["Chorus",8,22],["Stop time",2,5.5],["Verse",8,22],["Chorus",8,22],["Bridge",8,22],["Filter sweep",2,5.5],["Solo",8,22],["Trade",4,11],["Chorus",8,22],["Outro",4,11.1],["End",1,3.1]],"187":[["Intro",8,13.7],["Verse",16,27],["Chorus",8,13.5],["Stop time",2,3.4],["Verse",16,27],["Chorus",8,13.5],["Bridge",8,13.5],["Bass alone",2,3.4],["Solo",16,27],["Break",4,6.8],["Chorus",8,13.5],["Chorus",8,13.5],["Outro",4,6.9],["End",2,3.8]],"188":[["Intro",6,34.8],["Verse",8,41.1],["Chorus",4,18.5],["Drum break",2,9.2],["Solo",8,35.2],["Trade",4,16.8],["Chorus",4,16.5],["Speed-up",6,22.4],["Kime",2,7.4],["End",1,3.7]],"189":[["Kime",1,4.2],["Verse",8,44.6],["Chorus",4,22.4],["Kime",1,5.6],["Verse",4,22.4],["Bridge",8,31.8],["Solo",8,30.6],["Stop time",1,3.8],["Chorus",6,23.8],["Outro",3,15.3],["End",1,5.5]],"190":[["Intro",4,10.3],["Verse",8,20.2],["Chorus",8,20.2],["Dub",2,5],["Verse",8,20.2],["Chorus",8,20.2],["Bridge",8,20.2],["Solo",8,20.2],["Break",4,10.1],["Filter sweep",2,5],["Chorus",8,20.2],["Outro",6,15.4],["End",2,5.6]],"191":[["Shepard scale",0,28],["Endless glissando",0,44],["Tritone paradox",0,26],["Piano stair",0,30],["Two stairs",0,30],["Eternal accelerando",0,40],["Endless room",0,34]],"192":[["Octave illusion",0,24],["Scale illusion",0,26],["Binaural beat",0,30],["Streaming",0,30],["Missing fundamental",0,26],["Continuity",0,28],["Huggins pitch",0,31]],"193":[["Unison",0,12.6],["Shift 1",0,13.8],["Shift 2",0,13.8],["Shift 3",0,13.8],["Shift 4",0,13.8],["Shift 5",0,13.8],["Shift 6",0,13.8],["Shift 7",0,13.8],["Shift 8",0,13.8],["Shift 9",0,13.8],["Shift 10",0,13.8],["Shift 11",0,13.8],["Shift 12",0,13.8],["Coda",0,11.8]],"194":[["Unison to cluster",0,34],["Pizzicato clouds",0,40],["Ruled surface",0,36],["Masses",0,32],["Convergence",0,34]],"195":[["Objects",0,40],["Closed groove",0,36],["Backwards",0,30],["Tape stop",0,24],["Montage",0,36],["Frozen",0,24]],"196":[["The loop",0,15.6],["Held",0,7.8],["Wear 1",0,40],["Wear 2",0,40],["Wear 3",0,40],["Wear 4",0,40],["Wear 5",0,40],["Ash",0,28]],"197":[["Root",0,30],["The seventh",0,45],["Constellations",0,50],["Tempered",0,45],["Pure again",0,44]],"198":[["Intro",0,22.1],["Drop",0,44.1],["Break",0,22.1],["Drop 2",0,44.1],["Outro",0,26.1]],"199":[["Strings",0,20],["Cut-up",0,31],["Driven",0,31],["Brakes",0,10.7],["Shredded",0,31],["Strings again",0,18]],"200":[["Duo",0,40],["Trio",0,40],["Quartet",0,50],["Peak",0,30],["Silence",0,6],["Afterwards",0,38]],"201":[["Song 1",0,16.1],["Feedback",0,3],["Song 2",0,10.5],["Feedback",0,3],["Song 3",0,19.6],["Feedback",0,3],["Song 4",0,5.1],["Ring",0,8]],"202":[["Hum",0,30],["Throb",0,40],["Feedback",0,35],["Address",0,45],["Overload",0,30],["Cut",0,16]],"203":[["Cuts",0,25],["Cuts and metal",0,40],["Crushed",0,35],["Splinters",0,30],["Rumble",0,25],["Shred",0,9]],"204":[["The wall",0,null]]},"G":{"171":38.7,"172":18.5,"173":53.3,"174":32.7,"175":16.3,"176":29.1,"177":41.1,"178":28.8},"XP":[{"t":"Endless Stair","g":"Auditory illusion: pitch that climbs for ever","sn":["Shepard scale","Endless glissando","Tritone paradox","Piano stair","Two stairs","Eternal accelerando","Endless room"],"sd":["A semitone up every 0.42 s","The same trick as one slide: an octave every ten seconds, rising for ever.","Pairs of tones half an octave apart","Two pianos play a major scale in every octave at once, loudest in the middle of the keyboard: the stair on real instruments.","Up in the left ear and down in the right, half an octave apart","A beat that keeps speeding up and never gets faster: as the fastest layer fades out, a new one fades in at half its speed.","The stair and its beat thin out in a straight line while the reverb's tail keeps rising."],"hp":[4]},{"t":"Two Ears","g":"Auditory illusion: what the ears disagree about","sn":["Octave illusion","Scale illusion","Binaural beat","Streaming","Missing fundamental","Continuity","Huggins pitch"],"sd":["400 and 800 Hz alternate four times a second, always opposite in the two ears","A scale going up and one going down, every other note sent to the other ear","220 Hz in the left ear, a slightly higher tone in the right","A gallop: high, low, high, rest","A tune played only with its 4th to 8th harmonics: you still hear its low notes, which are not there","A tone with gaps, then the gaps filled with bursts of noise","The same noise in both ears, except one narrow band shifted in phase in one ear"],"hp":[0,1,2,6]},{"t":"Phase","g":"Process music: one pattern against itself","sn":["Unison","Shift 1","Shift 2","Shift 3","Shift 4","Shift 5","Shift 6","Shift 7","Shift 8","Shift 9","Shift 10","Shift 11","Shift 12","Coda"],"sd":["Both marimbas play the same twelve-note pattern together, a note every 0.105 s.","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","The right marimba plays 1/72 faster","Twelve shifts bring the parts back to unison, and they stop."],"hp":[]},{"t":"Glissandi","g":"Stochastic orchestra: masses of sliding strings","sn":["Unison to cluster","Pizzicato clouds","Ruled surface","Masses","Convergence"],"sd":["Sixteen string tones start on one G and slide apart into a cluster.","Pizzicato as rain: notes at random moments, ever thicker, the cloud's centre climbing.","Straight glissando lines crossing, a surface built from straight lines.","One mass falling through another; the timpani roll harder and faster.","Every line slides to one D, and a single stroke cuts it off."],"hp":[]},{"t":"Closed Groove","g":"Musique concrète: sound objects and the tape machine","sn":["Objects","Closed groove","Backwards","Tape stop","Montage","Frozen"],"sd":["Single sound objects, one at a time, each kept a moment by the tape echo.","The echo's repeat head plays the last slice of tape round and round: loops of 0.75, 0.5 and 1.2 s, with new objects falling into them.","The tape read the other way: each phrase played, then heard backwards.","A found rhythm whose echo brakes to a stop every six seconds, its pitch sinking with the speed.","Grains cut from the tape and objects cut fast, a splice every 0.08 to 0.4 s.","The last of the tape, held and fading."],"hp":[]},{"t":"Ferrite","g":"Tape decay: one loop, worn away","sn":["The loop","Held","Wear 1","Wear 2","Wear 3","Wear 4","Wear 5","Ash"],"sd":["Two cello chords and a trumpet's sigh, recorded four times onto a 3.9 s tape loop.","The loop held: the tape goes round alone, and nothing new is played from here on.","Each pass darkens slightly and loses a few flakes of oxide.","More flakes; short gaps start to open.","The highs are going and the gaps grow.","Whole stretches of the loop drop out.","Only fragments are left.","The remains fade out."],"hp":[]},{"t":"Just Drone","g":"Just intonation: one root and its harmonics, held","sn":["Root","The seventh","Constellations","Tempered","Pure again"],"sd":["49 Hz and its 2nd, 3rd and 4th harmonics, fading in one by one.","Harmonics 6, 7, 8 and 9, then 12 and 14","High partials come and go, wandering across the stereo field.","Equal-tempered copies of the 3rd, 5th, 7th and 9th harmonics sound against the pure ones, beating 0.17, 1.9, 6.2 and 1.0 times a second; the cello pla","The tempered copies go, and the pure chord narrows back to the root."],"hp":[]},{"t":"Liquid","g":"Liquid drum and bass at 174 bpm","sn":["Intro","Drop","Break","Drop 2","Outro"],"sd":["16 bars: the filter opening over the drums and chords.","32 bars: the two-step beat, the sub bass, the Rhodes pushing each chord in early.","16 bars: drums out, Rhodes arpeggios, then a snare build as the filter closes.","32 bars: the beat back, a Rhodes line on top.","16 bars: the parts fading out."],"hp":[]},{"t":"Break Mosaic","g":"Breakcore: a break cut into odd meters","sn":["Strings","Cut-up","Driven","Brakes","Shredded","Strings again"],"sd":["Strings alone: a chord every five seconds, the trumpet's line over them.","The break chopped bar by bar: bars of 7/8 and 5/8, ratchets, stutters, reversed hits, a drill at each phrase end, fuzz bass on the kicks.","The same, with fuzz on the drums.","The tape slows to a halt, a silence, then the drill back in.","Heavy fuzz on the drums, the chopping at its densest.","The strings alone again."],"hp":[]},{"t":"No Memory","g":"Free improvisation: four players, no score","sn":["Duo","Trio","Quartet","Peak","Silence","Afterwards"],"sd":["Bass and piano, sparse.","The drums join: textures, press rolls, toms.","The sax comes in, and the intensity keeps rising.","All four at full intensity.","Six seconds of nobody.","Piano, sax and drums, thinning to nothing."],"hp":[]},{"t":"Short Fuse","g":"Powerviolence: four songs in a minute","sn":["Song 1","Feedback","Song 2","Feedback","Song 3","Feedback","Song 4","Ring"],"sd":["210 bpm: count-in, blast beat, d-beat, a stop, a sludge breakdown.","The amp's feedback squealing between songs.","230 bpm: blast and d-beat in turns.","Feedback.","185 bpm: d-beat into a long sludge part.","Feedback.","240 bpm, the shortest, with the drums through fuzz too.","The last chord ringing out."],"hp":[]},{"t":"Pressure Room","g":"Power electronics: hum, throb, a shouting voice","sn":["Hum","Throb","Feedback","Address","Overload","Cut"],"sd":["A low hum, driven harder and harder.","The hum chopped into a throb, faster and harder, static underneath.","A squeal wandering over it, sheet metal struck; distortion on the reverb from here.","A voice shouting into slapback echo; its words are vowel shapes, not language.","Everything up, the throb racing, the reverb distortion at full.","Silence, then the hum alone, fading."],"hp":[]},{"t":"Scrap","g":"Harsh noise: the cut-up","sn":["Cuts","Cuts and metal","Crushed","Splinters","Rumble","Shred"],"sd":["Hard cuts between textures, about one a second on average.","Faster cuts, with bursts of scrap metal from the kit.","XOR distortion on everything: harsh digital edges, by design.","A cut every 0.15 s on average, metal bursts, lighter XOR.","Long low rumbles and screaming sweeps.","A cut every 80 ms, then a stop."],"hp":[]},{"t":"Wall","g":"Harsh noise wall: one texture, three minutes","sn":["The wall"],"sd":["Brown and white noise driven hard, a crackle layer and a sub tone, its grain never still and its shape never changing"],"hp":[]}],"PROGS":[[1,"Ascenseur pour l'échafaud","i7 – bVII7",8],[2,"Love theme (after Blade Runner)","IVmaj7 – Imaj7 – IVmaj7 – Imaj7 – ii7 – III7 – vi7 – vi° – bVIImaj7 – V7 – Imaj7",16],[3,"Badalamenti","Imaj7 – vi7 – IVmaj7 – V7 – V",8],[4,"Bohren (doom jazz)","i – bvi – iv7 – v",16],[5,"The noir line cliché","i – imaj7 – i7 – i6 – iv7 – V7",12],[6,"Subterraneans","I – bVI – bVII – i – iv",20],[7,"A ballad, as Chet Baker played it","Imaj7 – vi7 – ii7 – V7 – iii7 – VI7 – ii7 – V7",16],[8,"The line cliché, then away","i – imaj7 – i7 – i6 – iv7 – V7 – i7 – bVImaj7 – iv7 – V",24],[9,"The royal road (oudou shinkou)","IVmaj7 – V7 – iii7 – vi7",8],[10,"Just the Two of Us (marusa)","IVmaj7 – III7 – vi7 – v7 – I7",8],[11,"The turnaround","Imaj7 – VI7 – ii7 – V7",8],[12,"The Dorian vamp","i7 – IV7",4],[13,"The coast","Imaj7 – bVIImaj7 – IVmaj7 – V7",8],[14,"The ballad","Imaj7 – iii7 – IVmaj7 – iv6 – iii7 – VI7 – ii7 – V7",14],[15,"The fall","IVmaj7 – iii7 – VI7 – ii7 – V7 – Imaj7",12],[16,"The minor circle","iv7 – bVII7 – bIIImaj7 – bVImaj7 – iiø – V7 – i7",12],[17,"After Plastic Love","ii7 – V7 – iii7 – vi7 – IV7 – bVIImaj7 – iii7 – VI7",14],[18,"After YMO and Sakamoto","bVImaj7 – bVII – i7",8],[19,"The diminished ballad","Imaj7 – bii° – ii7 – V7 – iii7 – biii° – ii7 – V7",16],[20,"The walk down","IVmaj7 – iii7 – ii7 – Imaj7",8],[21,"Sophisticated","Imaj7 – vi7 – ii7 – V7",4],[22,"Travelling","Imaj7 – VII7 – iii7 – VI7 – ii7 – V7",8],[23,"Wistful","IVmaj7 – III7 – vi7 – ii7",4],[24,"The interchange","Imaj7 – IVmaj7 – iv6 – Imaj7",4],[25,"The Just the Two of Us family","IVmaj7 – III7 – vi7 – ii7 – V7 – Imaj7",8],[26,"The guide's blueprint","Imaj7 – III7 – vi7 – II7 – ii7 – V7 – Imaj7 – vi7",8],[27,"A pre-chorus climbing","ii7 – iii7 – IVmaj7 – V7",4],[28,"A chain of dominants","iii7 – VI7 – ii7 – V7",4],[29,"The diminished passing","IVmaj7 – #iv° – V7 – V7",4],[30,"A bridge on borrowed chords","bVImaj7 – bVII7 – iii7 – VI7",8],[31,"The minor iv and an altered dominant","iv7 – bVII7 – bIIImaj7 – V+",8],[32,"Minor","i7 – iv7 – bVII7 – bIIImaj7",4],[33,"Minor chorus","bVImaj7 – bVII7 – v7 – i7",4],[34,"Minor pre-chorus","iiø – V7",4],[35,"The last chord ringing (major)","Imaj7",4],[36,"The last chord ringing (minor)","i7",4],[37,"A minor ballad","i7 – bVImaj7 – iv7 – V7",4],[38,"Its chorus","bIIImaj7 – bVImaj7 – iiø – V7",4],[39,"Dorian's chorus, a 2-5-3-6 of the major a tone down","i7 – IV7 – ii7 – v7",4],[40,"Its pre-chorus","bIIImaj7 – IV7 – v7",4],[41,"Its bridge","bVImaj7 – bVII7 – i7",8],[42,"Key change: ii–V a step up","iii7 – VI7",2],[43,"Pivot 1","vi7 – III7",4],[44,"Pivot 2","iv7 – V7",4],[45,"Pivot 3","ii7 – III7",4],[46,"Pivot 4","vii° – V7",4],[47,"Pivot 5","bVImaj7 – bVII7",4],[48,"Pivot 6","iv7 – V7",4],[49,"Giallo lullaby","i – imaj7 – bVImaj7 – iv6 – iiø – V+",10],[50,"Prog-rock giallo","i – bVI – bIImaj7 – V7",8],[51,"Vertigo","imaj7 – viimaj7 – bviimaj7 – vi° – bVI+ – V7",12],[52,"Lounge giallo, a minor bossa","i6 – iv7 – bVII7 – bIIImaj7 – bVImaj7 – iiø – V7 – imaj7",12],[53,"The fifties progression of doo-wop and the girl groups","I – vi – IV – V7",8],[54,"A 12/8 ballad","I – I+ – I – I7 – IV – iv – I – V7",8],[55,"The teen melodrama's minor","i – bVI – bVII – i – iv – V7",12],[56,"Pop's secondary dominants","I – III7 – vi – IV – iv – I – VI7 – ii7 – V7",12],[57,"Afrobeat's vamp","i7 – IV7 – i7",8],[58,"Ethio-jazz in the tizita","i – bVImaj7 – i",4],[59,"The mbira's cycle of four phrases","I – IV – ii",4],[60,"The Gnawa's one chord","i",8],[61,"Soukous","I – IV – V – IV",4],[62,"The kora's two chords in Lydian","I – II",2],[63,"The lesnoto's minor","i – iv – V7",4],[64,"The kopanitsa","i – II7 – i",4],[65,"Hijaz","I – bII – I",4],[66,"The raga's drone","I",8],[67,"Pelog","i",8],[68,"Cumbia's minor","i – iv – V7",4],[69,"Lagos' bridge","IV7 – bVII – IV7 – i7",8],[70,"Addis' bridge","bVImaj7 – i – V7",4],[71,"The mbira's other cycle","IV – I – ii – I",4],[72,"The lila's lift","bVII – i",4],[73,"The rumba","I – IV – V7",4],[74,"The kora's turn","iii – II – I",4],[75,"The lesnoto's bridge","bIII – bVII – i – V7",4],[76,"The kopanitsa's bridge","bIII – i – II7 – i",4],[77,"Hijaz's bridge","iv – bvii – bII",4],[78,"The cumbia's bridge","bIII – bVII – i – V7",4]]}</script>
+<script id="core">
+/*CORE-START*/
+/* ---- the composer's core: shared by the page's render workers (and the Node checks) ---- */
+const SR = 48000;
+const CP2K = ["Intro", "Verse", "Pre-chorus", "Chorus", "Interlude", "Bridge", "Break", "Outro", "Ring"];
+const WMK = ["Intro", "Verse", "Chorus", "Bridge", "Solo", "Break", "Outro", "End", "Drum break", "Bass alone", "Stop time", "Kime", "Wash", "Trade", "Ritardando", "Dub", "Filter sweep", "Speed-up"];
+const TIDEK = ["Seed", "Hush", "Stir", "Build", "Gap", "Peak", "Fall", "Ring"];
+const NOTE = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const MODES = ["Ionian (major)", "Dorian", "Phrygian", "Lydian", "Mixolydian", "Aeolian (minor)", "Pentatonic major", "Pentatonic minor"];
+const XSCALES = ["Harmonic minor", "Melodic minor", "Phrygian dominant", "Double harmonic", "Hungarian minor", "Lydian dominant", "Hirajoshi", "In-sen", "Whole tone", "Blues", "Octatonic", "Pelog"];
+/* where a voice sits (the MIDI note a theme's degree 0 is placed above), 0: not for themes */
+const REG = { Bass: 36, Upright: 36, Funk: 36, Cello: 48, Organ: 60, Rhodes: 60, EP: 60, Piano: 60, Guitar: 60, Marimba: 60, Vibes: 60, Harp: 60, Koto: 60, Kalimba: 72, Harpsichord: 60, Pizz: 60, Strings: 60, Choir: 60, Pad: 60, Swell: 60, Glow: 60, Seq: 60, Arp: 60, Super: 60, Sax: 55, Trumpet: 60, Flute: 72, Ribbon: 67, Breath: 60, "Music Box": 72, Bells: 72, Chip: 72, Prophet: 60 };
+const LEAD = ["Sax", "Trumpet", "Flute", "Ribbon", "Vibes", "Rhodes", "EP", "Piano", "Marimba", "Kalimba", "Koto", "Harp", "Guitar", "Strings", "Choir", "Glow", "Cello", "Breath", "Music Box", "Bells", "Organ", "Pad", "Seq", "Arp"];
+
+/* a small seeded random */
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/* which section clock a piece keeps */
+function secKind(src, kind) {
+  if (kind === "glue" || (src >= 163 && src <= 170)) return "cp2";
+  if (src >= 179 && src <= 190) return "wm";
+  if (src >= 191 && src <= 203) return "xp";
+  if (src >= 145 && src <= 154) return "tide";
+  if (src >= 171 && src <= 178) return "gg";
+  return null;
+}
+function secReader(w, src, kind, xpNames) {
+  switch (secKind(src, kind)) {
+    case "cp2": return { cur: () => w.lab_cp2_section(), n: () => w.lab_cp2_nsec(), k: (s) => w.lab_cp2_kind(s), bars: (s) => w.lab_cp2_bars(s), name: (k) => CP2K[k] || "Glue" };
+    case "wm": return { cur: () => w.lab_wm_info(5), n: () => w.lab_wm_info(8), k: (s) => w.lab_wm_sec(s, 0), bars: (s) => w.lab_wm_sec(s, 1), name: (k) => WMK[k] || "Glue" };
+    case "xp": return { cur: () => w.lab_xp_info(1), n: () => w.lab_xp_info(2), k: (s) => s, bars: (s) => 0, name: (k) => (xpNames && xpNames[k]) || "Section " + (k + 1) };
+    case "tide": return { cur: () => w.lab_tide_info(0), n: () => w.lab_tide_info(1), k: (s) => w.lab_tide_kind_at(s), bars: (s) => w.lab_tide_bars_at(s), name: (k) => TIDEK[k] || "Tide" };
+    case "gg": return { cur: () => w.lab_gg_info(1), n: () => 0, k: () => -1, bars: () => 8, name: () => "Round" };
+    default: return null;
+  }
+}
+function setTempo(w, bpm) {
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; w.lab_set_gp(0, m); if (w.lab_tempo() < bpm) lo = m; else hi = m; }
+  w.lab_set_gp(0, (lo + hi) / 2);
+}
+function startEngine(mod, job) {
+  const w = new WebAssembly.Instance(mod, {}).exports;
+  const glue = job.kind === "glue";
+  w.lab_init(job.seed >>> 0);
+  w.lab_volume(0.8);
+  w.lab_prog_force(job.prog | 0);
+  w.lab_scale_force(job.scale == null ? -1 : job.scale);
+  w.lab_cp2_demo(glue ? job.gk : 0, glue ? (job.gv | 0) : 0);
+  w.lab_citypop_style(3);
+  w.lab_cp2_style(glue ? 4 : 0);
+  w.lab_world_style(1);
+  w.lab_phrase_style(2);
+  w.lab_piece(job.src, job.seed >>> 0);
+  w.lab_keep(job.kind === "mer" ? 15 : 0);
+  w.lab_key_hold(1);
+  w.lab_song(0);
+  if (job.key >= 0) w.lab_set_gp(4, job.key / 11);
+  if (job.mode >= 0) w.lab_set_gp(5, job.mode / 7);
+  if (job.bpm > 0) setTempo(w, job.bpm);
+  return w;
+}
+/* a degree of the scale sounding now, as a MIDI note above `o` (C of an octave) */
+function degNote(w, d, o, snap) {
+  const root = w.lab_harm_info(0), sm = w.lab_harm_info(1) || 0xAB5 << 0, cm = w.lab_harm_info(2);
+  const offs = [];
+  for (let i = 0; i < 12; i++) if ((sm >> ((root + i) % 12)) & 1) offs.push(i);
+  if (!offs.length) offs.push(0, 2, 4, 5, 7, 9, 11);
+  const n = offs.length;
+  const pick = (dd) => { const oc = Math.floor(dd / n), idx = dd - oc * n; return o + root + offs[idx] + 12 * oc; };
+  let m = pick(d);
+  if (snap && cm && !((cm >> (m % 12)) & 1)) {
+    const a = pick(d - 1), b = pick(d + 1);
+    if ((cm >> (a % 12)) & 1) m = a; else if ((cm >> (b % 12)) & 1) m = b;
+  }
+  return Math.max(24, Math.min(100, m));
+}
+/* the post-render measures: gated level, peak, brightness (energy above 2.5 kHz against all) */
+function measure(L, R, a, b) {
+  const win = 19200; let sum = 0, cnt = 0, peak = 0, hp = 0, all = 0;
+  /* a two-pole high-pass at 2.5 kHz (RBJ) on the mid signal */
+  const w0 = 2 * Math.PI * 2500 / SR, al = Math.sin(w0) / (2 * 0.707), c = Math.cos(w0);
+  const b0 = (1 + c) / 2 / (1 + al), b1 = -(1 + c) / (1 + al), b2 = b0, a1 = -2 * c / (1 + al), a2 = (1 - al) / (1 + al);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let s = a; s < b; s += win) {
+    let ms = 0; const e = Math.min(b, s + win);
+    for (let i = s; i < e; i++) {
+      const l = L[i], r = R[i], m = 0.5 * (l + r);
+      ms += 0.5 * (l * l + r * r);
+      const al_ = Math.abs(l), ar_ = Math.abs(r); if (al_ > peak) peak = al_; if (ar_ > peak) peak = ar_;
+      const y = b0 * m + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = m; y2 = y1; y1 = y;
+      hp += y * y; all += m * m;
+    }
+    ms /= Math.max(1, e - s);
+    if (ms > 3e-6) { sum += ms; cnt++; }          /* (gated at -55 dB) */
+  }
+  const rms = cnt ? 10 * Math.log10(sum / cnt) : -90;
+  return { rms: +rms.toFixed(1), peak: +(20 * Math.log10(peak + 1e-9)).toFixed(1), bright: +(10 * Math.log10((hp + 1e-12) / (all + 1e-12))).toFixed(1) };
+}
+
+/* whole-sound effects on a rendered stretch [a, a + d): a tape stop, a stutter, a reverse, a low-pass dip, a drop */
+function fxSeg(L, R, k, a, d, beatS, ending) {
+  const n = L.length; a = Math.max(0, a); d = Math.max(1, Math.min(d, n - a));
+  const xL = L.slice(a, Math.min(n, a + d + 4)), xR = R.slice(a, Math.min(n, a + d + 4));
+  const rd = (x, p) => { const i = Math.floor(p), f = p - i; return i + 1 < x.length ? x[i] + (x[i + 1] - x[i]) * f : 0; };
+  const edge = (i) => { const r = 96; return Math.min(1, i / r, (d - i) / r); };
+  if (k === "tape") {
+    let p = 0;
+    for (let i = 0; i < d; i++) { const t = i / d, rate = Math.pow(1 - t, 1.6), g = Math.pow(1 - t, 0.6); L[a + i] = rd(xL, p) * g; R[a + i] = rd(xR, p) * g; p += rate; }
+  } else if (k === "stutter") {
+    let sl = Math.round(beatS / 4), pos = 0, seam = 0;
+    for (let i = 0; i < d; i++) {
+      if (ending && i > d / 2) sl = Math.round(beatS / 8);
+      if (ending && i > d * 0.8) sl = Math.round(beatS / 16);
+      if (pos >= sl) { pos = 0; seam = 0; }
+      const j = pos % xL.length, fade = Math.min(1, pos / 48, (sl - pos) / 48);
+      L[a + i] = xL[j] * fade; R[a + i] = xR[j] * fade; pos++; seam++;
+    }
+  } else if (k === "reverse") {
+    for (let i = 0; i < d; i++) { const j = d - 1 - i, e = edge(i); L[a + i] = xL[j] * e + (1 - e) * L[a + i]; R[a + i] = xR[j] * e + (1 - e) * R[a + i]; }
+  } else if (k === "filter") {
+    let z1 = 0, z2 = 0, y1 = 0, y2 = 0, w1 = 0, w2 = 0, v1 = 0, v2 = 0, b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    for (let i = 0; i < d; i++) {
+      if ((i & 63) === 0) {
+        const t = i / d, fc = 16000 * Math.pow(350 / 16000, Math.sin(Math.PI * t)), w0 = 2 * Math.PI * fc / SR, al = Math.sin(w0) / (2 * 1.1), c = Math.cos(w0);
+        b0 = (1 - c) / 2 / (1 + al); b1 = (1 - c) / (1 + al); b2 = b0; a1 = -2 * c / (1 + al); a2 = (1 - al) / (1 + al);
+      }
+      const l = L[a + i], r = R[a + i];
+      const yl = b0 * l + b1 * z1 + b2 * z2 - a1 * y1 - a2 * y2; z2 = z1; z1 = l; y2 = y1; y1 = yl;
+      const yr = b0 * r + b1 * w1 + b2 * w2 - a1 * v1 - a2 * v2; w2 = w1; w1 = r; v2 = v1; v1 = yr;
+      const e = edge(i); L[a + i] = yl * e + l * (1 - e); R[a + i] = yr * e + r * (1 - e);
+    }
+  } else if (k === "drop") {
+    const r = 192;
+    for (let i = Math.max(0, a - r); i < Math.min(n, a + d + r); i++) { const g = i < a ? (a - i) / r : i >= a + d ? (i - a - d) / r : 0; L[i] *= g; R[i] *= g; }
+  }
+}
+/* a delay throw: the block's last beat into a dark ping-pong echo, under its ring */
+function throwEcho(L, R, body, beatS, end) {
+  const dt = Math.round(beatS * 0.75), N = dt * 2 + 8;
+  const bl = new Float32Array(N), br = new Float32Array(N);
+  let w = 0, lpL = 0, lpR = 0;
+  const a0 = Math.max(0, body - Math.round(beatS));
+  for (let i = a0; i < end; i++) {
+    const inp = i < body ? Math.min(1, (i - a0) / 480, (body - i) / 480) : 0;
+    const xl = L[i] * inp, xr = R[i] * inp;
+    const dl = bl[(w - dt + N) % N], dr = br[(w - 2 * dt + 2 * N) % N];
+    lpL += 0.32 * (dl - lpL); lpR += 0.32 * (dr - lpR);
+    bl[w] = xl + 0.58 * lpR;
+    br[w] = xr + 0.58 * lpL;
+    L[i] += 0.75 * lpL; R[i] += 0.75 * lpR;
+    w = (w + 1) % N;
+  }
+}
+
+/* Render one block. job: kind (piece | glue | mer), src, seed, key, mode, scale, prog, bpm, entry, len,
+ * gk/gv (glue), ev (notes: {b, ch, d|m, dur, v, o, snap}), punch ({b, k, len}), out ({k, beats}),
+ * xpNames. Returns the audio and its marks. */
+function renderBlock(mod, job, onProgress) {
+  const w = startEngine(mod, job);
+  const sec = job.kind === "mer" ? null : secReader(w, job.src, job.kind, job.xpNames);
+  const usesMidi = (job.ev && job.ev.length) || job.kind === "mer";
+  const STEP = 48;
+  let frames = 0, beat = 0, lb = w.lab_beat();
+  const tick = () => { const p = w.lab_render(STEP); frames += STEP; const b = w.lab_beat(); if (b < lb - 0.5) beat++; lb = b; return p; };
+  const cap = SR * 60 * 12;
+  /* ---- before the block: to its entry ---- */
+  let form = [], entry = job.entry | 0;
+  const readForm = () => {
+    if (!sec) return;
+    const n = sec.n();
+    if (n > 0 && form.length !== n) { form = []; for (let s = 0; s < n; s++) form.push([s, sec.name(sec.k(s)), sec.bars(s)]); }
+  };
+  if (job.kind === "glue") {
+    let found = false;
+    while (frames < cap) {
+      tick();
+      const s = sec.cur(); const k = s >= 0 ? sec.k(s) : -1;
+      if (k === job.gk || (job.gk >= 20 && job.gk <= 22 && k >= 20 && k <= 22)) { found = true; break; }
+    }
+    if (!found) throw new Error("glue not found");
+  } else if (sec) {
+    const minF = usesMidi ? SR * 0.6 : 0;
+    if (entry === 0) { while (frames < minF) tick(); }
+    else {
+      let last = sec.cur();
+      while (frames < cap) {
+        tick(); readForm();
+        if (form.length && entry >= form.length) entry = form.length - 1;
+        const s = sec.cur();
+        if (s !== last) { last = s; if (s === entry && frames >= minF) break; }
+        if (entry === 0 && frames >= minF) break;
+      }
+    }
+  } else {
+    const pre = (job.entry | 0) * 16 + (usesMidi ? 1 : 0);
+    while (frames < cap && beat < pre) tick();
+  }
+  /* ---- the block ---- */
+  const chunks = [];
+  let rec = 0;
+  const push = (p) => { const a = new Float32Array(w.memory.buffer, p, STEP * 2); chunks.push(Float32Array.from(a)); rec += STEP; };
+  const beat0 = beat + lb, beatF = [0], secs = [];
+  let lastBeat = beat;
+  const evs = (job.ev || []).slice().sort((a, b) => a.b - b.b);
+  const offs = [];
+  const pun = (job.punch || []).slice().sort((a, b) => a.b - b.b);
+  const punOff = [];
+  let ei = 0, pi = 0, curSec = sec ? sec.cur() : -1, changes = 0;
+  if (sec) secs.push([0, curSec]);
+  const lenBeats = (job.len | 0) * 16;
+  let keyNow = job.key >= 0 ? job.key : Math.round(w.lab_get_gp(4) * 11);
+  const noteOn = (e) => {
+    const m = e.m != null ? e.m : degNote(w, e.d, e.o, e.snap);
+    w.lab_note(e.ch, m, Math.max(1, Math.min(127, Math.round(e.v * 127))));
+    offs.push([e.b + e.dur, e.ch, m]);
+  };
+  const doPunch = (p, on) => {
+    switch (p.k) {
+      case "hold": w.lab_perform(3, on ? 1 : 0); break;
+      case "freeze": w.lab_freeze(on ? 1 : 0); break;
+      case "thin": w.lab_perform(2, on ? 0.85 : 0); break;
+      case "deja": w.lab_perform(1, on ? 0.75 : 0); break;
+      case "lift": if (on) { keyNow = (keyNow + 2) % 12; w.lab_set_gp(4, keyNow / 11); } break;
+      case "stab": if (on) {
+        const cm = w.lab_harm_info(2), root = w.lab_harm_info(0);
+        for (let ch = 0; ch < 4; ch++) {
+          if (job.drum && job.drum[ch]) { w.lab_note(ch, 36, 120); w.lab_note(ch, 46, 110); offs.push([p.b + 0.5, ch, 36], [p.b + 0.5, ch, 46]); continue; }
+          if (job.reg && !job.reg[ch]) continue;
+          const o = (job.reg && job.reg[ch]) || 60; let pc = root;
+          for (let k = 0; k < 12; k++) if ((cm >> ((root + 7 + k) % 12)) & 1) { pc = (root + 7 + k) % 12; break; }
+          const m1 = o + root, m2 = o + ((pc - root + 12) % 12) + root;
+          w.lab_note(ch, m1, 118); w.lab_note(ch, m2, 110); offs.push([p.b + 1.5, ch, m1], [p.b + 1.5, ch, m2]);
+        }
+      } break;
+      default: break;
+    }
+  };
+  const POST = { tape: 1, stutter: 1, reverse: 1, filter: 1, drop: 1 };
+  const ovBeats = job.out && job.out.k === "xfade" ? Math.max(1, job.out.beats | 0) : 0;
+  while (rec < cap) {
+    const bb = (beat + lb) - beat0;
+    while (ei < evs.length && evs[ei].b <= bb) noteOn(evs[ei++]);
+    for (let i = offs.length - 1; i >= 0; i--) if (offs[i][0] <= bb) { w.lab_note(offs[i][1], offs[i][2], 0); offs.splice(i, 1); }
+    while (pi < pun.length && pun[pi].b <= bb) { const p = pun[pi++]; if (POST[p.k]) continue; doPunch(p, 1); if (p.len > 0) punOff.push(p); }
+    for (let i = punOff.length - 1; i >= 0; i--) { const p = punOff[i]; if (bb >= p.b + p.len) { doPunch(p, 0); punOff.splice(i, 1); } }
+    push(tick());
+    if (beat !== lastBeat) { beatF.push(rec); lastBeat = beat; }
+    if (sec) { const s = sec.cur(); if (s !== curSec) { curSec = s; changes++; secs.push([rec, s]); readForm(); } }
+    const done = job.kind === "glue" ? changes >= 1 : sec ? changes >= Math.max(1, job.len | 0) : (beat + lb) - beat0 >= lenBeats - 0.001;
+    if (done) break;
+    if (onProgress && (rec % (SR * 4)) < STEP) onProgress(rec / SR);
+  }
+  readForm();
+  const body = rec;
+  const bpm = w.lab_tempo();
+  const keyRoot = w.lab_harm_info(0), scaleMask = w.lab_harm_info(1);
+  /* the overlap of a crossfade: playing on */
+  const ovEnd = body + Math.round(ovBeats * 60 / bpm * SR);
+  while (rec < ovEnd) { push(tick()); }
+  /* the tail: the way out */
+  const out = job.out || { k: "ring" };
+  for (const o of offs) w.lab_note(o[1], o[2], 0);
+  for (const p of punOff) doPunch(p, 0);
+  w.lab_keep(15);
+  const beatS = 60 / bpm * SR;
+  let tailMax = SR * 12, tailFixed = 0;
+  switch (out.k) {
+    case "throw": tailFixed = Math.round((out.beats || 8) * beatS + beatS * 4); break;
+    case "freeze": w.lab_freeze(1); tailFixed = Math.round((out.beats || 8) * beatS + beatS * 4); break;
+    case "tape": case "stutter": case "reverse": case "cut": case "silence": case "xfade": tailFixed = Math.round(SR * 0.05); break;
+    default: break;
+  }
+  const tail0 = rec;
+  let ringCut = false;
+  if (tailFixed) { while (rec < tail0 + tailFixed) push(tick()); }
+  else {
+    let quiet = 0;
+    while (rec < tail0 + tailMax) {
+      const p = tick(); const a = new Float32Array(w.memory.buffer, p, STEP * 2);
+      let e = 0; for (let i = 0; i < a.length; i++) e += a[i] * a[i];
+      chunks.push(Float32Array.from(a)); rec += STEP;
+      quiet = e / a.length < 4e-8 ? quiet + STEP : 0;          /* (-74 dB) */
+      if (quiet > SR * 0.3 && rec > tail0 + SR * 0.5) break;
+    }
+    ringCut = rec >= tail0 + tailMax;          /* (a drone that never fell quiet: faded below) */
+  }
+  /* to two channels */
+  const L = new Float32Array(rec), R = new Float32Array(rec);
+  let k = 0;
+  for (const c of chunks) { for (let i = 0; i < c.length; i += 2) { L[k] = c[i]; R[k] = c[i + 1]; k++; } }
+  if (ringCut) { const f0 = Math.max(tail0, rec - SR * 4); for (let i = f0; i < rec; i++) { const g = (rec - i) / (rec - f0), gg = g * g; L[i] *= gg; R[i] *= gg; } }
+  /* ---- after: the effects done on the whole sound ---- */
+  const fAt = (b) => { const bi = Math.floor(b), fr = b - bi; const base = beatF[bi] != null ? beatF[bi] : (beatF[beatF.length - 1] + (bi - beatF.length + 1) * beatS); return Math.round(base + fr * beatS); };
+  for (const p of pun) if (POST[p.k]) fxSeg(L, R, p.k, fAt(p.b), Math.round(Math.max(0.25, p.len || 1) * beatS), beatS);
+  const ob = Math.max(1, out.beats || 2);
+  if (out.k === "tape" || out.k === "stutter" || out.k === "reverse") {
+    const d = Math.min(body, Math.round(ob * beatS));
+    fxSeg(L, R, out.k, body - d, d, beatS, true);
+    for (let i = body; i < rec; i++) { L[i] = 0; R[i] = 0; }
+  }
+  if (out.k === "throw") throwEcho(L, R, body, beatS, rec);
+  /* a fixed tail fades over its later part */
+  if (tailFixed && out.k !== "cut" && out.k !== "silence" && out.k !== "tape" && out.k !== "stutter" && out.k !== "reverse") {
+    const f0 = tail0 + Math.round(tailFixed * 0.35);
+    for (let i = f0; i < rec; i++) { const g = 1 - (i - f0) / (rec - f0); const gg = g * g; L[i] *= gg; R[i] *= gg; }
+  }
+  const st = measure(L, R, 0, body);
+  return { L, R, body, ov: ovEnd - body, tail: rec - ovEnd, beatF, secs, form, entry, bpm, keyRoot, scaleMask, st, tailFixed };
+}
+
+/* ---- themes: short melodies by scale degree, from a seed and a shape ---- */
+const SHAPES = ["Question", "Answer", "Arch", "Ostinato", "Fanfare", "Lament"];
+const RHY = [[0, 1, 1.5, 2, 3, 4, 5, 6], [0, 1.5, 2, 3, 4, 5.5, 6], [0, 0.5, 1, 2, 4, 4.5, 5, 6], [0, 2, 3, 4, 6], [0, 0.75, 1.5, 2, 4, 4.75, 5.5, 6], [0, 1, 2, 2.5, 3, 4, 6]];
+function makeTheme(seed, shape) {
+  const r = rng(seed * 7919 + shape * 131);
+  if (SHAPES[shape] === "Ostinato") {
+    const cell = [0, [2, 4, 3][Math.floor(r() * 3)], [4, 1, 5][Math.floor(r() * 3)], [2, 3, -1][Math.floor(r() * 3)]];
+    const notes = [];
+    for (let i = 0; i < 8; i++) notes.push([i * 0.5, cell[i % 4], 0.45, i % 4 ? 0.62 : 0.82]);
+    return { len: 4, notes };
+  }
+  const rh = RHY[Math.floor(r() * RHY.length)];
+  const n = rh.length, notes = [];
+  let d = [0, 2, 4][Math.floor(r() * 3)];
+  if (SHAPES[shape] === "Fanfare") d = 0;
+  if (SHAPES[shape] === "Lament") d = 5;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    let dir;
+    switch (SHAPES[shape]) {
+      case "Question": dir = t < 0.8 ? (r() < 0.65 ? 1 : -1) : 1; break;
+      case "Answer": dir = r() < 0.68 ? -1 : 1; break;
+      case "Arch": dir = t < 0.5 ? (r() < 0.75 ? 1 : -1) : (r() < 0.75 ? -1 : 1); break;
+      case "Fanfare": dir = i < 3 ? 2 : (r() < 0.6 ? -1 : 1); break;
+      default: dir = r() < 0.7 ? -1 : 1;
+    }
+    const leap = r() < 0.22 ? 2 + Math.floor(r() * 2) : 1;
+    if (i > 0) d += dir * (SHAPES[shape] === "Fanfare" && i < 3 ? 2 : leap);
+    d = Math.max(-3, Math.min(9, d));
+    if (i === n - 1) d = SHAPES[shape] === "Question" ? [4, 6, 1][Math.floor(r() * 3)] : SHAPES[shape] === "Answer" || SHAPES[shape] === "Lament" ? 0 : [0, 4][Math.floor(r() * 2)];
+    const end = i < n - 1 ? rh[i + 1] : 8;
+    notes.push([rh[i], d, Math.max(0.3, (end - rh[i]) * 0.92), rh[i] % 2 === 0 ? 0.84 : 0.7]);
+  }
+  return { len: 8, notes };
+}
+/* a theme placed in a block: notes by body beat */
+function themeEvents(theme, at, reps, ch, o) {
+  const ev = [];
+  for (let k = 0; k < reps; k++)
+    for (const [b, d, dur, v] of theme.notes) ev.push({ b: at + k * theme.len + b, ch, d, dur, v, o, snap: dur >= 1 && b % 1 === 0 });
+  return ev;
+}
+
+/* ---- the punch-and-ostinato bars (after Anna Meredith's ways: figures that grow, layers that
+ * pile up, hard switches), their notes from a seed ---- */
+const MER = {
+  brass: { src: 185, n: "Brass ostinato, growing", d: "A bass figure that adds a note each time round against a straight beat, so its accents slide; trumpet and sax stab on the figure's downbeats from the second phrase, and the last beat is everyone at once.", bpm: 120, drum: [1, 0, 0, 0], reg: [0, 36, 60, 55] },
+  marimba: { src: 117, n: "Marimba ostinato, accelerating", d: "A four-note cell on the marimba in eighths, then triplets, then sixteenths in each phrase, moving up the scale each phrase; bells mark every fourth note, the gong each phrase.", bpm: 112, drum: [1, 0, 0, 0], reg: [0, 60, 72, 48] },
+  tutti: { src: 175, n: "Tutti punches", d: "The whole band on a few hard hits a bar with silence between; every fourth bar a beat of nothing, then one held chord.", bpm: 120, drum: [1, 0, 0, 0], reg: [0, 48, 60, 60] },
+  arp: { src: 16, n: "Arpeggio swell", d: "Three arpeggiators at three speeds on the same chords, swelling through each phrase over a held pad, then dropping back.", bpm: 118, drum: [0, 0, 0, 0], reg: [60, 72, 48, 48] },
+};
+function merEvents(type, seed, len) {
+  const r = rng(seed * 104729 + 17), ev = [], B = len * 16;
+  const K = 36, S = 38, H = 42, OH = 46;
+  const dr = (b, m, v, dur = 0.2) => ev.push({ b, ch: 0, m, dur, v });
+  if (type === "brass") {
+    const fig = [0, [0, 4][Math.floor(r() * 2)], [4, 3, 2][Math.floor(r() * 3)], [3, 5][Math.floor(r() * 2)], 0, [6, 5, 4][Math.floor(r() * 3)], [4, 3][Math.floor(r() * 2)], [2, 1][Math.floor(r() * 2)]];
+    let b = 0, n = 3;
+    while (b < B - 2) {
+      for (let i = 0; i < n && b < B - 2; i++, b += 0.5) {
+        ev.push({ b, ch: 1, d: fig[i], dur: 0.42, v: i === 0 ? 0.95 : 0.72, o: 36 });
+        if (i === 0 && b >= 16) { ev.push({ b, ch: 2, d: fig[0] + 4, dur: 0.35, v: 0.8, o: 60, snap: true }); ev.push({ b, ch: 3, d: fig[0] + 2, dur: 0.35, v: 0.75, o: 55, snap: true }); }
+      }
+      n = n < 8 ? n + 1 : 3;
+    }
+    for (let q = 0; q < B - 2; q++) {
+      dr(q, K, q % 4 === 0 ? 0.95 : 0.8);
+      if (q >= 4 && q % 2 === 1) dr(q, S, 0.85);
+      if (q >= 8) { dr(q + 0.5, H, 0.55); dr(q, H, 0.45); }
+      if (q % 16 === 0 && q > 0) dr(q, OH, 0.8, 0.5);
+    }
+    const e = B - 2;
+    dr(e, K, 1); dr(e, S, 1); dr(e, OH, 1, 1);
+    ev.push({ b: e, ch: 1, d: 0, dur: 1.6, v: 1, o: 36 }, { b: e, ch: 2, d: 4, dur: 1.6, v: 1, o: 60, snap: true }, { b: e, ch: 3, d: 2, dur: 1.6, v: 1, o: 55, snap: true });
+  } else if (type === "marimba") {
+    const cell = [0, [4, 2][Math.floor(r() * 2)], [2, 5, 3][Math.floor(r() * 3)], [5, 1, 4][Math.floor(r() * 3)]];
+    for (let ph = 0; ph < len; ph++) {
+      const p0 = ph * 16, up = ph * 2;
+      let i = 0;
+      const divs = [[0, 8, 0.5], [8, 12, 1 / 3], [12, 16, 0.25]];
+      for (const [a, z, dv] of divs) for (let b = a; b < z - 1e-6; b += dv, i++) {
+        ev.push({ b: p0 + b, ch: 1, d: cell[i % 4] + up, dur: dv * 0.9, v: i % 4 ? 0.62 : 0.85, o: 60 });
+        if (i % 4 === 0) ev.push({ b: p0 + b, ch: 2, d: cell[0] + up + 7, dur: 1.2, v: 0.55, o: 72, snap: true });
+      }
+      ev.push({ b: p0, ch: 3, d: 0, dur: 4, v: 0.7, o: 48 });
+      for (let q = 0; q < 16; q += 2) dr(p0 + q, K, q % 4 ? 0.55 : 0.7);
+      if (ph > 0) for (let q = 0; q < 16; q++) dr(p0 + q + 0.5, H, 0.4);
+    }
+  } else if (type === "tutti") {
+    const prog = [0, 5, 6, 3];
+    const pats = [[0, 1.5, 3], [0, 0.75, 2.5], [0, 1, 1.5, 3], [0, 2, 2.75]];
+    for (let bar = 0; bar < B / 4; bar++) {
+      const b0 = bar * 4, dg = prog[bar % 4];
+      if (bar % 4 === 3) {
+        ev.push({ b: b0 + 1, ch: 1, d: dg, dur: 2.8, v: 0.9, o: 48, snap: true }, { b: b0 + 1, ch: 2, d: dg + 2, dur: 2.8, v: 0.85, o: 60, snap: true }, { b: b0 + 1, ch: 3, d: dg + 4, dur: 2.8, v: 0.8, o: 60, snap: true });
+        dr(b0 + 1, K, 1); dr(b0 + 1, OH, 0.9, 1);
+        continue;
+      }
+      const pt = pats[Math.floor(r() * pats.length)];
+      for (const t of pt) {
+        ev.push({ b: b0 + t, ch: 1, d: dg, dur: 0.3, v: 0.95, o: 48, snap: true }, { b: b0 + t, ch: 2, d: dg + 2, dur: 0.3, v: 0.9, o: 60, snap: true }, { b: b0 + t, ch: 3, d: dg + 4, dur: 0.3, v: 0.85, o: 60, snap: true });
+        dr(b0 + t, K, 0.95); dr(b0 + t, S, 0.9);
+      }
+    }
+  } else if (type === "arp") {
+    const prog = [0, 5, 3, 4];
+    for (let bar = 0; bar < B / 4; bar++) {
+      const b0 = bar * 4, dg = prog[bar % 4], sw = 0.45 + 0.5 * ((bar % 4) / 3);
+      const tones = [dg, dg + 2, dg + 4, dg + 7];
+      for (let i = 0, b = 0; b < 4; b += 0.5, i++) ev.push({ b: b0 + b, ch: 0, d: tones[i % 4], dur: 0.4, v: sw, o: 60 });
+      for (let i = 0, b = 0; b < 4; b += 0.25, i++) ev.push({ b: b0 + b, ch: 1, d: tones[(i * 3) % 4] + 7, dur: 0.2, v: sw * 0.8, o: 60 });
+      for (let i = 0, b = 0; b < 4 - 1e-6; b += 1 / 3, i++) ev.push({ b: b0 + b, ch: 2, d: tones[(3 - i % 4)], dur: 0.3, v: sw * 0.7, o: 48 });
+      ev.push({ b: b0, ch: 3, d: dg, dur: 3.9, v: 0.6, o: 48, snap: true }, { b: b0, ch: 3, d: dg + 2, dur: 3.9, v: 0.5, o: 48, snap: true });
+    }
+  }
+  return ev.filter((e) => e.b < B);
+}
+/*CORE-END*/
+</script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const D = JSON.parse($("data").textContent);
+  const CORE_SRC = $("core").textContent;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const fmt = (s) => { s = Math.round(Math.max(0, s) * 10) / 10; const m = Math.floor(s / 60), r = s - m * 60; return m + ":" + (r < 9.95 ? "0" : "") + r.toFixed(1); };
+  const fmt0 = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const ROOM = 27;                                  /* the room and output alone, % of the device */
+  let onRendered = () => { };
+
+  /* ---------------- the palette ---------------- */
+  const FAMS = [
+    { id: "amb", n: "AMB-1 ambient", d: "The ambient side: slow pads, bells and drones, and the space pieces, which move in tides (seed, hush, stir, build, gap, peak, fall, ring).", ids: [1, 5, 9, 13, 132, 133, 134, 135, 136, 137, 145, 147, 149, 151, 152, 154] },
+    { id: "noir", n: "Noir & doom jazz", d: "Slow night music: brushes, upright bass, sax, trumpet and Rhodes in long phrases. Velvet Doom is the doom-jazz one, at 40 bpm.", ids: [138, 139, 140, 141, 142, 143, 144] },
+    { id: "city", n: "City pop", d: "The City Pop II songs, with intro, verse, pre-chorus, chorus, bridge and the rest. Start at any section; ＋ adds the song's next one.", ids: [163, 164, 165, 166, 167, 168, 169, 170] },
+    { id: "gg", n: "Giallo & wall of sound", d: "Giallo soundtrack and girl-group pieces that go round in rounds: choir, harpsichord, music box, timpani, piano.", ids: [171, 172, 173, 174, 175, 176, 177, 178] },
+    { id: "world", n: "World percussion", d: "The World II songs: cycle rhythms in song form, from the Lagos ostinato to gamelan kotekan and Peruvian chicha.", ids: [179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190] },
+    { id: "outer", n: "Experimental", d: "The Outer Edge: auditory illusions, phase, glissandi, just-intonation drone, liquid drum and bass, the noise pieces held down.", ids: [191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204] },
+    { id: "mer", n: "Punch & ostinato", d: "After Anna Meredith's ways of working: figures that grow, layers that pile up, hard switches. Notes written by this page from the bar's seed.", ids: ["brass", "marimba", "tutti", "arp"] },
+    { id: "glue", n: "Glue", d: "City Pop II's glue moments, played by one of its bands in your key: vamps, solos, odd meters, dub, a key change.", ids: [] },
+    { id: "fx", n: "Delay & space", d: "Ways out of a bar. Drop one on a join (or on a bar's end) to set how that bar hands over.", ids: [] },
+  ];
+  const GLUE = [
+    [15, 0, 4, "Half-time vamp", "The band carries on with the Kit in half time, easing down."],
+    [16, 0, 4, "Bass solo", "Short phrases up in the bass's register, rests between, each ending on a question."],
+    [17, 0, 3, "Drum solo", "The Kit alone, a fill in each of its first two bars, then easing down."],
+    [18, 0, 4, "Comping solo", "The guitar or Rhodes plays the hook's rhythm, an answer, a run, two long notes."],
+    [19, 0, 3, "Arpeggio", "Three bars, up and back down, louder in the middle."],
+    [19, 1, 3, "Arpeggio, slow to speed", "The same, its tempo rising from slow to the song's own and easing back."],
+    [20, 0, 5, "3/4", "Three bars of 3/4, a bar of 4/4 either side."],
+    [21, 0, 5, "5/4", "Three bars of 5/4, a bar of 4/4 either side."],
+    [22, 0, 5, "7/8", "Three bars of 7/8, a bar of 4/4 either side."],
+    [23, 0, 2, "Wash", "Rolled chords on every beat, the echo and reverb turned well up."],
+    [24, 0, 4, "Trade", "The lead and the comping voice trading phrases over half-time drums."],
+    [25, 0, 2, "Ritardando", "The band slowing a quarter over two bars."],
+    [26, 0, 3, "Dub", "A bar of the groove thinning, then backbeats and stabs thrown into a big echo."],
+    [27, 0, 2, "Kime", "The band on the hook's rhythm with the lead, hit by hit."],
+    [28, 0, 2, "Key change", "ii and V of the key a step up."],
+    [29, 0, 4, "Filter sweep", "The whole band dips under the low-pass and comes back up."],
+    [32, 0, 4, "Dub, one drop", "Drums on 3 alone, skanks on the off-beats, a quarter-note echo fed back hard."],
+    [33, 0, 4, "Dub space", "One long chord a bar, a kick every other bar, the reverb wide open: mostly space."],
+    [34, 0, 3, "Dub, the echo throw", "The lead's phrase and a snare on 4 thrown into a bar-long echo."],
+    [31, 0, 3, "Cascade", "A descending arpeggio over the bass's drone, falling into the echo."],
+  ];
+  const FX = [
+    ["throw", "Echo throw", "The bar's last beat thrown into a dark ping-pong echo that trails over the next bar's start.", 8],
+    ["freeze", "Reverb freeze", "The room held as the bar stops, then let go.", 8],
+    ["breath", "Ring + breath", "The bar rings out, then a breath of silence before the next.", 0],
+    ["xfade", "Crossfade", "The bar plays on under the next and they cross, equal power.", 4],
+    ["cut", "Hard cut", "Everything stops dead on the bar line and the next bar arrives at full strength.", 0],
+    ["silence", "Silence", "A rest of a few beats, the bar cut clean.", 2],
+    ["tape", "Tape stop", "The whole sound slows to a halt over the bar's last beats.", 2],
+    ["stutter", "Stutter", "The last beats chopped into repeats that get shorter.", 2],
+    ["reverse", "Rewind", "The last beats played backwards.", 2],
+  ];
+  const JN = { ring: "rings on", breath: "breath", xfade: "crossfade", cut: "cut", silence: "silence", throw: "echo throw", freeze: "freeze", tape: "tape stop", stutter: "stutter", reverse: "rewind" };
+  const XPHARSH = { 201: 1, 202: 1, 203: 1, 204: 1 };
+  const PAL = {};
+  const famOf = {};
+  const voicesOf = (src) => (D.P[src] ? D.P[src][2].split("/") : []);
+  for (const f of FAMS) {
+    if (f.id === "glue") {
+      for (const [k, v, bars, n, d] of GLUE) { const id = "g" + k + (v ? "b" : ""); f.ids.push(id); PAL[id] = { id, fam: f.id, n, d, kind: "glue", gk: k, gv: v, bars, src: 166 }; }
+    } else if (f.id === "fx") {
+      for (const [k, n, d, beats] of FX) { const id = "fx-" + k; f.ids.push(id); PAL[id] = { id, fam: f.id, n, d, kind: "fx", fx: k, beats }; }
+    } else if (f.id === "mer") {
+      f.ids = f.ids.map((t) => { const M = MER[t], id = "m-" + t; PAL[id] = { id, fam: f.id, n: M.n, d: M.d, kind: "mer", mer: t, src: M.src, bpm: M.bpm }; return id; });
+    } else {
+      f.ids = f.ids.map((src) => {
+        const P = D.P[src], id = "p" + src;
+        const sk = secKind(src, "piece");
+        PAL[id] = { id, fam: f.id, n: P[0], kind: "piece", src, bpm: P[1], sk, harsh: !!XPHARSH[src] };
+        if (src >= 191) { const x = D.XP[src - 191]; PAL[id].d = x.sd[0]; }
+        return id;
+      });
+    }
+    for (const id of f.ids) famOf[id] = f;
+  }
+  const famColor = (id) => "var(--" + (PAL[id] ? PAL[id].fam : "fx") + ")";
+  const cpuOf = (b) => {
+    const it = PAL[b.p]; if (!it) return null;
+    const src = it.kind === "glue" ? (b.band || 166) : it.src;
+    const c = D.P[src] && D.P[src][3];
+    return c ? { a: c[0], w: c[1] } : null;
+  };
+  /* how a bar starts and grows by default */
+  function defaults(it) {
+    if (it.kind === "glue") return { entry: 0, len: 1 };
+    if (it.kind === "mer") return { entry: 0, len: 2 };
+    switch (it.sk) {
+      case "cp2": return { entry: 1, len: 1 };
+      case "wm": return { entry: 1, len: 1 };
+      case "xp": return { entry: 0, len: 1 };
+      case "tide": return { entry: 1, len: 2 };
+      case "gg": return { entry: 0, len: 1 };
+      default: return { entry: 0, len: 2 };
+    }
+  }
+  function newBlock(p, o) {
+    const it = PAL[p], d = defaults(it);
+    const b = { id: uid(), p, seed: 1 + Math.floor(Math.random() * 99999), entry: d.entry, len: d.len, key: "track", scale: "track", prog: "track", bpm: "track", trim: 0, top: "auto", out: null, band: 166, th: [], pu: [] };
+    if (it.harsh) { b.top = 3500; b.trim = -3; }
+    return Object.assign(b, o || {});
+  }
+
+  /* ---------------- the set ---------------- */
+  let W = null;            /* the working set */
+  let cur = 0;             /* the track in the editor */
+  let selB = null, selPin = null;   /* the selected bar (its id), pin ({kind: th|pu, bid, idx}) */
+  const TH_COL = ["#d94f2b", "#2a7fd4", "#b0369e", "#1e9e6a", "#c48a10", "#6b4fd8", "#d43d6a", "#2b9bb0"];
+  function newTrack(name) { return { id: uid(), name: name || "Track", key: 2, scale: "own", prog: "own", bpm: "own", sur: 0, gap: 1.5, blocks: [] }; }
+  function newTheme(shape, seed) { const n = W ? W.themes.length : 0; return { id: uid(), name: "Theme " + "ABCDEFGHJK"[n % 10], seed: seed || 1 + Math.floor(Math.random() * 9999), shape: shape | 0, color: TH_COL[n % TH_COL.length] }; }
+  const T = () => W.tracks[cur];
+  const blockById = (id) => { for (const t of W.tracks) for (const b of t.blocks) if (b.id === id) return b; return null; };
+
+  /* the settings a bar ends up with */
+  function resolve(t, b) {
+    const it = PAL[b.p];
+    const pick = (bv, tv) => (bv === "track" ? tv : bv);
+    const key = pick(b.key, t.key), scale = pick(b.scale, t.scale), prog = pick(b.prog, t.prog);
+    let bpm = pick(b.bpm, t.bpm);
+    if (it.kind === "mer" && bpm === "own") bpm = it.bpm;
+    const xp = it.sk === "xp" || (it.kind === "piece" && it.src === 204);
+    const r = { key: key === "own" ? -1 : +key, mode: -1, scale: null, prog: 0, bpm: bpm === "own" ? 0 : Math.min(120, +bpm) };
+    if (!xp) {
+      if (typeof scale === "string" && scale[0] === "m") { r.scale = 0; r.mode = +scale.slice(1); }
+      else if (typeof scale === "string" && scale[0] === "x") r.scale = +scale.slice(1);
+      if (prog !== "own") r.prog = +prog;
+    }
+    return r;
+  }
+  const ownBpm = (it, b) => it.kind === "glue" ? D.P[b.band || 166][1] : it.kind === "mer" ? it.bpm : D.P[it.src][1];
+  /* a bar's length before it is rendered, from the measured section times */
+  function estimate(t, b) {
+    const it = PAL[b.p], rs = resolve(t, b), own = ownBpm(it, b), bpm = rs.bpm || own, k = own / bpm;
+    let secs;
+    if (it.kind === "glue") secs = it.bars * 4 * 60 / bpm;
+    else if (it.kind === "mer") secs = b.len * 16 * 60 / bpm;
+    else if (it.sk === "gg") secs = (D.G[it.src] || 30) * b.len * k;
+    else if (D.F[it.src]) {
+      const f = D.F[it.src], n = f.length; let s = 0, e = Math.min(b.entry, n - 1);
+      const loop = it.sk === "cp2" ? 5 : it.sk === "tide" ? 1 : 0;
+      for (let i = 0; i < b.len; i++) { s += (f[e][2] || 20); e++; if (e >= n) e = loop; }
+      secs = s * k;
+    } else secs = b.len * 16 * 60 / bpm;
+    return { secs, bpm, beats: secs * bpm / 60 };
+  }
+  function formOf(b) {
+    const it = PAL[b.p];
+    const r = resOf(b);
+    if (r && r.m.form && r.m.form.length) return r.m.form.map((x) => [x[1], x[2]]);
+    if (D.F[it.src] && it.kind === "piece") return D.F[it.src].map((x) => [x[0], x[1]]);
+    return null;
+  }
+
+  /* the voice a theme plays on */
+  function leadCh(b) {
+    const it = PAL[b.p];
+    const src = it.kind === "glue" ? (b.band || 166) : it.src;
+    const vs = voicesOf(src);
+    for (const L of LEAD) { const c = vs.indexOf(L); if (c >= 0 && REG[L]) return { ch: c, o: REG[L], v: L }; }
+    return null;
+  }
+  function themeOf(id) { return W.themes.find((x) => x.id === id) || null; }
+  /* the surprises drawn at a level: a few engine and tape moves, from the bar's seed */
+  function ghosts(t, b) {
+    const lv = t.sur | 0; if (!lv) return [];
+    const it = PAL[b.p]; if (it.kind === "glue") return [];
+    const beats = estimate(t, b).beats; if (beats < 12) return [];
+    const r = rng((b.seed * 2654435761) ^ (lv * 977));
+    const kinds = lv >= 3 ? ["deja", "hold", "filter", "thin", "stutter", "lift", "hold", "deja"] : lv === 2 ? ["deja", "hold", "filter", "thin", "hold"] : ["deja", "hold", "thin"];
+    const n = Math.min(lv, Math.floor(beats / 12)), out = [];
+    for (let i = 0; i < n; i++) {
+      const k = kinds[Math.floor(r() * kinds.length)];
+      const at = 4 * (1 + Math.floor(r() * Math.max(1, Math.floor(beats / 4) - 2)));
+      if (out.some((x) => Math.abs(x.b - at) < 4)) continue;
+      out.push({ k, b: at, len: k === "lift" ? 0 : k === "stutter" ? 1 : 2 + Math.floor(r() * 3), ghost: 1 });
+    }
+    return out;
+  }
+  const PU = {
+    hold: ["Hold echo", "The echo holds what it has and repeats it", 2, "H"],
+    freeze: ["Freeze", "The reverb freezes into a held cloud", 4, "F"],
+    thin: ["Thin", "The arrangement thins to its core", 4, "T"],
+    deja: ["Déjà vu", "The last bar comes round again, a little changed", 4, "D"],
+    lift: ["Key lift", "Up a whole step from here", 0, "↑"],
+    stab: ["Stab", "Every voice on one hard chord", 0, "!"],
+    tape: ["Tape stop", "The whole sound slows to a halt", 2, "⤓"],
+    stutter: ["Stutter", "Quarter-beat repeats", 2, "≡"],
+    reverse: ["Rewind", "Played backwards", 2, "↺"],
+    filter: ["Filter dip", "Down under the low-pass and back", 4, "∿"],
+    drop: ["Drop", "A beat of nothing", 1, "–"],
+  };
+
+  /* the job a bar renders from, and its cache key */
+  function jobFor(t, i) {
+    const b = t.blocks[i], it = PAL[b.p], rs = resolve(t, b);
+    const last = i === t.blocks.length - 1;
+    let out = b.out ? { k: b.out.k, beats: b.out.beats | 0 } : { k: "ring" };
+    if (out.k === "breath") out = { k: "ring" };
+    if (out.k === "xfade" && last && !(W.tracks[W.tracks.indexOf(t) + 1])) out = { k: "ring" };
+    const job = { kind: it.kind === "glue" ? "glue" : it.kind === "mer" ? "mer" : "piece", src: it.kind === "glue" ? (b.band || 166) : it.src, seed: b.seed >>> 0,
+      key: rs.key, mode: rs.mode, scale: rs.scale, prog: rs.prog, bpm: rs.bpm, entry: b.entry | 0, len: b.len | 0, out };
+    if (it.kind === "glue") { job.gk = it.gk; job.gv = it.gv; }
+    if (it.sk === "xp") job.xpNames = D.XP[it.src - 191].sn;
+    let ev = [];
+    if (it.kind === "mer") { const M = MER[it.mer]; ev = merEvents(it.mer, b.seed, b.len); job.drum = M.drum; job.reg = M.reg; }
+    for (const p of b.th) {
+      const th = themeOf(p.tid); if (!th) continue;
+      const lc = p.ch >= 0 ? { ch: p.ch, o: REG[voicesOf(job.src)[p.ch]] || 60 } : leadCh(b); if (!lc) continue;
+      ev = ev.concat(themeEvents(makeTheme(th.seed, th.shape), p.at, p.reps, lc.ch, lc.o));
+    }
+    if (ev.length) job.ev = ev;
+    const pu = b.pu.concat(ghosts(t, b)).map((p) => ({ k: p.k, b: p.b, len: p.len }));
+    if (pu.length) job.punch = pu;
+    const key = JSON.stringify([job.kind, job.src, job.seed, job.key, job.mode, job.scale, job.prog, job.bpm, job.entry, job.len, job.out, job.gk, job.gv, ev.length ? ev.map((e) => [e.b, e.ch, e.d, e.m, e.dur, e.v, e.o, e.snap ? 1 : 0]) : 0, pu]);
+    return { job, key };
+  }
+
+  /* ---------------- rendering: a pool of workers, a cache of finished bars ---------------- */
+  const WORKER_SRC = CORE_SRC + `
+let MOD = null;
+onmessage = async (e) => {
+  const m = e.data;
+  if (m.t === "init") { try { MOD = m.mod || await WebAssembly.compile(m.bytes); postMessage({ t: "ready" }); } catch (err) { postMessage({ t: "fail", msg: String(err) }); } return; }
+  if (m.t !== "job") return;
+  try {
+    const r = renderBlock(MOD, m.job, (s) => postMessage({ t: "prog", id: m.id, s }));
+    const n = r.L.length; let pk = 0;
+    for (let i = 0; i < n; i++) { const a = Math.abs(r.L[i]), b = Math.abs(r.R[i]); if (a > pk) pk = a; if (b > pk) pk = b; }
+    const sc = Math.max(1, pk), k = 32767 / sc, L16 = new Int16Array(n), R16 = new Int16Array(n);
+    for (let i = 0; i < n; i++) { L16[i] = Math.round(r.L[i] * k); R16[i] = Math.round(r.R[i] * k); }
+    const P = 1200, np = Math.ceil(n / P), peaks = new Uint8Array(np);
+    for (let j = 0; j < np; j++) { let mx = 0; const e2 = Math.min(n, (j + 1) * P); for (let i = j * P; i < e2; i += 3) { const a = Math.abs(r.L[i] + r.R[i]) * 0.5; if (a > mx) mx = a; } peaks[j] = Math.min(255, Math.round(Math.sqrt(mx / sc) * 255)); }
+    const meta = { body: r.body, ov: r.ov, tail: r.tail, beatF: r.beatF, secs: r.secs, form: r.form, entry: r.entry, bpm: r.bpm, keyRoot: r.keyRoot, scaleMask: r.scaleMask, st: r.st, tailFixed: r.tailFixed, n };
+    postMessage({ t: "done", id: m.id, L16, R16, sc, peaks, meta }, [L16.buffer, R16.buffer, peaks.buffer]);
+  } catch (err) { postMessage({ t: "err", id: m.id, msg: String(err && err.message || err) }); }
+};`;
+  const POOL = { n: clamp((navigator.hardwareConcurrency || 2) - 1, 1, 4), ws: [], q: [], ready: false, failed: false };
+  const CACHE = new Map();       /* key -> {st: "q"|"run"|"ok"|"err", res, used, waiters, prog, msg} */
+  let cacheBytes = 0, jobSeq = 0;
+  let wasmMod = null, wasmBytes = null;
+  async function bootEngine() {
+    try {
+      const r = await fetch("glag_lab.wasm"); if (!r.ok) throw new Error("HTTP " + r.status);
+      wasmBytes = await r.arrayBuffer(); wasmMod = await WebAssembly.compile(wasmBytes);
+      const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+      for (let i = 0; i < POOL.n; i++) {
+        const wk = new Worker(url); const slot = { wk, busy: null, ok: false };
+        wk.onmessage = (e) => onWorker(slot, e.data);
+        wk.onerror = (e) => { e.preventDefault && e.preventDefault(); if (slot.busy) fail(slot, "The render worker stopped."); };
+        try { wk.postMessage({ t: "init", mod: wasmMod }); } catch (err) { wk.postMessage({ t: "init", bytes: wasmBytes.slice(0) }); }
+        POOL.ws.push(slot);
+      }
+    } catch (err) { POOL.failed = true; status("The engine didn't load (" + String(err.message || err) + "). Reload the page to try again.", true); }
+  }
+  function onWorker(slot, m) {
+    if (m.t === "ready") { slot.ok = true; POOL.ready = true; pump(); return; }
+    if (m.t === "fail") { POOL.failed = true; status("The engine didn't start in this browser: " + m.msg, true); return; }
+    const c = slot.busy; if (!c) return;
+    if (m.t === "prog") { c.prog = m.s; return; }
+    slot.busy = null;
+    if (m.t === "done") {
+      c.st = "ok"; c.res = { L16: m.L16, R16: m.R16, sc: m.sc, peaks: m.peaks, m: m.meta }; c.bytes = m.L16.byteLength * 2; cacheBytes += c.bytes; c.used = performance.now();
+      for (const w of c.waiters) w.res(c.res); c.waiters = [];
+      evict();
+    } else { c.st = "err"; c.msg = m.msg; for (const w of c.waiters) w.rej(new Error(m.msg)); c.waiters = []; }
+    pump(); onRendered();
+  }
+  function fail(slot, msg) { const c = slot.busy; slot.busy = null; if (c) { c.st = "err"; c.msg = msg; for (const w of c.waiters) w.rej(new Error(msg)); c.waiters = []; } pump(); onRendered(); }
+  function pump() {
+    if (!POOL.ready) return;
+    POOL.q.sort((a, b) => a.pri - b.pri || a.seq - b.seq);
+    for (const slot of POOL.ws) {
+      if (!slot.ok || slot.busy) continue;
+      const it = POOL.q.shift(); if (!it) break;
+      const c = CACHE.get(it.key); if (!c || c.st !== "q") continue;
+      c.st = "run"; c.prog = 0; slot.busy = c;
+      slot.wk.postMessage({ t: "job", id: ++jobSeq, job: it.job });
+    }
+  }
+  /* ask for a bar; pri 0 the track in the editor, 1 the next to play, 2 the rest */
+  function want(key, job, pri) {
+    let c = CACHE.get(key);
+    if (c && (c.st === "ok" || c.st === "run")) { if (c.st === "ok") c.used = performance.now(); return c; }
+    if (c && c.st === "q") { const q = POOL.q.find((x) => x.key === key); if (q && pri < q.pri) q.pri = pri; return c; }
+    c = { key, st: "q", res: null, used: 0, waiters: [], prog: 0 };
+    CACHE.set(key, c); POOL.q.push({ key, job, pri, seq: ++jobSeq }); pump();
+    return c;
+  }
+  function getRes(key, job, pri) {
+    const c = want(key, job, pri);
+    if (c.st === "ok") return Promise.resolve(c.res);
+    if (c.st === "err") return Promise.reject(new Error(c.msg));
+    return new Promise((res, rej) => c.waiters.push({ res, rej }));
+  }
+  /* drop queued bars nobody needs now */
+  function prune(keep) { POOL.q = POOL.q.filter((x) => { if (keep.has(x.key)) return true; const c = CACHE.get(x.key); if (c && c.st === "q" && !c.waiters.length) { CACHE.delete(x.key); return false; } return true; }); }
+  function evict() {
+    if (cacheBytes < 280e6) return;
+    const keep = new Set(T().blocks.map((b, i) => jobFor(T(), i).key));
+    const old = [...CACHE.values()].filter((c) => c.st === "ok" && !keep.has(c.key)).sort((a, b) => a.used - b.used);
+    for (const c of old) { if (cacheBytes < 200e6) break; cacheBytes -= c.bytes; CACHE.delete(c.key); }
+  }
+  function resOf(b) {
+    for (const t of W.tracks) { const i = t.blocks.indexOf(b); if (i >= 0) { const c = CACHE.get(jobFor(t, i).key); return c && c.st === "ok" ? c.res : null; } }
+    return null;
+  }
+  function stateOf(t, i) { const c = CACHE.get(jobFor(t, i).key); return c ? c.st : "none"; }
+  /* render what the editor shows, then the track after it */
+  function scheduleRenders() {
+    if (!W) return;
+    const keep = new Set();
+    const t = T();
+    t.blocks.forEach((b, i) => { const { key, job } = jobFor(t, i); keep.add(key); want(key, job, 0); });
+    const nx = W.tracks[cur + 1];
+    if (nx) nx.blocks.forEach((b, i) => { const { key, job } = jobFor(nx, i); keep.add(key); want(key, job, 2); });
+    if (PLAY.on) for (const k of PLAY.keys) keep.add(k);
+    prune(keep);
+  }
+
+  /* ---------------- timing: where each bar sits in its track ---------------- */
+  let VER = 0;
+  const JMEMO = new Map();
+  const jobForRaw = jobFor;
+  jobFor = function (t, i) {
+    const b = t.blocks[i], k = b.id + "|" + i + "|" + t.id;
+    const m = JMEMO.get(k);
+    if (m && m.ver === VER && m.b === b) return m.v;
+    const v = jobForRaw(t, i); JMEMO.set(k, { ver: VER, b, v }); return v;
+  };
+  const isLastTrack = (t) => W.tracks.indexOf(t) === W.tracks.length - 1;
+  function effOut(t, i) {
+    const b = t.blocks[i], o = b.out || { k: "ring" };
+    if (o.k === "xfade" && i === t.blocks.length - 1 && isLastTrack(t)) return { k: "ring" };
+    return o;
+  }
+  const FIXT = { cut: 1, silence: 1, tape: 1, stutter: 1, reverse: 1 };
+  function lay(t) {
+    const L = []; let x = 0;
+    t.blocks.forEach((b, i) => {
+      const it = PAL[b.p], { key } = jobFor(t, i);
+      const c = CACHE.get(key), r = c && c.st === "ok" ? c.res : null;
+      const e = estimate(t, b), bpm = r ? r.m.bpm : e.bpm, beatS = 60 / bpm, o = effOut(t, i);
+      const ob = o.beats || (o.k === "xfade" ? 4 : o.k === "silence" ? 2 : 8);
+      const body = r ? r.m.body / SR : e.secs;
+      const ov = r ? r.m.ov / SR : o.k === "xfade" ? ob * beatS : 0;
+      const tail = r ? r.m.tail / SR : (o.k === "throw" || o.k === "freeze") ? (ob + 4) * beatS : FIXT[o.k] || o.k === "xfade" ? 0.05 : 5;
+      let adv = body;
+      if (o.k === "silence" || o.k === "throw" || o.k === "freeze") adv += ob * beatS;
+      if (o.k === "breath") adv += o.gap != null ? +o.gap : 2;
+      L.push({ b, i, it, key, r, st: c ? c.st : "none", prog: c ? c.prog : 0, t0: x, body, ov, tail, bpm, beatS, adv, o, est: !r });
+      x += adv;
+    });
+    const last = L[L.length - 1];
+    const end = last ? last.t0 + last.body + last.ov + last.tail : 0;
+    const next = last ? (last.o.k === "xfade" ? last.t0 + last.body : end + (t.gap != null ? +t.gap : 1.5)) : 0;
+    return { L, end, next };
+  }
+  /* beats inside a bar <-> seconds from its start */
+  function secAtBeat(l, beat) {
+    if (l.r) { const f = l.r.m.beatF, bi = Math.floor(beat), fr = beat - bi; const base = bi < f.length ? f[bi] : f[f.length - 1] + (bi - f.length + 1) * l.beatS * SR; return (base + fr * l.beatS * SR) / SR; }
+    return beat * l.beatS;
+  }
+  function beatAtSec(l, s) {
+    if (l.r) {
+      const f = l.r.m.beatF, fr = s * SR; let lo = 0, hi = f.length - 1;
+      if (fr >= f[hi]) return hi + (fr - f[hi]) / (l.beatS * SR);
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (f[m] <= fr) lo = m; else hi = m; }
+      return lo + (fr - f[lo]) / Math.max(1, f[lo + 1] - f[lo]);
+    }
+    return s / l.beatS;
+  }
+  const bodyBeats = (l) => beatAtSec(l, l.body);
+
+  /* ---------------- playback ---------------- */
+  let AC = null;
+  const PLAY = { on: false, gen: 0, segs: [], srcs: [], keys: new Set(), bufs: new Map(), raf: 0, solo: null, pending: false };
+  function audio() {
+    if (AC) return AC;
+    try { AC = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000, latencyHint: "playback" }); }
+    catch (e) { AC = new (window.AudioContext || window.webkitAudioContext)(); }
+    AC.master = chain(AC, +$("vol").value);
+    return AC;
+  }
+  function chain(ctx, vol) {
+    const bus = ctx.createGain();
+    const shelf = ctx.createBiquadFilter(); shelf.type = "highshelf"; shelf.frequency.value = 6500; shelf.gain.value = $("shrill").checked ? -3 : 0;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -15; comp.knee.value = 12; comp.ratio.value = 2.5; comp.attack.value = 0.008; comp.release.value = 0.3;
+    const out = ctx.createGain(); out.gain.value = vol;
+    bus.connect(shelf); shelf.connect(comp); comp.connect(out); out.connect(ctx.destination);
+    return { bus, shelf, comp, out };
+  }
+  const TARGET = -22;
+  function blockGain(l) {
+    const st = l.r.m.st;
+    let g = st.rms > -80 ? Math.pow(10, (TARGET - st.rms) / 20) : 1;
+    g = clamp(g, 0.3, 3.2);
+    g = Math.min(g, Math.pow(10, (1 - st.peak) / 20));
+    return g * Math.pow(10, (l.b.trim || 0) / 20);
+  }
+  function topOf(l) {
+    const tp = l.b.top;
+    if (tp === "off") return 0;
+    if (tp !== "auto" && +tp > 0) return +tp;
+    return $("shrill").checked && l.r && l.r.m.st.bright > -15 ? 5000 : 0;
+  }
+  function bufFor(ctx, key, r) {
+    const m = PLAY.bufs.get(key); if (m && m.ctx === ctx) return m.ab;
+    const n = r.m.n, ab = ctx.createBuffer(2, n, SR), k = r.sc / 32767;
+    const L = ab.getChannelData(0), R = ab.getChannelData(1);
+    for (let i = 0; i < n; i++) { L[i] = r.L16[i] * k; R[i] = r.R16[i] * k; }
+    if (ctx === AC) PLAY.bufs.set(key, { ctx, ab });
+    return ab;
+  }
+  /* the gain shape of a bar: an equal-power fade in after a crossfade, out into one, a quick ramp on a cut */
+  function envSegs(l, fadeIn) {
+    const s = [];
+    if (fadeIn > 0) s.push({ a: 0, b: fadeIn, f: (u) => Math.sin(u * Math.PI / 2) });
+    else s.push({ a: 0, b: 0.008, f: (u) => u });
+    if (l.o.k === "xfade" && l.ov > 0) s.push({ a: l.body, b: l.body + l.ov, f: (u) => Math.cos(u * Math.PI / 2) });
+    else if (l.o.k === "cut" || l.o.k === "silence") s.push({ a: l.body, b: l.body + 0.006, f: (u) => 1 - u });
+    else { const d = l.r.m.n / SR; s.push({ a: Math.max(l.body, d - 0.005), b: d, f: (u) => 1 - u }); }   /* (every buffer ends at zero) */
+    return s;
+  }
+  function scheduleBlock(ctx, dest, l, when, from, fadeIn, list) {
+    const r = l.r; if (!r) return;
+    const dur = r.m.n / SR;
+    if (l.t0 + dur <= from) return;
+    const fsr = ctx.sampleRate, off = Math.round(Math.max(0, from - l.t0) * SR) / SR, at0 = Math.round((when + l.t0) * fsr) / fsr;
+    const s = ctx.createBufferSource(); s.buffer = bufFor(ctx, l.key, r);
+    const g = ctx.createGain(), base = blockGain(l);
+    const segs = envSegs(l, fadeIn);
+    const valAt = (tau) => { let v = 1; for (const q of segs) { if (tau >= q.b) v = q.f(1); else if (tau >= q.a) return q.f((tau - q.a) / (q.b - q.a)); else return v; } return v; };
+    g.gain.value = base * valAt(off);                 /* (the first frame too: the source can start a frame before the first event) */
+    g.gain.setValueAtTime(base * valAt(off), at0 + off);
+    for (const q of segs) {
+      if (q.b <= off) continue;
+      const s0 = Math.max(q.a, off), d = q.b - s0; if (d < 0.002) continue;
+      const N = 48, cv = new Float32Array(N);
+      for (let j = 0; j < N; j++) { const u = ((s0 - q.a) + d * j / (N - 1)) / (q.b - q.a); cv[j] = base * q.f(clamp(u, 0, 1)); }
+      try { g.gain.setValueCurveAtTime(cv, at0 + s0, d); } catch (e) { g.gain.linearRampToValueAtTime(cv[N - 1], at0 + s0 + d); }
+    }
+    s.connect(g);
+    let node = g;
+    const top = topOf(l);
+    if (top) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = top; f.Q.value = 0.6; g.connect(f); node = f; }
+    node.connect(dest);
+    s.start(Math.max(ctx.currentTime, at0 + off), off);
+    if (list) list.push(s);
+  }
+  function scheduleTrack(ctx, dest, t, Ly, when, from, fadeFirst, list) {
+    Ly.L.forEach((l, i) => {
+      const prev = i > 0 ? Ly.L[i - 1] : null;
+      const fadeIn = prev ? (prev.o.k === "xfade" ? prev.ov : 0) : fadeFirst || 0;
+      scheduleBlock(ctx, dest, l, when, from, fadeIn, list);
+    });
+  }
+  async function renderTrack(t, pri, note) {
+    const jobs = t.blocks.map((b, i) => jobFor(t, i));
+    jobs.forEach((j) => PLAY.keys.add(j.key));
+    let done = 0;
+    const ps = jobs.map((j) => getRes(j.key, j.job, pri).then((r) => { done++; if (note) note(done, jobs.length); return r; }));
+    await Promise.all(ps);
+  }
+  function stop(silent) {
+    PLAY.gen++;
+    for (const s of PLAY.srcs) { try { s.stop(); } catch (e) { } }
+    PLAY.srcs = []; PLAY.segs = []; PLAY.on = false; PLAY.solo = null; PLAY.pending = false; PLAY.keys = new Set(); PLAY.bufs.clear();
+    cancelAnimationFrame(PLAY.raf);
+    $("ph").style.display = "none"; $("bStop").disabled = true;
+    $("bPlay").textContent = "▶ Play track"; $("bSet").textContent = "Play the set";
+    document.querySelectorAll(".blk.now").forEach((e) => e.classList.remove("now"));
+    document.querySelectorAll(".tcard.playing").forEach((e) => e.classList.remove("playing"));
+    if (!silent) status("");
+  }
+  async function play(mode, from) {
+    if (POOL.failed) return;
+    stop(true);
+    const gen = PLAY.gen, ti0 = cur, t = T();
+    if (!t.blocks.length) { toast("Add a bar first."); return; }
+    PLAY.on = true; PLAY.pending = true; $("bStop").disabled = false;
+    const ctx = audio(); try { await ctx.resume(); } catch (e) { }
+    (mode === "set" ? $("bSet") : $("bPlay")).textContent = "Rendering…";
+    try {
+      await renderTrack(t, 0, (d, n) => { if (gen === PLAY.gen) status("Rendering " + t.name + ": " + d + " of " + n + " bars"); });
+    } catch (e) { if (gen === PLAY.gen) { stop(true); status("A bar didn't render: " + e.message, true); } return; }
+    if (gen !== PLAY.gen) return;
+    status("");
+    $("bPlay").textContent = mode === "set" ? "▶ Play track" : "↻ From the top"; $("bSet").textContent = mode === "set" ? "↻ Set from here" : "Play the set";
+    const Ly = lay(t), when = ctx.currentTime + 0.12 - (from || 0);
+    PLAY.segs.push({ ti: ti0, when, Ly, end: when + Ly.end });
+    scheduleTrack(ctx, ctx.master.bus, t, Ly, when, from || 0, 0, PLAY.srcs);
+    PLAY.pending = false;
+    PLAY.raf = requestAnimationFrame(tick);
+    if (mode !== "set") return;
+    /* the set: each next track rendered while this one plays, then started where this one hands over */
+    let ti = ti0, seg = PLAY.segs[0];
+    while (ti + 1 < W.tracks.length) {
+      const nt = W.tracks[ti + 1];
+      PLAY.pending = true;
+      try { await renderTrack(nt, 1); } catch (e) { if (gen === PLAY.gen) status("A bar of " + nt.name + " didn't render: " + e.message, true); PLAY.pending = false; return; }
+      if (gen !== PLAY.gen) return;
+      const pt = W.tracks[ti], pLy = lay(pt), lastL = pLy.L[pLy.L.length - 1];
+      let w2 = seg.when + pLy.next;
+      if (w2 < ctx.currentTime + 0.05) { w2 = ctx.currentTime + 0.1; toast(nt.name + " was still rendering, so it starts a little late."); }
+      const nLy = lay(nt), fade = lastL && lastL.o.k === "xfade" ? lastL.ov : 0;
+      scheduleTrack(ctx, ctx.master.bus, nt, nLy, w2, 0, fade, PLAY.srcs);
+      seg = { ti: ti + 1, when: w2, Ly: nLy, end: w2 + nLy.end };
+      PLAY.segs.push(seg); PLAY.pending = false;
+      ti++;
+      /* wait until that track begins before rendering the one after (keeps memory down) */
+      while (gen === PLAY.gen && ctx.currentTime < w2) await new Promise((r) => setTimeout(r, 250));
+      if (gen !== PLAY.gen) return;
+    }
+  }
+  async function playBlock(b) {
+    stop(true);
+    const t = T(), i = t.blocks.indexOf(b); if (i < 0) return;
+    const gen = PLAY.gen, { key, job } = jobFor(t, i);
+    PLAY.on = true; PLAY.keys.add(key); $("bStop").disabled = false;
+    const ctx = audio(); try { await ctx.resume(); } catch (e) { }
+    status("Rendering " + PAL[b.p].n + "…");
+    try { await getRes(key, job, 0); } catch (e) { if (gen === PLAY.gen) { stop(true); status("That bar didn't render: " + e.message, true); } return; }
+    if (gen !== PLAY.gen) return;
+    status("");
+    const Ly = lay(t), l = Ly.L[i];
+    const solo = { L: [Object.assign({}, l, { t0: 0 })], end: l.body + l.ov + l.tail };
+    const when = ctx.currentTime + 0.1;
+    scheduleBlock(ctx, ctx.master.bus, solo.L[0], when, 0, 0, PLAY.srcs);
+    PLAY.solo = { i, off: l.t0 };
+    PLAY.segs.push({ ti: cur, when: when - l.t0, Ly, end: when + solo.end, solo: true });
+    PLAY.raf = requestAnimationFrame(tick);
+  }
+  function tick() {
+    if (!PLAY.on || !AC) return;
+    const now = AC.currentTime;
+    let seg = null;
+    for (const s of PLAY.segs) if (s.when <= now + 0.05) seg = s;
+    if (!seg) seg = PLAY.segs[0];
+    const lastEnd = PLAY.segs.length ? PLAY.segs[PLAY.segs.length - 1].end : 0;
+    if (!PLAY.pending && now > lastEnd + 0.3) { stop(); return; }
+    if (seg) {
+      if (seg.ti !== cur && W.tracks[seg.ti]) { cur = seg.ti; selB = null; renderAll(); }
+      const tt = now - seg.when;
+      const ph = $("ph");
+      ph.style.display = "block"; ph.style.left = (X0 + tt * pps) + "px";
+      $("clock").textContent = (W.tracks.length > 1 ? (seg.ti + 1) + " · " : "") + fmt(tt);
+      let nowI = -1;
+      seg.Ly.L.forEach((l, i) => { if (tt >= l.t0 && tt < l.t0 + l.body) nowI = i; });
+      document.querySelectorAll("#barsL .blk").forEach((e) => e.classList.toggle("now", +e.dataset.i === nowI));
+      document.querySelectorAll(".tcard").forEach((e) => e.classList.toggle("playing", +e.dataset.ti === seg.ti));
+      if (followOn) { const lw = $("lw"), x = X0 + tt * pps; if (x < lw.scrollLeft + 40 || x > lw.scrollLeft + lw.clientWidth - 60) lw.scrollLeft = Math.max(0, x - 80); }
+    }
+    PLAY.raf = requestAnimationFrame(tick);
+  }
+
+  /* ---------------- a track to a WAV file ---------------- */
+  function wavBlob(ab) {
+    const n = ab.length, ch = 2, L = ab.getChannelData(0), R = ab.getChannelData(1);
+    const buf = new ArrayBuffer(44 + n * 4), v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 4, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, ch, true);
+    v.setUint32(24, ab.sampleRate, true); v.setUint32(28, ab.sampleRate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 4, true);
+    let o = 44;
+    for (let i = 0; i < n; i++) { v.setInt16(o, clamp(Math.round(L[i] * 32767), -32768, 32767), true); v.setInt16(o + 2, clamp(Math.round(R[i] * 32767), -32768, 32767), true); o += 4; }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+  let dl = null, dlTried = false;
+  async function downloads() { if (!dlTried) { dlTried = true; try { dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) { dl = null; } } return dl; }
+  async function saveFile(filename, blob, note) {
+    const d = await downloads();
+    if (d) {
+      try { await d.save({ filename, data: blob }); note("Saved " + filename + "."); return; }
+      catch (e) { note("The file wasn't saved" + (e && e.code === "dismissed" || e && e.code === "declined" ? "." : ": " + (e && (e.message || e.code) || "it was refused") + ".")); return; }
+    }
+    try { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); note("Offered " + filename + " to your browser."); }
+    catch (e) { note("This view can't save files."); }
+  }
+  const slug = (s) => (s || "track").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "track";
+  let wavBusy = false;
+  async function exportWav() {
+    if (wavBusy || POOL.failed) return;
+    const t = T(); if (!t.blocks.length) { toast("This track has no bars yet."); return; }
+    wavBusy = true; const st = $("wavProg");
+    try {
+      await renderTrack(t, 0, (d, n) => { st.textContent = "Rendering bars: " + d + " of " + n; });
+      st.textContent = "Mixing…";
+      const Ly = lay(t), n = Math.ceil((Ly.end + 0.4) * SR);
+      const oc = new OfflineAudioContext(2, n, SR), m = chain(oc, 1);
+      scheduleTrack(oc, m.bus, t, Ly, 0, 0, 0, null);
+      const ab = await oc.startRendering();
+      await saveFile("glag-composer-" + slug(W.name) + "-" + slug(t.name) + ".wav", wavBlob(ab), (s) => { st.textContent = s; });
+    } catch (e) { st.textContent = "The WAV couldn't be made: " + (e.message || e); }
+    wavBusy = false;
+  }
+
+  /* ---------------- small UI helpers ---------------- */
+  let toastT = 0;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 3200); }
+  function status(msg, err) { const s = $("footMsg"); if (!s) return; s.textContent = msg || ""; s.classList.toggle("hot", !!err); }
+  function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  let menuEl = null;
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+  /* a pop-up list by an element: groups of choices */
+  function menu(anchor, groups) {
+    closeMenu();
+    const m = el("div", "menu"); m.setAttribute("role", "menu");
+    for (const g of groups) {
+      if (g.title) m.appendChild(el("h4", null, esc(g.title)));
+      const box = g.row ? el("div", "row2") : m;
+      for (const it of g.items) {
+        const b = el("button", it.on ? "on" : null, esc(it.label)); b.type = "button"; b.setAttribute("role", "menuitem");
+        b.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); it.pick(); });
+        box.appendChild(b);
+      }
+      if (g.row) m.appendChild(box);
+    }
+    document.body.appendChild(m); menuEl = m;
+    const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    let x = r.left, y = r.bottom + 4;
+    if (x + mw > innerWidth - 8) x = innerWidth - 8 - mw;
+    if (y + mh > innerHeight - 8) y = Math.max(8, r.top - 4 - mh);
+    m.style.left = Math.max(8, x) + "px"; m.style.top = y + "px";
+    const f = m.querySelector("button"); if (f) f.focus();
+  }
+  document.addEventListener("pointerdown", (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+
+  /* ---------------- edits, undo ---------------- */
+  const UNDO = [], REDO = [];
+  const snap = () => JSON.stringify({ W, cur });
+  let saveT = 0;
+  function changed() {
+    VER++;
+    clearTimeout(saveT); saveT = setTimeout(saveWork, 500);
+    renderAll(); scheduleRenders();
+  }
+  function edit(fn) {
+    UNDO.push(snap()); if (UNDO.length > 100) UNDO.shift(); REDO.length = 0;
+    fn(); changed();
+  }
+  function restore(s) {
+    const o = JSON.parse(s); W = o.W; cur = clamp(o.cur | 0, 0, W.tracks.length - 1);
+    if (selB && !T().blocks.some((b) => b.id === selB)) selB = null;
+    selPin = null; changed();
+  }
+  function undo() { if (!UNDO.length) return; REDO.push(snap()); restore(UNDO.pop()); }
+  function redo() { if (!REDO.length) return; UNDO.push(snap()); restore(REDO.pop()); }
+  function saveWork() { try { localStorage.setItem("glag-composer-work", JSON.stringify(W)); } catch (e) { } }
+
+  /* ---------------- the palette ---------------- */
+  const openFams = new Set(FAMS.map((f) => f.id));
+  function palMeta(it) {
+    if (it.kind === "glue") return it.bars + " bars · " + it.d;
+    if (it.kind === "mer") return it.bpm + " bpm · " + voicesOf(it.src).join(" ");
+    if (it.kind === "fx") return it.d;
+    return it.bpm + " bpm · " + voicesOf(it.src).join(" ");
+  }
+  function renderPalette() {
+    const box = $("fams"); box.innerHTML = "";
+    const q = $("find").value.trim().toLowerCase();
+    for (const f of FAMS) {
+      const ids = f.ids.filter((id) => { const it = PAL[id]; return !q || (it.n + " " + f.n + " " + (it.d || "") + " " + (it.src ? voicesOf(it.src).join(" ") : "")).toLowerCase().includes(q); });
+      if (!ids.length) continue;
+      const det = el("details", "fam"); det.open = !!q || openFams.has(f.id);
+      det.innerHTML = '<summary><span class="sw" style="background:var(--' + f.id + ')"></span>' + esc(f.n) + '<span class="cnt">' + ids.length + "</span></summary>";
+      det.appendChild(el("p", "fd", esc(f.d)));
+      det.addEventListener("toggle", () => { if (q) return; if (det.open) openFams.add(f.id); else openFams.delete(f.id); });
+      const items = el("div", "items");
+      for (const id of ids) {
+        const it = PAL[id], c = it.kind === "fx" ? null : cpuOf({ p: id, band: 166 });
+        const b = el("button", "pi"); b.type = "button"; b.dataset.p = id;
+        b.title = (it.d ? it.d + " " : "") + (it.kind === "fx" ? "Drop it on a join." : "Drag onto the timeline, or tap to add after the selected bar.");
+        b.innerHTML = '<span class="bar" style="background:' + famColor(id) + '"></span><span style="min-width:0"><span class="pn">' + esc(it.n) + (it.harsh ? ' <span class="muted">· tamed</span>' : "") + '</span><span class="pm">' + esc(palMeta(it)) + "</span></span>" +
+          (c ? '<span class="cpu' + (c.w > 100 ? " hot" : "") + '" title="Device CPU: ' + c.a.toFixed(0) + "% average, " + c.w.toFixed(0) + '% worst block">' + c.a.toFixed(0) + "·" + c.w.toFixed(0) + "</span>" : '<span class="cpu"></span>');
+        dragSource(b, { type: it.kind === "fx" ? "fx" : "pal", id }, () => tapAdd(id));
+        items.appendChild(b);
+      }
+      det.appendChild(items); box.appendChild(det);
+    }
+    if (!box.children.length) box.appendChild(el("p", "hint", "Nothing matches “" + esc(q) + "”."));
+  }
+  function tapAdd(id) {
+    const it = PAL[id], t = T();
+    if (it.kind === "fx") {
+      const i = selB ? t.blocks.findIndex((b) => b.id === selB) : t.blocks.length - 1;
+      if (i < 0) { toast("Add a bar first, then a way out for it."); return; }
+      setOut(t.blocks[i], it.fx); return;
+    }
+    const i = selB ? t.blocks.findIndex((b) => b.id === selB) : -1;
+    const nb = newBlock(id);
+    edit(() => { t.blocks.splice(i >= 0 ? i + 1 : t.blocks.length, 0, nb); selB = nb.id; selPin = null; });
+    toast("Added " + it.n + ".");
+  }
+  function setOut(b, k) {
+    const f = FX.find((x) => x[0] === k);
+    edit(() => { b.out = k === "ring" ? null : { k, beats: f ? f[3] : 0, gap: k === "breath" ? 2 : undefined }; selB = b.id; });
+  }
+
+  /* ---------------- the set strip ---------------- */
+  function outLabel(o, short) {
+    if (!o || o.k === "ring") return JN.ring;
+    let s = JN[o.k];
+    if (o.k === "breath") s += " " + (o.gap != null ? o.gap : 2) + " s";
+    else if (o.beats && o.k !== "cut") s += " " + o.beats + (short ? "" : " beats");
+    return s;
+  }
+  function renderSetbar() {
+    const box = $("setbar"); box.innerHTML = "";
+    W.tracks.forEach((t, ti) => {
+      if (ti > 0) {
+        const pt = W.tracks[ti - 1], lb = pt.blocks[pt.blocks.length - 1];
+        const lk = el("div", "link"), bt = el("button");
+        bt.type = "button"; bt.title = "How " + pt.name + " hands over to " + t.name;
+        bt.innerHTML = esc(lb ? outLabel(lb.out, true) : "—") + "<br>" + (lb && lb.out && lb.out.k === "xfade" ? "overlap" : "+ " + (pt.gap != null ? pt.gap : 1.5) + " s");
+        bt.addEventListener("click", () => linkMenu(bt, pt));
+        lk.appendChild(bt); box.appendChild(lk);
+      }
+      const Ly = lay(t), c = el("button", "tcard" + (ti === cur ? " cur" : "")); c.type = "button"; c.dataset.ti = ti;
+      const mini = Ly.L.map((l) => '<i style="flex:' + Math.max(0.5, l.adv).toFixed(1) + " 0 0;background:" + famColor(l.b.p) + '"></i>').join("");
+      const cp = trackCpu(t, Ly);
+      c.innerHTML = '<span class="tn">' + (ti + 1) + ". " + esc(t.name) + '</span><span class="tm">' + fmt0(Ly.end) + " · " + t.blocks.length + " bar" + (t.blocks.length === 1 ? "" : "s") + (cp.peak ? ' · <span class="' + (cp.peak > 100 ? "hot" : "") + '">' + cp.peak.toFixed(0) + "%</span>" : "") + '</span><span class="mini">' + (mini || '<i style="flex:1;background:var(--rule)"></i>') + "</span>";
+      c.addEventListener("click", () => { if (cur === ti) return; cur = ti; selB = null; selPin = null; fit = true; renderAll(); scheduleRenders(); });
+      box.appendChild(c);
+    });
+    const tools = el("div", "addtrack"); tools.style.display = "flex"; tools.style.gap = "6px"; tools.style.flexWrap = "wrap";
+    const mk = (label, title, fn, dis) => { const b = el("button", "btn sm", esc(label)); b.type = "button"; b.title = title; b.disabled = !!dis; b.addEventListener("click", fn); tools.appendChild(b); };
+    mk("＋ Track", "Add an empty track after this one", () => edit(() => { const nt = newTrack("Track " + (W.tracks.length + 1)); nt.key = T().key; W.tracks.splice(cur + 1, 0, nt); cur++; selB = null; }));
+    mk("Duplicate", "Copy this track", () => edit(() => { const c = JSON.parse(JSON.stringify(T())); c.id = uid(); c.name = (c.name + " (copy)").slice(0, 48); c.blocks.forEach((b) => b.id = uid()); W.tracks.splice(cur + 1, 0, c); cur++; selB = null; }));
+    mk("◀", "Move this track earlier", () => edit(() => { const t = W.tracks.splice(cur, 1)[0]; W.tracks.splice(cur - 1, 0, t); cur--; }), cur === 0);
+    mk("▶", "Move this track later", () => edit(() => { const t = W.tracks.splice(cur, 1)[0]; W.tracks.splice(cur + 1, 0, t); cur++; }), cur === W.tracks.length - 1);
+    mk("Delete track", "Remove this track (Undo brings it back)", () => edit(() => { W.tracks.splice(cur, 1); if (!W.tracks.length) W.tracks.push(newTrack("Track 1")); cur = Math.min(cur, W.tracks.length - 1); selB = null; }));
+    box.appendChild(tools);
+  }
+  function linkMenu(anchor, t) {
+    const lb = t.blocks[t.blocks.length - 1]; if (!lb) return;
+    const k = lb.out ? lb.out.k : "ring";
+    const kinds = ["throw", "freeze", "ring", "breath", "xfade", "tape", "silence", "cut"];
+    menu(anchor, [
+      { title: "How " + t.name + " ends", items: kinds.map((x) => ({ label: x === "ring" ? "Ring out" : FX.find((f) => f[0] === x)[1], on: x === k, pick: () => setOut(lb, x) })) },
+      { title: "Then a gap before the next track", row: true, items: [0, 0.5, 1, 1.5, 2, 3, 5].map((g) => ({ label: g + " s", on: (t.gap != null ? t.gap : 1.5) === g, pick: () => edit(() => { t.gap = g; }) })) },
+    ]);
+  }
+
+  /* ---------------- the track's own settings ---------------- */
+  const BPMS = [44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120];
+  function keyOpts(withTrack, tv) {
+    let h = (withTrack ? '<option value="track">Track’s (' + (tv === "own" ? "each own" : NOTE[tv]) + ")</option>" : "") + '<option value="own">' + (withTrack ? "The piece’s own" : "Each bar’s own") + "</option>";
+    NOTE.forEach((n, i) => { h += '<option value="' + i + '">' + n + "</option>"; });
+    return h;
+  }
+  function scaleName(v) { if (v === "own") return "own"; if (v[0] === "m") return MODES[+v.slice(1)]; return XSCALES[+v.slice(1) - 1]; }
+  function scaleOpts(withTrack, tv) {
+    let h = (withTrack ? '<option value="track">Track’s (' + esc(tv === "own" ? "each own" : scaleName(tv)) + ")</option>" : "") + '<option value="own">' + (withTrack ? "The piece’s own" : "Each bar’s own") + '</option><optgroup label="Modes">';
+    MODES.forEach((n, i) => { h += '<option value="m' + i + '">' + esc(n) + "</option>"; });
+    h += '</optgroup><optgroup label="Other scales">';
+    XSCALES.forEach((n, i) => { h += '<option value="x' + (i + 1) + '">' + esc(n) + "</option>"; });
+    return h + "</optgroup>";
+  }
+  const progName = (n) => { const p = D.PROGS.find((x) => x[0] === +n); return p ? p[1] : "?"; };
+  function progOpts(withTrack, tv) {
+    let h = (withTrack ? '<option value="track">Track’s (' + esc(tv === "own" ? "each own" : progName(tv)) + ")</option>" : "") + '<option value="own">' + (withTrack ? "The piece’s own" : "Each bar’s own") + "</option>";
+    for (const [n, name, ch, bars] of D.PROGS) h += '<option value="' + n + '" title="' + esc(ch) + '">' + n + ". " + esc(name) + " (" + bars + " bars)</option>";
+    return h;
+  }
+  function bpmOpts(withTrack, tv) {
+    let h = (withTrack ? '<option value="track">Track’s (' + (tv === "own" ? "each own" : tv + " bpm") + ")</option>" : "") + '<option value="own">' + (withTrack ? "The piece’s own" : "Each bar’s own") + "</option>";
+    for (const b of BPMS) h += '<option value="' + b + '">' + b + " bpm</option>";
+    return h;
+  }
+  function renderToolbar() {
+    const t = T();
+    if (document.activeElement !== $("tName")) $("tName").value = t.name;
+    $("tKey").innerHTML = keyOpts(false); $("tKey").value = String(t.key);
+    $("tScale").innerHTML = scaleOpts(false); $("tScale").value = t.scale;
+    $("tProg").innerHTML = progOpts(false); $("tProg").value = String(t.prog);
+    $("tBpm").innerHTML = bpmOpts(false); if (t.bpm !== "own" && !BPMS.includes(+t.bpm)) $("tBpm").insertAdjacentHTML("beforeend", '<option value="' + (+t.bpm) + '">' + (+t.bpm) + " bpm</option>"); $("tBpm").value = String(t.bpm);
+    $("tSur").value = String(t.sur | 0);
+    $("bUndo").disabled = !UNDO.length; $("bRedo").disabled = !REDO.length;
+    if (document.activeElement !== $("setName")) $("setName").value = W.name;
+  }
+
+  /* ---------------- the timeline ---------------- */
+  const X0 = 72;
+  let pps = 6, fit = true, followOn = true, LY = null;
+  function blockLabel(l) {
+    const b = l.b, it = l.it;
+    if (it.kind === "glue") return it.bars + " bars · band: " + D.P[b.band || 166][0];
+    if (it.kind === "mer") return b.len * 4 + " bars";
+    const f = formOf(b);
+    if (f && it.sk !== "gg") {
+      const n = f.length, names = []; let e = Math.min(l.r ? l.r.m.entry : b.entry, n - 1);
+      const loop = it.sk === "cp2" ? 5 : it.sk === "tide" ? 1 : 0;
+      for (let i = 0; i < b.len; i++) { names.push(f[e][0]); e++; if (e >= n) e = loop; }
+      return names.length > 3 ? names[0] + " → " + names[names.length - 1] + " (" + names.length + ")" : names.join(", ");
+    }
+    if (it.sk === "gg") return "Round" + (b.len > 1 ? "s " + (b.entry + 1) + "–" + (b.entry + b.len) : " " + (b.entry + 1));
+    return (b.entry ? "from bar " + (b.entry * 4 + 1) + ", " : "") + b.len * 4 + " bars";
+  }
+  function drawWave(cv, l, w) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1), h = 34;
+    const W2 = Math.max(1, Math.min(4096, Math.round(w)));
+    cv.width = Math.round(W2 * dpr); cv.height = Math.round(h * dpr); cv.style.width = W2 + "px";
+    const g = cv.getContext("2d"); if (!g || !l.r) return;
+    g.scale(dpr, dpr); g.fillStyle = "#fff";
+    const pk = l.r.peaks, perPx = (l.body * SR / 1200) / W2;
+    for (let x = 0; x < W2; x++) {
+      const a = Math.floor(x * perPx), z = Math.max(a + 1, Math.floor((x + 1) * perPx)); let m = 0;
+      for (let j = a; j < z && j < pk.length; j++) if (pk[j] > m) m = pk[j];
+      const y = (m / 255) * h; g.fillRect(x, h - y, 1, y);
+    }
+  }
+  function renderTimeline() {
+    const t = T(), Ly = lay(t); LY = Ly;
+    const lw = $("lw"), lanes = $("lanes");
+    if (fit) pps = clamp((lw.clientWidth - X0 - 30) / Math.max(30, Ly.end), 0.4, 60);
+    const width = Math.max(lw.clientWidth, Math.ceil(X0 + Ly.end * pps + 140));
+    lanes.style.width = width + "px";
+    /* ruler */
+    const ru = $("ruler"); ru.querySelectorAll(".tick").forEach((e) => e.remove());
+    const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300]; let st = steps.find((s) => s * pps >= 56) || 300;
+    for (let s = 0; X0 + s * pps < width; s += st) { const tk = el("span", "tick", fmt0(s)); tk.style.left = (X0 + s * pps) + "px"; ru.appendChild(tk); }
+    /* bars */
+    const bl = $("barsL"); bl.querySelectorAll(".blk,.join,.gapfx,.capfx,.empty").forEach((e) => e.remove());
+    if (!Ly.L.length) bl.appendChild(el("div", "empty", "Drag bars here from the left, or load a demo below."));
+    let prevJ = -1e9;
+    Ly.L.forEach((l, i) => {
+      const x = X0 + l.t0 * pps, w = Math.max(14, l.body * pps - 1);
+      const d = el("div", "blk" + (l.b.id === selB ? " sel" : "") + (l.st !== "ok" ? " pend" : ""));
+      d.dataset.i = i; d.tabIndex = 0; d.setAttribute("role", "button");
+      d.style.left = x + "px"; d.style.width = w + "px"; d.style.background = famColor(l.b.p);
+      const rs = resolve(t, l.b), keyTxt = l.r ? NOTE[l.r.m.keyRoot] : rs.key >= 0 ? NOTE[rs.key] : "";
+      d.setAttribute("aria-label", l.it.n + ", " + blockLabel(l) + ", " + l.body.toFixed(1) + " seconds");
+      d.title = l.st === "err" ? "This bar didn't render: " + (CACHE.get(l.key) || {}).msg : l.it.n + " · " + blockLabel(l);
+      d.innerHTML = '<canvas class="wv"></canvas><div class="bt">' + (l.st === "err" ? "⚠ " : "") + esc(l.it.n) + '</div><div class="bs">' + esc(blockLabel(l)) + " · " + l.body.toFixed(0) + " s" + (keyTxt ? " · " + keyTxt : "") + (l.est ? " (est.)" : "") + '</div><div class="secs"></div>' +
+        '<div class="tools"><button type="button" data-a="reroll" title="Reroll: a new seed" aria-label="Reroll">↻</button><button type="button" data-a="len+" title="Add a section" aria-label="Add a section">＋</button><button type="button" data-a="del" title="Remove" aria-label="Remove">✕</button></div>';
+      if (l.r) {
+        drawWave(d.querySelector(".wv"), l, w);
+        const sx = d.querySelector(".secs");
+        for (const [fr] of l.r.m.secs.slice(1)) { if (fr >= l.r.m.body) continue; const m = el("i"); m.style.left = (fr / SR * pps) + "px"; sx.appendChild(m); }
+      }
+      blockEvents(d, l);
+      bl.appendChild(d);
+      /* the way out */
+      const o = l.o, last = i === Ly.L.length - 1, bx = x + l.body * pps;
+      if (o.k === "throw" || o.k === "freeze" || o.k === "silence" || o.k === "breath" || last) {
+        const gw = last ? l.tail * pps : (l.adv - l.body) * pps;
+        if (gw > 3) { const g = el("div", "gapfx"); g.style.left = bx + "px"; g.style.width = gw + "px"; g.style.setProperty("--c", famColor(l.b.p)); g.title = outLabel(o); g.innerHTML = "<span>" + esc(last && o.k === "ring" ? "rings out" : outLabel(o, true)) + "</span>"; g.addEventListener("click", () => joinMenu(g, t, i)); bl.appendChild(g); }
+      }
+      if (o.k === "xfade" && l.ov > 0 && !last) { const c = el("div", "capfx"); c.style.left = bx + "px"; c.style.width = (l.ov * pps) + "px"; bl.appendChild(c); }
+      if ((o.k === "tape" || o.k === "stutter" || o.k === "reverse") && o.beats) { const dd = Math.min(l.body, o.beats * l.beatS) * pps; const c = el("div", "capfx"); c.style.left = (bx - dd) + "px"; c.style.width = dd + "px"; bl.appendChild(c); }
+      const j = el("button", "join"); j.type = "button";
+      const jx = last ? bx : X0 + Ly.L[i + 1].t0 * pps, nxj = last ? 1e9 : (i + 2 < Ly.L.length ? X0 + Ly.L[i + 2].t0 * pps : X0 + (Ly.L[i + 1].t0 + Ly.L[i + 1].body) * pps);
+      const full = last ? (isLastTrack(t) ? "end: " + (o.k === "ring" ? "rings out" : outLabel(o, true)) : "→ next: " + outLabel(o, true)) : outLabel(o, true);
+      const room = Math.min(jx - prevJ, nxj - jx);
+      j.textContent = room < full.length * 6.2 + 18 ? (JG[o.k] || "·") : full;
+      prevJ = jx;
+      j.title = "How " + l.it.n + " hands over. Click to change.";
+      j.style.left = jx + "px";
+      j.addEventListener("click", (e) => { e.stopPropagation(); joinMenu(j, t, i); });
+      bl.appendChild(j);
+    });
+    renderThemeLane(t, Ly); renderPunchLane(t, Ly); renderCpuLane(t, Ly, width);
+    $("ph").style.display = PLAY.on ? "block" : "none";
+  }
+  const JG = { ring: "⌒", breath: "‿", xfade: "✕", cut: "┃", silence: "∅", throw: "⟿", freeze: "❄", tape: "⤓", stutter: "≡", reverse: "↺" };
+  function joinMenu(anchor, t, i) {
+    const b = t.blocks[i]; if (!b) return;
+    const k = b.out ? b.out.k : "ring", last = i === t.blocks.length - 1;
+    const kinds = ["ring", "breath", "xfade", "cut", "silence", "throw", "freeze", "tape", "stutter", "reverse"];
+    const groups = [{ title: (last ? "How the track ends" : "Out of " + PAL[b.p].n), items: kinds.map((x) => ({ label: x === "ring" ? "Ring on under the next" : FX.find((f) => f[0] === x)[1], on: x === k, pick: () => setOut(b, x) })) }];
+    if (b.out && b.out.k !== "cut" && b.out.k !== "ring") {
+      if (b.out.k === "breath") groups.push({ title: "Breath", row: true, items: [0.5, 1, 2, 3, 4].map((g) => ({ label: g + " s", on: b.out.gap === g, pick: () => edit(() => { b.out.gap = g; }) })) });
+      else groups.push({ title: "Beats", row: true, items: [1, 2, 4, 8, 12, 16].map((n) => ({ label: String(n), on: b.out.beats === n, pick: () => edit(() => { b.out.beats = n; }) })) });
+    }
+    if (last && !isLastTrack(t)) groups.push({ title: "Gap before the next track", row: true, items: [0, 0.5, 1, 1.5, 2, 3, 5].map((g) => ({ label: g + " s", on: (t.gap != null ? t.gap : 1.5) === g, pick: () => edit(() => { t.gap = g; }) })) });
+    menu(anchor, groups);
+  }
+  function renderThemeLane(t, Ly) {
+    const ln = $("thL"); ln.querySelectorAll(".thp").forEach((e) => e.remove());
+    Ly.L.forEach((l) => l.b.th.forEach((p, idx) => {
+      const th = themeOf(p.tid); if (!th) return;
+      const tm = makeTheme(th.seed, th.shape), a = secAtBeat(l, p.at), z = Math.min(l.body, secAtBeat(l, p.at + p.reps * tm.len));
+      if (a >= l.body) return;
+      const d = el("div", "thp" + (selPin && selPin.kind === "th" && selPin.bid === l.b.id && selPin.idx === idx ? " sel" : ""));
+      d.style.left = (X0 + (l.t0 + a) * pps) + "px"; d.style.width = Math.max(18, (z - a) * pps - 2) + "px"; d.style.background = th.color;
+      const lc = p.ch >= 0 ? { v: voicesOf(PAL[l.b.p].kind === "glue" ? l.b.band : PAL[l.b.p].src)[p.ch] } : leadCh(l.b);
+      d.textContent = th.name + (lc ? " · " + lc.v : " · no voice");
+      d.title = th.name + " (" + SHAPES[th.shape] + ") from bar " + (p.at / 4 + 1) + ", " + p.reps + "× on " + (lc ? lc.v : "no voice") + ". Drag to move.";
+      pinEvents(d, { kind: "th", bid: l.b.id, idx });
+      ln.appendChild(d);
+    }));
+  }
+  function renderPunchLane(t, Ly) {
+    const ln = $("puL"); ln.querySelectorAll(".pin").forEach((e) => e.remove());
+    Ly.L.forEach((l) => {
+      const all = l.b.pu.map((p, idx) => ({ p, idx, gh: 0 })).concat(ghosts(t, l.b).map((p, idx) => ({ p, idx, gh: 1 })));
+      for (const { p, idx, gh } of all) {
+        const s = secAtBeat(l, p.b); if (s > l.body + 0.01) continue;
+        const d = el("div", "pin" + (gh ? " ghost" : "") + (selPin && !gh && selPin.kind === "pu" && selPin.bid === l.b.id && selPin.idx === idx ? " sel" : ""));
+        d.style.left = (X0 + (l.t0 + s) * pps) + "px";
+        d.textContent = PU[p.k][3];
+        if (p.len > 0) { const w = el("span", "pw"); w.style.width = Math.max(2, (secAtBeat(l, p.b + p.len) - s) * pps) + "px"; d.appendChild(w); }
+        d.title = PU[p.k][0] + (gh ? " (a surprise, drawn at the track's Surprise level: pin it in the inspector to keep it)" : "") + ", beat " + (p.b + 1) + (p.len ? ", " + p.len + " beats" : "");
+        if (gh) d.addEventListener("click", () => { selB = l.b.id; selPin = null; renderAll(); });
+        else pinEvents(d, { kind: "pu", bid: l.b.id, idx });
+        ln.appendChild(d);
+      }
+    });
+  }
+  /* the device CPU over the track: each bar's average (filled) and worst block (line); a crossfade is both
+   * loads less the shared room; an echo throw, a freeze or a rest is the room alone */
+  function cpuSegs(t, Ly) {
+    const segs = [];
+    Ly.L.forEach((l, i) => {
+      const c = cpuOf(l.b) || { a: 60, w: 70 }, nx = Ly.L[i + 1];
+      segs.push({ a: l.t0, z: l.t0 + l.body, avg: c.a, worst: c.w, col: famColor(l.b.p), n: l.it.n });
+      if (l.o.k === "xfade" && nx && l.ov > 0) { const c2 = cpuOf(nx.b) || c; segs.push({ a: nx.t0, z: nx.t0 + l.ov, avg: c.a + c2.a - ROOM, worst: c.w + c2.w - ROOM, col: "var(--red)", n: l.it.n + " × " + nx.it.n, x: 1 }); }
+      if (l.adv > l.body + 0.05) segs.push({ a: l.t0 + l.body, z: l.t0 + l.adv, avg: ROOM, worst: ROOM, col: "var(--fx)", n: outLabel(l.o) });
+    });
+    return segs;
+  }
+  function trackCpu(t, Ly) {
+    const s = cpuSegs(t, Ly); if (!s.length) return { peak: 0, avg: 0, over: 0, at: null, hotBars: 0 };
+    let peak = 0, at = null, sum = 0, tot = 0, over = 0, hotBars = 0;
+    for (const g of s) { const d = g.z - g.a; if (g.worst > peak) { peak = g.worst; at = g; } if (!g.x) { sum += g.avg * d; tot += d; if (g.worst > 100 && g.col !== "var(--fx)") hotBars++; } if (g.avg > 100) over += d; }
+    return { peak, avg: tot ? sum / tot : 0, over, at, hotBars };
+  }
+  function renderCpuLane(t, Ly, width) {
+    const ln = $("cpuL"); ln.querySelectorAll("svg").forEach((e) => e.remove());
+    const H = 64, y = (v) => H - 4 - clamp(v, 0, 130) * (H - 10) / 130;
+    let s = '<svg width="' + width + '" height="' + H + '" aria-hidden="true">';
+    s += '<line x1="0" x2="' + width + '" y1="' + y(100) + '" y2="' + y(100) + '" stroke="var(--red)" stroke-dasharray="4 4" stroke-width="1"/>';
+    s += '<line x1="0" x2="' + width + '" y1="' + y(75) + '" y2="' + y(75) + '" stroke="var(--ink3)" stroke-dasharray="1 3" stroke-width="1"/>';
+    s += '<text x="' + (width - 6) + '" y="' + (y(100) - 3) + '" text-anchor="end" font-size="10" fill="var(--red)" font-family="IBM Plex Mono, monospace">100%</text>';
+    s += '<text x="' + (width - 6) + '" y="' + (y(75) - 3) + '" text-anchor="end" font-size="10" fill="var(--ink3)" font-family="IBM Plex Mono, monospace">75%</text>';
+    for (const g of cpuSegs(t, Ly)) {
+      const x1 = X0 + g.a * pps, x2 = X0 + g.z * pps, w = Math.max(1, x2 - x1 - 1);
+      s += '<g><title>' + esc(g.n) + ": " + g.avg.toFixed(0) + "% average, " + g.worst.toFixed(0) + "% worst</title>";
+      s += '<rect x="' + x1.toFixed(1) + '" y="' + y(g.avg).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (H - 4 - y(g.avg)).toFixed(1) + '" fill="' + g.col + '" opacity="' + (g.x ? 0.75 : 0.5) + '"/>';
+      s += '<line x1="' + x1.toFixed(1) + '" x2="' + (x1 + w).toFixed(1) + '" y1="' + y(g.worst).toFixed(1) + '" y2="' + y(g.worst).toFixed(1) + '" stroke="' + (g.worst > 100 ? "var(--red)" : g.col) + '" stroke-width="2"/></g>';
+    }
+    ln.insertAdjacentHTML("beforeend", s + "</svg>");
+  }
+  function renderFoot() {
+    const t = T(), Ly = LY || lay(t), cp = trackCpu(t, Ly);
+    const ready = Ly.L.filter((l) => l.st === "ok").length, err = Ly.L.filter((l) => l.st === "err").length;
+    let h = '<span class="stat">Length <b>' + fmt0(Ly.end) + "</b>" + (Ly.L.some((l) => l.est) ? " (est.)" : "") + "</span>";
+    h += '<span class="stat">Bars <b>' + Ly.L.length + "</b></span>";
+    if (Ly.L.length) {
+      h += '<span class="stat">Device CPU <b>' + cp.avg.toFixed(0) + "%</b> average, <b class=\"" + (cp.peak > 100 ? "hot" : "") + '">' + cp.peak.toFixed(0) + "%</b> worst" + (cp.at ? " (" + esc(cp.at.n) + ")" : "") + "</span>";
+      if (cp.over > 0) h += '<span class="stat hot" title="Where the average load itself passes 100%: usually a crossfade of two full pieces">Average over 100% for ' + cp.over.toFixed(0) + " s</span>";
+      else if (cp.hotBars) h += '<span class="stat" title="Bars whose single worst block passes 100%">' + cp.hotBars + " bar" + (cp.hotBars === 1 ? "" : "s") + " can peak past 100%</span>";
+      h += '<span class="stat">' + (ready === Ly.L.length ? "All rendered" : "Rendered <b>" + ready + "</b> of " + Ly.L.length + ' <span class="prog"><i style="width:' + (100 * ready / Ly.L.length).toFixed(0) + '%"></i></span>') + "</span>";
+      if (err) h += '<span class="stat hot">' + err + " didn't render</span>";
+    }
+    $("footStats").innerHTML = h;
+  }
+
+  /* ---------------- the inspector ---------------- */
+  const sel = (f, opts, v, extra) => '<select data-f="' + f + '"' + (extra || "") + ">" + opts + "</select>";
+  function renderInspector(force) {
+    const box = $("insp"), ae = document.activeElement;
+    const focusF = box.contains(ae) ? (ae.dataset.f || ae.dataset.a || "") + "|" + (ae.dataset.idx || "") : null;
+    if (!force && focusF && ae.tagName !== "BUTTON") return;
+    const t = T(), i = t.blocks.findIndex((x) => x.id === selB);
+    if (i < 0) {
+      box.innerHTML = '<div class="col"><h3>No bar selected</h3><p class="desc">Click a bar on the timeline to change it here: where it starts, how long it runs, its key, scale and chords, its themes and punch-ins, and how it hands over to the next.</p></div>' +
+        '<div class="col"><h3 style="font-size:15px">Building a track</h3><p class="desc">Drag bars in from the left (or tap one to add it after the selected bar). Drag a bar along the timeline to move it. ↻ rerolls a bar, ＋ adds a section. Click a join to choose a crossfade, a cut, an echo throw.</p></div>' +
+        '<div class="col"><h3 style="font-size:15px">Keys</h3><p class="desc"><span class="mono">Space</span> play or stop · <span class="mono">← →</span> step through bars · <span class="mono">R</span> reroll · <span class="mono">+ −</span> length · <span class="mono">Del</span> remove · <span class="mono">Ctrl Z</span> undo. Double-click a bar to hear it alone.</p></div>';
+      return;
+    }
+    const b = t.blocks[i], it = PAL[b.p], Ly = LY || lay(t), l = Ly.L[i], r = l && l.r, f = famOf[b.p];
+    const src = it.kind === "glue" ? (b.band || 166) : it.src, xp = it.sk === "xp" || src === 204;
+    const c = cpuOf(b);
+    let h = '<div class="col"><h3><span class="sw" style="background:' + famColor(b.p) + '"></span>' + esc(it.n) + "</h3>";
+    let desc = f.n + (it.kind === "glue" ? " · " + it.d + " Played by " + D.P[src][0] + "’s band." : it.kind === "mer" ? " · " + it.d : " · " + voicesOf(src).join(", ") + " · " + D.P[src][1] + " bpm") + (it.kind === "piece" && src >= 191 && src <= 203 ? (() => { const x = D.XP[src - 191], e = Math.min(b.entry, x.sn.length - 1); return " Starts at " + x.sn[e] + ": " + x.sd[e]; })() : it.kind === "piece" && it.d ? " " + it.d : "") + (it.harsh ? " Tamed here: a low-pass and 3 dB down by default." : "");
+    h += '<p class="desc">' + esc(desc) + "</p>";
+    const form = formOf(b);
+    if (form && it.kind === "piece" && it.sk !== "gg") {
+      const n = form.length, cov = new Set(); let e = Math.min(b.entry, n - 1); const loop = it.sk === "cp2" ? 5 : it.sk === "tide" ? 1 : 0;
+      for (let k = 0; k < b.len; k++) { cov.add(e); e++; if (e >= n) e = loop; }
+      h += '<div class="chips" aria-label="The piece’s sections">' + form.map((x, s) => '<button type="button" class="btn sm' + (cov.has(s) ? " on" : "") + '" data-a="entry" data-v="' + s + '" title="Start at ' + esc(x[0]) + '">' + esc(x[0]) + (x[1] ? ' <span class="muted">' + x[1] + "</span>" : "") + "</button>").join("") + "</div>";
+    }
+    if (r) {
+      const g = 20 * Math.log10(blockGain(l)), tp = topOf(l);
+      h += '<div class="meas"><div><b>' + r.m.st.rms.toFixed(1) + '</b><span>level dB, set ' + (g >= 0 ? "+" : "") + g.toFixed(1) + '</span></div><div><b>' + r.m.st.peak.toFixed(1) + '</b><span>peak dB</span></div><div><b>' + r.m.st.bright.toFixed(1) + "</b><span>top end dB" + (tp ? ", low-passed " + (tp / 1000).toFixed(1) + " kHz" : "") + "</span></div>" +
+        "<div><b>" + l.body.toFixed(1) + " s</b><span>" + bodyBeats(l).toFixed(0) + " beats</span></div><div><b>" + r.m.bpm.toFixed(0) + "</b><span>bpm</span></div><div><b>" + NOTE[r.m.keyRoot] + "</b><span>key root</span></div>" +
+        (c ? '<div><b class="' + (c.w > 100 ? "hot" : "") + '">' + c.a.toFixed(0) + "/" + c.w.toFixed(0) + "</b><span>device CPU %</span></div>" : "") + "</div>";
+    } else {
+      const st = l ? l.st : "none";
+      h += '<p class="none">' + (st === "err" ? "This bar didn't render: " + esc((CACHE.get(l.key) || {}).msg || "") : POOL.failed ? "The engine isn't running." : "Rendering… (" + (l ? l.body.toFixed(0) : "?") + " s estimated)") + "</p>";
+    }
+    h += "</div>";
+    /* column 2: where it starts and what it plays in */
+    h += '<div class="col">';
+    if (it.kind === "piece") {
+      let eo = "";
+      if (form && it.sk !== "gg") eo = form.map((x, s) => '<option value="' + s + '">' + (s + 1) + ". " + esc(x[0]) + "</option>").join("");
+      else if (it.sk === "gg") for (let s = 0; s < 6; s++) eo += '<option value="' + s + '">Round ' + (s + 1) + "</option>";
+      else for (let s = 0; s < 8; s++) eo += '<option value="' + s + '">' + (s ? "From bar " + (s * 4 + 1) : "From the start") + "</option>";
+      h += '<label class="row"><span>Start at</span>' + sel("entry", eo) + "</label>";
+    }
+    if (it.kind !== "glue") {
+      const unit = it.kind === "piece" && it.sk ? (it.sk === "gg" ? "round" : "section") : null;
+      const lt = unit ? b.len + " " + unit + (b.len === 1 ? "" : "s") : b.len * 4 + " bars";
+      h += '<div class="row"><span>Length</span><span class="stepper"><button type="button" class="btn sm" data-a="len-" aria-label="Shorter"' + (b.len <= 1 ? " disabled" : "") + '>−</button><b>' + b.len + '</b><button type="button" class="btn sm" data-a="len+" aria-label="Longer">＋</button><span class="muted small">' + esc(lt) + "</span></span></div>";
+    }
+    h += '<div class="row"><span>Seed</span><span class="stepper"><input type="number" data-f="seed" min="0" max="999999" value="' + b.seed + '" style="width:6.5em" aria-label="Seed"><button type="button" class="btn sm" data-a="reroll">↻ Reroll</button></span></div>';
+    h += '<label class="row"><span>Key</span>' + sel("key", keyOpts(true, t.key)) + "</label>";
+    h += '<label class="row"><span>Scale</span>' + sel("scale", scaleOpts(true, t.scale), null, xp ? " disabled title=\"The experimental pieces keep their own tuning\"" : "") + "</label>";
+    h += '<label class="row"><span>Chords</span>' + sel("prog", progOpts(true, t.prog), null, xp ? " disabled title=\"The experimental pieces keep their own harmony\"" : "") + "</label>";
+    h += '<label class="row"><span>Tempo</span>' + sel("bpm", bpmOpts(true, t.bpm)) + "</label>";
+    if (it.kind === "glue") h += '<label class="row"><span>Band</span>' + sel("band", FAMS[2].ids.map((id) => '<option value="' + PAL[id].src + '">' + esc(PAL[id].n) + "</option>").join("")) + "</label>";
+    h += "</div>";
+    /* column 3: how it leaves, level, themes, punch-ins */
+    h += '<div class="col">';
+    const ok = b.out ? b.out.k : "ring";
+    h += '<label class="row"><span>' + (i === t.blocks.length - 1 ? "Track ends" : "Way out") + "</span>" + sel("outk", ["ring", "breath", "xfade", "cut", "silence", "throw", "freeze", "tape", "stutter", "reverse"].map((k) => '<option value="' + k + '">' + (k === "ring" ? "Ring on" : FX.find((x) => x[0] === k)[1]) + "</option>").join("")) + "</label>";
+    if (b.out && b.out.k === "breath") h += '<label class="row"><span>Breath (s)</span><input type="number" data-f="outg" min="0" max="10" step="0.5" value="' + (b.out.gap != null ? b.out.gap : 2) + '"></label>';
+    else if (b.out && b.out.k !== "cut" && b.out.k !== "ring") h += '<label class="row"><span>Over (beats)</span><input type="number" data-f="outb" min="1" max="32" step="1" value="' + (b.out.beats || 2) + '"></label>';
+    h += '<label class="row"><span>Trim <b class="mono" id="trimV">' + (b.trim > 0 ? "+" : "") + b.trim + ' dB</b></span><input type="range" data-f="trim" min="-12" max="6" step="0.5" value="' + b.trim + '" aria-label="Trim"></label>';
+    h += '<label class="row"><span>Top end</span>' + sel("top", '<option value="auto">Auto</option><option value="off">Open</option><option value="8000">8 kHz</option><option value="5000">5 kHz</option><option value="3500">3.5 kHz</option><option value="2200">2.2 kHz</option>') + "</label>";
+    /* themes */
+    const lc = leadCh(b), vs = voicesOf(src);
+    h += '<div><div class="lbl">Themes on this bar</div><div class="list">';
+    if (!b.th.length) h += '<span class="none">' + (lc ? "Drag a theme onto this bar (it plays on the " + esc(lc.v) + ")." : "No voice here can carry a theme.") + "</span>";
+    b.th.forEach((p, k) => {
+      h += '<div class="li">' + sel("th-tid", W.themes.map((th) => '<option value="' + th.id + '">' + esc(th.name) + "</option>").join(""), null, ' data-idx="' + k + '"') +
+        ' bar <input type="number" data-f="th-at" data-idx="' + k + '" min="1" max="64" value="' + (p.at / 4 + 1) + '" style="width:4.2em">' +
+        ' × <input type="number" data-f="th-reps" data-idx="' + k + '" min="1" max="16" value="' + p.reps + '" style="width:3.6em">' +
+        sel("th-ch", '<option value="-1">auto' + (lc ? " (" + esc(lc.v) + ")" : "") + "</option>" + vs.map((v, ch) => REG[v] ? '<option value="' + ch + '">' + esc(v) + "</option>" : "").join(""), null, ' data-idx="' + k + '"') +
+        ' <button type="button" class="btn sm" data-a="th-del" data-idx="' + k + '" aria-label="Remove theme">✕</button></div>';
+    });
+    h += "</div></div>";
+    /* punch-ins */
+    h += '<div><div class="lbl">Punch-ins</div><div class="list">';
+    const gh = ghosts(t, b);
+    if (!b.pu.length && !gh.length) h += '<span class="none">Drag one from the shelf below onto this bar.</span>';
+    b.pu.forEach((p, k) => {
+      h += '<div class="li">' + sel("pu-k", Object.keys(PU).map((x) => '<option value="' + x + '">' + esc(PU[x][0]) + "</option>").join(""), null, ' data-idx="' + k + '"') +
+        ' beat <input type="number" data-f="pu-b" data-idx="' + k + '" min="1" max="512" step="0.5" value="' + (p.b + 1) + '" style="width:4.6em">' +
+        (PU[p.k][2] ? ' for <input type="number" data-f="pu-len" data-idx="' + k + '" min="0.25" max="32" step="0.25" value="' + p.len + '" style="width:4.2em">' : "") +
+        ' <button type="button" class="btn sm" data-a="pu-del" data-idx="' + k + '" aria-label="Remove punch-in">✕</button></div>';
+    });
+    gh.forEach((p, k) => { h += '<div class="li muted">✦ ' + esc(PU[p.k][0]) + " at beat " + (p.b + 1) + ' (surprise) <button type="button" class="btn sm" data-a="gh-pin" data-idx="' + k + '">Pin it</button></div>'; });
+    h += "</div></div>";
+    h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn sm pri" data-a="hear">▶ Hear this bar</button><button type="button" class="btn sm" data-a="dup">Duplicate</button><button type="button" class="btn sm" data-a="left"' + (i === 0 ? " disabled" : "") + '>◀ Move</button><button type="button" class="btn sm" data-a="right"' + (i === t.blocks.length - 1 ? " disabled" : "") + '>Move ▶</button><button type="button" class="btn sm" data-a="del">Remove</button></div>';
+    h += "</div>";
+    box.innerHTML = h;
+    const setV = (f, v) => { const e = box.querySelector('[data-f="' + f + '"]'); if (e) e.value = String(v); };
+    setV("entry", b.entry); setV("key", b.key); setV("scale", b.scale); setV("prog", b.prog); setV("bpm", b.bpm); setV("band", b.band || 166); setV("outk", ok); setV("top", b.top);
+    if (b.bpm !== "track" && b.bpm !== "own" && !BPMS.includes(+b.bpm)) { const s = box.querySelector('[data-f="bpm"]'); s.insertAdjacentHTML("beforeend", '<option value="' + (+b.bpm) + '">' + (+b.bpm) + " bpm</option>"); s.value = String(b.bpm); }
+    b.th.forEach((p, k) => { const a = box.querySelector('[data-f="th-tid"][data-idx="' + k + '"]'), z = box.querySelector('[data-f="th-ch"][data-idx="' + k + '"]'); if (a) a.value = p.tid; if (z) z.value = String(p.ch); });
+    b.pu.forEach((p, k) => { const a = box.querySelector('[data-f="pu-k"][data-idx="' + k + '"]'); if (a) a.value = p.k; });
+    if (focusF) { const [ff, ix] = focusF.split("|"); const q = box.querySelector('[data-f="' + ff + '"]' + (ix ? '[data-idx="' + ix + '"]' : "")) || box.querySelector('[data-a="' + ff + '"]' + (ix ? '[data-idx="' + ix + '"]' : "")); if (q) q.focus(); }
+  }
+  function selected() { const t = T(); const b = t.blocks.find((x) => x.id === selB); return b || null; }
+  $("insp").addEventListener("input", (e) => { if (e.target.dataset.f === "trim") { const v = +e.target.value; $("trimV").textContent = (v > 0 ? "+" : "") + v + " dB"; } });
+  $("insp").addEventListener("change", (e) => {
+    const f = e.target.dataset.f, b = selected(); if (!f || !b) return;
+    const v = e.target.value, k = +e.target.dataset.idx, kv = (x) => (x === "track" || x === "own" ? x : +x);
+    edit(() => {
+      switch (f) {
+        case "entry": b.entry = clamp(+v | 0, 0, 40); break;
+        case "seed": b.seed = clamp(Math.round(+v) || 0, 0, 999999); break;
+        case "key": b.key = kv(v); break;
+        case "scale": b.scale = v; break;
+        case "prog": b.prog = kv(v); break;
+        case "bpm": b.bpm = kv(v); break;
+        case "band": b.band = clamp(+v, 163, 170); break;
+        case "outk": { const fx = FX.find((x) => x[0] === v); b.out = v === "ring" ? null : { k: v, beats: fx ? fx[3] : 0, gap: v === "breath" ? 2 : undefined }; break; }
+        case "outb": if (b.out) b.out.beats = clamp(Math.round(+v) || 1, 1, 32); break;
+        case "outg": if (b.out) b.out.gap = clamp(+v || 0, 0, 10); break;
+        case "trim": b.trim = clamp(+v, -12, 6); break;
+        case "top": b.top = v === "auto" || v === "off" ? v : +v; break;
+        case "th-tid": if (b.th[k]) b.th[k].tid = v; break;
+        case "th-at": if (b.th[k]) b.th[k].at = clamp(Math.round(+v) - 1, 0, 63) * 4; break;
+        case "th-reps": if (b.th[k]) b.th[k].reps = clamp(Math.round(+v) || 1, 1, 16); break;
+        case "th-ch": if (b.th[k]) b.th[k].ch = clamp(+v, -1, 3); break;
+        case "pu-k": if (b.pu[k]) { b.pu[k].k = v; b.pu[k].len = PU[v][2]; } break;
+        case "pu-b": if (b.pu[k]) b.pu[k].b = clamp(Math.round((+v - 1) * 2) / 2, 0, 511); break;
+        case "pu-len": if (b.pu[k]) b.pu[k].len = clamp(+v || 0, 0, 32); break;
+      }
+    });
+  });
+  $("insp").addEventListener("click", (e) => {
+    const a = e.target.closest("button[data-a]"); if (!a) return;
+    const b = selected(); if (!b) return;
+    const k = +a.dataset.idx;
+    if (a.dataset.a === "entry") { edit(() => { b.entry = +a.dataset.v; }); return; }
+    if (a.dataset.a === "th-del") { edit(() => { b.th.splice(k, 1); selPin = null; }); return; }
+    if (a.dataset.a === "pu-del") { edit(() => { b.pu.splice(k, 1); selPin = null; }); return; }
+    if (a.dataset.a === "gh-pin") { const g = ghosts(T(), b)[k]; if (g) edit(() => { b.pu.push({ k: g.k, b: g.b, len: g.len }); }); return; }
+    blockAction(b, a.dataset.a);
+  });
+  function blockAction(b, a) {
+    const t = T(), i = t.blocks.indexOf(b); if (i < 0) return;
+    switch (a) {
+      case "reroll": edit(() => { b.seed = 1 + Math.floor(Math.random() * 999998); selB = b.id; }); break;
+      case "len+": edit(() => { b.len = Math.min(16, b.len + 1); selB = b.id; }); break;
+      case "len-": edit(() => { b.len = Math.max(1, b.len - 1); selB = b.id; }); break;
+      case "del": edit(() => { t.blocks.splice(i, 1); const n = t.blocks[i] || t.blocks[i - 1]; selB = n ? n.id : null; selPin = null; }); break;
+      case "dup": edit(() => { const c = JSON.parse(JSON.stringify(b)); c.id = uid(); t.blocks.splice(i + 1, 0, c); selB = c.id; }); break;
+      case "left": if (i > 0) edit(() => { t.blocks.splice(i, 1); t.blocks.splice(i - 1, 0, b); }); break;
+      case "right": if (i < t.blocks.length - 1) edit(() => { t.blocks.splice(i, 1); t.blocks.splice(i + 1, 0, b); }); break;
+      case "hear": playBlock(b); break;
+    }
+  }
+  function select(id) { selB = id; selPin = null; renderTimeline(); renderInspector(true); }
+
+  /* ---------------- themes and punch-ins ---------------- */
+  let selTheme = null;
+  function themeSvg(th) {
+    const tm = makeTheme(th.seed, th.shape);
+    let s = '<svg width="58" height="30" viewBox="0 0 58 30" aria-hidden="true"><rect x="0" y="0" width="58" height="30" rx="5" fill="var(--panel2)"/>';
+    for (const [bt, d, dur] of tm.notes) s += '<rect x="' + (3 + bt / tm.len * 52).toFixed(1) + '" y="' + (25 - (d + 3) * 1.7).toFixed(1) + '" width="' + Math.max(2, dur / tm.len * 52 - 1).toFixed(1) + '" height="3" rx="1.5" fill="' + th.color + '"/>';
+    return s + "</svg>";
+  }
+  function renderThemes() {
+    const box = $("themes"); box.innerHTML = "";
+    if (!W.themes.length) box.appendChild(el("p", "sd", "No themes in this set yet. Make one below."));
+    const uses = {}; for (const t of W.tracks) for (const b of t.blocks) for (const p of b.th) uses[p.tid] = (uses[p.tid] || 0) + 1;
+    for (const th of W.themes) {
+      const c = el("div", "thc" + (th.id === selTheme ? " sel" : "")); c.tabIndex = 0; c.setAttribute("role", "button");
+      c.title = "Drag onto a bar, or select it and use the buttons below";
+      c.innerHTML = themeSvg(th) + '<span class="tn">' + esc(th.name) + '</span><span class="ts">' + SHAPES[th.shape] + " · seed " + th.seed + " · on " + (uses[th.id] || 0) + ' <button type="button" data-del="1" class="btn sm" style="padding:0 5px;line-height:16px" aria-label="Delete ' + esc(th.name) + '">✕</button></span>';
+      dragSource(c, { type: "theme", id: th.id }, () => { selTheme = th.id; $("thShape").value = String(th.shape); renderThemes(); });
+      c.querySelector("[data-del]").addEventListener("click", (e) => { e.stopPropagation(); edit(() => { W.themes = W.themes.filter((x) => x.id !== th.id); for (const t of W.tracks) for (const b of t.blocks) b.th = b.th.filter((p) => p.tid !== th.id); if (selTheme === th.id) selTheme = null; }); });
+      c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selTheme = th.id; renderThemes(); } });
+      box.appendChild(c);
+    }
+  }
+  function renderPunches() {
+    const box = $("punches"); box.innerHTML = "";
+    for (const k of Object.keys(PU)) {
+      const c = el("button", "puc", "<b>" + PU[k][3] + "</b>" + esc(PU[k][0])); c.type = "button"; c.title = PU[k][1] + ". Drag onto a bar, or tap to add it to the selected bar.";
+      dragSource(c, { type: "punch", k }, () => {
+        const t = T(), b = selected(); if (!b) { toast("Select a bar first, or drag the punch-in onto one."); return; }
+        const l = lay(t).L[t.blocks.indexOf(b)], at = Math.max(0, 4 * Math.floor(bodyBeats(l) / 8));
+        edit(() => { b.pu.push({ k, b: at, len: PU[k][2] }); selPin = { kind: "pu", bid: b.id, idx: b.pu.length - 1 }; });
+      });
+      box.appendChild(c);
+    }
+  }
+  function addTheme(b, tid, at) {
+    if (!leadCh(b)) { toast(PAL[b.p].n + " has no voice that can carry a theme."); return false; }
+    edit(() => { b.th.push({ tid, at, reps: 2, ch: -1 }); selB = b.id; selPin = { kind: "th", bid: b.id, idx: b.th.length - 1 }; });
+    return true;
+  }
+
+  /* ---------------- dragging ---------------- */
+  let dragJustEnded = false;
+  function dragSource(node, payload, onTap) {
+    node.addEventListener("click", (e) => { if (dragJustEnded || e.target.closest("[data-del]")) return; if (onTap) onTap(); });
+    node.addEventListener("pointerdown", (e) => { if (e.button !== 0 || e.target.closest("[data-del]")) return; startPointer(e, payload); });
+  }
+  function startPointer(e, payload) {
+    const sx = e.clientX, sy = e.clientY, pid = e.pointerId; let G = null;
+    const mv = (ev) => {
+      if (ev.pointerId !== pid) return;
+      if (!G) {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (dx * dx + dy * dy < 49) return;
+        if (ev.pointerType === "touch" && payload.type !== "pin" && Math.abs(dy) > Math.abs(dx)) { end(); return; }
+        G = beginDrag(payload, ev); if (!G) { end(); return; }
+      }
+      ev.preventDefault(); overDrag(G, ev);
+    };
+    const up = (ev) => { if (ev.pointerId !== pid) return; end(); if (G) { dropDrag(G); dragJustEnded = true; setTimeout(() => { dragJustEnded = false; }, 60); } };
+    const cancel = (ev) => { if (ev.pointerId !== pid) return; end(); if (G) finishDrag(G); };
+    const end = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", cancel); };
+    addEventListener("pointermove", mv, { passive: false }); addEventListener("pointerup", up); addEventListener("pointercancel", cancel);
+  }
+  function beginDrag(p, ev) {
+    let txt = "", col = "var(--ink)";
+    if (p.type === "pal" || p.type === "fx") { txt = PAL[p.id].n; col = famColor(p.id); }
+    else if (p.type === "block") { const b = blockById(p.id); if (!b) return null; txt = PAL[b.p].n; col = famColor(b.p); }
+    else if (p.type === "theme") { const th = themeOf(p.id); if (!th) return null; txt = th.name; col = th.color; }
+    else if (p.type === "punch") txt = PU[p.k][0];
+    else if (p.type === "pin") {
+      const b = blockById(p.ref.bid); if (!b) return null;
+      if (p.ref.kind === "th") { const th = themeOf(b.th[p.ref.idx].tid); txt = th ? th.name : "Theme"; col = th ? th.color : col; } else txt = PU[b.pu[p.ref.idx].k][0];
+      p.undo = snap();
+    }
+    const g = el("div", "ghostd", esc(txt)); g.style.background = col; document.body.appendChild(g);
+    return { p, g, tg: null, base: txt };
+  }
+  function laneHit(ev) {
+    const lw = $("lw"), r = lw.getBoundingClientRect();
+    if (ev.clientY < r.top - 6 || ev.clientY > r.bottom + 24 || ev.clientX < r.left - 30 || ev.clientX > r.right + 30) return null;
+    if (ev.clientX < r.left + 30) lw.scrollLeft -= 14; else if (ev.clientX > r.right - 30) lw.scrollLeft += 14;
+    const x = clamp(ev.clientX, r.left, r.right) - $("lanes").getBoundingClientRect().left;
+    return { x, time: Math.max(0, (x - X0) / pps) };
+  }
+  function blockAt(Ly, time) { let best = null; for (const l of Ly.L) if (time >= l.t0 && time < l.t0 + l.body) best = l; if (!best && Ly.L.length && time >= Ly.L[Ly.L.length - 1].t0) best = Ly.L[Ly.L.length - 1]; return best; }
+  function overDrag(G, ev) {
+    G.g.style.left = ev.clientX + "px"; G.g.style.top = ev.clientY + "px";
+    const hit = laneHit(ev), ins = $("ins"), Ly = LY, p = G.p;
+    G.tg = null; ins.style.display = "none";
+    if (!hit) { G.g.textContent = G.base; return; }
+    const show = (x) => { ins.style.left = (x - 1) + "px"; ins.style.display = "block"; };
+    if (p.type === "pal" || p.type === "block") {
+      let idx = 0; Ly.L.forEach((l, i) => { if (hit.time > l.t0 + l.body / 2) idx = i + 1; });
+      const x = idx < Ly.L.length ? X0 + Ly.L[idx].t0 * pps : Ly.L.length ? X0 + (Ly.L[Ly.L.length - 1].t0 + Ly.L[Ly.L.length - 1].body) * pps : X0;
+      G.tg = { idx }; show(x); G.g.textContent = G.base;
+    } else if (p.type === "fx") {
+      if (!Ly.L.length) return;
+      let bi = 0, bd = 1e9; Ly.L.forEach((l, i) => { const d = Math.abs(hit.time - (l.t0 + l.body)); if (d < bd) { bd = d; bi = i; } });
+      G.tg = { bi }; show(X0 + (Ly.L[bi].t0 + Ly.L[bi].body) * pps); G.g.textContent = G.base + " → out of " + Ly.L[bi].it.n;
+    } else {
+      const l = blockAt(Ly, hit.time); if (!l) return;
+      const kind = p.type === "theme" || (p.type === "pin" && p.ref.kind === "th") ? "th" : "pu";
+      let beat = beatAtSec(l, clamp(hit.time - l.t0, 0, l.body));
+      beat = kind === "th" ? Math.floor(beat / 4) * 4 : Math.round(beat * 2) / 2;
+      beat = Math.max(0, Math.min(beat, Math.max(0, Math.floor(bodyBeats(l)) - (kind === "th" ? 4 : 0.5))));
+      G.tg = { bid: l.b.id, beat, kind };
+      show(X0 + (l.t0 + secAtBeat(l, beat)) * pps);
+      G.g.textContent = G.base + " → " + l.it.n + (kind === "th" ? ", bar " + (beat / 4 + 1) : ", beat " + (beat + 1));
+      if (p.type === "pin") {           /* a pin moves as it is dragged */
+        const b0 = blockById(p.ref.bid), arr = p.ref.kind === "th" ? b0.th : b0.pu, item = arr[p.ref.idx]; if (!item) return;
+        const b1 = blockById(l.b.id);
+        if (b1 !== b0) { arr.splice(p.ref.idx, 1); const a1 = p.ref.kind === "th" ? b1.th : b1.pu; a1.push(item); p.ref = { kind: p.ref.kind, bid: b1.id, idx: a1.length - 1 }; }
+        if (p.ref.kind === "th") item.at = beat; else item.b = beat;
+        selPin = p.ref; selB = p.ref.bid; VER++; renderThemeLane(T(), LY); renderPunchLane(T(), LY);
+      }
+    }
+  }
+  function finishDrag(G) { G.g.remove(); $("ins").style.display = "none"; }
+  function dropDrag(G) {
+    finishDrag(G);
+    const p = G.p, tg = G.tg, t = T();
+    if (p.type === "pin") {
+      if (p.undo) { UNDO.push(p.undo); if (UNDO.length > 100) UNDO.shift(); REDO.length = 0; }
+      changed(); return;
+    }
+    if (!tg) return;
+    if (p.type === "pal") { const nb = newBlock(p.id); edit(() => { t.blocks.splice(tg.idx, 0, nb); selB = nb.id; selPin = null; }); }
+    else if (p.type === "block") {
+      const from = t.blocks.findIndex((b) => b.id === p.id); if (from < 0) return;
+      let to = tg.idx; if (to > from) to--; if (to === from) return;
+      edit(() => { const b = t.blocks.splice(from, 1)[0]; t.blocks.splice(to, 0, b); selB = b.id; });
+    } else if (p.type === "fx") setOut(t.blocks[tg.bi], PAL[p.id].fx);
+    else if (p.type === "theme") { const b = blockById(tg.bid); if (b) addTheme(b, p.id, tg.beat); }
+    else if (p.type === "punch") { const b = blockById(tg.bid); if (b) edit(() => { b.pu.push({ k: p.k, b: tg.beat, len: PU[p.k][2] }); selB = b.id; selPin = { kind: "pu", bid: b.id, idx: b.pu.length - 1 }; }); }
+  }
+  function blockEvents(d, l) {
+    d.addEventListener("click", (e) => {
+      if (dragJustEnded) return;
+      const a = e.target.closest("button[data-a]");
+      if (a) { e.stopPropagation(); blockAction(l.b, a.dataset.a); return; }
+      select(l.b.id);
+    });
+    d.addEventListener("dblclick", (e) => { if (!e.target.closest("button")) playBlock(l.b); });
+    d.addEventListener("pointerdown", (e) => { if (e.button !== 0 || e.target.closest("button") || e.pointerType === "touch") return; startPointer(e, { type: "block", id: l.b.id }); });
+    d.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); select(l.b.id); } });
+  }
+  function pinEvents(d, ref) {
+    d.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.stopPropagation(); startPointer(e, { type: "pin", ref }); });
+    d.addEventListener("click", () => { if (dragJustEnded) return; selPin = ref; selB = ref.bid; renderTimeline(); renderInspector(true); });
+  }
+
+  /* ---------------- keys ---------------- */
+  document.addEventListener("keydown", (e) => {
+    const tg = e.target;
+    if (menuEl || (tg.closest && tg.closest("input,select,textarea,[contenteditable]"))) return;
+    const mod = e.ctrlKey || e.metaKey, k = e.key;
+    if (mod && k.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && k.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+    if (mod || e.altKey) return;
+    const t = T(), i = t.blocks.findIndex((b) => b.id === selB), b = t.blocks[i];
+    if (k === " " && !(tg.closest && tg.closest("button,.thc"))) { e.preventDefault(); if (PLAY.on) stop(); else play("track"); return; }
+    if (tg.closest && tg.closest("button")) return;
+    if ((k === "Delete" || k === "Backspace") && (selPin || b)) {
+      e.preventDefault();
+      if (selPin) { const bb = blockById(selPin.bid); if (bb) { const sp = selPin; edit(() => { (sp.kind === "th" ? bb.th : bb.pu).splice(sp.idx, 1); selPin = null; }); } }
+      else blockAction(b, "del");
+      return;
+    }
+    if (k === "ArrowRight" || k === "ArrowLeft") { if (!t.blocks.length) return; e.preventDefault(); const j = clamp((i < 0 ? (k === "ArrowRight" ? -1 : t.blocks.length) : i) + (k === "ArrowRight" ? 1 : -1), 0, t.blocks.length - 1); select(t.blocks[j].id); const be = document.querySelector('#barsL .blk[data-i="' + j + '"]'); if (be) be.focus({ preventScroll: false }); return; }
+    if (!b) return;
+    if (k === "r" || k === "R") blockAction(b, "reroll");
+    else if (k === "+" || k === "=") blockAction(b, "len+");
+    else if (k === "-" || k === "_") blockAction(b, "len-");
+  });
+
+  /* ---------------- sets from files and the store: checked field by field ---------------- */
+  const str = (v, n) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").trim().slice(0, n) : "");
+  const int = (v, a, b, d) => (Number.isFinite(+v) && v !== null && v !== "" ? clamp(Math.round(+v), a, b) : d);
+  const num = (v, a, b, d) => (Number.isFinite(+v) && v !== null && v !== "" ? clamp(+v, a, b) : d);
+  const keyV = (v, blk) => (blk && v === "track" ? "track" : v === "own" ? "own" : Number.isFinite(+v) && v !== null && v !== "" ? clamp(Math.round(+v), 0, 11) : blk ? "track" : "own");
+  const scaleV = (v, blk) => (blk && v === "track" ? "track" : v === "own" ? "own" : /^m[0-7]$/.test(v) ? v : /^x([1-9]|1[0-2])$/.test(v) ? v : blk ? "track" : "own");
+  const progV = (v, blk) => (blk && v === "track" ? "track" : v === "own" ? "own" : Number.isFinite(+v) && +v >= 1 && +v <= 78 ? Math.round(+v) : blk ? "track" : "own");
+  const bpmV = (v, blk) => (blk && v === "track" ? "track" : v === "own" ? "own" : Number.isFinite(+v) && +v >= 20 && +v <= 120 ? Math.round(+v) : blk ? "track" : "own");
+  function sanitize(o) {
+    if (!o || typeof o !== "object" || !Array.isArray(o.tracks)) return null;
+    const S = { name: str(o.name, 60) || "Untitled set", tracks: [], themes: [] };
+    (Array.isArray(o.themes) ? o.themes : []).slice(0, 12).forEach((th, i) => {
+      if (!th || typeof th !== "object") return;
+      S.themes.push({ id: str(th.id, 16) || uid(), name: str(th.name, 24) || "Theme " + (i + 1), seed: int(th.seed, 0, 999999, 1), shape: int(th.shape, 0, SHAPES.length - 1, 0), color: /^#[0-9a-fA-F]{6}$/.test(th.color) ? th.color : TH_COL[i % TH_COL.length] });
+    });
+    const tids = new Set(S.themes.map((x) => x.id));
+    o.tracks.slice(0, 16).forEach((t, ti) => {
+      if (!t || typeof t !== "object") return;
+      const nt = { id: uid(), name: str(t.name, 48) || "Track " + (ti + 1), key: keyV(t.key), scale: scaleV(t.scale), prog: progV(t.prog), bpm: bpmV(t.bpm), sur: int(t.sur, 0, 3, 0), gap: num(t.gap, 0, 10, 1.5), blocks: [] };
+      (Array.isArray(t.blocks) ? t.blocks : []).slice(0, 80).forEach((b) => {
+        if (!b || typeof b !== "object" || typeof b.p !== "string" || !PAL[b.p] || PAL[b.p].kind === "fx") return;
+        let out = null;
+        if (b.out && typeof b.out === "object" && JN[b.out.k] && b.out.k !== "ring") out = { k: b.out.k, beats: int(b.out.beats, 0, 32, 2), gap: b.out.k === "breath" ? num(b.out.gap, 0, 10, 2) : undefined };
+        const top = b.top === "off" || b.top === "auto" ? b.top : Number.isFinite(+b.top) && +b.top >= 500 && +b.top <= 16000 ? Math.round(+b.top) : "auto";
+        const nb = { id: uid(), p: b.p, seed: int(b.seed, 0, 999999, 1), entry: int(b.entry, 0, 40, 0), len: int(b.len, 1, 16, 1), key: keyV(b.key, 1), scale: scaleV(b.scale, 1), prog: progV(b.prog, 1), bpm: bpmV(b.bpm, 1), trim: num(b.trim, -12, 6, 0), top, out, band: int(b.band, 163, 170, 166), th: [], pu: [] };
+        (Array.isArray(b.th) ? b.th : []).slice(0, 16).forEach((p) => { if (p && tids.has(p.tid)) nb.th.push({ tid: p.tid, at: int(p.at, 0, 252, 0) - int(p.at, 0, 252, 0) % 4, reps: int(p.reps, 1, 16, 2), ch: int(p.ch, -1, 3, -1) }); });
+        (Array.isArray(b.pu) ? b.pu : []).slice(0, 32).forEach((p) => { if (p && PU[p.k]) nb.pu.push({ k: p.k, b: Math.round(num(p.b, 0, 511, 0) * 2) / 2, len: num(p.len, 0, 32, PU[p.k][2]) }); });
+        nt.blocks.push(nb);
+      });
+      S.tracks.push(nt);
+    });
+    if (!S.tracks.length) S.tracks.push(newTrack("Track 1"));
+    return S;
+  }
+  function loadSet(S, what) {
+    edit(() => { W = S; cur = 0; selB = null; selPin = null; selTheme = W.themes[0] ? W.themes[0].id : null; fit = true; });
+    if (what) toast("Loaded " + what + ". Undo brings back what you had.");
+  }
+
+  const STORE = { col: null, items: [], local: false };
+  function useLocal(note) {
+    STORE.local = true; STORE.col = null;
+    try { STORE.items = JSON.parse(localStorage.getItem("glag-composer-sets") || "[]"); if (!Array.isArray(STORE.items)) STORE.items = []; } catch (e) { STORE.items = []; }
+    if (note) $("saveNote").textContent = note;
+    renderSaves();
+  }
+  function saveLocal() { try { localStorage.setItem("glag-composer-sets", JSON.stringify(STORE.items.slice(0, 40))); return true; } catch (e) { return false; } }
+  async function initStore() {
+    const c = window.claude;
+    if (!c || !c.use) { useLocal("Saved sets are kept in this browser only here."); return; }
+    try {
+      const [db, user] = await Promise.all([c.use("db"), c.use("user")]);
+      const id = user && user.id ? await user.id() : null;
+      if (!db || !id) { useLocal("Saved sets are kept in this browser only: the page's own store isn't available here."); return; }
+      STORE.col = db.doc("data/users/" + id + "/composer").collection("sets");
+      let wait = setTimeout(() => { $("saveNote").textContent = "Your saved sets can't be reached yet."; }, 10000);
+      STORE.col.orderBy("at", "desc").limit(100).onSnapshot((q) => {
+        if (wait) { clearTimeout(wait); wait = 0; $("saveNote").textContent = "Save the working set to come back to it. Saved sets are private to you."; }
+        STORE.items = q.docs.map((d) => Object.assign({ id: d.id }, d.data())); renderSaves();
+      }, () => { if (wait) clearTimeout(wait); wait = 0; useLocal("Your saved sets couldn't be reached: kept in this browser for now."); });
+    } catch (e) { useLocal("Saved sets are kept in this browser only."); }
+  }
+  function saveSet() {
+    const name = (str($("setName").value, 60) || W.name || "Untitled set");
+    W.name = name; saveWork();
+    const total = W.tracks.reduce((s, t) => s + lay(t).end, 0);
+    const rec = { name, at: Date.now(), tracks: W.tracks.length, secs: Math.round(total), json: JSON.stringify(W) };
+    const same = STORE.items.find((x) => x.name === name);
+    if (STORE.col) {
+      const id = same ? same.id : "s" + Date.now().toString(36) + uid();
+      STORE.col.doc(id).set(rec).then(() => toast((same ? "Updated " : "Saved ") + name + ".")).catch((err) => toast(err && err.code === "quota_exceeded" ? "The store is full: delete an old set first." : "That set couldn't be saved."));
+    } else {
+      if (same) Object.assign(same, rec); else STORE.items.unshift(Object.assign({ id: uid() }, rec));
+      toast(saveLocal() ? (same ? "Updated " : "Saved ") + name + " in this browser." : "This browser wouldn't keep it. Save it as a file instead.");
+      renderSaves();
+    }
+  }
+  function renderSaves() {
+    const box = $("saves"); box.innerHTML = "";
+    if (!STORE.items.length) { box.appendChild(el("p", "small muted", "No saved sets yet.")); return; }
+    for (const x of STORE.items) {
+      const r = el("div", "save");
+      const d = new Date(+x.at || 0);
+      r.innerHTML = '<span class="sn"></span><span class="small muted"></span><span style="flex:1"></span>';
+      r.querySelector(".sn").textContent = str(x.name, 60) || "Untitled set";
+      r.querySelector(".muted").textContent = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) + " · " + (x.tracks | 0) + " track" + ((x.tracks | 0) === 1 ? "" : "s") + " · " + fmt0(+x.secs || 0);
+      const lb = el("button", "btn sm", "Load"); lb.type = "button";
+      lb.addEventListener("click", () => { let o = null; try { o = sanitize(JSON.parse(x.json)); } catch (e) { } if (!o) { toast("That saved set couldn't be read."); return; } loadSet(o, o.name); window.scrollTo({ top: $("setbar").getBoundingClientRect().top + scrollY - 10, behavior: "smooth" }); });
+      const db = el("button", "btn sm", "Delete"); db.type = "button";
+      db.addEventListener("click", () => {
+        if (db.dataset.sure !== "1") { db.dataset.sure = "1"; db.textContent = "Delete for good?"; setTimeout(() => { db.dataset.sure = ""; db.textContent = "Delete"; }, 4000); return; }
+        if (STORE.col) STORE.col.doc(x.id).delete().catch(() => toast("That set couldn't be deleted."));
+        else { STORE.items = STORE.items.filter((y) => y !== x); saveLocal(); renderSaves(); }
+      });
+      r.append(lb, db); box.appendChild(r);
+    }
+  }
+
+  /* ---------------- the demos ---------------- */
+  function demoSet(name, themes, tracks) {
+    const th = themes.map(([nm, shape, seed], i) => ({ id: "t" + i, name: nm, seed, shape, color: TH_COL[i % TH_COL.length] }));
+    const tr = tracks.map(([tname, o, blocks]) => Object.assign(newTrack(tname), o, { blocks: blocks.map(([p, b]) => {
+      const nb = newBlock(p, Object.assign({ seed: 1 }, b));
+      if (b && b.out) nb.out = Object.assign({}, b.out);
+      nb.th = (b && b.th || []).map(([ti, at, reps, ch]) => ({ tid: "t" + ti, at, reps: reps || 2, ch: ch == null ? -1 : ch }));
+      nb.pu = (b && b.pu || []).map(([k, at, len]) => ({ k, b: at, len: len == null ? PU[k][2] : len }));
+      return nb;
+    }) }));
+    return { name, themes: th, tracks: tr };
+  }
+  const O = (k, beats, gap) => ({ k, beats: beats || 0, gap });
+  const DEMOS = [
+    { n: "Harbour Lights", d: "Noir into city pop. Rain Window's sax states Theme A, a glue key change lifts the set a step into Neon Postcard's chorus, and an echo throw hands over to the second track, which ends on Velvet Doom under a reverb freeze.", tags: "noir · city pop · glue · themes",
+      build: () => demoSet("Harbour Lights", [["Theme A", 0, 11], ["Theme B", 1, 23]], [
+        ["Rain Window to Neon", { key: 2, sur: 1 }, [
+          ["p138", { seed: 4, len: 2, th: [[0, 0, 2]] }],
+          ["p141", { seed: 7, len: 2 }],
+          ["g28", { seed: 3, band: 163 }],
+          ["p163", { seed: 5, entry: 3, len: 1, key: 4, th: [[1, 8, 2]] }],
+          ["p165", { seed: 9, entry: 2, len: 1, key: 4, pu: [["deja", 16, 4]], out: O("throw", 8) }]]],
+        ["Elevator After Hours", { key: 9 }, [
+          ["p139", { seed: 2, len: 2, out: O("breath", 0, 1) }],
+          ["p166", { seed: 6, entry: 1, len: 3, th: [[0, 16, 2]] }],
+          ["g15", { seed: 4, band: 166 }],
+          ["p144", { seed: 8, len: 2, out: O("freeze", 8) }]]]]) },
+    { n: "Market of Small Hours", d: "World percussion end to end: the mbira cycle, a gnawa chorus, dub space as glue, gamelan kotekan with a filter dip, Bell & Kora carrying an ostinato theme. The second track trades Jhaptal, Sebene and Lagos through a 5/4 glue and a stutter.", tags: "world · glue · ostinato",
+      build: () => demoSet("Market of Small Hours", [["Ostinato", 3, 5]], [
+        ["Cycles", { key: 7 }, [
+          ["p181", { seed: 3, entry: 1, len: 1, out: O("breath", 0, 1) }],
+          ["p182", { seed: 5, entry: 2, len: 1 }],
+          ["g33", { seed: 2, band: 168 }],
+          ["p189", { seed: 4, entry: 1, len: 1, pu: [["filter", 24, 4]] }],
+          ["p184", { seed: 6, entry: 2, len: 1, th: [[0, 0, 4]], out: O("throw", 8) }]]],
+        ["Dusk Trade", { key: 2, sur: 1 }, [
+          ["p188", { seed: 2, entry: 1, len: 1, out: O("breath", 0, 1) }],
+          ["p183", { seed: 7, entry: 1, len: 2 }],
+          ["g21", { seed: 5, band: 164 }],
+          ["p179", { seed: 3, entry: 2, len: 1, out: O("stutter", 2) }],
+          ["p190", { seed: 5, entry: 1, len: 1, out: O("freeze", 8) }]]]]) },
+    { n: "Glass Weather", d: "The chill side: AMB-1 pads and the space pieces' tides, crossfaded slowly, a music-box theme in the fog, and Just Drone's pure root at the end of the first track. The second moves to A and closes on Deep Water.", tags: "AMB-1 · ambient · drone",
+      build: () => demoSet("Glass Weather", [["Arch", 2, 31]], [
+        ["Window Light", { key: 4 }, [
+          ["p1", { seed: 2, len: 2, out: O("xfade", 8) }],
+          ["p134", { seed: 3, len: 2 }],
+          ["p149", { seed: 5, entry: 1, len: 2 }],
+          ["p154", { seed: 4, entry: 1, len: 2, th: [[0, 4, 2]] }],
+          ["p197", { seed: 1, entry: 0, len: 1, out: O("freeze", 8) }]]],
+        ["Low Water", { key: 9 }, [
+          ["p5", { seed: 6, len: 2 }],
+          ["p135", { seed: 2, len: 2 }],
+          ["p152", { seed: 3, entry: 1, len: 2, out: O("breath", 0, 2) }],
+          ["p140", { seed: 7, len: 2, th: [[0, 0, 2]] }],
+          ["p13", { seed: 1, len: 2 }]]]]) },
+    { n: "Meredith Machine", d: "Punch and ostinato: the growing brass figure cuts dead into Liquid's drop, which tape-stops into Phase; tutti punches, a rest, Break Mosaic, the accelerating marimba with a fanfare on the bells, and Endless Stair thrown into the echo.", tags: "punch-ins · cuts · experimental",
+      build: () => demoSet("Meredith Machine", [["Fanfare", 4, 7]], [
+        ["Growing Figure", { key: 5, sur: 2 }, [
+          ["m-brass", { seed: 3, len: 2, out: O("cut") }],
+          ["p198", { seed: 4, entry: 1, len: 1, pu: [["stab", 16], ["drop", 31, 1]], out: O("tape", 2) }],
+          ["p193", { seed: 1, entry: 1, len: 2, out: O("cut") }],
+          ["m-tutti", { seed: 5, len: 1, out: O("silence", 2) }],
+          ["p199", { seed: 2, entry: 1, len: 1, out: O("cut") }],
+          ["m-marimba", { seed: 6, len: 2, th: [[0, 16, 2, 2]] }],
+          ["p191", { seed: 1, entry: 0, len: 1, out: O("throw", 8) }]]],
+        ["Arp Weather", { key: 5 }, [
+          ["m-arp", { seed: 2, len: 2, out: O("throw", 4) }],
+          ["p200", { seed: 3, entry: 1, len: 1 }],
+          ["m-tutti", { seed: 9, len: 1, out: O("cut") }],
+          ["p201", { seed: 1, entry: 2, len: 1, out: O("tape", 2) }],
+          ["p196", { seed: 2, entry: 1, len: 1 }]]]]) },
+    { n: "Pressure Garden", d: "The experimental side, kept soft at the top: Two Ears' binaural beat, Glissandi's ruled surface, Pressure Room's throb low-passed and thrown into the echo, Just Drone's constellations frozen. Then a garden of tides, a closed groove played backwards, and a lament on the vibes.", tags: "illusions · drone · no shrill",
+      build: () => demoSet("Pressure Garden", [["Lament", 5, 13]], [
+        ["Illusions", { key: "own" }, [
+          ["p192", { seed: 1, entry: 2, len: 1, out: O("xfade", 8) }],
+          ["p194", { seed: 1, entry: 2, len: 1 }],
+          ["p202", { seed: 1, entry: 1, len: 1, trim: -4, out: O("throw", 8) }],
+          ["p197", { seed: 2, entry: 2, len: 1, out: O("freeze", 8) }]]],
+        ["Garden After", { key: 7 }, [
+          ["p145", { seed: 4, entry: 1, len: 2 }],
+          ["p195", { seed: 1, entry: 1, len: 1, out: O("reverse", 2) }],
+          ["p152", { seed: 2, entry: 2, len: 2, th: [[0, 0, 2]] }],
+          ["p133", { seed: 3, len: 2 }]]]]) },
+  ];
+  function renderDemos() {
+    const box = $("demos"); box.innerHTML = "";
+    DEMOS.forEach((dm, k) => {
+      const S = dm.build();
+      let secs = 0, peak = 0; const strip = [];
+      for (const t of S.tracks) { for (const b of t.blocks) { const e = estimate(t, b); secs += e.secs; strip.push([b.p, e.secs]); const c = cpuOf(b); if (c && c.w > peak) peak = c.w; } secs += t.gap; }
+      const c = el("div", "demo");
+      c.innerHTML = '<div class="strip">' + strip.map(([p, s]) => '<i style="flex:' + s.toFixed(0) + " 0 0;background:" + famColor(p) + '"></i>').join("") + "</div>" +
+        "<h3>" + esc(dm.n) + '</h3><p>' + esc(dm.d) + '</p><div class="tl2">' + S.tracks.length + " tracks · about " + fmt0(secs) + " · " + esc(dm.tags) + ' · worst block <span class="' + (peak > 100 ? "hot" : "") + '">' + peak.toFixed(0) + "%</span></div>";
+      const b = el("button", "btn", "Load " + esc(dm.n)); b.type = "button"; b.style.justifySelf = "start";
+      b.addEventListener("click", () => { loadSet(dm.build(), dm.n); window.scrollTo({ top: $("setbar").getBoundingClientRect().top + scrollY - 10, behavior: "smooth" }); });
+      c.appendChild(b); box.appendChild(c);
+    });
+  }
+
+  /* ---------------- surprise me ---------------- */
+  function surprise() {
+    const t = T(), r = Math.random, n = t.blocks.length, pick = (a) => a[Math.floor(r() * a.length)];
+    let msg = "";
+    if (!n) { const id = pick(["p140", "p1", "p134", "p152", "p163", "p183"]); const nb = newBlock(id); edit(() => { t.blocks.push(nb); selB = nb.id; }); toast("Surprise: " + PAL[id].n + " to start you off."); return; }
+    const acts = [
+      () => { const i = Math.floor(r() * n), g = pick(GLUE), id = "g" + g[0] + (g[1] ? "b" : ""), nb = newBlock(id, { band: 163 + Math.floor(r() * 8) }); t.blocks.splice(i + 1, 0, nb); selB = nb.id; return "a glue bar (" + g[3] + ") after " + PAL[t.blocks[i].p].n; },
+      () => { const i = Math.floor(r() * n), id = pick(["p191", "p193", "p192", "p194", "p197", "p196", "p195"]), nb = newBlock(id); nb.entry = Math.floor(r() * 3); t.blocks[i].out = O("cut"); nb.out = r() < 0.5 ? O("cut") : O("throw", 8); t.blocks.splice(i + 1, 0, nb); selB = nb.id; return PAL[id].n + " cut in after " + PAL[t.blocks[i].p].n; },
+      () => { const b = pick(t.blocks), e = estimate(t, b).beats, k = pick(["lift", "deja", "hold", "filter", "stab", "freeze", "reverse"]), at = 4 * (1 + Math.floor(r() * Math.max(1, e / 4 - 2))); b.pu.push({ k, b: at, len: PU[k][2] }); selB = b.id; return "a " + PU[k][0].toLowerCase() + " in " + PAL[b.p].n + " at beat " + (at + 1); },
+      () => { const i = Math.floor(r() * Math.max(1, n - 1)), k = pick(["throw", "tape", "reverse", "stutter", "freeze", "silence"]), f = FX.find((x) => x[0] === k); t.blocks[i].out = O(k, f[3]); selB = t.blocks[i].id; return "a " + f[1].toLowerCase() + " out of " + PAL[t.blocks[i].p].n; },
+      () => { const i = Math.floor(r() * n), nb = newBlock(pick(["m-tutti", "m-brass", "m-marimba"]), { len: 1 }); t.blocks[i].out = O("cut"); nb.out = O("silence", 2); t.blocks.splice(i + 1, 0, nb); selB = nb.id; return PAL[nb.p].n.toLowerCase() + " punched in after " + PAL[t.blocks[i].p].n; },
+    ];
+    const cand = t.blocks.filter((b) => leadCh(b));
+    if (W.themes.length && cand.length) acts.push(() => { const b = pick(cand), th = pick(W.themes); b.th.push({ tid: th.id, at: 4 * Math.floor(r() * 3), reps: 2, ch: -1 }); selB = b.id; return th.name + " on " + PAL[b.p].n + "’s " + leadCh(b).v; });
+    edit(() => { msg = pick(acts)(); });
+    toast("Surprise: " + msg + ".");
+  }
+
+  /* ---------------- tables ---------------- */
+  function renderTables() {
+    $("merT").querySelector("tbody").innerHTML = Object.keys(MER).map((k) => "<tr><td>" + esc(MER[k].n) + "</td><td>" + esc(MER[k].d) + "</td><td>" + esc(voicesOf(MER[k].src).join(", ")) + " (from " + esc(D.P[MER[k].src][0]) + ")</td></tr>").join("");
+    let h = "";
+    for (const f of FAMS) {
+      if (f.id === "fx") continue;
+      if (f.id === "glue") { const cs = FAMS[2].ids.map((id) => D.P[PAL[id].src][3]); h += '<tr><td>Glue bars (all twenty)</td><td>' + esc(f.n) + '</td><td class="r">' + Math.min(...cs.map((c) => c[0])).toFixed(0) + "–" + Math.max(...cs.map((c) => c[0])).toFixed(0) + '%</td><td class="r hot">' + Math.min(...cs.map((c) => c[1])).toFixed(0) + "–" + Math.max(...cs.map((c) => c[1])).toFixed(0) + "%</td></tr>"; continue; }
+      for (const id of f.ids) {
+        const c = cpuOf({ p: id, band: 166 }); if (!c) continue;
+        h += "<tr><td>" + esc(PAL[id].n) + "</td><td>" + esc(f.n) + '</td><td class="r">' + c.a.toFixed(1) + '%</td><td class="r' + (c.w > 100 ? " hot" : "") + '">' + c.w.toFixed(1) + "%</td></tr>";
+      }
+    }
+    $("cpuT").querySelector("tbody").innerHTML = h;
+  }
+
+  /* ---------------- drawing everything, and boot ---------------- */
+  function renderAll() { renderSetbar(); renderToolbar(); renderTimeline(); renderInspector(true); renderThemes(); renderFoot(); }
+  let rrq = 0;
+  onRendered = function () { if (rrq) return; rrq = requestAnimationFrame(() => { rrq = 0; renderTimeline(); renderFoot(); renderSetbar(); renderInspector(false); }); };
+  function boot() {
+    $("tlfoot").innerHTML = '<span id="footStats" style="display:contents"></span><span id="footMsg" class="stat" style="margin-left:auto" role="status"></span>';
+    $("thShape").innerHTML = SHAPES.map((s, i) => '<option value="' + i + '">' + s + "</option>").join("");
+    renderPalette(); renderPunches(); renderTables();
+    let S = null;
+    try { const raw = localStorage.getItem("glag-composer-work"); if (raw) S = sanitize(JSON.parse(raw)); } catch (e) { S = null; }
+    W = S && S.tracks.some((t) => t.blocks.length) ? S : DEMOS[0].build();
+    selTheme = W.themes[0] ? W.themes[0].id : null;
+    renderDemos();
+    const T2 = (id, fn) => $(id).addEventListener("change", (e) => edit(() => fn(e.target.value)));
+    T2("tKey", (v) => { T().key = v === "own" ? "own" : +v; });
+    T2("tScale", (v) => { T().scale = v; });
+    T2("tProg", (v) => { T().prog = v === "own" ? "own" : +v; });
+    T2("tBpm", (v) => { T().bpm = v === "own" ? "own" : +v; });
+    T2("tSur", (v) => { T().sur = clamp(+v, 0, 3); });
+    T2("tName", (v) => { T().name = str(v, 48) || "Track"; });
+    T2("setName", (v) => { W.name = str(v, 60) || "Untitled set"; });
+    $("bSurprise").addEventListener("click", surprise);
+    $("bUndo").addEventListener("click", undo); $("bRedo").addEventListener("click", redo);
+    $("zIn").addEventListener("click", () => { fit = false; pps = Math.min(80, pps * 1.5); renderTimeline(); });
+    $("zOut").addEventListener("click", () => { fit = false; pps = Math.max(0.4, pps / 1.5); renderTimeline(); });
+    $("zFit").addEventListener("click", () => { fit = true; renderTimeline(); });
+    $("bPlay").addEventListener("click", () => play("track"));
+    $("bSet").addEventListener("click", () => play("set"));
+    $("bStop").addEventListener("click", () => stop());
+    $("vol").addEventListener("input", () => { if (AC) AC.master.out.gain.setTargetAtTime(+$("vol").value, AC.currentTime, 0.02); });
+    $("shrill").addEventListener("change", () => { if (AC) AC.master.shelf.gain.setTargetAtTime($("shrill").checked ? -3 : 0, AC.currentTime, 0.05); renderInspector(false); if (PLAY.on) toast("The per-bar low-pass follows on the next play."); });
+    $("ruler").addEventListener("click", (e) => { const x = e.clientX - $("lanes").getBoundingClientRect().left; play("track", Math.max(0, (x - X0) / pps)); });
+    $("find").addEventListener("input", renderPalette);
+    $("bSave").addEventListener("click", saveSet);
+    $("bWav").addEventListener("click", exportWav);
+    $("bJson").addEventListener("click", () => saveFile("glag-composer-" + slug(W.name) + ".json", new Blob([JSON.stringify(W, null, 1)], { type: "application/json" }), (s) => { $("wavProg").textContent = s; }));
+    $("fJson").addEventListener("change", async (e) => {
+      const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+      if (f.size > 2e6) { toast("That file is too big to be a set."); return; }
+      let o = null; try { o = sanitize(JSON.parse(await f.text())); } catch (err) { o = null; }
+      if (!o) { toast("That file isn't a composer set."); return; }
+      loadSet(o, o.name);
+    });
+    $("thNew").addEventListener("click", () => { const th = newTheme(+$("thShape").value); edit(() => { W.themes.push(th); selTheme = th.id; }); });
+    $("thRe").addEventListener("click", () => { const th = themeOf(selTheme); if (!th) { toast("Select a theme first."); return; } edit(() => { th.seed = 1 + Math.floor(Math.random() * 9998); th.shape = +$("thShape").value; }); });
+    $("thAdd").addEventListener("click", () => {
+      const th = themeOf(selTheme), b = selected();
+      if (!th) { toast("Select a theme first."); return; }
+      if (!b) { toast("Select a bar first."); return; }
+      const at = b.th.length ? Math.max(...b.th.map((p) => p.at + p.reps * makeTheme(themeOf(p.tid) ? themeOf(p.tid).seed : 1, themeOf(p.tid) ? themeOf(p.tid).shape : 0).len)) : 0;
+      addTheme(b, th.id, Math.ceil(at / 4) * 4);
+    });
+    let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (fit) renderTimeline(); }, 120); });
+    renderAll();
+    bootEngine().then(() => scheduleRenders());
+    initStore();
+  }
+  boot();
+})();
+
+</script>
