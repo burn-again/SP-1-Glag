@@ -49,7 +49,7 @@ static float mtof(float n) { return 440.0f * p2((n - 69.0f) * (1.0f / 12.0f)); }
 /* an exponential decay per sample reaching 1/e after tau seconds */
 static float decay(float tau) { return 1.0f - 1.0f / (clampf(tau, 0.0005f, 30.0f) * SR); }
 
-static uint32_t rng = 0x1234567u, hseed;
+static uint32_t rng = 0x1234567u, hseed, hseed0;
 static inline float noise(void)
 {
 	rng ^= rng << 13;
@@ -191,8 +191,8 @@ const float LS_SOUND[16][S_N] = {
 	[5] = {[S_PAD_SINE] = 0.5f, [S_PAD_TRI] = 0.5f,
 	       [S_LD_SINE] = 0.4f, [S_LD_TRI] = 0.3f, [S_LD_BELL] = 0.3f, [S_LD_OCT] = -12.0f,
 	       [S_LD_ATT] = 0.002f, [S_LD_PLUCK] = 0.6f, [S_LD_LVL] = 0.8f,
-	       [S_BS_SINE] = 0.85f, [S_BS_TRI] = 0.15f, [S_BS_LVL] = 0.9f, [S_CP_LVL] = 0.35f,
-	       [S_DR_LVL] = 0.5f, [S_PAT_DUB] = 1.0f,
+	       [S_BS_SINE] = 0.85f, [S_BS_TRI] = 0.15f, [S_BS_LVL] = 0.72f, [S_CP_LVL] = 0.35f,
+	       [S_DR_LVL] = 0.45f, [S_PAT_DUB] = 1.0f,
 	       [S_KICK_TUNE] = -3.0f, [S_KICK_LEN] = 0.6f, [S_SNR_TONE] = 0.35f, [S_HAT_LEN] = 0.25f,
 	       [S_CRUNCH] = 0.1f,
 	       [S_DLY_MIX] = 0.55f, [S_DLY_STEPS] = 3.0f, [S_DLY_FB] = 0.6f, [S_DLY_TONE] = 0.3f,
@@ -352,6 +352,8 @@ typedef struct {
 	float w[NT];
 	float ph, pm, inc, vibd;
 	float env, att, dec, menv, mdec;
+	float sus, rel;                   /* sustain level after the decay; release, once gate ends */
+	int gate;                         /* samples of decay and sustain before the release */
 	float penv, thump, tlp, trem;     /* the double bass's pluck and finger; the vibes' motor */
 	float tone, amp, gl, gr, f0, pluck, bright;
 	svf_c fc;
@@ -379,6 +381,10 @@ static int first;
 static float tw[NK][NT];              /* the timbre of each kind of note, from the table */
 static float play_t, play_s;
 static float vol_t = 0.7f, vol_s = 0.7f;
+static float env_slow, env_fast;      /* the time rocker, 0..1 either side of x1 (time_shapes) */
+static float mute_t[4] = {1, 1, 1, 1}, mute_g[4] = {1, 1, 1, 1};
+static int drop_st;                   /* 0 in, 1 out, 2 waiting for the fill, 3 filling */
+static float info[12];
 static int subpos;
 static float grid = 0.25f;            /* the grid's period, seconds (from the last step) */
 static float now_t;                   /* for the log */
@@ -454,7 +460,7 @@ static float wow_ph, flut_ph;
 
 static float lofi_ph, lofi_hold[2], lofi_lp[2];
 static float comp_env;
-static float dcx[2], dcy[2], level;
+static float dcx[2], dcy[2], level, lim_env;
 
 /* ---- the groove log ---- */
 #define LOGN 256
@@ -507,7 +513,11 @@ void ls_init(uint32_t seed)
 	ZERO(snd_t);
 #undef ZERO
 	rng = seed ? seed : 0x1234567u;
-	hseed = seed * 0x2545F491u + 0x9E3779B9u;
+	hseed = hseed0 = seed * 0x2545F491u + 0x9E3779B9u;
+	for (int k = 0; k < 4; k++)
+		mute_t[k] = mute_g[k] = 1.0f;
+	drop_st = 0;
+	env_slow = env_fast = 0.0f;
 	for (int t = 0; t < PADT; t++)
 		for (int j = 0; j < PADV; j++)
 			pad_ph[t][j] = (noise() + 1.0f) * 0.5f;
@@ -528,6 +538,7 @@ void ls_init(uint32_t seed)
 	subpos = 0;
 	age = 0;
 	level = 0.0f;
+	lim_env = 0.0f;
 	comp_env = 0.0f;
 	bass_slot = -1;
 	for (int i = 0; i < 4; i++)
@@ -548,6 +559,28 @@ void ls_volume(float v) { vol_t = clampf(v, 0.0f, 1.0f); }
 float ls_level(void) { return level; }
 const float *ls_sound(void) { return snd_t; }
 const char *ls_names(void) { return NAMES; }
+void ls_mute(int layer, int on)
+{
+	if (layer >= 0 && layer < 4)
+		mute_t[layer] = on ? 0.0f : 1.0f;
+}
+const float *ls_info(void)
+{
+	const float u = env_slow, v = env_fast;
+	float a = snd[S_LD_ATT] > 0.002f ? snd[S_LD_ATT] : 0.002f;
+	if (u > 0.0f)
+		a += 1.5f * u * u;
+	else
+		a = a * (1.0f - v) + 0.001f * v;
+	info[0] = a;
+	info[1] = u > 0.0f ? 0.75f * clampf(2.0f * u, 0.0f, 1.0f) : 0.0f;
+	info[2] = u > 0.0f ? 2.0f * (0.15f + 2.5f * u * u) : 0.0f;
+	info[3] = u > 0.0f ? 1.0f + u : 1.0f - 0.55f * v;
+	info[4] = (float)drop_st;
+	for (int k = 0; k < 4; k++)
+		info[5 + k] = mute_t[k];
+	return info;
+}
 const float *ls_log(void) { return logb; }
 int ls_log_n(void) { return logn; }
 void ls_log_clear(void) { logn = 0; }
@@ -593,6 +626,11 @@ void ls_control(const ll_engine *e)
 	eng = e;
 	for (int k = 0; k < LL_NP; k++)
 		tgt[k] = o->p[k];
+	{
+		const float tp = e->cfg.time_shapes ? o->tpos : 0.0f;
+		env_slow = clampf(-tp * (1.0f / 3.0f), 0.0f, 1.0f);
+		env_fast = clampf(tp * (1.0f / 3.0f), 0.0f, 1.0f);
+	}
 	play_t = o->playing ? 1.0f : 0.0f;
 	for (int k = 0; k < S_N; k++) {
 		float v = 0.0f;
@@ -661,13 +699,31 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 	float att = 0.002f + 0.002f * w[T_EP] + 0.003f * w[T_VIBE] + 0.006f * w[T_UPR];
 	if (kind == K_LEAD && snd[S_LD_ATT] > att)
 		att = snd[S_LD_ATT];
+	/* the time rocker's envelope, on the arp and (half as far) the comping: slower, a swell,
+	 * a sustain and a long release; faster, a click of an attack and a shorter note */
+	s->sus = 0.0f;
+	s->gate = 0x7fffffff;
+	s->rel = 1.0f;
+	if (kind != K_BASS) {
+		const float u = env_slow, v = env_fast, k = kind == K_COMP ? 0.5f : 1.0f;
+		if (u > 0.0f) {
+			att += k * 1.5f * u * u;
+			s->sus = k * 0.75f * clampf(2.0f * u, 0.0f, 1.0f);
+			s->gate = (int)(clampf(length, 0.05f, 6.0f) * SR);
+			s->rel = decay(0.15f + 2.5f * u * u * k);
+		} else if (v > 0.0f) {
+			att = att * (1.0f - v) + 0.001f * v;
+			length *= 1.0f - 0.55f * v;
+		}
+	}
 	s->attn = (int)(att * SR);
 	if (s->attn < 1)
 		s->attn = 1;
 	s->att = 1.0f / (float)s->attn;
 	s->dec = decay(clampf(0.5f * length, 0.006f, 12.0f));
 	s->vibd = kind == K_LEAD ? snd[S_LD_VIB] * (1.0f / 1731.2f) : 0.0f;   /* cents to ratio */
-	s->pluck = kind == K_LEAD ? snd[S_LD_PLUCK] : kind == K_ARPBASS ? 0.4f : 0.0f;
+	s->pluck = kind == K_LEAD ? snd[S_LD_PLUCK] + 0.3f * env_fast :
+		kind == K_ARPBASS ? 0.4f : 0.0f;
 	s->amp = vel;
 	pan_gains(pan, &s->gl, &s->gr);
 	svf_set(&s->fc, f * 4.0f, 1.4f);
@@ -678,7 +734,8 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 static void damp(int i, uint32_t a)
 {
 	if (i >= 0 && sl[i].on && sl[i].age == a) {
-		sl[i].dec = decay(0.012f);
+		sl[i].rel = decay(0.012f);
+		sl[i].gate = 0;
 		sl[i].attn = 0;
 	}
 }
@@ -770,6 +827,40 @@ static void comp_chord(int p, int chord, float vel)
 	}
 }
 
+/* the fill before the groove comes back: the bar's last four steps, the snare rising and the
+ * toms falling down the chord */
+static void fill(int s8, int chord)
+{
+	if (snd[S_DR_LVL] < 0.01f)
+		return;
+	const float k = (float)(s8 - 4) * (1.0f / 3.0f);
+	drum_hit(L_SNARE, 0.45f + 0.5f * k);
+	glog(L_SNARE, 0.0f, 0.45f + 0.5f * k, 0.0f);
+	if (s8 >= 5) {
+		dr[L_TOM].f0 = mtof((float)ll_midi(eng, chord + (7 - s8) * 2) - 12.0f);
+		drum_hit(L_TOM, 0.6f + 0.3f * k);
+		glog(L_TOM, 0.0f, 0.6f + 0.3f * k, 0.0f);
+	}
+	if (s8 == 7) {
+		drum_hit(L_KICK, 0.9f);
+		glog(L_KICK, 0.0f, 0.9f, 0.0f);
+	}
+}
+
+void ls_drop(int on)
+{
+	if (on) {
+		if (drop_st == 0) {                    /* out at once: the bass and comping cut short */
+			damp(bass_slot, bass_age);
+			for (int i = 0; i < 4; i++)
+				damp(comp_slot[i], comp_age[i]);
+		}
+		drop_st = 1;
+	} else if (drop_st == 1) {
+		drop_st = 2;
+	}
+}
+
 static void step(const ll_event *ev)
 {
 	const uint32_t st = (uint32_t)ev->value;
@@ -778,6 +869,27 @@ static void step(const ll_event *ev)
 		grid = ev->gap;
 	if (!eng)
 		return;
+	/* the drop: out until asked back, then a fill over the half bar before the next bar */
+	const int s8 = (int)(st & 7u);
+	int landing = 0;
+	if (drop_st == 2 && s8 == 4)
+		drop_st = 3;
+	else if (drop_st == 3 && s8 == 0) {
+		drop_st = 0;
+		landing = 1;
+	}
+	if (drop_st == 1 || drop_st == 2)
+		return;
+	if (drop_st == 3) {
+		fill(s8, ev->degree);
+		return;
+	}
+	if (landing && snd[S_DR_LVL] > 0.01f) {    /* back in: a kick and an open hat for a crash */
+		drum_hit(L_KICK, 1.0f);
+		drum_hit(L_OHAT, 0.9f);
+		glog(L_KICK, 0.0f, 1.0f, 0.0f);
+		glog(L_OHAT, 0.0f, 0.9f, 0.0f);
+	}
 	const float accent = (stp & 3) == 0 ? 1.0f : (stp & 1) ? 0.7f : 0.85f;
 	const float pw[NPAT] = {snd[S_PAT_FOUR], snd[S_PAT_CITY], snd[S_PAT_JAZZ], snd[S_PAT_DOOM],
 		snd[S_PAT_BREAK], snd[S_PAT_DUB], snd[S_PAT_GLITCH], snd[S_PAT_HEART]};
@@ -790,6 +902,8 @@ static void step(const ll_event *ev)
 		for (int p = 0; p < NPAT; p++)
 			if ((PAT[p][lane] >> stp) & 1u)
 				P += pw[p] > 0.0f ? pw[p] : 0.0f;
+		if (lane < NDRUM && (stp & 3) && env_slow > 0.0f)
+			P *= 1.0f - 0.75f * env_slow;          /* slower times: the drums thin to the beat */
 		if (P < 0.01f || h01(st, (uint32_t)lane) >= P)
 			continue;
 		/* whose hit it is: by weight, among the grooves that have one here */
@@ -811,6 +925,7 @@ static void step(const ll_event *ev)
 			int deg;
 			float len;
 			bass_line(pick, st, &deg, &len);
+			len *= 1.0f + env_slow;
 			const float m = (float)ll_midi(eng, ev->degree + deg - 7) + voice_shift(0);
 			damp(bass_slot, bass_age);
 			bass_slot = note_on(K_BASS, m, vel, len * grid, 0.0f, 0, 1.0f);
@@ -844,12 +959,15 @@ void ls_event(const ll_event *ev)
 			pad_have = 1;
 			if (eng)
 				pad_targets();
-			if (snd[S_PAD_SWELL] > 0.01f)
+			if (snd[S_PAD_SWELL] > 0.01f || env_slow > 0.05f)
 				swell = 0.12f;                     /* the brass breathes in again */
 		}
 		return;
 	case LL_EV_STEP:
 		step(ev);
+		return;
+	case LL_EV_LATCH:                          /* a new roll: the grooves vary anew */
+		hseed = hseed0 ^ ((uint32_t)ev->value * 0x9E3779B9u);
 		return;
 	case LL_EV_CRACKLE: {
 		int best = 0;
@@ -1128,7 +1246,7 @@ static void drums(float *l, float *r, float *sv, float *sd)
 		dl = dl + c * (crunch_hold[0] * m * 1.6f - dl);
 		dright = dright + c * (crunch_hold[1] * m * 1.6f - dright);
 	}
-	const float lv = snd[S_DR_LVL] * 0.6f;
+	const float lv = snd[S_DR_LVL] * 0.6f * mute_g[3];
 	*l += dl * lv;
 	*r += dright * lv;
 	*sv += v * lv;
@@ -1155,7 +1273,7 @@ static void control(void)
 
 	/* drone: tones glide to the chord; the detune sets how many oscillators sound */
 	for (int t = 0; t < PADT; t++)
-		pad_f[t] += (pad_ft[t] - pad_f[t]) * 0.005f;
+		pad_f[t] += (pad_ft[t] - pad_f[t]) * 0.005f / (1.0f + 6.0f * env_slow);
 	float ws = 0.0f;
 	const float pwv[4] = {snd[S_PAD_SINE], snd[S_PAD_TRI], snd[S_PAD_SAW], snd[S_PAD_SQR]};
 	for (int j = 0; j < 4; j++)
@@ -1192,7 +1310,7 @@ static void control(void)
 	sub_inc = sub_f * (1.0f / SR);
 	sub_g = 0.75f * clampf(snd[S_PAD_SUB], 0.0f, 1.0f);
 	/* the swell: back in over S_PAD_SWELL seconds after each chord, the filter opening too */
-	const float sw_s = snd[S_PAD_SWELL];
+	const float sw_s = snd[S_PAD_SWELL] * (1.0f + 2.0f * env_slow) + 2.5f * env_slow;
 	if (sw_s > 0.01f)
 		swell += (1.0f - swell) * (3.0f / (sw_s * 1000.0f));
 	else
@@ -1237,7 +1355,7 @@ static void control(void)
 
 	/* reverb: the size sets the decay; the engine's reverb sets the level */
 	const float verb = clampf(cur[LP_REVERB], 0.0f, 1.0f);
-	const float size = clampf(snd[S_VERB_SIZE], 0.0f, 1.0f);
+	const float size = clampf(snd[S_VERB_SIZE] + 0.35f * env_slow, 0.0f, 1.0f);
 	const float rt = 0.6f + 9.4f * size * size;
 	for (int i = 0; i < 8; i++)
 		fdn_g[i] = p2(-9.9657843f * (float)FDN_LEN[i] / (rt * SR));
@@ -1264,6 +1382,8 @@ void ls_render(float *L, float *R, int n)
 		if (subpos == 0)
 			control();
 		subpos = subpos + 1 == SUB ? 0 : subpos + 1;
+		for (int k = 0; k < 4; k++)
+			mute_g[k] += (mute_t[k] - mute_g[k]) * 0.0015f;    /* about 14 ms */
 
 		float l = 0.0f, r = 0.0f, send = 0.0f, dsend = 0.0f, cl = 0.0f, cr = 0.0f;
 
@@ -1305,7 +1425,7 @@ void ls_render(float *L, float *R, int n)
 				sub_ph -= 1.0f;
 			const float sb = sub_g * sinv(sub_ph);
 			const float ts = sinv(trem_ph);
-			const float a = body * gate * swell * pad_mk;
+			const float a = body * gate * swell * pad_mk * mute_g[0];
 			const float dl = (svf_run(&pad_sl, &pad_c, pl, g_lp, g_bp, g_hp) + sb) * a *
 				(1.0f - trem_d * (0.5f + 0.5f * ts));
 			const float drr = (svf_run(&pad_sr, &pad_c, pr, g_lp, g_bp, g_hp) + sb) * a *
@@ -1321,7 +1441,7 @@ void ls_render(float *L, float *R, int n)
 		/* wind */
 		const float wind = clampf(cur[LP_NOISE], 0.0f, 1.0f) * play_s;
 		if (wind > 0.0005f) {
-			const float a = wind * 0.42f;
+			const float a = wind * 0.42f * mute_g[0];
 			const float wl = svf_run(&wind_sl, &wind_c, noise(), 0.0f, 1.0f, 0.0f) * a;
 			const float wr = svf_run(&wind_sr, &wind_c, noise(), 0.0f, 1.0f, 0.0f) * a;
 			l += wl;
@@ -1363,7 +1483,12 @@ void ls_render(float *L, float *R, int n)
 				s->env += s->att;
 				s->attn--;
 			} else {
-				s->env *= s->dec;
+				if (s->gate > 0) {                         /* decay toward the sustain */
+					s->env = s->sus + (s->env - s->sus) * s->dec;
+					s->gate--;
+				} else {                                   /* the release */
+					s->env *= s->rel;
+				}
 				if (s->env < 1e-4f) {
 					s->on = 0;
 					continue;
@@ -1428,7 +1553,7 @@ void ls_render(float *L, float *R, int n)
 				y = svf_run(&s->fs, &s->fc, x, g_lp, g_bp, g_hp);
 			else
 				y = svf_run(&s->fs, &s->fc, x, 1.0f, 0.0f, 0.0f);
-			y *= s->env * s->amp;
+			y *= s->env * s->amp * mute_g[s->kind == K_LEAD ? 1 : s->kind == K_COMP ? 3 : 2];
 			const float yl = y * s->gl, yr = y * s->gr;
 			switch (s->kind) {
 			case K_LEAD:
@@ -1486,7 +1611,7 @@ void ls_render(float *L, float *R, int n)
 			dly_s += (dly_t - dly_s) * 0.00006f;
 			const float ol = rd_frac(dly_buf[0], DLY_N, dly_pos, dly_s);
 			const float orr = rd_frac(dly_buf[1], DLY_N, dly_pos, dly_s);
-			const float fb = clampf(snd[S_DLY_FB], 0.0f, 0.85f);
+			const float fb = clampf(snd[S_DLY_FB] + 0.15f * env_slow, 0.0f, 0.85f);
 			const float pp = clampf(snd[S_DLY_PP], 0.0f, 1.0f);
 			float fl = fb * (pp * orr + (1.0f - pp) * ol);
 			float fr = fb * (pp * ol + (1.0f - pp) * orr);
@@ -1613,13 +1738,24 @@ void ls_render(float *L, float *R, int n)
 			r *= g;
 		}
 
-		/* out: DC blocked, the volume, a soft limit */
+		/* out: DC blocked, the volume, a peak limiter (instant, 140 ms back) under the soft
+		 * clip, so only a peak the limiter cannot catch in one sample reaches it */
 		const float in2[2] = {l, r};
-		float o2[2];
+		float o2[2], vv[2];
 		for (int c = 0; c < 2; c++) {
 			dcy[c] = in2[c] - dcx[c] + 0.9987f * dcy[c];
 			dcx[c] = in2[c];
-			float v = dcy[c] * vol_s * 1.4f;
+			vv[c] = dcy[c] * vol_s * 1.4f;
+		}
+		{
+			const float pk = absf(vv[0]) > absf(vv[1]) ? absf(vv[0]) : absf(vv[1]);
+			lim_env = pk > lim_env ? pk : lim_env + (pk - lim_env) * 0.00015f;
+			const float g = lim_env > 0.8f ? 0.8f / lim_env : 1.0f;
+			vv[0] *= g;
+			vv[1] *= g;
+		}
+		for (int c = 0; c < 2; c++) {
+			float v = vv[c];
 			if (v > 1.0f)
 				v = 1.0f;
 			else if (v < -1.0f)

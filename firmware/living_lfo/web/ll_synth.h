@@ -12,6 +12,10 @@
  *            pop's boogie, a jazz ride, doom, breaks, dub, glitch), each with drums, a bass
  *            line and Rhodes comping; the drums after Glag's Lite Kit, plus a ride and brushes
  *   effects  chorus, a ping-pong delay in steps of the grid, a reverb, tape wow, lo-fi, drive
+ * With the engine's cfg.time_shapes, the time rocker is also a global envelope: slower, the
+ * arp's notes and the comping swell in, sustain and ring out, the drone swells on every chord
+ * and glides slowly, the drums thin to the beat and the room grows; faster, attacks are a
+ * millisecond and notes short, for the engine's looping patterns.
  */
 #ifndef LL_SYNTH_H
 #define LL_SYNTH_H
@@ -81,6 +85,16 @@ void ls_event(const ll_event *ev);
 /* Render n samples (any n): L and R are overwritten. */
 void ls_render(float *L, float *R, int n);
 void ls_volume(float v);            /* master, 0..1 */
+/* Shift + T1-T4: mute a layer (smoothly). 0 the drone and wind, 1 the lead (the arp's upper
+ * voices), 2 the bass (the arp's low voice and the bass line), 3 the groove (drums, comping). */
+void ls_mute(int layer, int on);
+/* T4: the groove (drums, bass line, comping) drops out at once; off, it comes back on the next
+ * bar (eight steps), after a fill over the half bar before it. */
+void ls_drop(int on);
+/* For the page: 0 the lead's attack (s), 1 its sustain (0..1), 2 its release (s, to -17 dB; 0
+ * none), 3 note length (x), 4 the drop (0 in, 1 out, 2 waiting for the fill, 3 filling),
+ * 5-8 the layers (1 on, 0 muted). */
+const float *ls_info(void);
 float ls_level(void);               /* output level, a slow peak meter, 0..1 */
 const float *ls_sound(void);        /* the sound table's blend at the last ls_control(), S_N values */
 const char *ls_names(void);         /* the columns' names, one a line */

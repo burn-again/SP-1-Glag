@@ -74,8 +74,30 @@
 #ifndef LL_CHORD_S
 #define LL_CHORD_S        45.0f    /* mean seconds between chord moves (x time scale)        */
 #endif
+#ifndef LL_FAMILY
+#define LL_FAMILY         0        /* the major modes (ll_family)                            */
+#endif
 #ifndef LL_HARBOR_MODES
-#define LL_HARBOR_MODES   0        /* 1: each harbor its own mode and progression            */
+#define LL_HARBOR_MODES   0        /* 1: each harbor its own mode and progression; 2: key too */
+#endif
+
+/* -- the latch (cfg.latch_s): a harbor is hit when its blend weight passes LATCH_ON, and
+ *    left (so that coming back is a new hit) when it falls under LATCH_OFF. 0.5 is all four
+ *    faders within 16 % of the corner, or two at it and two within 29 %. -- */
+#ifndef LL_LATCH_S
+#define LL_LATCH_S        0.0f     /* 0: the nearest harbor sets the harmony                 */
+#endif
+#ifndef LL_LATCH_ON
+#define LL_LATCH_ON       0.5f
+#endif
+#ifndef LL_LATCH_OFF
+#define LL_LATCH_OFF      0.3f
+#endif
+#ifndef LL_ROLL
+#define LL_ROLL           0        /* 1: each hit rolls the motion                           */
+#endif
+#ifndef LL_TIME_SHAPES
+#define LL_TIME_SHAPES    0        /* 1: time also thins (slow) or loops (fast) the arp       */
 #endif
 
 /* -- sources -- */
@@ -178,10 +200,40 @@ static const int DYAD[5] = {7, 4, 2, 6, 8};
  * heaviest, then the third. Flattened toward 1 as wildness rises. */
 static const float GRAVITY[7] = {4.0f, 1.0f, 2.0f, 1.0f, 3.0f, 1.0f, 1.0f};
 
-static const uint8_t MODES[7][7] = {
-	{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 6, 7, 9, 11},
-	{0, 2, 4, 5, 7, 9, 10}, {0, 2, 3, 5, 7, 8, 10}, {0, 1, 3, 5, 6, 8, 10},
+/* The seven-note families, from their first mode; mode m is the rotation from degree m. */
+static const uint8_t PARENT[LL_FAM_PENT][7] = {
+	{0, 2, 4, 5, 7, 9, 11},          /* major                                             */
+	{0, 2, 3, 5, 7, 9, 11},          /* melodic minor                                     */
+	{0, 2, 3, 5, 7, 8, 11},          /* harmonic minor                                    */
+	{0, 2, 4, 5, 7, 8, 11},          /* harmonic major                                    */
+	{0, 1, 4, 5, 7, 8, 11},          /* double harmonic                                   */
 };
+/* The pentatonics' five modes in seven degrees: the two missing ones take a neighbour's note,
+ * the second the next note up (so a nudge off the root moves), the fourth and seventh the third
+ * and sixth (major) or the fourth and seventh (minor) */
+static const uint8_t PENT[5][7] = {
+	{0, 2, 4, 4, 7, 9, 9},           /* major pentatonic                                  */
+	{0, 2, 5, 5, 7, 10, 10},         /* suspended                                         */
+	{0, 3, 3, 5, 8, 8, 10},          /* blues minor (man gong)                            */
+	{0, 2, 5, 5, 7, 9, 9},           /* yo                                                */
+	{0, 3, 3, 5, 7, 10, 10},         /* minor pentatonic                                  */
+};
+
+/* Spread presets: the rule for 0, 1, 2, 3 and 4 faders up. */
+const uint8_t LL_SPREAD_PRESET[LL_NSPREAD][LL_NV + 1] = {
+	[LL_SPREAD_BRIEF] = {LL_SPREAD_ROBIN_ALL, LL_SPREAD_SINGLE, LL_SPREAD_ROBIN_UP,
+		LL_SPREAD_ROBIN_UP, LL_SPREAD_UNISON},
+	[LL_SPREAD_ROUND] = {LL_SPREAD_ROBIN_ALL, LL_SPREAD_ROBIN_ALL, LL_SPREAD_ROBIN_ALL,
+		LL_SPREAD_ROBIN_ALL, LL_SPREAD_ROBIN_ALL},
+	[LL_SPREAD_LEAD] = {LL_SPREAD_ROBIN_HIGH, LL_SPREAD_ROBIN_HIGH, LL_SPREAD_ROBIN_HIGH,
+		LL_SPREAD_ROBIN_HIGH, LL_SPREAD_UNISON},
+	[LL_SPREAD_CHORDS] = {LL_SPREAD_ROBIN_HIGH, LL_SPREAD_SINGLE, LL_SPREAD_ROBIN_UP,
+		LL_SPREAD_UNISON, LL_SPREAD_UNISON},
+};
+const char *const LL_SPREAD_NAME[LL_NSPREAD] = {"brief", "round", "lead", "chords"};
+
+/* Loop lengths a roll picks from (arp ticks): the odd ones drift against the drums' bar. */
+static const uint8_t PAT_LEN[7] = {5, 6, 7, 8, 8, 12, 16};
 
 /* ============================================================================================
  * THE HARBOR TABLE. Row c = corner c, c = F1<<3 | F2<<2 | F3<<1 | F4 (1 = fader up).
@@ -216,16 +268,27 @@ const float LL_HARBOR[16][LL_NP] = {
 	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.05f, 2.14f},
 	/* 1111 */ {0.75f, 3.0f, 0.55f, 6.67f, 0.50f, 0.30f, 0.60f, 0.00f, 0.00f, 0.05f, 1.20f, 0.10f, 2.4f},
 };
-/* With harbor_modes: each harbor's mode and progression (degrees of its mode). After Glag's
- * pieces: fog is Bohren's i, bVI, iv, v; embers the noir i, iv, i, v; sequencer city pop's
- * royal road (IV, V, iii, vi); full bloom its fall (IV, iii, vi, ii, V, I); bells over pad a
- * ballad (I, iii, IV, ii, V); off-world Vangelis's Lydian I and II; monolith Phrygian doom. */
-const uint8_t LL_HARBOR_MODE[16] = {
-	/* 0000 Dorian   0001 Aeolian  0010 Lydian   0011 Phrygian */ 1, 5, 3, 2,
-	/* 0100 Ionian   0101 Dorian   0110 Lydian   0111 Mixolyd. */ 0, 1, 3, 4,
-	/* 1000 Phrygian 1001 Aeolian  1010 Dorian   1011 Lydian   */ 2, 5, 1, 3,
-	/* 1100 Ionian   1101 Aeolian  1110 Ionian   1111 Ionian   */ 0, 5, 0, 0,
+/* With harbor_modes: each harbor's key, scale and progression (degrees of its mode). After
+ * Glag's pieces: fog is Bohren's i, bVI, iv, v; embers the noir i, iv, i, V in harmonic minor;
+ * sequencer city pop's royal road (IV, V, iii, vi); full bloom its fall (IV, iii, vi, ii, V, I);
+ * bells over pad a ballad (I, iii, iv, ii, V, the iv minor from harmonic major); off-world
+ * Vangelis's Lydian I and II; monolith doom in Phrygian dominant (I, bII, I, vii).
+ *   0000 room tone   D  Dorian              1000 monolith      C#  Phrygian dominant
+ *   0001 embers      C  harmonic minor      1001 fog           Bb  Aeolian
+ *   0010 wind        E  Lydian augmented    1010 tide          Eb  yo (pentatonic)
+ *   0011 Geiger      F# altered             1011 off-world     B   Lydian
+ *   0100 raindrops   G  major pentatonic    1100 bells o. pad  G   harmonic major
+ *   0101 dripping    A  minor pentatonic    1101 submerged     E   Hungarian minor
+ *   0110 glass       F  Lydian dominant     1110 sequencer     Eb  Ionian
+ *   0111 aurora      Ab Mixolydian b6       1111 full bloom    Db  Ionian                  */
+const uint8_t LL_HARBOR_FAMILY[16] = {
+	LL_FAM_MAJOR, LL_FAM_HARMONIC, LL_FAM_MELODIC, LL_FAM_MELODIC,
+	LL_FAM_PENT, LL_FAM_PENT, LL_FAM_MELODIC, LL_FAM_MELODIC,
+	LL_FAM_HARMONIC, LL_FAM_MAJOR, LL_FAM_PENT, LL_FAM_MAJOR,
+	LL_FAM_HARMAJ, LL_FAM_DOUBLE, LL_FAM_MAJOR, LL_FAM_MAJOR,
 };
+const uint8_t LL_HARBOR_MODE[16] = {1, 0, 2, 6, 0, 4, 3, 4, 4, 5, 3, 3, 0, 3, 0, 0};
+const uint8_t LL_HARBOR_KEY[16] = {2, 0, 4, 6, 7, 9, 5, 8, 1, 10, 3, 11, 7, 4, 3, 1};
 const int8_t LL_HARBOR_PROG[16][8] = {
 	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, -1}, {0, 1, -1},
 	{0, 3, -1}, {0, 3, -1}, {0, 4, 1, 0, -1}, {0, 6, 3, 0, -1},
@@ -340,8 +403,12 @@ void ll_config_default(ll_config *c)
 	c->zeta_floor = LL_ZETA_FLOOR;
 	c->chord_s = LL_CHORD_S;
 	c->scale = LL_SCALE;
+	c->family = LL_FAMILY;
 	c->key = LL_KEY;
 	c->harbor_modes = LL_HARBOR_MODES;
+	c->latch_s = LL_LATCH_S;
+	c->roll = LL_ROLL;
+	c->time_shapes = LL_TIME_SHAPES;
 }
 
 void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
@@ -389,7 +456,24 @@ void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
 	e->src_type = LL_SRC_LOGISTIC;
 	e->out.harbor = -1;
 	e->out.scale = e->cfg.scale;
-	e->chord_due = e->cfg.harbor_modes;          /* the first bar starts the harbor's progression */
+	e->out.family = e->cfg.family;
+	e->out.key = e->cfg.key;
+	e->out.latched = -1;
+	e->out.harmony = -1;
+	e->out.spread = -1;
+	for (int k = 0; k < LL_NSPREAD; k++) {
+		int same = 1;
+		for (int i = 0; i <= LL_NV; i++)
+			same &= LL_SPREAD_PRESET[k][i] == e->cfg.spread_rule[i];
+		if (same)
+			e->out.spread = k;
+	}
+	e->out.pat_len = 8;
+	e->out.every = 1;
+	e->out.mutate = 1.0f;
+	e->rng_roll = seed ^ 0x8F1BBCDCu;
+	if (!e->rng_roll)
+		e->rng_roll = 3;
 }
 
 void ll_faders(ll_engine *e, const float raw[LL_NV])
@@ -444,11 +528,29 @@ void ll_play(ll_engine *e, int on) { e->out.playing = on ? 1 : 0; }
 /* ============================================================================================
  * notes
  * ========================================================================================== */
+int ll_scale_step(int family, int mode, int i)
+{
+	if (family >= LL_FAM_PENT || family < 0)
+		return PENT[(mode < 0 ? 0 : mode) % 5][i];
+	mode = (mode < 0 ? 0 : mode) % 7;
+	const int j = mode + i;
+	return j < 7 ? PARENT[family][j] - PARENT[family][mode] :
+		PARENT[family][j - 7] + 12 - PARENT[family][mode];
+}
+
+int ll_key_midi(int pc)
+{
+	pc %= 12;
+	if (pc < 0)
+		pc += 12;
+	return 45 + (pc + 3) % 12;          /* A2 .. G#3: D is 50, the brief's D3 */
+}
+
 static int midi_of(const ll_engine *e, int d)
 {
 	int oct = d >= 0 ? d / 7 : -((-d + 6) / 7);
 	int idx = d - 7 * oct;
-	return e->cfg.key + 12 * oct + MODES[e->out.scale % 7][idx];
+	return e->out.key + 12 * oct + ll_scale_step(e->out.family, e->out.scale, idx);
 }
 
 int ll_midi(const ll_engine *e, int degree) { return midi_of(e, degree); }
@@ -611,8 +713,12 @@ static float next_gap(ll_engine *e, float g0)
 	default:                                         /* LL_GAP_CROSS: the grid, see arp() */
 		break;
 	}
-	/* At the rails the gap snaps to the steady grid; the generator has it only in open water. */
-	gap = g0 + e->out.wg * (gap - g0);
+	/* At the rails the gap snaps to the steady grid; the generator has it only in open water.
+	 * Faster times (time_shapes) pull it toward the grid too. */
+	float pull = e->out.wg;
+	if (e->cfg.time_shapes && e->out.tpos > 0.0f)
+		pull *= 1.0f - 0.8f * clampf(e->out.tpos * (1.0f / 3.0f), 0.0f, 1.0f);
+	gap = g0 + pull * (gap - g0);
 	return gap < LL_MIN_GAP ? LL_MIN_GAP : gap;
 }
 
@@ -632,7 +738,8 @@ static int spread(ll_engine *e, int vs[LL_NV])
 	}
 	int cand[LL_NV], n = 0;
 	for (int i = 0; i < LL_NV; i++)
-		if (rule == LL_SPREAD_ROBIN_ALL || o->x[i] > e->cfg.spread_threshold)
+		if (rule == LL_SPREAD_ROBIN_ALL || (rule == LL_SPREAD_ROBIN_HIGH && i > 0) ||
+			(rule == LL_SPREAD_ROBIN_UP && o->x[i] > e->cfg.spread_threshold))
 			cand[n++] = i;
 	if (n < 2) {                                     /* nothing to rotate: all four */
 		n = 0;
@@ -674,7 +781,176 @@ static void ev_clear(ll_event *ev)
 	ev->value = 0.0f;
 }
 
+/* ============================================================================================
+ * the latch: which harbor sets the harmony, and what a hit rolls
+ * ========================================================================================== */
+/* any of n but cur */
+static int other(uint32_t *r, int cur, int n)
+{
+	if (cur < 0 || cur >= n)
+		return (int)(xs32(r) % (uint32_t)n);
+	return (cur + 1 + (int)(xs32(r) % (uint32_t)(n - 1))) % n;
+}
+
+void ll_spread_set(ll_engine *e, int preset, float threshold)
+{
+	if (preset < 0 || preset >= LL_NSPREAD)
+		return;
+	for (int i = 0; i <= LL_NV; i++)
+		e->cfg.spread_rule[i] = LL_SPREAD_PRESET[preset][i];
+	e->cfg.spread_threshold = clampf(threshold, 0.05f, 0.99f);
+	e->out.spread = preset;
+}
+
+/* A new note source, modulator shape, gap generator and spread, each a different one, and a
+ * loop length: from the seed's own roll generator, so a patch code plays the same rolls. */
+static void roll(ll_engine *e)
+{
+	uint32_t *r = &e->rng_roll;
+	e->src_type = other(r, e->src_type, LL_NSRC);
+	e->cfg.shape = other(r, e->cfg.shape, LL_NSHAPE);
+	e->cfg.gapgen = other(r, e->cfg.gapgen, LL_NGAP);
+	const int sp = other(r, e->out.spread, LL_NSPREAD);   /* in order: C leaves arguments' */
+	ll_spread_set(e, sp, 0.4f + 0.45f * runi(r));          /* order open                   */
+	e->out.pat_len = PAT_LEN[xs32(r) % 7u];
+	e->gap_ball = 0.0f;
+	e->out.rolls++;
+}
+
+static void latch_event(ll_engine *e)
+{
+	ll_event ev;
+	ev_clear(&ev);
+	ev.type = LL_EV_LATCH;
+	ev.degree = (int16_t)e->out.latched;
+	ev.value = (float)e->out.rolls;
+	at_time(e, &ev, 0.0f, 0.0f);
+	q_push(e, &ev);
+}
+
+/* The latched harbor's harmony (or cfg's), its progression from the start, the first chord on
+ * the next step. */
+static void apply_harmony(ll_engine *e)
+{
+	ll_out *o = &e->out;
+	const ll_config *c = &e->cfg;
+	const int h = o->latched < 0 ? 0 : o->latched;
+	if (c->harbor_modes) {
+		o->family = LL_HARBOR_FAMILY[h];
+		o->scale = LL_HARBOR_MODE[h];
+		o->key = c->harbor_modes >= 2 ? ll_key_midi(LL_HARBOR_KEY[h]) : c->key;
+		o->harmony = h;
+		e->prog_i = 0;
+		e->chord_due = 1;
+		e->chord_now = 1;
+	} else {
+		o->family = c->family;
+		o->scale = c->scale;
+		o->key = c->key;
+	}
+	e->harm_due = 0;
+}
+
+static void latch(ll_engine *e, int h)
+{
+	ll_out *o = &e->out;
+	o->latched = h;
+	e->latch_left = e->cfg.latch_s;
+	e->away = 0;
+	if (e->cfg.roll)
+		roll(e);
+	if (!o->locked)
+		e->harm_due = 1;
+	latch_event(e);
+}
+
+void ll_latch_to(ll_engine *e, int h, int key, int family, int mode)
+{
+	if (h < 0 || h > 15)
+		return;
+	ll_out *o = &e->out;
+	o->latched = h;
+	e->latch_left = e->cfg.latch_s;
+	e->away = 0;
+	apply_harmony(e);
+	o->key = key;
+	o->family = family < 0 || family >= LL_NFAM ? 0 : family;
+	o->scale = mode < 0 ? 0 : mode % 7;
+	latch_event(e);
+}
+
+void ll_retune(ll_engine *e)
+{
+	if (!e->out.locked)
+		e->harm_due = 1;
+}
+
+/* a roll draws six numbers (see roll()) */
+void ll_rolls_set(ll_engine *e, uint32_t n)
+{
+	for (uint32_t i = 0; i < 6u * n; i++)
+		(void)xs32(&e->rng_roll);
+	e->out.rolls = n;
+}
+
+void ll_hold(ll_engine *e, int on) { e->out.held = on ? 1 : 0; }
+
+void ll_reroll(ll_engine *e)
+{
+	roll(e);
+	latch_event(e);
+}
+
+void ll_lock(ll_engine *e, int on)
+{
+	e->out.locked = on ? 1 : 0;
+	if (!on && e->out.harmony != e->out.latched)
+		e->harm_due = 1;                             /* catch up with where you are */
+}
+
 /* An arp tick at this tick's fraction frac. g0 is the grid's gap, gap the one just chosen. */
+/* One note for voice v at scale degree d, with its dyad (dy scale steps up, 0 none) and nrat
+ * ratchets after it. */
+static void emit(ll_engine *e, int v, int d, int dy, float vel, uint8_t flags, float frac,
+	float t0, float len, float gap, int nrat, float value)
+{
+	ll_event ev;
+	ev_clear(&ev);
+	ev.type = LL_EV_NOTE;
+	ev.voice = (uint8_t)v;
+	ev.source = (uint8_t)e->src_type;
+	ev.value = value;
+	ev.degree = (int16_t)d;
+	ev.note = (int16_t)midi_of(e, d);
+	ev.vel = vel;
+	ev.length = len;
+	ev.gap = gap;
+	if (dy) {
+		ev.interval = (int16_t)dy;
+		ev.note2 = (int16_t)midi_of(e, d + dy);
+		ev.flags |= LL_EVF_DYAD;
+	}
+	ev.flags |= flags;
+	at_time(e, &ev, frac, t0);
+	q_push(e, &ev);
+
+	float t = t0, sp = clampf(0.6f * gap / (float)(nrat + 1), 0.015f, 0.09f);
+	ll_event r = ev;
+	r.flags |= LL_EVF_RATCHET;
+	for (int j = 0; j < nrat; j++) {
+		t += sp;
+		r.vel *= 0.82f;
+		r.length = len < 1.5f * sp ? len : 1.5f * sp;
+		at_time(e, &r, frac, t);
+		q_push(e, &r);
+		sp *= 0.72f;
+	}
+	e->voice_last[v] = ev.note;
+	e->last_note = ev.note;
+	e->last_voice = v;
+	e->flash[v] = 0.06f;
+}
+
 static void arp(ll_engine *e, float frac, float g0, float gap)
 {
 	ll_out *o = &e->out;
@@ -682,23 +958,29 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 	float pr = o->p[LP_ARP_PROB];
 	if (e->src_type == LL_SRC_ZETA)                  /* near a zero the arp thins and vanishes */
 		pr *= smoothstep((o->zeta_mag - e->cfg.zeta_floor) / (e->cfg.zeta_thin - e->cfg.zeta_floor));
+	if (e->cfg.time_shapes && pr > 0.02f && o->tpos > 0.0f)
+		pr += 0.35f * (o->tpos * (1.0f / 3.0f)) * (1.0f - pr);   /* faster: busier */
 	e->arp_n++;
 	/* swing: every other grid tick late, by the harbor's swing and more in open water */
 	float sw = (e->arp_n & 1u) ? clampf(e->cfg.swing * w + o->p[LP_SWING], 0.0f, 0.45f) * g0 : 0.0f;
 	if (sw > 0.6f * gap)
 		sw = 0.6f * gap;                             /* never past the next tick's note */
 	if (o->playing) {
-		/* with harbor_modes a chord move waits for the bar: eight steps */
-		if (e->cfg.harbor_modes && e->chord_due && (e->step_n & 7u) == 0u) {
-			const int8_t *pg = LL_HARBOR_PROG[o->harbor < 0 ? 0 : o->harbor];
+		if (e->harm_due)
+			apply_harmony(e);
+		/* with harbor_modes a chord move waits for the bar, eight steps; a new harmony's
+		 * first chord comes on the next step */
+		if (e->cfg.harbor_modes && e->chord_due && (e->chord_now || (e->step_n & 7u) == 0u)) {
+			const int8_t *pg = LL_HARBOR_PROG[o->harmony < 0 ? 0 : o->harmony];
 			int len = 0;
 			while (len < 8 && pg[len] >= 0)
 				len++;
 			int pick = pg[e->prog_i % len];
-			if (len > 1 && runi(&e->rng_main) < o->wg)    /* open water: any of them */
+			if (!e->chord_now && len > 1 && runi(&e->rng_main) < o->wg)   /* open water: any */
 				pick = pg[xs32(&e->rng_main) % (uint32_t)len];
 			e->prog_i = (e->prog_i + 1) % len;
 			e->chord_due = 0;
+			e->chord_now = 0;
 			e->chord_left = o->p[LP_CHORD];
 			e->chord = pick;
 			o->chord = pick;
@@ -720,7 +1002,42 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 		q_push(e, &st);
 		e->step_n++;
 	}
-	if (!o->playing || runi(&e->rng_main) >= pr)
+	if (!o->playing)
+		return;
+	/* slower times: only every 2nd, 4th or 8th step */
+	if (o->every > 1 && (e->step_n - 1u) % (uint32_t)o->every)
+		return;
+
+	/* the loop: the last pat_len arp ticks, each a rest or its notes. Held, it repeats
+	 * exactly; at faster times it replays, each tick played afresh with chance mutate;
+	 * otherwise it only records, so a hold always has the last few to repeat. */
+	const int pl = o->pat_len < 1 ? 1 : o->pat_len > LL_PAT_MAX ? LL_PAT_MAX : o->pat_len;
+	ll_pstep *ps = &e->pat[e->pat_pos % (uint32_t)pl];
+	e->pat_pos++;
+	const float len = o->p[LP_DECAY] * gap * (float)o->every;
+	if ((o->held || o->mutate < 1.0f) && ps->valid &&
+		(o->held || runi(&e->rng_main) >= o->mutate)) {
+		if (!ps->on)
+			return;
+		int nv = 0;
+		for (int v = 0; v < LL_NV; v++)
+			nv += (ps->vmask >> v) & 1;
+		const float delay = sw + runi(&e->rng_main) * e->cfg.jit_ms * 0.001f * w;
+		const float stagger = nv > 1 ? e->cfg.stagger_ms * 0.001f : 0.0f;
+		for (int v = 0, k = 0; v < LL_NV; v++) {
+			if (!((ps->vmask >> v) & 1u))
+				continue;
+			emit(e, v, o->chord + ps->rel[v], e->cfg.dyads ? ps->dy[v] : 0, ps->vel[v],
+				(uint8_t)(LL_EVF_LOOP | (nv > 1 ? LL_EVF_UNISON : 0)), frac,
+				delay + stagger * (float)k, len, gap, ps->nrat, 0.5f);
+			k++;
+		}
+		return;
+	}
+	ps->valid = 1;
+	ps->on = 0;
+	ps->vmask = 0;
+	if (runi(&e->rng_main) >= pr)
 		return;
 
 	int vs[LL_NV];
@@ -746,7 +1063,8 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 	int nrat = 0;
 	if (runi(&e->rng_main) < e->cfg.ratchet_p * w)
 		nrat = 2 + (int)(xs32(&e->rng_main) % 5u);
-	const float len = o->p[LP_DECAY] * gap;
+	ps->on = 1;
+	ps->nrat = (uint8_t)nrat;
 
 	for (int k = 0; k < nv; k++) {
 		const int v = vs[k];
@@ -771,21 +1089,15 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 		/* the stream's last note for one voice; for one of a unison, that voice's own */
 		const int last = unison ? e->voice_last[v] : e->last_note;
 		if (norepeat && !(flags & LL_EVF_FROZEN) && midi_of(e, d) == last) {
-			d = nudge(d);
+			int d2 = nudge(d);
+			if (midi_of(e, d2) == last)              /* a pentatonic's doubled degree */
+				d2 += d2 > d ? 1 : -1;
+			d = d2;
 			flags |= LL_EVF_NUDGED;
 		}
-		ll_event ev;
-		ev_clear(&ev);
-		ev.type = LL_EV_NOTE;
-		ev.voice = (uint8_t)v;
-		ev.source = (uint8_t)e->src_type;
-		ev.value = v1;
-		ev.degree = (int16_t)d;
-		ev.note = (int16_t)midi_of(e, d);
-		ev.vel = clampf(0.6f + 0.25f * (1.0f - (float)g * (1.0f / 13.0f)) +
+		const float vel = clampf(0.6f + 0.25f * (1.0f - (float)g * (1.0f / 13.0f)) +
 			0.15f * w * rbip(&e->rng_main), 0.05f, 1.0f);
-		ev.length = len;
-		ev.gap = gap;
+		int dy = 0;
 		if (e->cfg.dyads && has2) {
 			/* value 2 picks the interval; wildness opens the tenser ones */
 			const int cap = 1 + (int)(w * 4.999f);
@@ -793,31 +1105,14 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 			idx = idx < 0 ? 0 : idx >= cap ? cap - 1 : idx;
 			if (norepeat && !(flags & LL_EVF_FROZEN) && DYAD[idx] == e->last_interval && cap > 1)
 				idx = idx > 0 ? idx - 1 : 1;
-			ev.interval = (int16_t)DYAD[idx];
-			ev.note2 = (int16_t)midi_of(e, d + DYAD[idx]);
-			ev.flags |= LL_EVF_DYAD;
-			e->last_interval = DYAD[idx];
+			dy = DYAD[idx];
+			e->last_interval = dy;
 		}
-		ev.flags |= flags;
-		const float t0 = delay + stagger * (float)k;
-		at_time(e, &ev, frac, t0);
-		q_push(e, &ev);
-
-		float t = t0, sp = clampf(0.6f * gap / (float)(nrat + 1), 0.015f, 0.09f);
-		ll_event r = ev;
-		r.flags |= LL_EVF_RATCHET;
-		for (int j = 0; j < nrat; j++) {
-			t += sp;
-			r.vel *= 0.82f;
-			r.length = len < 1.5f * sp ? len : 1.5f * sp;
-			at_time(e, &r, frac, t);
-			q_push(e, &r);
-			sp *= 0.72f;
-		}
-		e->voice_last[v] = ev.note;
-		e->last_note = ev.note;
-		e->last_voice = v;
-		e->flash[v] = 0.06f;
+		ps->vmask |= (uint8_t)(1u << v);
+		ps->rel[v] = (int8_t)clampf((float)(d - o->chord), -60.0f, 60.0f);
+		ps->dy[v] = (int8_t)dy;
+		ps->vel[v] = vel;
+		emit(e, v, d, dy, vel, flags, frac, delay + stagger * (float)k, len, gap, nrat, v1);
 	}
 
 	/* chopped drone: the drone muted for part of the gap */
@@ -858,6 +1153,26 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	ll_out *o = &e->out;
 	const float dt = 1.0f / c->tick_hz;
 	const float ts = o->time_scale;
+
+	/* 0. time: log2 of the time scale, -3 (slowest) .. 3; with time_shapes, slower times thin
+	 *    the arp to every 2nd, 4th or 8th step and faster ones loop it, mutating less the
+	 *    faster (and the calmer) it goes; a hold loops it exactly */
+	{
+		float x = clampf(ts, 0.125f, 8.0f), l = 0.0f;
+		while (x >= 2.0f) {
+			x *= 0.5f;
+			l += 1.0f;
+		}
+		while (x < 1.0f) {
+			x *= 2.0f;
+			l -= 1.0f;
+		}
+		o->tpos = l + (-0.34484843f * x + 2.02466578f) * x - 1.67487759f;   /* log2, +-0.005 */
+		const float slow = c->time_shapes ? clampf(-o->tpos * (1.0f / 3.0f), 0.0f, 1.0f) : 0.0f;
+		const float fast = c->time_shapes ? clampf(o->tpos * (1.0f / 3.0f), 0.0f, 1.0f) : 0.0f;
+		o->every = slow < 0.3f ? 1 : slow < 0.6f ? 2 : slow < 0.9f ? 4 : 8;
+		o->mutate = fast > 0.01f ? 1.0f - fast * (0.9f - 0.5f * o->wg) : 1.0f;
+	}
 
 	/* 1. faders: smooth; snap the ends to the rails and stretch the middle over 0..1; a
 	 *    little made jitter in the middle (none at the rails); memory; wildness */
@@ -952,20 +1267,33 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	 *    corners), and the coupled-LFO chaos terms (exactly 0 at the corners) */
 	blend(xe, o->base, o->wt);
 	{
-		/* the nearest harbor, held until another is clearly nearer: with harbor_modes it sets
-		 * the mode, and a new one starts its progression on the next bar */
+		/* the nearest harbor, held until another is clearly nearer */
 		int best = 0;
 		for (int h = 1; h < 16; h++)
 			if (o->wt[h] > o->wt[best])
 				best = h;
-		if (o->harbor < 0 || o->wt[best] > o->wt[o->harbor] + 0.08f) {
-			if (o->harbor >= 0 && o->harbor != best && c->harbor_modes) {
-				e->prog_i = 0;
-				e->chord_due = 1;
-			}
+		if (o->harbor < 0 || o->wt[best] > o->wt[o->harbor] + 0.08f)
 			o->harbor = best;
+		/* the latch: a harbor hit keeps the harmony for latch_s and until another is hit, so
+		 * the faders can lean toward other harbors' sounds without leaving its key. Leaving
+		 * it and coming back is a new hit. Without latch_s, the nearest harbor sets it. */
+		if (c->latch_s > 0.0f) {
+			e->latch_left -= dt;
+			if (e->latch_left < 0.0f)
+				e->latch_left = 0.0f;
+			if (o->latched >= 0 && o->wt[o->latched] < LL_LATCH_OFF)
+				e->away = 1;
+			if (o->latched < 0)
+				latch(e, best);
+			else if (e->latch_left <= 0.0f && o->wt[best] >= LL_LATCH_ON &&
+				(best != o->latched || e->away))
+				latch(e, best);
+		} else if (c->harbor_modes && o->harbor != o->latched) {
+			latch(e, o->harbor);
 		}
-		o->scale = c->harbor_modes ? LL_HARBOR_MODE[o->harbor] : c->scale;
+		o->latch_left = e->latch_left;
+		if (e->harm_due && !o->playing)
+			apply_harmony(e);                        /* stopped: no step to wait for */
 	}
 	for (int k = 0; k < LL_NP; k++) {
 		float m = 0.0f;

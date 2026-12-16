@@ -79,6 +79,25 @@ enum ll_gapgen {
 	LL_NGAP
 };
 
+/* The scale's family; cfg.scale (out.scale) is the mode, a rotation of it. Every family is
+ * seven degrees, so the chords, dyads and voice registers work the same in all of them: the
+ * pentatonics fill their two missing degrees with a neighbour (major pentatonic C D E E G A A),
+ * which makes their chords sixes and nines and their fourths suspended. */
+enum ll_family {
+	LL_FAM_MAJOR,    /* Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian, Locrian     */
+	LL_FAM_MELODIC,  /* melodic minor: jazz minor, Dorian b2, Lydian augmented, Lydian
+	                  * dominant, Mixolydian b6, Locrian nat2, altered                   */
+	LL_FAM_HARMONIC, /* harmonic minor: harmonic minor, Locrian nat6, Ionian #5, Dorian #4,
+	                  * Phrygian dominant, Lydian #2, ultralocrian                       */
+	LL_FAM_HARMAJ,   /* harmonic major: harmonic major, Dorian b5, Phrygian b4, Lydian b3,
+	                  * Mixolydian b2, Lydian augmented #2, Locrian bb7                 */
+	LL_FAM_DOUBLE,   /* double harmonic: double harmonic major, Lydian #2 #6, ultraphrygian,
+	                  * Hungarian minor, Oriental, Ionian #2 #5, Locrian bb3 bb7         */
+	LL_FAM_PENT,     /* pentatonic (five modes; 5 and 6 are 0 and 1): major, suspended,
+	                  * blues minor, yo, minor                                          */
+	LL_NFAM
+};
+
 /* lambda for the logistic note source. */
 enum ll_lambda { LL_LAMBDA_WILD, LL_LAMBDA_MONO };
 
@@ -87,18 +106,27 @@ enum ll_spread {
 	LL_SPREAD_SINGLE,     /* voice 0 (bass) alone                                     */
 	LL_SPREAD_ROBIN_UP,   /* round-robin over the voices whose faders are up          */
 	LL_SPREAD_ROBIN_ALL,  /* round-robin over all four                                */
-	LL_SPREAD_UNISON      /* all four at once                                         */
+	LL_SPREAD_UNISON,     /* all four at once                                         */
+	LL_SPREAD_ROBIN_HIGH  /* round-robin over voices 2-4, the lead's                  */
 };
+/* Whole spread rules (for 0..4 faders up), as a harbor's roll picks them. */
+enum { LL_SPREAD_BRIEF, LL_SPREAD_ROUND, LL_SPREAD_LEAD, LL_SPREAD_CHORDS, LL_NSPREAD };
+extern const uint8_t LL_SPREAD_PRESET[LL_NSPREAD][LL_NV + 1];
+extern const char *const LL_SPREAD_NAME[LL_NSPREAD];
 
 /* LL_EV_STEP: every tick of the arp's grid, played or not (swung as the notes are): the beat,
  * for drums and anything else that keeps time. value: the step's number from ll_init (counting
- * only while playing); degree: the chord; gap: the grid's period, seconds. */
-enum ll_ev_type { LL_EV_NOTE, LL_EV_CRACKLE, LL_EV_CHOP, LL_EV_CHORD, LL_EV_STEP };
+ * only while playing); degree: the chord; gap: the grid's period, seconds.
+ * LL_EV_LATCH: a harbor was hit (or T2 rolled again). degree: the latched harbor; value: how
+ * many rolls so far, for a synth to vary its own patterns by. The harmony follows on the next
+ * grid step (out.key, out.family, out.scale). */
+enum ll_ev_type { LL_EV_NOTE, LL_EV_CRACKLE, LL_EV_CHOP, LL_EV_CHORD, LL_EV_STEP, LL_EV_LATCH };
 #define LL_EVF_RATCHET 0x01u    /* a repeat inside a ratchet                           */
 #define LL_EVF_UNISON  0x02u    /* one of a unison hit                                 */
 #define LL_EVF_DYAD    0x04u    /* note2 sounds with note                              */
 #define LL_EVF_NUDGED  0x08u    /* moved one step by the no-repeat rule                */
 #define LL_EVF_FROZEN  0x10u    /* the voice is frozen: its note is held               */
+#define LL_EVF_LOOP    0x20u    /* replayed from the pattern loop                      */
 
 typedef struct {
 	uint32_t tick;          /* when: (tick + frac) / tick_hz seconds from ll_init          */
@@ -145,13 +173,25 @@ typedef struct {
 	float zeta_thin;            /* |zeta| below which notes thin out                     */
 	float zeta_floor;           /* |zeta| below which the arp is silent                  */
 	float chord_s;              /* mean seconds between chord moves                      */
-	int scale;                  /* 0..6: Ionian, Dorian, Phrygian, Lydian, Mixolydian,
-	                             * Aeolian, Locrian                                      */
+	int scale;                  /* the mode, 0..6, of cfg.family: in the major family
+	                             * Ionian, Dorian, Phrygian, Lydian, Mixolydian, Aeolian,
+	                             * Locrian                                               */
+	int family;                 /* ll_family                                             */
 	int key;                    /* MIDI note of the key's root                           */
-	int harbor_modes;           /* 1: the nearest harbor sets the mode (LL_HARBOR_MODE)
-	                             * and the progression (LL_HARBOR_PROG), chords move on
-	                             * the bar (8 steps) every LP_CHORD seconds; 0: the brief:
-	                             * cfg.scale, and a drift over I, IV, V, vi            */
+	int harbor_modes;           /* 0: the brief: cfg.key, family and scale, and a drift
+	                             * over I, IV, V, vi. 1: the harbor sets the family, the
+	                             * mode and the progression (LL_HARBOR_*), chords move on
+	                             * the bar (8 steps) every LP_CHORD seconds. 2: the key
+	                             * too (LL_HARBOR_KEY)                                   */
+	float latch_s;              /* > 0: a harbor, once hit (its blend weight past
+	                             * LL_LATCH_ON), keeps the harmony at least this long and
+	                             * until another is hit, however far the faders go.
+	                             * 0: the nearest harbor sets it (with harbor_modes)     */
+	int roll;                   /* 1: each hit rolls the note source, modulator shape,
+	                             * gap generator, spread and loop length (from the seed) */
+	int time_shapes;            /* 1: the time rocker shapes the rhythm too: slower, the
+	                             * arp plays every 2nd, 4th or 8th step, notes longer;
+	                             * faster, it loops its last pat_len notes, mutating     */
 } ll_config;
 
 /* What the device reads after every tick. */
@@ -182,10 +222,33 @@ typedef struct {
 	float wt[16];           /* the blend's weight on each harbor (sums to 1)              */
 	int harbor;             /* the nearest harbor, held a little (hysteresis)             */
 	int scale;              /* the mode in use: cfg.scale, or the harbor's                */
+	int family;             /* the family in use                                          */
+	int key;                /* the key in use, MIDI                                       */
+	int latched;            /* the harbor that set the harmony (-1: none yet)             */
+	int harmony;            /* the harbor whose harmony is playing (differs while locked) */
+	float latch_left;       /* seconds before another harbor can take over                */
+	int locked;             /* 1: hits roll, but the harmony stays (T3)                   */
+	int held;               /* 1: the arp repeats its loop exactly (T1)                   */
+	int spread;             /* the spread preset (LL_SPREAD_BRIEF..), -1 if set by hand    */
+	int pat_len;            /* the loop's length, arp ticks                               */
+	int every;              /* the arp plays every this many grid steps (slow time)        */
+	float mutate;           /* chance a loop step is played afresh (1: no loop)           */
+	float tpos;             /* log2 of the time scale, -3..3                              */
+	uint32_t rolls;         /* rolls since ll_init                                        */
 } ll_out;
 
 /* A pending event, waiting for its tick (ratchets, stagger, swing, jitter). */
 #define LL_QUEUE 48
+
+/* One step of the arp's loop: a rest, or the notes it played, as degrees from the chord's
+ * root, so a replay follows the chords. */
+#define LL_PAT_MAX 16
+typedef struct {
+	uint8_t valid, on, vmask, nrat;
+	int8_t rel[LL_NV];       /* degree from the chord root                                */
+	int8_t dy[LL_NV];        /* dyad interval in scale steps, 0 none                      */
+	float vel[LL_NV];
+} ll_pstep;
 
 typedef struct {
 	ll_config cfg;
@@ -215,6 +278,14 @@ typedef struct {
 	int chord;
 	uint32_t step_n;           /* grid steps played */
 	int prog_i, chord_due;     /* harbor_modes: where in the progression; a move waiting for the bar */
+	int chord_now;             /* the move goes on the next step, not the bar (a new harmony) */
+	/* the latch */
+	uint32_t rng_roll;
+	int away, harm_due;
+	float latch_left;
+	/* the loop */
+	ll_pstep pat[LL_PAT_MAX];
+	uint32_t pat_pos;
 	/* the queue */
 	ll_event q[LL_QUEUE];
 	int nq;
@@ -242,6 +313,18 @@ void ll_time_step(ll_engine *e, int dir);           /* rocker: +1 faster, -1 slo
 void ll_source_cycle(ll_engine *e, int dir);        /* shift + rocker: next note source   */
 void ll_play(ll_engine *e, int on);                 /* play: start / stop new notes       */
 void ll_source_set(ll_engine *e, int source);
+void ll_hold(ll_engine *e, int on);                 /* T1: the arp repeats its loop       */
+void ll_reroll(ll_engine *e);                       /* T2: roll the harbor's motion again */
+void ll_lock(ll_engine *e, int on);                 /* T3: keep the harmony               */
+void ll_spread_set(ll_engine *e, int preset, float threshold);
+/* Latch harbor h now, without rolling (a patch code puts back the motion it had), and play
+ * the given harmony from the next step. */
+void ll_latch_to(ll_engine *e, int h, int key, int family, int mode);
+/* The harmony again from cfg or the latched harbor, from the next step (after a cfg change). */
+void ll_retune(ll_engine *e);
+/* Right after ll_init: put the roll generator where it was after n rolls, so a patch code's
+ * later rolls come out as they would have. */
+void ll_rolls_set(ll_engine *e, uint32_t n);
 
 /* The MIDI note of a scale degree (0 = the key's root) in the engine's key and scale: for the
  * drone, which plays the chord (out.chord, a degree) itself. */
@@ -251,10 +334,17 @@ int ll_midi(const ll_engine *e, int degree);
  * F3<<1 | F4 (so "1000", F1 up, is row 8). */
 extern const float LL_HARBOR[16][LL_NP];
 extern const char *const LL_HARBOR_NAME[16];
-/* With cfg.harbor_modes: each harbor's mode (0..6, as cfg.scale) and chord progression (scale
- * degrees from the key's root, -1 ends it). */
+/* With cfg.harbor_modes: each harbor's family and mode (as cfg.family and cfg.scale), its key
+ * (a pitch class, 0 C; MIDI 45-56) and chord progression (scale degrees from the key's root,
+ * -1 ends it). */
+extern const uint8_t LL_HARBOR_FAMILY[16];
 extern const uint8_t LL_HARBOR_MODE[16];
+extern const uint8_t LL_HARBOR_KEY[16];
 extern const int8_t LL_HARBOR_PROG[16][8];
+/* The MIDI root (45-56, A2 to G#3) of a pitch class. */
+int ll_key_midi(int pitch_class);
+/* Semitones above the root of degree 0..6 of a family's mode. */
+int ll_scale_step(int family, int mode, int degree);
 
 /* Filter morph to three crossfade gains (equal power): 0 all low-pass, 0.5 all band-pass,
  * 1 all high-pass. A state-variable filter gives all three outputs at once. */

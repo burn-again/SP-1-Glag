@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * Living LFO: render the page's sound on a computer, to check it without a browser.
- *   ll_render [-t SECONDS] [-f F1,F2,F3,F4] [-o out.wav] [-seed N] [-code "LL2 seed=..."]
+ *   ll_render [-t SECONDS] [-f F1,F2,F3,F4] [-o out.wav] [-seed N] [-ts TIME] [-code "LL3 ..."]
  *   ll_render -harbors      every harbor and open water for -t seconds each: levels
+ *   ll_render -times        the same at the slowest, normal and fastest times
  * -code takes the page's patch code (see emulator.html: patchCode) and plays what it plays:
  * the same seed and settings from the start. The same placement as ll_wasm.c: one tick, then
  * its 480 samples, events at their sample. */
@@ -22,12 +23,19 @@ typedef struct {
 	unsigned seed;
 	float f[4], time_scale, vol;
 	int source;
+	/* a v3 code's state: the latch, the harmony playing and the motion */
+	int restore, harbor, key, family, mode, shape, gap, spread, loop, rolls, lock;
+	float thr;
 } patch;
 
 static void patch_default(patch *p)
 {
 	ll_config_default(&p->cfg);
-	p->cfg.harbor_modes = 1;                /* the page's default: the mode follows the harbor */
+	p->cfg.harbor_modes = 2;                /* the page's defaults: harbors latch their key, */
+	p->cfg.latch_s = 16.0f;                 /* scale and mode; hits roll; time shapes it all  */
+	p->cfg.roll = 1;
+	p->cfg.time_shapes = 1;
+	p->restore = 0;
 	p->seed = 1;
 	for (int i = 0; i < 4; i++)
 		p->f[i] = 0.5f;
@@ -44,7 +52,21 @@ static int find(const char *v, const char *const *names, int n)
 	return -1;
 }
 
-/* the page's patch code: words of key=value; unknown keys are ignored */
+/* the modes' names in a patch code: family by family, seven each (the pentatonics five) */
+static const char *const MODE3[LL_NFAM][7] = {
+	{"ionian", "dorian", "phrygian", "lydian", "mixolydian", "aeolian", "locrian"},
+	{"melodic-minor", "dorian-b2", "lydian-augmented", "lydian-dominant", "mixolydian-b6",
+		"locrian-n2", "altered"},
+	{"harmonic-minor", "locrian-n6", "ionian-s5", "dorian-s4", "phrygian-dominant", "lydian-s2",
+		"ultralocrian"},
+	{"harmonic-major", "dorian-b5", "phrygian-b4", "lydian-b3", "mixolydian-b2",
+		"lydian-augmented-s2", "locrian-bb7"},
+	{"double-harmonic", "lydian-s2-s6", "ultraphrygian", "hungarian-minor", "oriental",
+		"ionian-s2-s5", "locrian-bb3-bb7"},
+	{"major-pentatonic", "suspended", "blues-minor", "yo", "minor-pentatonic", "", ""},
+};
+
+/* the page's patch code: words of key=value; unknown keys are ignored. LL2 (v2) and LL3. */
 static int parse_code(const char *code, patch *p)
 {
 	static const char *const SRC[] = {"logistic", "sine", "riemann", "zeta"};
@@ -53,9 +75,27 @@ static int parse_code(const char *code, patch *p)
 	static const char *const MODE[] = {"ionian", "dorian", "phrygian", "lydian", "mixolydian",
 		"aeolian", "locrian"};
 	static const char *const KEY[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-	char buf[512];
+	static const char *const KEYF[] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
+	char buf[1024];
 	strncpy(buf, code, sizeof buf - 1);
 	buf[sizeof buf - 1] = 0;
+	const int v3 = strstr(code, "LL3") != NULL;
+	if (v3) {
+		p->restore = 1;
+		p->harbor = 0;
+		p->key = p->cfg.key;
+		p->family = p->mode = 0;
+		p->spread = LL_SPREAD_BRIEF;
+		p->thr = 0.85f;
+		p->loop = 8;
+		p->rolls = 0;
+		p->lock = 0;
+	} else {                                     /* v2's: the harbor's mode, no latch */
+		p->cfg.harbor_modes = 1;
+		p->cfg.latch_s = 0.0f;
+		p->cfg.roll = 0;
+		p->cfg.time_shapes = 0;
+	}
 	for (char *w = strtok(buf, " \t\n"); w; w = strtok(NULL, " \t\n")) {
 		char *v = strchr(w, '=');
 		if (!v)
@@ -73,23 +113,53 @@ static int parse_code(const char *code, patch *p)
 		} else if (!strcmp(w, "src") && (k = find(v, SRC, 4)) >= 0)
 			p->source = k;
 		else if (!strcmp(w, "shape") && (k = find(v, SHAPE, 5)) >= 0)
-			p->cfg.shape = k;
+			p->cfg.shape = p->shape = k;
 		else if (!strcmp(w, "gap") && (k = find(v, GAP, 4)) >= 0)
-			p->cfg.gapgen = k;
+			p->cfg.gapgen = p->gap = k;
 		else if (!strcmp(w, "lambda"))
 			p->cfg.lambda_mode = !strcmp(v, "mono") ? LL_LAMBDA_MONO : LL_LAMBDA_WILD;
 		else if (!strcmp(w, "dyads"))
 			p->cfg.dyads = !strcmp(v, "on");
 		else if (!strcmp(w, "shared"))
 			p->cfg.source_shared = !strcmp(v, "on");
-		else if (!strcmp(w, "key") && (k = find(v, KEY, 12)) >= 0)
-			p->cfg.key = 48 + k;
-		else if (!strcmp(w, "mode")) {
+		else if (!strcmp(w, "key") && ((k = find(v, KEY, 12)) >= 0 || (k = find(v, KEYF, 12)) >= 0)) {
+			p->cfg.key = v3 ? ll_key_midi(k) : 48 + k;
+			p->key = p->cfg.key;
+		} else if (!strcmp(w, "mode") && !v3) {
 			p->cfg.harbor_modes = !strcmp(v, "harbor");
 			if ((k = find(v, MODE, 7)) >= 0)
 				p->cfg.scale = k;
-		} else if (!strcmp(w, "spread"))
+		} else if (!strcmp(w, "mode")) {
+			for (int f = 0; f < LL_NFAM; f++)
+				for (int m = 0; m < 7; m++)
+					if (MODE3[f][m][0] && !strcmp(v, MODE3[f][m]))
+						p->family = p->cfg.family = f, p->mode = p->cfg.scale = m;
+		} else if (!strcmp(w, "spread") && !v3)
 			p->cfg.spread_threshold = (float)atof(v) * 0.01f;
+		else if (!strcmp(w, "spread")) {
+			char *at = strchr(v, '@');
+			if (at) {
+				*at++ = 0;
+				p->thr = (float)atof(at) * 0.01f;
+			}
+			if ((k = find(v, LL_SPREAD_NAME, LL_NSPREAD)) >= 0)
+				p->spread = k;
+		} else if (!strcmp(w, "harbor"))
+			p->harbor = atoi(v);
+		else if (!strcmp(w, "loop"))
+			p->loop = atoi(v);
+		else if (!strcmp(w, "rolls"))
+			p->rolls = atoi(v);
+		else if (!strcmp(w, "lock"))
+			p->lock = !strcmp(v, "on");
+		else if (!strcmp(w, "harmony"))
+			p->cfg.harbor_modes = !strcmp(v, "key") ? 2 : !strcmp(v, "scale") ? 1 : 0;
+		else if (!strcmp(w, "latch"))
+			p->cfg.latch_s = (float)atof(v);
+		else if (!strcmp(w, "roll"))
+			p->cfg.roll = !strcmp(v, "on");
+		else if (!strcmp(w, "shapes"))
+			p->cfg.time_shapes = !strcmp(v, "on");
 		else if (!strcmp(w, "time"))
 			p->time_scale = (float)atof(v);
 		else if (!strcmp(w, "vol"))
@@ -105,6 +175,16 @@ static void start(const patch *p)
 	E.out.time_scale = p->time_scale < 0.125f ? 0.125f : p->time_scale > 8.0f ? 8.0f : p->time_scale;
 	ls_init(p->seed ^ 0xA5A5A5A5u);
 	ls_volume(p->vol);
+	if (p->restore) {                       /* as the page's lw_restore() */
+		ll_rolls_set(&E, (uint32_t)(p->rolls < 0 ? 0 : p->rolls));
+		ll_latch_to(&E, p->harbor, p->key, p->family, p->mode);
+		ll_source_set(&E, p->source);
+		E.cfg.shape = p->shape;
+		E.cfg.gapgen = p->gap;
+		ll_spread_set(&E, p->spread, p->thr);
+		E.out.pat_len = p->loop < 1 ? 8 : p->loop > LL_PAT_MAX ? LL_PAT_MAX : p->loop;
+		ll_lock(&E, p->lock);
+	}
 }
 
 static int render_tick(float *L, float *R, const float f[4])
@@ -191,10 +271,16 @@ int main(int argc, char **argv)
 			}
 		} else if (!strcmp(argv[i], "-brief")) p.cfg.harbor_modes = 0;
 		else if (!strcmp(argv[i], "-harbors")) harbors = 1;
+		else if (!strcmp(argv[i], "-times")) harbors = 3;
+		else if (!strcmp(argv[i], "-ts") && i + 1 < argc) p.time_scale = (float)atof(argv[++i]);
 	}
 	stats s;
-	if (harbors) {
-		printf("%-16s %8s %8s %8s %6s %8s\n", "", "peak", "rms dB", "clipped", "NaN", "groove/s");
+	for (int pass = 0; harbors && pass < harbors; pass++) {
+		static const float TS[3] = {0.125f, 1.0f, 8.0f};
+		if (harbors == 3)
+			p.time_scale = TS[pass];
+		printf("%s%-16s %8s %8s %8s %6s %8s   time x%g\n", pass ? "\n" : "", "", "peak", "rms dB",
+			"clipped", "NaN", "groove/s", p.time_scale);
 		for (int c = 0; c <= 16; c++) {
 			patch q = p;
 			for (int i = 0; i < 4; i++)
@@ -205,8 +291,9 @@ int main(int argc, char **argv)
 				c == 16 ? "open water" : LL_HARBOR_NAME[c], s.peak, 20.0 * log10(rms + 1e-12), s.clip, s.nan,
 				s.hits / secs);
 		}
-		return 0;
 	}
+	if (harbors)
+		return 0;
 	FILE *wav = out ? fopen(out, "wb") : NULL;
 	if (wav)
 		wav_header(wav, (unsigned)(secs * 100.0f) * TICK);

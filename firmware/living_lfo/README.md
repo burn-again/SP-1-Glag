@@ -37,8 +37,45 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v2**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, and its page is still
-published on its own for comparison.
+This is **v3**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, and v2 (a sound per
+harbor, without v3's latch, envelopes and buttons) is commit `af5ff5b`. Both pages are still
+published on their own for comparison.
+
+**What v3 adds:**
+
+- **Each harbor has a key, a scale and a mode.** There are six scale families: major, melodic
+  minor, harmonic minor, harmonic major, double harmonic and pentatonic. Every family has seven
+  degrees, so chords, dyads and registers work the same in all of them; the pentatonics double
+  two degrees, which makes their chords sixes and nines. Some examples: fog is B♭ Aeolian,
+  embers C harmonic minor, monolith D♭ Phrygian dominant, dripping A minor pentatonic,
+  submerged E Hungarian minor and the sequencer E♭ Ionian (the table is in `living_lfo.c`).
+- **A harbor holds the harmony.** A harbor is *hit* when it is half the blend (all four faders
+  within 16 % of its corner, or two at it and two within 29 %). It then holds the key, scale,
+  mode and chord progression for 16 seconds and until another harbor is hit. So the faders can
+  lean toward other harbors' sounds without changing key. Leaving a harbor (under 30 % of the
+  blend) and coming back is a new hit. The new harmony starts on the next grid step, with the
+  progression's first chord.
+- **Each hit rolls the motion.** The note source, modulator shape, gap generator and spread
+  (as the brief, round-robin, lead only, chords) each change to a different one, and the loop
+  length is picked from 5 to 16. The rolls come from their own generator, seeded, so a seed
+  rolls the same way each time.
+- **The time rocker is a global envelope.**
+  - Slower: the arp's notes and the comping swell in (up to 1.5 s), sustain (to 75 %) and ring
+    out (up to 5 s). The arp plays every 2nd, 4th or 8th step, the drone swells on every chord
+    and glides slowly, the drums thin to the beat, and the room grows.
+  - Faster: millisecond attacks and shorter notes. The arp loops its last 5 to 16 notes, and
+    each pass plays fewer of them afresh the faster and calmer it is (10 % at ×8 and at a
+    harbor). Odd loop lengths drift against the drums' bar.
+- **T1–T4:**
+  - T1 holds the loop exactly;
+  - T2 rolls the motion again without moving;
+  - T3 locks the harmony (hits still roll);
+  - T4 drops the groove (drums, bass line, comping). Tapped again, the groove comes back on the
+    next bar, after a fill.
+
+  Shift with T1–T4 mutes the drone, the lead, the bass or the groove. v2's kick and freeze are
+  a setting away.
+- **A peak limiter** in front of the soft clip, so no harbor clips at any time setting.
 
 **The sound** is the page's own synth (`web/ll_synth.c`), float-only C with no libm like the
 engine, and not the device's voices. Each harbor has a row in a sound table (`LS_SOUND`, 56
@@ -63,10 +100,12 @@ Which hits fall where is a hash of the step number and the seed, so a seed plays
 every time.
 
 **The patch code** is a line such as
-`LL2 seed=1a2b3c4d f=62.5,55,48,70 src=logistic shape=sine gap=logistic lambda=wild dyads=on shared=off key=D mode=harbor spread=85 time=1 vol=70`.
-It holds the seed, every setting and the fader positions. The page can copy it, load it back
-(starting again from the seed), and save it to a list with a note. `ll_render -code "LL2 ..."`
-renders the same patch on a computer: the same notes and hits, and the same level to 0.1 dB.
+`LL3 seed=0bc6f471 f=100,100,100,100 harbor=15 key=Db mode=ionian src=riemann shape=cheb3 gap=cross spread=round@84 loop=6 rolls=3 lock=off harmony=key latch=16 roll=on shapes=on time=1 lambda=wild dyads=on shared=off vol=70`.
+It holds the seed, the fader positions and every setting. It also holds what is playing when it
+is copied: the latched harbor, the harmony, the motion of the last roll and how many rolls
+there were, so later rolls also come out the same. The page can copy it, load it back
+(starting again from the seed, at that state), and save it to a list with a note. v2's `LL2`
+codes still load. `ll_render -code "LL3 ..."` renders the same patch on a computer.
 
 **What the engine gained for it:**
 
@@ -74,10 +113,15 @@ renders the same patch on a computer: the same notes and hits, and the same leve
 - two harbor columns: `swing`, and `chord`, seconds per chord;
 - `LL_EV_STEP`;
 - `out.wt` and `out.harbor`;
-- `cfg.harbor_modes`, on in the page and off by default. With it, the nearest harbor (held with
-  a little hysteresis) sets the mode (`LL_HARBOR_MODE`) and a chord progression
-  (`LL_HARBOR_PROG`), and chords move on the bar. Examples: city pop's IV-V-iii-vi for the
-  sequencer, i-bVI-iv-v for fog.
+- `cfg.harbor_modes`, on in the page and off by default. With it, the harbor sets the scale
+  family and mode (`LL_HARBOR_FAMILY`, `LL_HARBOR_MODE`), the key at 2 (`LL_HARBOR_KEY`) and a
+  chord progression (`LL_HARBOR_PROG`), and chords move on the bar. Examples: city pop's
+  IV-V-iii-vi for the sequencer, i-bVI-iv-v for fog;
+- for v3, also off by default: `cfg.family`, `cfg.latch_s` (the hold), `cfg.roll` and
+  `cfg.time_shapes`; `LL_EV_LATCH`; `ll_hold()`, `ll_reroll()`, `ll_lock()`, `ll_spread_set()`,
+  `ll_latch_to()`, `ll_retune()` and `ll_rolls_set()`; and a loop of the last 16 arp ticks that
+  replays relative to the chord. With these off, the engine plays as before, and the checklist
+  results below are unchanged.
 
 ```bash
 sh firmware/living_lfo/web/build.sh
@@ -88,9 +132,11 @@ Serve the page over http to use it. Opened as a `file://` page, Chromium refuses
 worklet and the page falls back to the older ScriptProcessor, which can stutter.
 
 `web/build/ll_render -harbors` renders every harbor on the computer and prints its peak, RMS
-level and groove hits a second, to check the balance without a browser. `-o out.wav` writes
-one render to a file. At the harbors, v2's levels run from -37 dB RMS (room tone, near silence
-by design) to -13 dB (sequencer), with no clipping and no NaNs.
+level and groove hits a second, to check the balance without a browser. `-times` does the same
+at the slowest, normal and fastest time settings, `-ts X` sets the time scale, and `-o out.wav`
+writes one render to a file. At the harbors, v3's levels run from -37 dB RMS (room tone, near
+silence by design) to -12 dB (fog at the slowest time, every note swelling and sustained). There
+is no clipping and no NaN at any harbor or time setting.
 
 ## Running
 
@@ -178,6 +224,8 @@ These choices are all in the config block and easy to change.
   wind (filtered noise), tide (sweep over minutes) and the drone/legato/staccato distinction
   can't be told apart without them.
   For the emulator's v2 two more followed, `swing` and `chord` (seconds per chord).
+- **v3's keys sit between A2 and G♯3.** Each harbor's key root is placed there (D is 50, the
+  brief's D3), so the voices keep their registers in every key.
 - **Crackle is Poisson, not a modulator.** That lets Geiger (0011) and embers (0001)
   crackle at a corner, where wildness is 0.
 - **With the default λ (2.9 + 1.09·w₂), every harbor's arp sits on a fixed point.** That

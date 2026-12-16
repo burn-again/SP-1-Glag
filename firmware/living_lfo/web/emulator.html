@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Living LFO v2</title>
-<meta name="claude:search" content="Living LFO v2: a playable browser emulator of a generative instrument for a four-fader SP-1. Sixteen very different harbors (noir doom jazz with vibes, double bass and brushes; city pop with Rhodes and a boogie kit; dub; disco; a doom drone; glitch; sine ghosts), a drum kit and grooves, ping-pong delay and reverb, and a patch code that stores the seed, settings and fader positions to copy, save with notes and load back. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, live parameter and sound bars and a scrolling piano roll.">
+<title>Living LFO v3</title>
+<meta name="claude:search" content="Living LFO v3: a playable browser emulator of a generative instrument for a four-fader SP-1. Each of sixteen harbors has its own key, scale and mode (Phrygian dominant doom, harmonic-minor noir, pentatonic dub, city pop in Ionian) and holds the harmony for 16 seconds and until the next harbor is hit, so the faders can lean toward other harbors' sounds without changing key; each hit rolls a new note source, modulator shape, gap generator and spread. The time rocker is a global envelope: slow swells and long releases, or fast plucked looping arp patterns that mutate. T1 hold, T2 roll, T3 lock, T4 drop with a fill; shift mutes drone, lead, bass or groove. Patch codes store it all. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, live bars and a scrolling piano roll.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -63,6 +63,8 @@ details.ld textarea{width:100%;min-height:72px;border-radius:10px;border:1px sol
 .tb,.k{min-width:44px;min-height:44px;border-radius:12px;border:0;background:var(--key);color:#20282b;font-weight:600;font-size:15px;box-shadow:inset 0 -3px 0 #a9aea8,0 2px 3px #0004}
 .tb.down,.k.down{transform:translateY(2px);box-shadow:inset 0 -1px 0 #a9aea8}
 .tb.fz{box-shadow:inset 0 -3px 0 #a9aea8,0 0 0 3px #5b7fe0}
+.tb{padding:2px 4px;line-height:1.15}
+.tb small{display:block;font-size:13px;font-weight:400;color:#4a5457;line-height:1.1}
 .keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
 .k small{display:block;font-size:13px;font-weight:400;color:#4a5457;line-height:1}
 #sh.lit{background:#20282b;color:var(--key)}
@@ -91,6 +93,8 @@ details.ld textarea{width:100%;min-height:72px;border-radius:10px;border:1px sol
 .hb .n{font-size:14px;font-weight:600}
 .hb .y{font-size:13px;color:var(--mute);margin-top:2px}
 .hb.at{box-shadow:inset 0 0 0 2px var(--ink)}
+.hb.lt{box-shadow:inset 0 0 0 3px var(--sand)}
+.hb.lt.at{box-shadow:inset 0 0 0 3px var(--sand),inset 0 0 0 5px var(--ink)}
 .hb.hi span{color:#1d0d09}
 .maph{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
 .maph small,.note{font-size:13px;color:var(--mute)}
@@ -136,8 +140,8 @@ code{font-size:14px;overflow-wrap:anywhere}
 <header class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>Living LFO <small>v2</small></h1>
-      <p>Four faders steer four coupled modulators. Each of the sixteen fader corners is a harbor with its own sound: noir doom jazz, city pop, dub, a doom drone, glitch, sine ghosts. Between them is open water, where every setting is a blend and it never quite repeats.</p>
+      <h1>Living LFO <small>v3</small></h1>
+      <p>Four faders steer four coupled modulators. Each of the sixteen fader corners is a harbor with its own sound, and now its own key, scale and mode. Reach one and it holds the harmony for 16 seconds and until you reach the next, so you can lean toward other harbors' sounds without leaving its key. Every hit rolls new motion. The time rocker sets the envelopes, from slow swells to fast looping arps.</p>
     </div>
     <div class="go">
       <button id="start" type="button">Start sound</button>
@@ -157,8 +161,8 @@ code{font-size:14px;overflow-wrap:anywhere}
     <div id="pcmsg" role="status"></div>
     <details class="ld">
       <summary>Load a code</summary>
-      <textarea id="paste" aria-label="Paste a patch code" placeholder="LL2 seed=… f=…"></textarea>
-      <div class="pcr" style="margin-top:8px"><button class="btn" id="load" type="button">Load</button><span class="note">Loading starts again from the seed, so a code plays the same every time.</span></div>
+      <textarea id="paste" aria-label="Paste a patch code" placeholder="LL3 seed=… f=…"></textarea>
+      <div class="pcr" style="margin-top:8px"><button class="btn" id="load" type="button">Load</button><span class="note">Loading starts again from the seed, at the harbor, harmony and motion the code was copied at. v2 codes (LL2) load too: their seed, faders and settings, with v3's harbor scales.</span></div>
     </details>
   </div>
 </div></header>
@@ -167,10 +171,10 @@ code{font-size:14px;overflow-wrap:anywhere}
   <div class="dev" id="dev" aria-label="The instrument">
     <div class="side" aria-label="Side lights: coupling"><span class="sl"></span><span class="sl"></span><span class="sl"></span><span class="sl"></span><span>coupling</span></div>
     <div class="chs">
-      <div class="ch"><div class="nm">Body</div><div class="fd" id="f0" role="slider" tabindex="0" aria-label="F1 Body" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="val" id="v0"></div><span class="tl"></span><button class="tb" id="t0" type="button" aria-label="T1: kick Body's modulator">T1</button><div class="fzl" id="z0"></div></div>
-      <div class="ch"><div class="nm">Notes</div><div class="fd" id="f1" role="slider" tabindex="0" aria-label="F2 Notes" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="val" id="v1"></div><span class="tl"></span><button class="tb" id="t1" type="button" aria-label="T2: kick Notes' modulator">T2</button><div class="fzl" id="z1"></div></div>
-      <div class="ch"><div class="nm">Bright&shy;ness</div><div class="fd" id="f2" role="slider" tabindex="0" aria-label="F3 Brightness" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="val" id="v2"></div><span class="tl"></span><button class="tb" id="t2" type="button" aria-label="T3: kick Brightness' modulator">T3</button><div class="fzl" id="z2"></div></div>
-      <div class="ch"><div class="nm">Space</div><div class="fd" id="f3" role="slider" tabindex="0" aria-label="F4 Space" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="val" id="v3"></div><span class="tl"></span><button class="tb" id="t3" type="button" aria-label="T4: kick Space's modulator">T4</button><div class="fzl" id="z3"></div></div>
+      <div class="ch"><div class="nm">Body</div><div class="fd" id="f0" role="slider" tabindex="0" aria-label="F1 Body" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="val" id="v0"></div><span class="tl"></span><button class="tb" id="t0" type="button" aria-label="T1: hold">T1<small id="tf0">hold</small></button><div class="fzl" id="z0"></div></div>
+      <div class="ch"><div class="nm">Notes</div><div class="fd" id="f1" role="slider" tabindex="0" aria-label="F2 Notes" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="val" id="v1"></div><span class="tl"></span><button class="tb" id="t1" type="button" aria-label="T2: roll">T2<small id="tf1">roll</small></button><div class="fzl" id="z1"></div></div>
+      <div class="ch"><div class="nm">Bright&shy;ness</div><div class="fd" id="f2" role="slider" tabindex="0" aria-label="F3 Brightness" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="val" id="v2"></div><span class="tl"></span><button class="tb" id="t2" type="button" aria-label="T3: lock">T3<small id="tf2">lock</small></button><div class="fzl" id="z2"></div></div>
+      <div class="ch"><div class="nm">Space</div><div class="fd" id="f3" role="slider" tabindex="0" aria-label="F4 Space" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="val" id="v3"></div><span class="tl"></span><button class="tb" id="t3" type="button" aria-label="T4: drop">T4<small id="tf3">drop</small></button><div class="fzl" id="z3"></div></div>
     </div>
     <div class="keys">
       <div><button class="k" id="sh" type="button" aria-label="Shift (the •• button)">••</button><span class="lab">shift</span></div>
@@ -187,14 +191,14 @@ code{font-size:14px;overflow-wrap:anywhere}
       <div class="stat"><span>Wildness</span><b id="sw">–</b><div class="meter"><i id="mw"></i></div></div>
       <div class="stat"><span>Coupling</span><b id="sc">–</b><div class="meter"><i id="mc"></i></div></div>
       <div class="stat"><span id="snl">Notes (λ)</span><b id="sn">–</b><span id="snr"></span></div>
-      <div class="stat"><span>Source</span><b id="ss">–</b><span id="ssr"></span></div>
-      <div class="stat"><span>Time scale</span><b id="st">–</b><span id="str"></span></div>
-      <div class="stat"><span>Groove</span><b id="sg">–</b><span id="sgr"></span></div>
-      <div class="stat"><span>Tempo</span><b id="sb">–</b><span id="sbr"></span></div>
-      <div class="stat"><span>Key and mode</span><b id="sk">–</b><span id="skr"></span></div>
+      <div class="stat"><span>Holding the harmony</span><b id="sl">–</b><span id="slr"></span></div>
+      <div class="stat"><span>Key and scale</span><b id="sk">–</b><span id="skr"></span></div>
       <div class="stat"><span>Chord</span><b id="sch">–</b><span id="schr"></span></div>
+      <div class="stat"><span>Motion</span><b id="ss">–</b><span id="ssr"></span></div>
+      <div class="stat"><span>Time</span><b id="st">–</b><span id="str"></span></div>
+      <div class="stat"><span>Groove</span><b id="sg">–</b><span id="sgr"></span></div>
     </div>
-    <div class="maph"><h2 style="margin:0">Harbors</h2><small>Tap one to glide the faders there. Lit by how much of each the sound is now.</small></div>
+    <div class="maph"><h2 style="margin:0">Harbors</h2><small>Tap one to glide there. Lit by how much of each the sound is now; the sand outline holds the harmony, the white one is nearest.</small></div>
     <div class="map" id="map"></div>
   </div>
 </main>
@@ -203,7 +207,7 @@ code{font-size:14px;overflow-wrap:anywhere}
   <div class="wrap">
     <h2>The last 16 seconds</h2>
     <canvas id="roll" aria-label="Piano roll of the last sixteen seconds: notes by voice, the bass line and comping, the drum hits, chord changes and the four modulators"></canvas>
-    <p class="note" style="margin-top:8px"><span style="color:var(--coral)">■</span> low voice &nbsp; <span style="color:var(--foam)">■</span> voice 2 &nbsp; <span style="color:var(--sand)">■</span> voice 3 &nbsp; <span style="color:var(--lilac)">■</span> voice 4 &nbsp; <span style="color:var(--coral)">□</span> bass line &nbsp; <span style="color:var(--sand)">□</span> comping &nbsp; ticks at the foot, bottom up: kick, snare, clap, hat, open hat, ride, rim, tom, brush &nbsp; dots: crackle &nbsp; faint waves: the four modulators</p>
+    <p class="note" style="margin-top:8px"><span style="color:var(--sand)">|</span> a harbor hit &nbsp; <span style="color:var(--coral)">■</span> low voice &nbsp; <span style="color:var(--foam)">■</span> voice 2 &nbsp; <span style="color:var(--sand)">■</span> voice 3 &nbsp; <span style="color:var(--lilac)">■</span> voice 4 &nbsp; <span style="color:var(--coral)">□</span> bass line &nbsp; <span style="color:var(--sand)">□</span> comping &nbsp; ticks at the foot, bottom up: kick, snare, clap, hat, open hat, ride, rim, tom, brush &nbsp; dots: crackle &nbsp; faint waves: the four modulators</p>
   </div>
 </section>
 
@@ -224,16 +228,29 @@ code{font-size:14px;overflow-wrap:anywhere}
     </div>
     <div>
       <h2>Settings</h2>
+      <h3>Harbors</h3>
+      <div class="set">
+        <label>Harmony from<select id="c_harm"><option value="2">the harbor</option><option value="1">harbor, my key</option><option value="0">fixed</option></select></label>
+        <label>A hit holds it for<select id="c_latch"><option value="16">16 s</option><option value="8">8 s</option><option value="4">4 s</option><option value="32">32 s</option><option value="0">no hold: nearest</option></select></label>
+        <label>Each hit rolls the motion<select id="c_roll"><option value="1">yes</option><option value="0">no</option></select></label>
+        <label>Time rocker shapes<select id="c_shapes"><option value="1">envelopes, rhythm</option><option value="0">modulators (v2)</option></select></label>
+        <label>Key<select id="c_key"></select></label>
+        <label>Scale<select id="c_fam"></select></label>
+        <label>Mode<select id="c_mode"></select></label>
+        <label>T1–T4 do<select id="c_tmode"><option value="0">v3 roles</option><option value="1">v2: kick</option></select></label>
+      </div>
+      <p class="note" id="harml" style="margin:8px 0 18px"></p>
+      <h3>Motion</h3>
+      <p class="note" style="margin-bottom:8px">Each hit rolls these, so they show what is playing. Set one by hand and it plays until the next hit, or for good with rolls off.</p>
       <div class="set">
         <label>Note source<select id="c_src"></select></label>
         <label>Modulator shape<select id="c_shape"></select></label>
         <label>Gap generator<select id="c_gap"></select></label>
+        <label>Spread<select id="c_spread"></select></label>
+        <label>Spread threshold <span id="thrv"></span><input id="c_thr" type="range" min="0.4" max="0.95" step="0.01"></label>
         <label>λ follows<select id="c_lam"><option value="0">wildness (brief)</option><option value="1">F2 position</option></select></label>
-        <label>Key<select id="c_key"></select></label>
-        <label>Mode<select id="c_mode"></select></label>
         <label>Dyads<select id="c_dyads"><option value="1">on</option><option value="0">off</option></select></label>
         <label>Voices share a source<select id="c_shared"><option value="0">no</option><option value="1">yes</option></select></label>
-        <label>Spread threshold <span id="thrv"></span><input id="c_thr" type="range" min="0.5" max="0.95" step="0.01"></label>
       </div>
       <div class="row">
         <button class="tog" id="wander" type="button" aria-pressed="false">Wander</button>
@@ -241,8 +258,8 @@ code{font-size:14px;overflow-wrap:anywhere}
       </div>
       <p class="note" id="wanderl" style="margin-top:8px">Wander moves the faders on its own, harbor to harbor and out to sea.</p>
       <div class="help">
-        <span><b>1–4</b> track buttons (kick)</span>
-        <span><b>Shift + 1–4</b> freeze a voice</span>
+        <span><b>1–4</b> T1 hold, T2 roll, T3 lock, T4 drop</span>
+        <span><b>Shift + 1–4</b> mute drone, lead, bass, groove</span>
         <span><b>Space</b> play</span>
         <span><b>← →</b> rocker: time scale</span>
         <span><b>Shift + ← →</b> note source</span>
@@ -265,9 +282,9 @@ code{font-size:14px;overflow-wrap:anywhere}
 
 <section class="band" style="background:var(--sea2)">
   <div class="wrap facts">
-    <p><b>The engine is the real one.</b> <code>living_lfo.c</code>, compiled to WebAssembly: faders in, events and parameters out, 100 ticks a second, each event placed at its own sample as Glag's 1 ms blocks would place it. It now also beats out a grid for the drums, and each harbor has its own mode and chord progression.</p>
-    <p><b>The sound is still a sketch, closer to Glag.</b> The kit follows Glag's Lite Kit (kick, snare, clap, hats, rim, tom) with a ride and brushes; the Rhodes, vibes and double bass follow Glag's; the grooves follow its city pop and noir sides. Leads sit an octave or two lower than v1's bells.</p>
-    <p><b>v1 is kept for comparison.</b> The first version, with its single sound, is still published as its own page.</p>
+    <p><b>Harbors hold the harmony.</b> Each has a key, a scale (major, melodic or harmonic minor, harmonic major, double harmonic, pentatonic) and a mode. A harbor is hit when it is half the blend. It then holds the harmony for 16 seconds and until another is hit, however far the faders lean. Leaving it and coming back is a new hit. Every hit rolls a new note source, modulator shape, gap generator, spread and loop length from the seed.</p>
+    <p><b>Time is the envelope.</b> Slower: notes swell in, sustain and ring out, the arp plays every 2nd to 8th step, the drone swells on every chord, the drums thin to the beat and the room grows. Faster: millisecond attacks and short notes, the arp looping its last 5 to 16 notes, fewer of them changing each pass the faster and calmer it is.</p>
+    <p><b>v1 and v2 are kept for comparison.</b> Each is still published as its own page, and v2's patch codes load here. The engine is the real <code>living_lfo.c</code> in WebAssembly; the sound is a sketch after Glag's kit, Rhodes, vibes and double bass.</p>
   </div>
 </section>
 
@@ -283,15 +300,42 @@ const PMIN = [0,1,0,0,0,0,0,0,0,0,0,0,0], PMAX = [1,7,1,10,1,1,1,1,1,0.6,4,0.45,
 const SRC = ["logistic","sine","Riemann","zeta"];
 const SHAPES = ["sine","quadrature","Chebyshev T2","Chebyshev T3","fold"];
 const GAPS = ["logistic","zeta zeros","bouncing ball","crossing"];
-const SCALES = ["Ionian","Dorian","Phrygian","Lydian","Mixolydian","Aeolian","Locrian"];
-const MODES = [[0,2,4,5,7,9,11],[0,2,3,5,7,9,10],[0,1,3,5,7,8,10],[0,2,4,6,7,9,11],[0,2,4,5,7,9,10],[0,2,3,5,7,8,10],[0,1,3,5,6,8,10]];
-const KEYS = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+const SPREADS = ["as the brief","round-robin","lead only","chords"];
+/* scales (living_lfo.c): seven-note families from their first mode, the pentatonics in seven
+ * degrees with two doubled */
+const PARENT = [[0,2,4,5,7,9,11],[0,2,3,5,7,9,11],[0,2,3,5,7,8,11],[0,2,4,5,7,8,11],[0,1,4,5,7,8,11]];
+const PENT = [[0,2,4,4,7,9,9],[0,2,5,5,7,10,10],[0,3,3,5,8,8,10],[0,2,5,5,7,9,9],[0,3,3,5,7,10,10]];
+const FAMS = ["major","melodic minor","harmonic minor","harmonic major","double harmonic","pentatonic"];
+const MODEN = [
+  ["Ionian","Dorian","Phrygian","Lydian","Mixolydian","Aeolian","Locrian"],
+  ["melodic minor","Dorian ♭2","Lydian augmented","Lydian dominant","Mixolydian ♭6","Locrian ♮2","altered"],
+  ["harmonic minor","Locrian ♮6","Ionian ♯5","Dorian ♯4","Phrygian dominant","Lydian ♯2","ultralocrian"],
+  ["harmonic major","Dorian ♭5","Phrygian ♭4","Lydian ♭3","Mixolydian ♭2","Lydian augmented ♯2","Locrian ♭♭7"],
+  ["double harmonic","Lydian ♯2 ♯6","ultraphrygian","Hungarian minor","Oriental","Ionian ♯2 ♯5","Locrian ♭♭3 ♭♭7"],
+  ["major pentatonic","suspended pentatonic","blues minor","yo","minor pentatonic"]];
+const nModes = (f) => f === 5 ? 5 : 7;
+const modeName = (f, m) => MODEN[f] ? MODEN[f][m % nModes(f)] : "";
+const stepOf = (f, m, i) => { if (f >= 5) return PENT[m % 5][i]; const j = m + i; return j < 7 ? PARENT[f][j] - PARENT[f][m] : PARENT[f][j - 7] + 12 - PARENT[f][m]; };
+/* each harbor's key (pitch class), scale and mode: LL_HARBOR_KEY, _FAMILY, _MODE */
+const HKEY = [2,0,4,6,7,9,5,8,1,10,3,11,7,4,3,1], HFAM = [0,2,1,1,5,5,1,1,2,0,5,0,3,4,0,0], HMODE = [1,0,2,6,0,4,3,4,4,5,3,3,0,3,0,0];
+const keyMidi = (pc) => 45 + (pc + 3) % 12;
+const KEYS = ["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const ROMAN = ["I","II","III","IV","V","VI","VII"];
 const VC = ["#ff6f59","#8fd3c7","#f2d091","#b8a5f2"];
 const DRC = ["#ff6f59","#eaf3f0","#f2d091","#8fd3c7","#8fd3c7","#b8a5f2","#f2d091","#ff6f59","#a6c0bb"];
 /* the patch code's words */
 const K_SRC = ["logistic","sine","riemann","zeta"], K_SHAPE = ["sine","quad","cheb2","cheb3","fold"], K_GAP = ["logistic","zeta","ball","cross"];
-const K_MODE = ["ionian","dorian","phrygian","lydian","mixolydian","aeolian","locrian"], K_KEY = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const K_MODE = ["ionian","dorian","phrygian","lydian","mixolydian","aeolian","locrian"], K_KEY = ["C","Db","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
+const K_KEY2 = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"], K_KEYF = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+const K_MODE3 = [
+  ["ionian","dorian","phrygian","lydian","mixolydian","aeolian","locrian"],
+  ["melodic-minor","dorian-b2","lydian-augmented","lydian-dominant","mixolydian-b6","locrian-n2","altered"],
+  ["harmonic-minor","locrian-n6","ionian-s5","dorian-s4","phrygian-dominant","lydian-s2","ultralocrian"],
+  ["harmonic-major","dorian-b5","phrygian-b4","lydian-b3","mixolydian-b2","lydian-augmented-s2","locrian-bb7"],
+  ["double-harmonic","lydian-s2-s6","ultraphrygian","hungarian-minor","oriental","ionian-s2-s5","locrian-bb3-bb7"],
+  ["major-pentatonic","suspended","blues-minor","yo","minor-pentatonic"]];
+const K_SPREAD = ["brief","round","lead","chords"], K_HARM = ["fixed","scale","key"];
+const keyIndex = (w) => { w = String(w || ""); for (const L of [K_KEY2, K_KEYF]) { const i = L.findIndex((k) => k.toLowerCase() === w.toLowerCase()); if (i >= 0) return i; } return -1; };
 /* the sound table's columns (ll_synth.h), grouped: first, last, title, what moves them */
 const GROUPS = [[0, 9, "Drone", "F1 Body sets its level; these set what it is."], [10, 21, "Lead", "The arp's upper voices (F2 Notes sets how many notes)."], [22, 29, "Bass and comping", "The arp's low voice and the groove's bass line; the Rhodes comping."], [30, 44, "Groove", "The drums' level, the grooves' weights and the kit."], [45, 55, "Space and tape", "F4 Space sets the reverb's level; these set the rest."]];
 const SRANGE = { 6: [-12, 12, "oct"], 7: [0, 3, "s"], 17: [-24, 12, "oct"], 18: [0, 0.3, "s"], 20: [0, 12, "c"], 27: [-12, 12, "oct"], 39: [-8, 6, "st"], 46: [1, 8, "steps"], 51: [0, 1, "pre"], 55: [-2, 1, "cut"] };
@@ -303,10 +347,10 @@ const q3 = (v) => Math.round(clamp(v, 0, 1) * 1000) / 1000;
 
 /* ---- what the page remembers ---- */
 let F = [0.62, 0.55, 0.48, 0.70];
-const cfg = { src: 0, shape: 0, gap: 0, lam: 0, key: 2, mode: -1, dyads: 1, shared: 0, thr: 0.85 };
+const cfg = { src: 0, shape: 0, gap: 0, spread: 0, thr: 0.85, lam: 0, dyads: 1, shared: 0, key: 2, fam: 0, mode: 1, harm: 2, latch: 16, roll: 1, shapes: 1, tmode: 0 };
 let vol = 0.7, seed = (Math.random() * 4294967295) >>> 0, tsc = 1;
 try {
-  const s = JSON.parse(localStorage.getItem("living-lfo-2") || "null");
+  const s = JSON.parse(localStorage.getItem("living-lfo-3") || "null");
   if (s) {
     if (Array.isArray(s.F) && s.F.length === 4) F = s.F.map((v) => q3(+v || 0));
     for (const k in cfg) if (s.cfg && typeof s.cfg[k] === "number") cfg[k] = s.cfg[k];
@@ -316,10 +360,10 @@ try {
   }
 } catch (e) {}
 let saved = [];
-try { const s = JSON.parse(localStorage.getItem("living-lfo-2-saved") || "[]"); if (Array.isArray(s)) saved = s.filter((x) => x && typeof x.code === "string"); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem("living-lfo-3-saved") || "[]"); if (Array.isArray(s)) saved = s.filter((x) => x && typeof x.code === "string"); } catch (e) {}
 let saveT = 0;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("living-lfo-2", JSON.stringify({ F, cfg, vol, seed, tsc })); } catch (e) {} }, 300); };
-const saveList = () => { try { localStorage.setItem("living-lfo-2-saved", JSON.stringify(saved)); } catch (e) {} };
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("living-lfo-3", JSON.stringify({ F, cfg, vol, seed, tsc })); } catch (e) {} }, 300); };
+const saveList = () => { try { localStorage.setItem("living-lfo-3-saved", JSON.stringify(saved)); } catch (e) {} };
 
 /* ---- the engine and the sound: one driver, run in an AudioWorklet where the browser
  * allows it, else on the page; before Start, the same engine runs silently on the page ---- */
@@ -348,6 +392,12 @@ class LLCore {
       case "play": w.lw_play(m.v); break;
       case "vol": w.lw_volume(m.v); break;
       case "cfg": w.lw_cfg(m.k, m.v); break;
+      case "hold": w.lw_hold(m.v); break;
+      case "reroll": w.lw_reroll(); break;
+      case "lock": w.lw_lock(m.v); break;
+      case "drop": w.lw_drop(m.v); break;
+      case "mute": w.lw_mute(m.k, m.v); break;
+      case "restore": w.lw_restore(m.h, m.key, m.fam, m.mode, m.src, m.shape, m.gap, m.spread, m.thr, m.loop, m.rolls); break;
       case "init": w.lw_init(m.seed >>> 0); this.fifo.fill(0); this.r = 0; this.n = 0; this.pos = 0; break;
     }
   }
@@ -399,58 +449,88 @@ registerProcessor("living-lfo", LLNode);`;
 let bytes = null, mod = null, prev = null, ctx = null, sink = null, running = false, playing = true;
 let S = null, SD = null, T = 0, recv = 0, events = [], trace = [], groove = [];
 const send = (m) => { if (sink) sink(m); else if (prev) prev.cmd(m); };
-/* every setting, then a fresh start from the seed: what a patch code means */
-function restart() {
+/* every setting, then a fresh start from the seed: what a patch code means. rs: a code's
+ * latched harbor, harmony and motion, put back right after the start */
+function restart(rs) {
   send({ t: "f", f: F });
   send({ t: "src", v: cfg.src });
   send({ t: "cfg", k: 0, v: cfg.shape });
   send({ t: "cfg", k: 1, v: cfg.gap });
   send({ t: "cfg", k: 2, v: cfg.lam });
   send({ t: "cfg", k: 3, v: cfg.dyads });
-  send({ t: "cfg", k: 4, v: cfg.mode < 0 ? 1 : cfg.mode });
-  send({ t: "cfg", k: 5, v: 48 + cfg.key });
+  send({ t: "cfg", k: 9, v: cfg.fam });
+  send({ t: "cfg", k: 4, v: cfg.mode });
+  send({ t: "cfg", k: 5, v: keyMidi(cfg.key) });
+  send({ t: "cfg", k: 13, v: cfg.spread });
   send({ t: "cfg", k: 6, v: cfg.thr });
   send({ t: "cfg", k: 7, v: cfg.shared });
-  send({ t: "cfg", k: 8, v: cfg.mode < 0 ? 1 : 0 });
+  send({ t: "cfg", k: 8, v: cfg.harm });
+  send({ t: "cfg", k: 10, v: cfg.latch });
+  send({ t: "cfg", k: 11, v: cfg.roll });
+  send({ t: "cfg", k: 12, v: cfg.shapes });
   send({ t: "tset", v: tsc });
   send({ t: "play", v: playing ? 1 : 0 });
   send({ t: "vol", v: vol });
   send({ t: "init", seed });
+  if (rs) { send(Object.assign({ t: "restore" }, rs)); if (rs.lock) send({ t: "lock", v: 1 }); }
   events = []; trace = []; groove = []; T = 0;
 }
 
 /* ---- the patch code ---- */
 const fstr = (v) => (v * 100).toFixed(1).replace(/\.0$/, "");
+const onoff = (b) => b ? "on" : "off";
+/* the code is what plays now: the latched harbor, the harmony and motion in play, the rolls */
 function patchCode() {
-  return `LL2 seed=${hex8(seed)} f=${F.map(fstr).join(",")} src=${K_SRC[cfg.src]} shape=${K_SHAPE[cfg.shape]} gap=${K_GAP[cfg.gap]} lambda=${cfg.lam ? "mono" : "wild"} dyads=${cfg.dyads ? "on" : "off"} shared=${cfg.shared ? "on" : "off"} key=${K_KEY[cfg.key]} mode=${cfg.mode < 0 ? "harbor" : K_MODE[cfg.mode]} spread=${Math.round(cfg.thr * 100)} time=${+tsc.toFixed(4)} vol=${Math.round(vol * 100)}`;
+  const g = (i, d) => S ? S[i] : d;
+  const h = Math.max(0, g(98, 0) | 0), fam = g(101, cfg.fam) | 0, mode = (g(77, cfg.mode) | 0) % nModes(fam);
+  const key = S ? (S[76] | 0) % 12 : cfg.key;
+  return `LL3 seed=${hex8(seed)} f=${F.map(fstr).join(",")} harbor=${h} key=${K_KEY[key]} mode=${K_MODE3[fam][mode]} ` +
+    `src=${K_SRC[g(64, cfg.src) | 0]} shape=${K_SHAPE[g(106, cfg.shape) | 0]} gap=${K_GAP[g(107, cfg.gap) | 0]} ` +
+    `spread=${K_SPREAD[Math.max(0, g(104, cfg.spread) | 0)]}@${Math.round(g(105, cfg.thr) * 100)} loop=${g(108, 8) | 0} rolls=${g(112, 0) | 0} ` +
+    `lock=${onoff(g(102, 0) > 0.5)} harmony=${K_HARM[cfg.harm]} latch=${cfg.latch} roll=${onoff(cfg.roll)} shapes=${onoff(cfg.shapes)} ` +
+    `time=${+tsc.toFixed(4)} lambda=${cfg.lam ? "mono" : "wild"} dyads=${onoff(cfg.dyads)} shared=${onoff(cfg.shared)} vol=${Math.round(vol * 100)}`;
 }
 function parseCode(text) {
-  const at = text.indexOf("LL2");
-  const body = (at >= 0 ? text.slice(at + 3) : text).split(/\n/)[0];
+  const m = /LL([23])/.exec(text), v3 = !m || m[1] === "3";
+  const body = (m ? text.slice(m.index + 3) : text).split(/\n/)[0];
   const kv = {};
   for (const w of body.trim().split(/\s+/)) { const i = w.indexOf("="); if (i > 0) kv[w.slice(0, i).toLowerCase()] = w.slice(i + 1); }
   if (!kv.seed || !kv.f) throw new Error("a patch code needs seed= and f=");
-  const s = parseInt(kv.seed, 16), f = kv.f.split(",").map(Number);
-  if (!(s >= 0) || f.length !== 4 || f.some((v) => !(v >= 0 && v <= 100))) throw new Error("seed= or f= is not readable");
+  const sd = parseInt(kv.seed, 16), f = kv.f.split(",").map(Number);
+  if (!(sd >= 0) || f.length !== 4 || f.some((v) => !(v >= 0 && v <= 100))) throw new Error("seed= or f= is not readable");
   const idx = (list, v, d) => { const i = list.indexOf(String(v || "").toLowerCase()); return i >= 0 ? i : d; };
-  const keyI = K_KEY.findIndex((k) => k.toLowerCase() === String(kv.key || "").toLowerCase());
-  return {
-    seed: s >>> 0, F: f.map((v) => q3(v / 100)),
-    cfg: {
-      src: idx(K_SRC, kv.src, 0), shape: idx(K_SHAPE, kv.shape, 0), gap: idx(K_GAP, kv.gap, 0),
-      lam: kv.lambda === "mono" ? 1 : 0, dyads: kv.dyads === "off" ? 0 : 1, shared: kv.shared === "on" ? 1 : 0,
-      key: keyI >= 0 ? keyI : 2, mode: kv.mode && kv.mode !== "harbor" ? idx(K_MODE, kv.mode, 1) : -1,
-      thr: clamp((+kv.spread || 85) / 100, 0.5, 0.95),
-    },
-    vol: kv.vol !== undefined ? clamp(+kv.vol / 100, 0, 1) : vol,
-    tsc: kv.time !== undefined ? clamp(+kv.time || 1, 0.125, 8) : 1,
+  const keyI = keyIndex(kv.key);
+  const c = {
+    src: idx(K_SRC, kv.src, 0), shape: idx(K_SHAPE, kv.shape, 0), gap: idx(K_GAP, kv.gap, 0),
+    lam: kv.lambda === "mono" ? 1 : 0, dyads: kv.dyads === "off" ? 0 : 1, shared: kv.shared === "on" ? 1 : 0,
+    key: keyI >= 0 ? keyI : 2, tmode: cfg.tmode,
   };
+  const out = { seed: sd >>> 0, F: f.map((v) => q3(v / 100)), vol: kv.vol !== undefined ? clamp(+kv.vol / 100, 0, 1) : vol, tsc: kv.time !== undefined ? clamp(+kv.time || 1, 0.125, 8) : 1, rs: null };
+  if (!v3) {
+    /* v2: the harbor's mode (or one set), the key set, no hold, no rolls, time on the modulators */
+    Object.assign(c, { fam: 0, mode: kv.mode && kv.mode !== "harbor" ? idx(K_MODE, kv.mode, 1) : 1, harm: kv.mode === "harbor" || !kv.mode ? 1 : 0,
+      latch: 0, roll: 0, shapes: 0, spread: 0, thr: clamp((+kv.spread || 85) / 100, 0.4, 0.95) });
+    out.cfg = c;
+    return out;
+  }
+  let fam = -1, mode = 0;
+  K_MODE3.forEach((L, fi) => { const mi = L.indexOf(String(kv.mode || "").toLowerCase()); if (mi >= 0 && fam < 0) { fam = fi; mode = mi; } });
+  const h = clamp(parseInt(kv.harbor, 10) || 0, 0, 15);
+  if (fam < 0) { fam = HFAM[h]; mode = HMODE[h]; }
+  const sp = String(kv.spread || "brief@85").split("@");
+  Object.assign(c, { fam, mode, harm: Math.max(0, K_HARM.indexOf(kv.harmony || "key")),
+    latch: kv.latch !== undefined ? clamp(+kv.latch || 0, 0, 120) : 16, roll: kv.roll === "off" ? 0 : 1, shapes: kv.shapes === "off" ? 0 : 1,
+    spread: idx(K_SPREAD, sp[0], 0), thr: clamp((+sp[1] || 85) / 100, 0.4, 0.95) });
+  out.cfg = c;
+  out.rs = { h, key: keyMidi(c.key), fam, mode, src: c.src, shape: c.shape, gap: c.gap, spread: c.spread, thr: c.thr,
+    loop: clamp(parseInt(kv.loop, 10) || 8, 1, 16), rolls: Math.max(0, parseInt(kv.rolls, 10) || 0), lock: kv.lock === "on" ? 1 : 0 };
+  return out;
 }
 function applyPatch(p) {
   stopWander(); glide = null;
   seed = p.seed; F = p.F; Object.assign(cfg, p.cfg); vol = p.vol; tsc = p.tsc;
   F.forEach((_, i) => showF(i)); showSettings(); showVol();
-  restart(); save(); showCode();
+  restart(p.rs); save(); showCode();
 }
 let lastCode = "";
 function showCode() { const c = patchCode(); if (c !== lastCode) { $("code").textContent = c; lastCode = c; } }
@@ -575,29 +655,46 @@ $("wander").addEventListener("click", () => {
 $("center").addEventListener("click", () => { stopWander(); glideTo([0.5, 0.5, 0.5, 0.5], 4); });
 
 /* ---- buttons ---- */
-let shiftDown = false, shiftKey = false, latch = false, usedShift = false, shiftT0 = 0;
-const shifted = () => shiftDown || shiftKey || latch;
-const useShift = () => { usedShift = true; latch = false; showShift(); };
-function showShift() { $("sh").classList.toggle("lit", shifted()); $("rockl").textContent = shifted() ? "source" : "time"; }
+let shiftDown = false, shiftKey = false, shiftLatch = false, usedShift = false, shiftT0 = 0, rolledAt = -1e9;
+const shifted = () => shiftDown || shiftKey || shiftLatch;
+const useShift = () => { usedShift = true; shiftLatch = false; showShift(); };
+const T_FN = ["hold", "roll", "lock", "drop"], T_SH = ["drone", "lead", "bass", "groove"];
+function showShift() {
+  const sh = shifted();
+  $("sh").classList.toggle("lit", sh);
+  for (let v = 0; v < 4; v++) {
+    const fn = cfg.tmode ? (sh ? "freeze" : "kick") : (sh ? "mute " + T_SH[v] : T_FN[v]);
+    $("tf" + v).textContent = cfg.tmode ? fn : (sh ? T_SH[v] : T_FN[v]);
+    $("t" + v).setAttribute("aria-label", `T${v + 1}: ${fn}`);
+  }
+}
 function press(el) { el.classList.add("down"); setTimeout(() => el.classList.remove("down"), 120); }
+/* T1 hold, T2 roll, T3 lock, T4 drop; shift: mute a layer. Or v2's: kick, shift: freeze */
 function track(v) {
   press($("t" + v));
-  if (shifted()) { send({ t: "freeze", v }); useShift(); } else send({ t: "kick", v });
+  if (cfg.tmode) { if (shifted()) { send({ t: "freeze", v }); useShift(); } else send({ t: "kick", v }); return; }
+  if (shifted()) { send({ t: "mute", k: v, v: S && S[119 + v] < 0.5 ? 0 : 1 }); useShift(); return; }
+  if (v === 0) send({ t: "hold", v: S && S[103] > 0.5 ? 0 : 1 });
+  else if (v === 1) { send({ t: "reroll" }); rolledAt = performance.now(); }
+  else if (v === 2) send({ t: "lock", v: S && S[102] > 0.5 ? 0 : 1 });
+  else send({ t: "drop", v: S && S[118] === 1 ? 0 : 1 });
 }
 function rocker(d) {
   press($(d > 0 ? "ff" : "rw"));
   if (shifted()) { send({ t: "srcc", v: d }); useShift(); } else send({ t: "time", v: d });
 }
+/* the rocker steps by √2: shown to the nearest step, so ×1 does not read ÷1 after a round trip */
+const timeStr = (ts) => { const l = Math.round(Math.log2(ts) * 2) / 2, v = Math.pow(2, Math.abs(l)); return (l >= 0 ? "×" : "÷") + (+v.toFixed(2)); };
 function togglePlay() { press($("play")); playing = !playing; send({ t: "play", v: playing ? 1 : 0 }); $("play").classList.toggle("lit", playing); }
 function volume(d) { press($(d > 0 ? "vu" : "vd")); vol = clamp(Math.round((vol + d * 0.1) * 10) / 10, 0, 1); send({ t: "vol", v: vol }); showVol(); save(); }
 function showVol() { $("voll").textContent = "vol " + Math.round(vol * 100) + "%"; }
 for (let v = 0; v < 4; v++) $("t" + v).addEventListener("pointerdown", (e) => { e.preventDefault(); track(v); });
 for (let v = 0; v < 4; v++) $("t" + v).addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); track(v); } });
 $("sh").addEventListener("pointerdown", (e) => { e.preventDefault(); shiftDown = true; usedShift = false; shiftT0 = performance.now(); showShift(); });
-const shUp = () => { if (!shiftDown) return; shiftDown = false; if (!usedShift && performance.now() - shiftT0 < 450) latch = !latch; showShift(); };
+const shUp = () => { if (!shiftDown) return; shiftDown = false; if (!usedShift && performance.now() - shiftT0 < 450) shiftLatch = !shiftLatch; showShift(); };
 $("sh").addEventListener("pointerup", shUp);
 $("sh").addEventListener("pointerleave", shUp);
-$("sh").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); latch = !latch; showShift(); } });
+$("sh").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); shiftLatch = !shiftLatch; showShift(); } });
 $("play").addEventListener("click", togglePlay);
 $("rw").addEventListener("click", () => rocker(-1));
 $("ff").addEventListener("click", () => rocker(1));
@@ -622,30 +719,49 @@ window.addEventListener("keyup", (e) => { if (e.key === "Shift") { shiftKey = fa
 window.addEventListener("blur", () => { shiftKey = false; shiftDown = false; showShift(); });
 
 /* ---- harbor map, parameters, settings ---- */
-$("map").innerHTML = NAMES.map((n, c) => `<button class="hb" type="button" id="h${c}" aria-label="Glide to ${n}: ${STYLE[c]}, corner ${c.toString(2).padStart(4, "0")}"><i class="w"></i><span class="c">${c.toString(2).padStart(4, "0")}</span><span class="n">${n}</span><span class="y">${STYLE[c]}</span></button>`).join("");
+const hScale = (c) => `${KEYS[HKEY[c]]} ${modeName(HFAM[c], HMODE[c])}`;
+$("map").innerHTML = NAMES.map((n, c) => `<button class="hb" type="button" id="h${c}" aria-label="Glide to ${n}: ${STYLE[c]}, ${hScale(c)}, corner ${c.toString(2).padStart(4, "0")}"><i class="w"></i><span class="c">${c.toString(2).padStart(4, "0")}</span><span class="n">${n}</span><span class="y">${STYLE[c]}</span><span class="y">${hScale(c)}</span></button>`).join("");
 NAMES.forEach((n, c) => $("h" + c).addEventListener("click", () => { stopWander(); glideTo([3, 2, 1, 0].map((b) => (c >> b) & 1), 3); }));
 $("params").innerHTML = PN.map((n, k) => `<div class="pr"><span>${n}</span><span class="t"><i id="pi${k}"></i><b id="pb${k}"></b></span><span class="v" id="pv${k}"></span></div>`).join("");
 const opts = (id, list, val) => { $(id).innerHTML = list.map((n, i) => `<option value="${i}">${n}</option>`).join(""); $(id).value = String(val); };
-opts("c_src", SRC, cfg.src); opts("c_shape", SHAPES, cfg.shape); opts("c_gap", GAPS, cfg.gap);
-opts("c_key", KEYS, cfg.key);
-$("c_mode").innerHTML = `<option value="-1">the harbor's own</option>` + SCALES.map((n, i) => `<option value="${i}">${n}</option>`).join("");
+opts("c_src", SRC, cfg.src); opts("c_shape", SHAPES, cfg.shape); opts("c_gap", GAPS, cfg.gap); opts("c_spread", SPREADS, cfg.spread);
+opts("c_key", KEYS, cfg.key); opts("c_fam", FAMS, cfg.fam);
+const modeOpts = (f, m) => opts("c_mode", MODEN[f], m % nModes(f));
+const HARM_NOTE = ["Fixed: the key, scale and mode set here, a drift over I, IV, V and vi; harbors still hold for the rolls.",
+  "Each harbor's scale, mode and chords, in the key set here.",
+  "Each harbor's own key, scale, mode and chords. The three above show what plays; choose Fixed to set them."];
 function showSettings() {
-  $("c_src").value = String(cfg.src); $("c_shape").value = String(cfg.shape); $("c_gap").value = String(cfg.gap);
-  $("c_key").value = String(cfg.key); $("c_mode").value = String(cfg.mode); $("c_lam").value = String(cfg.lam);
-  $("c_dyads").value = String(cfg.dyads); $("c_shared").value = String(cfg.shared); $("c_thr").value = String(cfg.thr);
-  $("thrv").textContent = cfg.thr.toFixed(2);
+  for (const [id, k] of [["c_src", "src"], ["c_shape", "shape"], ["c_gap", "gap"], ["c_spread", "spread"], ["c_lam", "lam"], ["c_dyads", "dyads"], ["c_shared", "shared"],
+    ["c_key", "key"], ["c_fam", "fam"], ["c_harm", "harm"], ["c_latch", "latch"], ["c_roll", "roll"], ["c_shapes", "shapes"], ["c_tmode", "tmode"]]) $(id).value = String(cfg[k]);
+  modeOpts(cfg.fam, cfg.mode);
+  $("c_thr").value = String(cfg.thr); $("thrv").textContent = cfg.thr.toFixed(2);
+  $("c_key").disabled = cfg.harm === 2; $("c_fam").disabled = $("c_mode").disabled = cfg.harm >= 1;
+  $("harml").textContent = HARM_NOTE[cfg.harm];
+  showShift();
 }
 showSettings();
 const bind = (id, key, msgs) => $(id).addEventListener("input", () => { cfg[key] = +$(id).value; msgs(cfg[key]).forEach(send); save(); if (id === "c_thr") $("thrv").textContent = cfg.thr.toFixed(2); });
 bind("c_src", "src", (v) => [{ t: "src", v }]);
 bind("c_shape", "shape", (v) => [{ t: "cfg", k: 0, v }]);
 bind("c_gap", "gap", (v) => [{ t: "cfg", k: 1, v }]);
+bind("c_spread", "spread", (v) => [{ t: "cfg", k: 13, v }]);
 bind("c_lam", "lam", (v) => [{ t: "cfg", k: 2, v }]);
 bind("c_dyads", "dyads", (v) => [{ t: "cfg", k: 3, v }]);
 bind("c_shared", "shared", (v) => [{ t: "cfg", k: 7, v }]);
-bind("c_mode", "mode", (v) => v < 0 ? [{ t: "cfg", k: 8, v: 1 }] : [{ t: "cfg", k: 4, v }, { t: "cfg", k: 8, v: 0 }]);
-bind("c_key", "key", (v) => [{ t: "cfg", k: 5, v: 48 + v }]);
+bind("c_key", "key", (v) => [{ t: "cfg", k: 5, v: keyMidi(v) }]);
+bind("c_fam", "fam", (v) => { cfg.mode = cfg.mode % nModes(v); modeOpts(v, cfg.mode); return [{ t: "cfg", k: 9, v }, { t: "cfg", k: 4, v: cfg.mode }]; });
+bind("c_mode", "mode", (v) => [{ t: "cfg", k: 4, v }]);
 bind("c_thr", "thr", (v) => [{ t: "cfg", k: 6, v }]);
+/* leaving the harbors' harmony keeps what plays, so nothing jumps */
+bind("c_harm", "harm", (v) => {
+  if (S && v < 2) { cfg.key = (S[76] | 0) % 12; if (v === 0) { cfg.fam = S[101] | 0; cfg.mode = (S[77] | 0) % nModes(cfg.fam); } }
+  showSettings();
+  return [{ t: "cfg", k: 5, v: keyMidi(cfg.key) }, { t: "cfg", k: 9, v: cfg.fam }, { t: "cfg", k: 4, v: cfg.mode }, { t: "cfg", k: 8, v }];
+});
+bind("c_latch", "latch", (v) => [{ t: "cfg", k: 10, v }]);
+bind("c_roll", "roll", (v) => [{ t: "cfg", k: 11, v }]);
+bind("c_shapes", "shapes", (v) => [{ t: "cfg", k: 12, v }]);
+bind("c_tmode", "tmode", () => { showShift(); return []; });
 
 /* the sound panel, built once the column names are known */
 let SN = [];
@@ -685,68 +801,116 @@ function regime(l) {
   if (l >= 3.8284 && l <= 3.8415) return "the 3-note window";
   return "chaos";
 }
-/* a chord's numeral in a mode: case by its third, ° for a diminished fifth, ♭ against major */
-function numeral(deg, mode) {
-  const m = MODES[mode] || MODES[0], d = ((deg % 7) + 7) % 7;
-  const n = (k) => m[(d + k) % 7] + 12 * Math.floor((d + k) / 7);
-  const third = n(2) - n(0), fifth = n(4) - n(0);
-  let r = ROMAN[d];
+/* a chord's numeral in a family's mode: case by its third, ° diminished, + augmented, sus where
+ * a pentatonic has no third, ♭ or ♯ against the major scale */
+function numeral(deg, f, m) {
+  const d = ((deg % 7) + 7) % 7, n = (k) => stepOf(f, m, (d + k) % 7) + 12 * Math.floor((d + k) / 7);
+  const third = n(2) - n(0), fifth = n(4) - n(0), root = n(0);
+  let r = ROMAN[d], suf = "";
   if (third === 3) r = r.toLowerCase();
-  if (fifth === 6) r += "°";
-  return (m[d] < MODES[0][d] ? "♭" : m[d] > MODES[0][d] ? "♯" : "") + r;
+  if (third === 3 && fifth === 6) suf = "°";
+  else if (third === 4 && fifth === 8) suf = "+";
+  else if (third === 5 || third === 2) suf = third === 5 ? "sus4" : "sus2";
+  else if (fifth !== 7) suf = fifth === 6 ? "♭5" : fifth === 8 ? "♯5" : "";
+  const maj = PARENT[0][d];
+  return (root < maj ? "♭" : root > maj ? "♯" : "") + r + suf;
 }
 function drawPanel() {
   if (!S) return;
+  const held = S[103] > 0.5, locked = S[102] > 0.5, drop = S[118] | 0, now = performance.now();
+  const on = [held, now - rolledAt < 600, locked, drop > 0];
   for (let i = 0; i < 4; i++) {
-    const a = S[56 + i] / 255;
-    tl[i].style.background = a > 0.02 ? `rgba(255,111,89,${0.25 + 0.75 * a})` : "";
-    tl[i].style.boxShadow = a > 0.5 ? `0 0 ${4 + 10 * a}px rgba(255,111,89,${a})` : "";
+    const a = S[56 + i] / 255, lit = !cfg.tmode && on[i];
+    tl[i].style.background = lit ? "var(--coral)" : a > 0.02 ? `rgba(255,111,89,${0.25 + 0.75 * a})` : "";
+    tl[i].style.boxShadow = lit ? "0 0 12px var(--coral)" : a > 0.5 ? `0 0 ${4 + 10 * a}px rgba(255,111,89,${a})` : "";
     const b = S[60 + i] / 255;
     sl[i].style.background = b > 0.02 ? `rgba(255,255,255,${0.3 + 0.7 * b})` : "";
     sl[i].style.boxShadow = b > 0.5 ? `0 0 ${3 + 8 * b}px rgba(255,255,255,${b})` : "";
-    const fz = S[65 + i] > 0.5;
-    $("t" + i).classList.toggle("fz", fz);
-    $("z" + i).textContent = fz ? "frozen" : "";
+    const fz = S[65 + i] > 0.5, muted = S[119 + i] < 0.5;
+    const st = [];
+    if (cfg.tmode) { if (fz) st.push("frozen"); }
+    else {
+      if (i === 0 && held) st.push("held: " + (S[108] | 0));
+      if (i === 1 && on[1]) st.push("rolled");
+      if (i === 2 && locked) st.push("locked");
+      if (i === 3 && drop) st.push(["", "out", "back next bar", "fill"][drop]);
+    }
+    if (muted) st.push(T_SH[i] + " off");
+    $("t" + i).classList.toggle("fz", cfg.tmode ? fz : (on[i] && i !== 1) || muted);
+    $("z" + i).textContent = st.join(", ");
   }
-  /* harbors: the engine's own blend weights */
+  $("rockl").textContent = shifted() ? "source" : "time " + timeStr(S[54]);
+  /* harbors: the engine's own blend weights; the one holding the harmony outlined in sand */
+  const lat = S[98] | 0, hh = S[99] | 0;
   let best = 0, bw = -1;
   for (let c = 0; c < 16; c++) {
     const w = S[82 + c];
     $("h" + c).firstChild.style.opacity = (0.08 + 0.92 * Math.sqrt(w)) * (w > 0.002 ? 1 : 0);
     $("h" + c).classList.toggle("hi", w > 0.3);
+    $("h" + c).classList.toggle("lt", c === lat && cfg.harm > 0);
     if (w > bw) { bw = w; best = c; }
   }
   document.querySelectorAll(".hb.at").forEach((el) => el.classList.remove("at"));
   $("h" + best).classList.add("at");
   const code = best.toString(2).padStart(4, "0");
-  if (bw > 0.999) { $("where").textContent = NAMES[best]; $("near").textContent = `In harbor ${code}: ${STYLE[best]}. Calm, uncoupled, the same every time.`; }
-  else if (bw > 0.6) { $("where").textContent = "near " + NAMES[best]; $("near").textContent = `${STYLE[best]}: corner ${code} is ${Math.round(bw * 100)}% of the blend.`; }
-  else { $("where").textContent = "open water"; $("near").textContent = `Nearest harbor: ${NAMES[best]} (${code}, ${STYLE[best]}), ${Math.round(bw * 100)}% of the blend.`; }
+  const key = (S[76] | 0) % 12, fam = S[101] | 0, mode = (S[77] | 0) % nModes(fam), hname = `${KEYS[key]} ${modeName(fam, mode)}`;
+  const left = S[100], latchS = S[113];
+  let pos;
+  if (bw > 0.999) { $("where").textContent = NAMES[best]; pos = `In harbor ${code}: ${STYLE[best]}.`; }
+  else if (bw > 0.5) { $("where").textContent = "at " + NAMES[best]; pos = `${STYLE[best]}: ${Math.round(bw * 100)}% of the blend, enough to be a hit.`; }
+  else if (bw > 0.3) { $("where").textContent = "near " + NAMES[best]; pos = `${STYLE[best]}: ${Math.round(bw * 100)}% of the blend; at 50% it is a hit.`; }
+  else { $("where").textContent = "open water"; pos = `Nearest: ${NAMES[best]}, ${Math.round(bw * 100)}% of the blend.`; }
+  let hold = "";
+  if (cfg.harm > 0 && lat >= 0) {
+    if (locked) hold = `Locked to ${NAMES[hh]}'s ${hname}: T3 lets go.`;
+    else if (latchS <= 0) hold = `The nearest harbor sets the harmony: ${hname}.`;
+    else if (left > 0.05) hold = `${NAMES[lat]} holds the harmony, ${hname}, for ${Math.ceil(left)} s more, then until you reach another harbor.`;
+    else hold = `${NAMES[lat]} holds the harmony, ${hname}, until you reach another harbor.`;
+  }
+  $("near").textContent = pos + (hold ? " " + hold : "");
   $("sw").textContent = Math.round(S[8] * 100) + "%"; $("mw").style.width = S[8] * 100 + "%";
   $("sc").textContent = Math.round(S[21] * 100) + "%"; $("mc").style.width = S[21] * 100 + "%";
   const src = S[64] | 0;
   if (src === 3) { $("snl").textContent = "Notes (|ζ|)"; $("sn").textContent = S[50].toFixed(2); $("snr").textContent = S[50] < 0.2 ? "near a zero: silent" : S[50] < 0.6 ? "thinning out" : "t = " + S[49].toFixed(1); }
   else { $("snl").textContent = "Notes (λ)"; $("sn").textContent = S[48].toFixed(3); $("snr").textContent = src === 0 ? regime(S[48]) : "for the logistic source"; }
-  $("ss").textContent = SRC[src]; $("ssr").textContent = "shift + rocker cycles it";
-  if (document.activeElement !== $("c_src") && +$("c_src").value !== src) { $("c_src").value = String(src); cfg.src = src; save(); }
-  $("st").textContent = "×" + (S[54] >= 1 ? S[54].toFixed(S[54] % 1 ? 2 : 0) : S[54].toFixed(2));
-  $("str").textContent = S[55] > 0.5 ? (running ? "playing" : "silent preview") : "stopped";
+  /* the latch */
+  if (cfg.harm === 0 || lat < 0) { $("sl").textContent = "none"; $("slr").textContent = "harmony fixed in Settings" + (lat >= 0 ? `; ${NAMES[lat]} holds the rolls` : ""); }
+  else {
+    $("sl").textContent = NAMES[locked ? hh : lat];
+    $("slr").textContent = locked ? "locked (T3)" : latchS <= 0 ? "the nearest, no hold" : left > 0.05 ? `${Math.ceil(left)} s before another can take it` : "until another harbor is hit";
+  }
+  $("sk").textContent = hname;
+  $("skr").textContent = FAMS[fam] + (cfg.harm === 2 ? `, ${NAMES[hh]}'s` : cfg.harm === 1 ? `, ${NAMES[hh]}'s, your key` : ", set in Settings");
+  const ch = S[51] | 0;
+  $("sch").textContent = numeral(ch, fam, mode) + (S[53] > 0.5 ? " (chopped)" : "");
+  $("schr").textContent = cfg.harm > 0 && hh >= 0 ? PROG[hh].map((d) => numeral(d, fam, mode)).join(" ") : "drifting: I, IV, V, vi";
+  /* the motion: what the last roll (or Settings) gave */
+  const shp = S[106] | 0, gp = S[107] | 0, spr = S[104] | 0;
+  $("ss").textContent = `${SRC[src]} · ${SHAPES[shp]}`;
+  $("ssr").textContent = `gaps ${GAPS[gp]}; ${spr >= 0 ? SPREADS[spr] : "spread by hand"} over ${S[105].toFixed(2)}; roll ${S[112] | 0}`;
+  for (const [id, v] of [["c_src", src], ["c_shape", shp], ["c_gap", gp], ["c_spread", Math.max(0, spr)]])
+    if (document.activeElement !== $(id) && +$(id).value !== v) $(id).value = String(v);
+  if (document.activeElement !== $("c_thr") && Math.abs(+$("c_thr").value - S[105]) > 0.004) { $("c_thr").value = String(S[105]); $("thrv").textContent = S[105].toFixed(2); }
+  if (cfg.harm >= 1) { if (+$("c_fam").value !== fam) { $("c_fam").value = String(fam); modeOpts(fam, mode); } if (+$("c_mode").value !== mode) $("c_mode").value = String(mode); }
+  if (cfg.harm === 2 && +$("c_key").value !== key) $("c_key").value = String(key);
+  /* time: the envelope and the rhythm */
+  const ts = S[54], every = S[109] | 0, mut = S[110], loop = S[108] | 0;
+  $("st").textContent = timeStr(ts) + (S[124] < 0.5 ? "" : every > 1 ? " · swells" : mut < 1 || held ? " · loops" : "");
+  const ms = (x) => x < 0.1 ? Math.round(x * 1000) + " ms" : x.toFixed(2) + " s";
+  if (S[124] < 0.5) $("str").textContent = "the modulators only (v2)" + (held ? `; held, a loop of ${loop}` : "");
+  else if (held) $("str").textContent = `held: a loop of ${loop}, exactly; attack ${ms(S[114])}`;
+  else if (every > 1) $("str").textContent = `every ${every === 2 ? "2nd" : every + "th"} step; attack ${ms(S[114])}, sustain ${Math.round(S[115] * 100)}%, release ${ms(S[116])}`;
+  else if (mut < 1) $("str").textContent = `a loop of ${loop}, ${Math.round(mut * 100)}% new each pass; attack ${ms(S[114])}, notes ×${S[117].toFixed(2)}`;
+  else $("str").textContent = `free; attack ${ms(S[114])}` + (S[55] > 0.5 ? (running ? "" : ", silent preview") : ", stopped");
   /* the groove: its grooves' weights, and the grid as a tempo */
+  const rate = S[25], sixteenths = rate >= 4, bpm = `${Math.round(rate * (sixteenths ? 15 : 30))} BPM in ${sixteenths ? "16ths" : "8ths"}`;
   if (SD) {
     const pw = PATN.map((n, i) => [n, Math.max(0, SD[31 + i])]).filter((x) => x[1] > 0.02).sort((a, b) => b[1] - a[1]);
     const sum = pw.reduce((a, x) => a + x[1], 0);
     const quiet = SD[30] < 0.02 && SD[28] < 0.02 && SD[29] < 0.02;
-    $("sg").textContent = quiet || !pw.length ? "none" : pw.slice(0, 2).map((x) => x[0]).join(" + ");
-    $("sgr").textContent = quiet || !pw.length ? "no drums or bass line here" : pw.slice(0, 3).map((x) => `${x[0]} ${Math.round(x[1] / sum * 100)}%`).join(" · ") + (SD[30] > 0.02 ? `, kit ${Math.round(SD[30] * 100)}%` : ", no drums");
+    $("sg").textContent = (quiet || !pw.length ? "none" : pw.slice(0, 2).map((x) => x[0]).join(" + ")) + (drop ? " (out)" : "");
+    $("sgr").textContent = quiet || !pw.length ? `no drums or bass line; ${bpm}` : `${bpm} · ` + pw.slice(0, 2).map((x) => `${x[0]} ${Math.round(x[1] / sum * 100)}%`).join(" · ") + `, swing ${Math.round(S[33] * 100)}%`;
   }
-  const rate = S[25], sixteenths = rate >= 4;
-  $("sb").textContent = Math.round(rate * (sixteenths ? 15 : 30)) + " BPM";
-  $("sbr").textContent = `${rate.toFixed(2)} steps a second, in ${sixteenths ? "16ths" : "8ths"}; swing ${Math.round(S[33] * 100)}%`;
-  const key = (S[76] | 0) % 12, sc = S[77] | 0, ch = S[51] | 0, hb = Math.max(0, S[78] | 0), hm = S[79] > 0.5;
-  $("sk").textContent = KEYS[key] + " " + SCALES[sc];
-  $("skr").textContent = hm ? `${NAMES[hb]}'s mode` : "set in Settings";
-  $("sch").textContent = numeral(ch, sc) + (S[53] > 0.5 ? " (chopped)" : "");
-  $("schr").textContent = hm ? PROG[hb].map((d) => numeral(d, sc)).join(" ") : "drifting: I, IV, V, vi";
   for (let k = 0; k < 13; k++) {
     const span = PMAX[k] - PMIN[k];
     $("pi" + k).style.width = clamp((S[22 + k] - PMIN[k]) / span, 0, 1) * 100 + "%";
@@ -777,7 +941,7 @@ function drawRoll() {
     rc.stroke();
   }
   rc.globalAlpha = 1;
-  const sc = S ? S[77] | 0 : 0;
+  const fam = S ? S[101] | 0 : 0, sc = S ? (S[77] | 0) % nModes(fam) : 0;
   for (const e of events) {
     if (e.t > now) continue;
     const x = X(e.t);
@@ -795,7 +959,10 @@ function drawRoll() {
       rc.fillRect(x, foot - 6, Math.max(2, e.len / span * RW), 5);
     } else if (e.type === 3) {
       rc.globalAlpha = 0.6; rc.fillStyle = "#eaf3f0";
-      rc.fillRect(x, 0, 1, 14); rc.fillText(numeral(e.n, sc), x + 4, 12);
+      rc.fillRect(x, 0, 1, 14); rc.fillText(numeral(e.n, fam, sc), x + 4, 12);
+    } else if (e.type === 5) {
+      rc.globalAlpha = 0.85; rc.fillStyle = "#f2d091";
+      rc.fillRect(x, 16, 1, foot - 16); if (e.n >= 0) rc.fillText(NAMES[e.n | 0], x + 4, 46);
     }
   }
   /* the groove: bass line and comping as outlines, drums as ticks in nine lanes */
