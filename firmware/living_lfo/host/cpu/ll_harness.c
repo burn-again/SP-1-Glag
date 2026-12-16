@@ -26,26 +26,47 @@ void *memmove(void *d, const void *s, size_t n)
 	return d;
 }
 
-static const float SCN[4][LL_NV] = {
+#define NSCN 7
+static const float SCN[NSCN][LL_NV] = {
 	{0.3f, 1.0f, 0.3f, 0.3f},      /* 0: one voice (F2 up)       */
 	{1.0f, 1.0f, 1.0f, 1.0f},      /* 1: unison (1111)           */
 	{0.5f, 0.5f, 0.5f, 0.5f},      /* 2: open water              */
 	{0.5f, 0.5f, 0.5f, 0.5f},      /* 3: open water, zeta, fold  */
+	{1.0f, 1.0f, 1.0f, 1.0f},      /* 4: full bloom, v4: its song form, Glag's chords */
+	{1.0f, 1.0f, 0.0f, 0.0f},      /* 5: Lesnoto brass, v4: 7/8, ornaments            */
+	{0.5f, 0.5f, 0.5f, 0.5f},      /* 6: open water, v4, fading to a scene and back   */
 };
 
 int main(void)
 {
-	for (int s = 0; s < 4; s++) {
+	static const float bloom[LL_NV] = {1.0f, 1.0f, 1.0f, 1.0f};
+	for (int s = 0; s < NSCN; s++) {
 		ll_config c;
 		ll_config_default(&c);
 		if (s == 3)
 			c.shape = LL_SHAPE_FOLD;
+		if (s >= 4) {                /* v4: the page's settings */
+			c.harbor_modes = 2;
+			c.latch_s = 16.0f;
+			c.roll = 1;
+			c.time_shapes = 1;
+			c.grid_lock = 1;
+			c.phrasing = 1;
+			c.gchords = 1;
+		}
 		ll_init(&e, &c, 1234);
 		if (s == 3)
 			ll_source_set(&e, LL_SRC_ZETA);
 		mark = 0x100u + (uint32_t)s;
 		for (int t = 0; t < 3500; t++) {
-			ll_faders(&e, SCN[s]);
+			if (s == 6 && t < 300)
+				ll_faders(&e, bloom);    /* a scene saved at full bloom, then out to sea */
+			else
+				ll_faders(&e, SCN[s]);
+			if (s == 6 && t == 299)
+				ll_scene_save(&e, 0);
+			if (s == 6 && t >= 500 && (t - 500) % 900 == 0)
+				ll_scene_go(&e, 0);      /* there, back, there, ... */
 			if (t >= 500)
 				mark = 1;
 			const int n = ll_tick(&e, ev, LL_MAX_EVENTS);

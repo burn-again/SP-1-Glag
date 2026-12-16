@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Living LFO: render the page's sound on a computer, to check it without a browser.
- *   ll_render [-t SECONDS] [-f F1,F2,F3,F4] [-o out.wav] [-seed N] [-ts TIME] [-code "LL3 ..."]
+ *   ll_render [-t SECONDS] [-f F1,F2,F3,F4] [-o out.wav] [-seed N] [-ts TIME] [-code "LL4 ..."]
  *   ll_render -harbors      every harbor and open water for -t seconds each: levels
  *   ll_render -times        the same at the slowest, normal and fastest times
  *   -v3                     without v4's grid, phrases and Glag's chords
@@ -70,7 +70,8 @@ static const char *const MODE3[LL_NFAM][7] = {
 	{"major-pentatonic", "suspended", "blues-minor", "yo", "minor-pentatonic", "", ""},
 };
 
-/* the page's patch code: words of key=value; unknown keys are ignored. LL2 (v2) and LL3. */
+/* the page's patch code: words of key=value; unknown keys are ignored. LL2 (v2), LL3 and LL4
+ * (v4: its grid, phrases and chords words; its scenes, t1= to t4=, are not played here). */
 static int parse_code(const char *code, patch *p)
 {
 	static const char *const SRC[] = {"logistic", "sine", "riemann", "zeta"};
@@ -80,10 +81,12 @@ static int parse_code(const char *code, patch *p)
 		"aeolian", "locrian"};
 	static const char *const KEY[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 	static const char *const KEYF[] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
-	char buf[1024];
+	char buf[2048];
 	strncpy(buf, code, sizeof buf - 1);
 	buf[sizeof buf - 1] = 0;
-	const int v3 = strstr(code, "LL3") != NULL;
+	const int v4 = strstr(code, "LL4") != NULL, v3 = v4 || strstr(code, "LL3") != NULL;
+	if (!v4)                                     /* v2 and v3 codes: without v4's additions */
+		p->cfg.grid_lock = p->cfg.phrasing = p->cfg.gchords = 0;
 	if (v3) {
 		p->restore = 1;
 		p->harbor = 0;
@@ -150,6 +153,12 @@ static int parse_code(const char *code, patch *p)
 				p->spread = k;
 		} else if (!strcmp(w, "harbor"))
 			p->harbor = atoi(v);
+		else if (!strcmp(w, "grid"))
+			p->cfg.grid_lock = !strcmp(v, "on");
+		else if (!strcmp(w, "phrases"))
+			p->cfg.phrasing = !strcmp(v, "on");
+		else if (!strcmp(w, "chords"))
+			p->cfg.gchords = !strcmp(v, "glag");
 		else if (!strcmp(w, "loop"))
 			p->loop = atoi(v);
 		else if (!strcmp(w, "rolls"))

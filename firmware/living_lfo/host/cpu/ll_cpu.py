@@ -21,7 +21,8 @@ from unicorn.arm_const import UC_ARM_REG_SP
 
 ELF = sys.argv[1]
 TOOL = sys.argv[2] if len(sys.argv) > 2 else "arm-none-eabi-"
-SCN = ["one voice (F2 up)", "unison (1111)", "open water", "open water, zeta + fold"]
+SCN = ["one voice (F2 up)", "unison (1111)", "open water", "open water, zeta + fold",
+       "v4: full bloom, song", "v4: Lesnoto brass", "v4: scene fades"]
 TICK_HZ = 100.0
 CPU_HZ = 64e6
 
