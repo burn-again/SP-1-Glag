@@ -3,13 +3,14 @@
  *
  *   ll_sim [-t SECONDS] [-f F1,F2,F3,F4] [-walk S] [-src logistic|sine|riemann|zeta]
  *          [-shape sine|quad|cheb2|cheb3|fold] [-gap logistic|zeta|ball|cross]
- *          [-seed N] [-p EVERY_S] [-q] [-csv FILE]
+ *          [-seed N] [-p EVERY_S] [-q] [-csv FILE] [-modes]
  *
  *   -f     raw fader positions 0..1 (default 0.5 each: open water)
  *   -walk  wander: a new random fader target every S seconds, glided to
  *   -p     a parameter line every EVERY_S seconds (default 5)
  *   -q     no event lines
  *   -csv   one row per 10 ticks: time, faders, wildness, modulators, live parameters
+ *   -modes each harbor its own mode and chord progression (cfg.harbor_modes)
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,6 +61,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(a, "-p")) every = (float)atof(v), i++;
 		else if (!strcmp(a, "-csv")) csv = v, i++;
 		else if (!strcmp(a, "-q")) quiet = 1;
+		else if (!strcmp(a, "-modes")) cfg.harbor_modes = 1;
 		else {
 			fprintf(stderr, "usage: see the comment at the top of ll_sim.c\n");
 			return 2;
@@ -128,8 +130,10 @@ int main(int argc, char **argv)
 			case LL_EV_CHOP:
 				printf("%9.3f CHOP  drone muted %.2f s\n", ts, x->length);
 				break;
-			default:
+			case LL_EV_CHORD:
 				printf("%9.3f CHORD degree %d (%s)\n", ts, x->degree, name(x->note, b1));
+				break;
+			default:                                 /* LL_EV_STEP: the beat, not printed */
 				break;
 			}
 		}

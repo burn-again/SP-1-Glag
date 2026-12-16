@@ -28,34 +28,69 @@ It can go into a Glag build as it is. The device stages below assume that.
 | `host/ll_sim.c` | A command-line simulator that prints events and parameter lines, or writes a CSV. |
 | `host/cpu/` | Cycle count on a Cortex-M4F model (Unicorn + Capstone, Glag-style instruction weights). |
 | `host/run_tests.sh` | Builds everything, runs the checklist, shows a minute of open water, and runs the cycle count when it can. |
-| `web/` | The browser emulator: `ll_wasm.c` (glue), `ll_synth.c` (the page's synth), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer). |
+| `web/` | The browser emulator: `ll_wasm.c` (glue), `ll_synth.c` (the page's synth and its per-harbor sound table), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer, from a patch code if given). |
 
 ## Hearing it: the browser emulator
 
-`web/` builds one page that runs the engine, unchanged, as WebAssembly. It has four faders, the
-track buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 harbors, live
-parameter bars and a scrolling piano roll. Events are started at their exact sample
-(tick + frac), as Glag's 1 ms sub-blocks would place them.
+`web/` builds one page that runs the engine as WebAssembly. It has four faders, the track
+buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 harbors, live
+parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
+Glag's 1 ms sub-blocks would place them.
 
-The sound is the page's own sketch synth (`web/ll_synth.c`), not the device's voices:
+This is **v2**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, and its page is still
+published on its own for comparison.
 
-- a detuned-saw drone;
-- four FM voices through a low/band/high-pass morph;
-- band-passed wind, crackle and a feedback-delay reverb.
+**The sound** is the page's own synth (`web/ll_synth.c`), float-only C with no libm like the
+engine, and not the device's voices. Each harbor has a row in a sound table (`LS_SOUND`, 56
+columns), and the engine's harbor weights (`out.wt`) blend those rows. Every fader therefore
+moves every column:
 
-It is float-only C with no libm, like the engine. The engine gained one function for it,
-`ll_midi()` (a scale degree to a MIDI note), which the drone needs and the device will too.
+- **drone:** sine, triangle, saw and square stacks; a sub; triad, seventh or ninth chords;
+  swells on each chord change; tremolo; chorus;
+- **lead:** sine, triangle, saw, square, a Rhodes (Glag's FM 1:1 with its bark), vibes (sine and
+  4th harmonic, motor tremolo) and a soft bell. It sits an octave or two below v1's bells;
+- **bass:** the four waves and a double bass (octave, twelfth and the finger's thump, after
+  Glag's upright);
+- **groove:** drums on the engine's new grid events (`LL_EV_STEP`), after Glag's Lite Kit
+  (kick, snare, clap, hats, rim, tom) plus a ride and brushes. Eight 16-step grooves are
+  blended: four on the floor, city pop, jazz, doom (after Bohren), break, dub, glitch and a
+  heartbeat. Each groove has a bass line (disco octaves, root-octave, walking, held roots) and
+  Rhodes comping (a rolled 3rd-7th-9th without the root);
+- **space:** a ping-pong delay timed in grid steps, a reverb with size and pre-delay, tape wow,
+  lo-fi, drive and a soft compressor.
+
+Which hits fall where is a hash of the step number and the seed, so a seed plays the same
+every time.
+
+**The patch code** is a line such as
+`LL2 seed=1a2b3c4d f=62.5,55,48,70 src=logistic shape=sine gap=logistic lambda=wild dyads=on shared=off key=D mode=harbor spread=85 time=1 vol=70`.
+It holds the seed, every setting and the fader positions. The page can copy it, load it back
+(starting again from the seed), and save it to a list with a note. `ll_render -code "LL2 ..."`
+renders the same patch on a computer: the same notes and hits, and the same level to 0.1 dB.
+
+**What the engine gained for it:**
+
+- `ll_midi()`;
+- two harbor columns: `swing`, and `chord`, seconds per chord;
+- `LL_EV_STEP`;
+- `out.wt` and `out.harbor`;
+- `cfg.harbor_modes`, on in the page and off by default. With it, the nearest harbor (held with
+  a little hysteresis) sets the mode (`LL_HARBOR_MODE`) and a chord progression
+  (`LL_HARBOR_PROG`), and chords move on the bar. Examples: city pop's IV-V-iii-vi for the
+  sequencer, i-bVI-iv-v for fog.
 
 ```bash
 sh firmware/living_lfo/web/build.sh
 ```
 
 This writes `web/build/living-lfo.html` and needs clang with the wasm32 target and wasm-ld.
-Serve the page over http to use it: opened as a `file://` page, Chromium refuses the audio
+Serve the page over http to use it. Opened as a `file://` page, Chromium refuses the audio
 worklet and the page falls back to the older ScriptProcessor, which can stutter.
 
-`web/build/ll_render -harbors` renders every harbor on the computer and prints its peak and
-RMS level, to check the balance without a browser. `-o out.wav` writes one to a file.
+`web/build/ll_render -harbors` renders every harbor on the computer and prints its peak, RMS
+level and groove hits a second, to check the balance without a browser. `-o out.wav` writes
+one render to a file. At the harbors, v2's levels run from -37 dB RMS (room tone, near silence
+by design) to -13 dB (sequencer), with no clipping and no NaNs.
 
 ## Running
 
@@ -142,6 +177,7 @@ These choices are all in the config block and easy to change.
 - **The harbor table has 11 columns, not 8.** I added `noise`, `sweep` and `decay`, because
   wind (filtered noise), tide (sweep over minutes) and the drone/legato/staccato distinction
   can't be told apart without them.
+  For the emulator's v2 two more followed, `swing` and `chord` (seconds per chord).
 - **Crackle is Poisson, not a modulator.** That lets Geiger (0011) and embers (0001)
   crackle at a corner, where wildness is 0.
 - **With the default λ (2.9 + 1.09·w₂), every harbor's arp sits on a fixed point.** That

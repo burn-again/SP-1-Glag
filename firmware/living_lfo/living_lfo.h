@@ -43,6 +43,9 @@ enum ll_param {
 	LP_NOISE,        /* added: continuous noise level, 0..1 (wind)                  */
 	LP_SWEEP,        /* added: how far the Brightness modulator sweeps the morph    */
 	LP_DECAY,        /* added: a note's decay as a multiple of its gap              */
+	LP_SWING,        /* added: swing at the harbor, of the grid (0 straight, 0.33 a
+	                  * triplet feel), on top of the wildness swing                  */
+	LP_CHORD,        /* added: seconds per chord at the harbor (with harbor_modes)   */
 	LL_NP
 };
 extern const char *const LL_PARAM_NAME[LL_NP];
@@ -87,7 +90,10 @@ enum ll_spread {
 	LL_SPREAD_UNISON      /* all four at once                                         */
 };
 
-enum ll_ev_type { LL_EV_NOTE, LL_EV_CRACKLE, LL_EV_CHOP, LL_EV_CHORD };
+/* LL_EV_STEP: every tick of the arp's grid, played or not (swung as the notes are): the beat,
+ * for drums and anything else that keeps time. value: the step's number from ll_init (counting
+ * only while playing); degree: the chord; gap: the grid's period, seconds. */
+enum ll_ev_type { LL_EV_NOTE, LL_EV_CRACKLE, LL_EV_CHOP, LL_EV_CHORD, LL_EV_STEP };
 #define LL_EVF_RATCHET 0x01u    /* a repeat inside a ratchet                           */
 #define LL_EVF_UNISON  0x02u    /* one of a unison hit                                 */
 #define LL_EVF_DYAD    0x04u    /* note2 sounds with note                              */
@@ -142,6 +148,10 @@ typedef struct {
 	int scale;                  /* 0..6: Ionian, Dorian, Phrygian, Lydian, Mixolydian,
 	                             * Aeolian, Locrian                                      */
 	int key;                    /* MIDI note of the key's root                           */
+	int harbor_modes;           /* 1: the nearest harbor sets the mode (LL_HARBOR_MODE)
+	                             * and the progression (LL_HARBOR_PROG), chords move on
+	                             * the bar (8 steps) every LP_CHORD seconds; 0: the brief:
+	                             * cfg.scale, and a drift over I, IV, V, vi            */
 } ll_config;
 
 /* What the device reads after every tick. */
@@ -169,6 +179,9 @@ typedef struct {
 	int playing;
 	uint8_t led_track[LL_NV]; /* 0..255: the modulator's phase, a flash when it fires     */
 	uint8_t led_side[LL_NV];  /* 0..255: a bar of coupling strength                       */
+	float wt[16];           /* the blend's weight on each harbor (sums to 1)              */
+	int harbor;             /* the nearest harbor, held a little (hysteresis)             */
+	int scale;              /* the mode in use: cfg.scale, or the harbor's                */
 } ll_out;
 
 /* A pending event, waiting for its tick (ratchets, stagger, swing, jitter). */
@@ -200,6 +213,8 @@ typedef struct {
 	float flash[LL_NV];
 	float chop_left, chord_left;
 	int chord;
+	uint32_t step_n;           /* grid steps played */
+	int prog_i, chord_due;     /* harbor_modes: where in the progression; a move waiting for the bar */
 	/* the queue */
 	ll_event q[LL_QUEUE];
 	int nq;
@@ -236,6 +251,10 @@ int ll_midi(const ll_engine *e, int degree);
  * F3<<1 | F4 (so "1000", F1 up, is row 8). */
 extern const float LL_HARBOR[16][LL_NP];
 extern const char *const LL_HARBOR_NAME[16];
+/* With cfg.harbor_modes: each harbor's mode (0..6, as cfg.scale) and chord progression (scale
+ * degrees from the key's root, -1 ends it). */
+extern const uint8_t LL_HARBOR_MODE[16];
+extern const int8_t LL_HARBOR_PROG[16][8];
 
 /* Filter morph to three crossfade gains (equal power): 0 all low-pass, 0.5 all band-pass,
  * 1 all high-pass. A state-variable filter gives all three outputs at once. */

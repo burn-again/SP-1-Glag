@@ -249,12 +249,18 @@ static void journey(ll_engine *e, float secs, const float f[LL_NV])
 
 static int cmp_vec(const void *a, const void *b) { return memcmp(a, b, LL_NP * sizeof(float)); }
 
+/* each parameter's range, to compare them */
+static float prange(int k)
+{
+	return k == LP_DETUNE ? 6.0f : k == LP_ARP_RATE ? 11.75f : k == LP_DECAY ? 7.95f :
+		k == LP_SWING ? 0.45f : k == LP_CHORD ? 89.0f : 1.0f;
+}
+
 static float maxdiff(const ll_engine *a, const ll_engine *b)
 {
 	float m = 0.0f;
 	for (int k = 0; k < LL_NP; k++) {
-		const float d = fabsf(a->out.p[k] - b->out.p[k]) / (k == LP_DETUNE ? 6.0f : k == LP_ARP_RATE ? 11.75f :
-			k == LP_DECAY ? 7.95f : 1.0f);         /* each parameter over its range */
+		const float d = fabsf(a->out.p[k] - b->out.p[k]) / prange(k);   /* each over its range */
 		m = d > m ? d : m;
 	}
 	return m;
@@ -356,12 +362,12 @@ static void test3(void)
 	hold(&B, at, 5.0f);
 	float d0 = 0.0f;
 	for (int k = 0; k < LL_NP; k++)
-		d0 = fmaxf(d0, fabsf(A.out.base[k] - B.out.base[k]));
+		d0 = fmaxf(d0, fabsf(A.out.base[k] - B.out.base[k]) / prange(k));
 	hold(&A, at, 400.0f);
 	hold(&B, at, 400.0f);
 	float d1 = 0.0f;
 	for (int k = 0; k < LL_NP; k++)
-		d1 = fmaxf(d1, fabsf(A.out.base[k] - B.out.base[k]));
+		d1 = fmaxf(d1, fabsf(A.out.base[k] - B.out.base[k]) / prange(k));
 	CHECK(d0 > 0.05f && d1 < 1e-3f,
 		"memory: one position from below vs above: blend differs by %.3f after 5 s, %.1g after 400 s",
 		(double)d0, (double)d1);

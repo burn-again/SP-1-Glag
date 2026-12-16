@@ -74,6 +74,9 @@
 #ifndef LL_CHORD_S
 #define LL_CHORD_S        45.0f    /* mean seconds between chord moves (x time scale)        */
 #endif
+#ifndef LL_HARBOR_MODES
+#define LL_HARBOR_MODES   0        /* 1: each harbor its own mode and progression            */
+#endif
 
 /* -- sources -- */
 #ifndef LL_ZETA_SPEED
@@ -151,14 +154,17 @@ static const float CH_MIX[LL_NP][LL_NV] = {
 	[LP_NOISE]    = { 0.4f,  0.3f, -0.6f,  0.0f},
 	[LP_SWEEP]    = { 0.3f, -0.5f,  0.0f,  0.4f},
 	[LP_DECAY]    = { 0.5f,  0.0f, -0.4f,  0.6f},
+	[LP_SWING]    = { 0.3f, -0.4f,  0.5f,  0.0f},
+	[LP_CHORD]    = { 0.0f,  0.0f,  0.0f,  0.0f},     /* the harmony's pace: no chaos */
 };
 static const float CH_SPAN[LL_NP] = {
 	[LP_BODY] = 0.25f, [LP_DETUNE] = 2.0f, [LP_ARP_PROB] = 0.3f, [LP_ARP_RATE] = 2.5f,
 	[LP_MORPH] = 0.35f, [LP_RES] = 0.25f, [LP_REVERB] = 0.25f, [LP_CRACKLE] = 0.2f,
-	[LP_NOISE] = 0.15f, [LP_SWEEP] = 0.15f, [LP_DECAY] = 1.0f,
+	[LP_NOISE] = 0.15f, [LP_SWEEP] = 0.15f, [LP_DECAY] = 1.0f, [LP_SWING] = 0.08f,
+	[LP_CHORD] = 0.0f,
 };
-static const float P_MIN[LL_NP] = {0, 1, 0, 0.25f, 0, 0, 0, 0, 0, 0, 0.05f};
-static const float P_MAX[LL_NP] = {1, 7, 1, 12.0f, 1, 1, 1, 1, 1, 1, 8.0f};
+static const float P_MIN[LL_NP] = {0, 1, 0, 0.25f, 0, 0, 0, 0, 0, 0, 0.05f, 0, 1.0f};
+static const float P_MAX[LL_NP] = {1, 7, 1, 12.0f, 1, 1, 1, 1, 1, 1, 8.0f, 0.45f, 90.0f};
 
 /* Scale degrees from each voice's note source are moved by these (scale steps), so the four
  * voices sit in their own registers and a unison at rest is a root-position chord:
@@ -179,32 +185,52 @@ static const uint8_t MODES[7][7] = {
 
 /* ============================================================================================
  * THE HARBOR TABLE. Row c = corner c, c = F1<<3 | F2<<2 | F3<<1 | F4 (1 = fader up).
- * The brief's eight columns, then three added ones:
+ * The brief's eight columns, then five added ones:
  *   noise  wind is "filtered noise"; crackle (sparse impulses) could not also be steady noise.
  *   sweep  tide, wind and off-world sweep and glass must not; one modulator depth cannot do both.
  *   decay  raindrops, glass and the sequencer are dry and short, fog and monolith ring on: the
  *          brief's decay-to-gap ratio, made a harbor property.
+ *   swing  the jazz and city pop harbors swing at rest (wildness adds its own on top).
+ *   chord  seconds per chord, with harbor_modes: a bar or two in the grooves, a minute in wind.
  * Crackle is a Poisson density, independent of wildness, so Geiger can sputter at a corner
  * where wildness (and with it every jitter gesture) is zero.
+ * The arp rate is the grid's: the harbors with drums (the page's synth) count it as their
+ * sixteenths (sequencer 112 BPM, full bloom 100) or swung eighths (fog and embers 60).
  * ========================================================================================== */
 const float LL_HARBOR[16][LL_NP] = {
-	/*        body  detune arp   rate  morph res   verb  crk   noise sweep decay */
-	/* 0000 */ {0.10f, 1.0f, 0.00f, 1.0f, 0.00f, 0.05f, 0.20f, 0.02f, 0.03f, 0.00f, 1.00f},
-	/* 0001 */ {0.05f, 1.0f, 0.00f, 1.0f, 0.10f, 0.10f, 0.85f, 0.45f, 0.05f, 0.00f, 1.00f},
-	/* 0010 */ {0.00f, 1.0f, 0.00f, 1.0f, 0.50f, 0.60f, 0.30f, 0.00f, 0.70f, 0.35f, 1.00f},
-	/* 0011 */ {0.00f, 1.0f, 0.00f, 1.0f, 0.70f, 0.40f, 0.80f, 0.75f, 0.00f, 0.10f, 0.10f},
-	/* 0100 */ {0.00f, 1.0f, 0.30f, 3.0f, 0.35f, 0.20f, 0.10f, 0.00f, 0.00f, 0.00f, 0.30f},
-	/* 0101 */ {0.00f, 1.0f, 0.40f, 2.0f, 0.40f, 0.30f, 0.75f, 0.05f, 0.00f, 0.05f, 0.25f},
-	/* 0110 */ {0.00f, 1.0f, 0.60f, 5.0f, 0.95f, 0.55f, 0.25f, 0.00f, 0.00f, 0.05f, 0.40f},
-	/* 0111 */ {0.00f, 1.0f, 0.50f, 3.0f, 0.60f, 0.30f, 0.90f, 0.05f, 0.05f, 0.20f, 1.20f},
-	/* 1000 */ {0.90f, 5.0f, 0.00f, 1.0f, 0.05f, 0.30f, 0.30f, 0.00f, 0.00f, 0.05f, 4.00f},
-	/* 1001 */ {0.55f, 6.0f, 0.00f, 1.0f, 0.15f, 0.10f, 0.90f, 0.05f, 0.20f, 0.10f, 4.00f},
-	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.0f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.50f, 3.00f},
-	/* 1011 */ {0.75f, 7.0f, 0.00f, 1.0f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f},
-	/* 1100 */ {0.65f, 3.0f, 0.55f, 2.0f, 0.30f, 0.25f, 0.45f, 0.00f, 0.00f, 0.05f, 2.50f},
-	/* 1101 */ {0.70f, 4.0f, 0.45f, 2.5f, 0.05f, 0.50f, 0.80f, 0.10f, 0.10f, 0.15f, 1.50f},
-	/* 1110 */ {0.55f, 2.0f, 0.90f, 8.0f, 0.75f, 0.35f, 0.10f, 0.00f, 0.00f, 0.00f, 0.50f},
-	/* 1111 */ {0.85f, 3.0f, 0.70f, 4.0f, 0.45f, 0.30f, 0.70f, 0.00f, 0.00f, 0.05f, 1.50f},
+	/*         body  detune arp   rate   morph res   verb  crk   noise sweep decay swing chord */
+	/* 0000 */ {0.12f, 1.0f, 0.00f, 1.00f, 0.05f, 0.05f, 0.25f, 0.06f, 0.06f, 0.00f, 1.00f, 0.00f, 60.0f},
+	/* 0001 */ {0.25f, 2.0f, 0.15f, 2.00f, 0.15f, 0.15f, 0.80f, 0.45f, 0.05f, 0.00f, 2.00f, 0.30f, 8.0f},
+	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 40.0f},
+	/* 0011 */ {0.00f, 1.0f, 0.25f, 8.00f, 0.75f, 0.40f, 0.75f, 0.85f, 0.00f, 0.10f, 0.15f, 0.00f, 16.0f},
+	/* 0100 */ {0.00f, 1.0f, 0.30f, 3.00f, 0.35f, 0.20f, 0.10f, 0.00f, 0.00f, 0.00f, 0.30f, 0.00f, 30.0f},
+	/* 0101 */ {0.00f, 1.0f, 0.35f, 2.00f, 0.40f, 0.35f, 0.55f, 0.05f, 0.00f, 0.05f, 0.25f, 0.10f, 8.0f},
+	/* 0110 */ {0.00f, 1.0f, 0.55f, 5.00f, 0.95f, 0.55f, 0.35f, 0.00f, 0.00f, 0.05f, 0.35f, 0.00f, 12.0f},
+	/* 0111 */ {0.00f, 1.0f, 0.45f, 3.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.08f, 0.20f, 2.00f, 0.00f, 20.0f},
+	/* 1000 */ {0.95f, 6.0f, 0.00f, 1.00f, 0.05f, 0.30f, 0.40f, 0.00f, 0.03f, 0.05f, 4.00f, 0.00f, 24.0f},
+	/* 1001 */ {0.45f, 3.0f, 0.35f, 2.00f, 0.25f, 0.20f, 0.80f, 0.15f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
+	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.50f, 3.00f, 0.00f, 20.0f},
+	/* 1011 */ {0.75f, 7.0f, 0.00f, 1.00f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f, 0.00f, 16.0f},
+	/* 1100 */ {0.60f, 3.0f, 0.45f, 2.67f, 0.35f, 0.25f, 0.55f, 0.00f, 0.00f, 0.05f, 1.50f, 0.08f, 6.0f},
+	/* 1101 */ {0.70f, 4.0f, 0.30f, 2.00f, 0.05f, 0.50f, 0.80f, 0.10f, 0.10f, 0.15f, 2.00f, 0.15f, 12.0f},
+	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.05f, 2.14f},
+	/* 1111 */ {0.75f, 3.0f, 0.55f, 6.67f, 0.50f, 0.30f, 0.60f, 0.00f, 0.00f, 0.05f, 1.20f, 0.10f, 2.4f},
+};
+/* With harbor_modes: each harbor's mode and progression (degrees of its mode). After Glag's
+ * pieces: fog is Bohren's i, bVI, iv, v; embers the noir i, iv, i, v; sequencer city pop's
+ * royal road (IV, V, iii, vi); full bloom its fall (IV, iii, vi, ii, V, I); bells over pad a
+ * ballad (I, iii, IV, ii, V); off-world Vangelis's Lydian I and II; monolith Phrygian doom. */
+const uint8_t LL_HARBOR_MODE[16] = {
+	/* 0000 Dorian   0001 Aeolian  0010 Lydian   0011 Phrygian */ 1, 5, 3, 2,
+	/* 0100 Ionian   0101 Dorian   0110 Lydian   0111 Mixolyd. */ 0, 1, 3, 4,
+	/* 1000 Phrygian 1001 Aeolian  1010 Dorian   1011 Lydian   */ 2, 5, 1, 3,
+	/* 1100 Ionian   1101 Aeolian  1110 Ionian   1111 Ionian   */ 0, 5, 0, 0,
+};
+const int8_t LL_HARBOR_PROG[16][8] = {
+	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, -1}, {0, 1, -1},
+	{0, 3, -1}, {0, 3, -1}, {0, 4, 1, 0, -1}, {0, 6, 3, 0, -1},
+	{0, 1, 0, 6, -1}, {0, 5, 3, 4, -1}, {0, 3, -1}, {0, 1, -1},
+	{0, 2, 3, 1, 4, -1}, {0, 5, 6, 0, -1}, {3, 4, 2, 5, -1}, {3, 2, 5, 1, 4, 0, -1},
 };
 const char *const LL_HARBOR_NAME[16] = {
 	"room tone", "embers", "wind", "Geiger", "raindrops", "dripping", "glass", "aurora",
@@ -213,7 +239,7 @@ const char *const LL_HARBOR_NAME[16] = {
 };
 const char *const LL_PARAM_NAME[LL_NP] = {
 	"body", "detune", "arp_prob", "arp_rate", "morph", "res", "reverb", "crackle", "noise",
-	"sweep", "decay",
+	"sweep", "decay", "swing", "chord_s",
 };
 const char *const LL_SOURCE_NAME[LL_NSRC] = {"logistic", "sine", "riemann", "zeta"};
 
@@ -315,6 +341,7 @@ void ll_config_default(ll_config *c)
 	c->chord_s = LL_CHORD_S;
 	c->scale = LL_SCALE;
 	c->key = LL_KEY;
+	c->harbor_modes = LL_HARBOR_MODES;
 }
 
 void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
@@ -360,6 +387,9 @@ void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
 	e->out.time_scale = 1.0f;
 	e->out.playing = 1;
 	e->src_type = LL_SRC_LOGISTIC;
+	e->out.harbor = -1;
+	e->out.scale = e->cfg.scale;
+	e->chord_due = e->cfg.harbor_modes;          /* the first bar starts the harbor's progression */
 }
 
 void ll_faders(ll_engine *e, const float raw[LL_NV])
@@ -418,7 +448,7 @@ static int midi_of(const ll_engine *e, int d)
 {
 	int oct = d >= 0 ? d / 7 : -((-d + 6) / 7);
 	int idx = d - 7 * oct;
-	return e->cfg.key + 12 * oct + MODES[e->cfg.scale % 7][idx];
+	return e->cfg.key + 12 * oct + MODES[e->out.scale % 7][idx];
 }
 
 int ll_midi(const ll_engine *e, int degree) { return midi_of(e, degree); }
@@ -653,6 +683,43 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 	if (e->src_type == LL_SRC_ZETA)                  /* near a zero the arp thins and vanishes */
 		pr *= smoothstep((o->zeta_mag - e->cfg.zeta_floor) / (e->cfg.zeta_thin - e->cfg.zeta_floor));
 	e->arp_n++;
+	/* swing: every other grid tick late, by the harbor's swing and more in open water */
+	float sw = (e->arp_n & 1u) ? clampf(e->cfg.swing * w + o->p[LP_SWING], 0.0f, 0.45f) * g0 : 0.0f;
+	if (sw > 0.6f * gap)
+		sw = 0.6f * gap;                             /* never past the next tick's note */
+	if (o->playing) {
+		/* with harbor_modes a chord move waits for the bar: eight steps */
+		if (e->cfg.harbor_modes && e->chord_due && (e->step_n & 7u) == 0u) {
+			const int8_t *pg = LL_HARBOR_PROG[o->harbor < 0 ? 0 : o->harbor];
+			int len = 0;
+			while (len < 8 && pg[len] >= 0)
+				len++;
+			int pick = pg[e->prog_i % len];
+			if (len > 1 && runi(&e->rng_main) < o->wg)    /* open water: any of them */
+				pick = pg[xs32(&e->rng_main) % (uint32_t)len];
+			e->prog_i = (e->prog_i + 1) % len;
+			e->chord_due = 0;
+			e->chord_left = o->p[LP_CHORD];
+			e->chord = pick;
+			o->chord = pick;
+			ll_event ce;
+			ev_clear(&ce);
+			ce.type = LL_EV_CHORD;
+			ce.degree = (int16_t)pick;
+			ce.note = (int16_t)midi_of(e, pick);
+			at_time(e, &ce, frac, sw);
+			q_push(e, &ce);
+		}
+		ll_event st;
+		ev_clear(&st);
+		st.type = LL_EV_STEP;
+		st.value = (float)e->step_n;
+		st.degree = (int16_t)o->chord;
+		st.gap = g0;
+		at_time(e, &st, frac, sw);
+		q_push(e, &st);
+		e->step_n++;
+	}
 	if (!o->playing || runi(&e->rng_main) >= pr)
 		return;
 
@@ -665,9 +732,7 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 
 	/* when: swing on odd notes and late-only jitter, both by wildness; a unison staggered,
 	 * the stagger shrinking to nothing as the faders reach the top */
-	float delay = 0.0f, stagger = 0.0f;
-	if (e->arp_n & 1u)
-		delay += e->cfg.swing * w * g0;
+	float delay = sw, stagger = 0.0f;
 	delay += runi(&e->rng_main) * e->cfg.jit_ms * 0.001f * w;
 	if (unison) {
 		float m = 0.0f;
@@ -771,7 +836,7 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 /* ============================================================================================
  * the tick
  * ========================================================================================== */
-static void blend(const float x[LL_NV], float out[LL_NP])
+static void blend(const float x[LL_NV], float out[LL_NP], float wts[16])
 {
 	for (int k = 0; k < LL_NP; k++)
 		out[k] = 0.0f;
@@ -779,6 +844,7 @@ static void blend(const float x[LL_NV], float out[LL_NP])
 		float wt = 1.0f;
 		for (int i = 0; i < LL_NV; i++)
 			wt *= ((c >> (3 - i)) & 1) ? x[i] : 1.0f - x[i];
+		wts[c] = wt;
 		if (wt == 0.0f)                              /* exact at the corners, and cheaper */
 			continue;
 		for (int k = 0; k < LL_NP; k++)
@@ -884,7 +950,23 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 
 	/* 3. live parameters: the harbor blend, the harbor's own motion (calm, uncoupled at the
 	 *    corners), and the coupled-LFO chaos terms (exactly 0 at the corners) */
-	blend(xe, o->base);
+	blend(xe, o->base, o->wt);
+	{
+		/* the nearest harbor, held until another is clearly nearer: with harbor_modes it sets
+		 * the mode, and a new one starts its progression on the next bar */
+		int best = 0;
+		for (int h = 1; h < 16; h++)
+			if (o->wt[h] > o->wt[best])
+				best = h;
+		if (o->harbor < 0 || o->wt[best] > o->wt[o->harbor] + 0.08f) {
+			if (o->harbor >= 0 && o->harbor != best && c->harbor_modes) {
+				e->prog_i = 0;
+				e->chord_due = 1;
+			}
+			o->harbor = best;
+		}
+		o->scale = c->harbor_modes ? LL_HARBOR_MODE[o->harbor] : c->scale;
+	}
 	for (int k = 0; k < LL_NP; k++) {
 		float m = 0.0f;
 		for (int j = 0; j < LL_NV; j++)
@@ -904,9 +986,13 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		o->p[k] = clampf(v, P_MIN[k], P_MAX[k]);
 	}
 
-	/* 4. the chord drifts: I, IV, V or vi of the key, a move every chord_s or so */
+	/* 4. the chord drifts: I, IV, V or vi of the key, a move every chord_s or so. With
+	 *    harbor_modes the harbor's progression instead, each move on a bar (see arp()) */
 	e->chord_left -= dt * ts;
-	if (e->chord_left <= 0.0f) {
+	if (c->harbor_modes) {
+		if (e->chord_left <= 0.0f)
+			e->chord_due = 1;
+	} else if (e->chord_left <= 0.0f) {
 		static const int MOVE[4] = {0, 3, 4, 5};
 		static const float WT[4] = {2.0f, 2.0f, 3.0f, 1.0f};
 		float sum = 0.0f;

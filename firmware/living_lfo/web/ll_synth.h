@@ -1,8 +1,18 @@
 /* SPDX-License-Identifier: MIT
- * Living LFO: the browser page's sound. A sketch, not the device's voice: a drone, four arp
- * voices through a low/band/high-pass morph, wind noise, crackle and a reverb, all following
- * the engine's live parameters. Float only and no libm, like the engine, so the same code
- * could be measured on the M4F model later; 48 kHz stereo. One instance. */
+ * Living LFO: the browser page's sound. A sketch, not the device's voice, though written the way
+ * the device's would be: float only, no libm, no malloc; 48 kHz stereo; one instance.
+ *
+ * The engine decides the notes and the harbor blend; this decides how each harbor sounds, from
+ * a sound table of its own (S_*, 16 rows like the engine's harbor table) blended by the same
+ * weights (out.wt), so every fader moves every one of these settings. Its parts:
+ *   drone    detuned sine/triangle/saw/square stacks on the chord, a sub, swells, tremolo
+ *   lead     the arp's voices 2-4: sine, triangle, saw, square, a Rhodes, vibes, a soft bell
+ *   bass     the arp's voice 1 and the groove's bass line: the four waves and a double bass
+ *   groove   on the engine's grid (LL_EV_STEP): seven patterns blended (four on the floor, city
+ *            pop's boogie, a jazz ride, doom, breaks, dub, glitch), each with drums, a bass
+ *            line and Rhodes comping; the drums after Glag's Lite Kit, plus a ride and brushes
+ *   effects  chorus, a ping-pong delay in steps of the grid, a reverb, tape wow, lo-fi, drive
+ */
 #ifndef LL_SYNTH_H
 #define LL_SYNTH_H
 
@@ -10,14 +20,75 @@
 
 #define LS_SR 48000
 
+/* The sound table's columns. Levels and mixes are 0..1 unless noted. */
+enum ls_param {
+	S_PAD_SINE, S_PAD_TRI, S_PAD_SAW, S_PAD_SQR,  /* the drone's waves                      */
+	S_PAD_SUB,       /* a sine two octaves under the chord's root                            */
+	S_PAD_EXT,       /* the chord: 0 a triad, 0.5 with its seventh, 1 with the ninth too       */
+	S_PAD_OCT,       /* register, semitones (taken to the nearest octave)                     */
+	S_PAD_SWELL,     /* seconds to swell back after each chord change (0: none)               */
+	S_PAD_TREM,      /* tremolo depth                                                         */
+	S_PAD_CHORUS,    /* ensemble on the drone, the comping and the lead                       */
+	S_LD_SINE, S_LD_TRI, S_LD_SAW, S_LD_SQR,
+	S_LD_EP,         /* a Rhodes: FM 1:1, its bark fading in a third of a second (Glag's)      */
+	S_LD_VIBE,       /* vibes: a sine and its fourth harmonic, the motor's tremolo (Glag's)    */
+	S_LD_BELL,       /* a soft bell: FM 1:3.5                                                 */
+	S_LD_OCT,        /* semitones (to the nearest octave): the brief's bells sat too high      */
+	S_LD_ATT,        /* attack, seconds                                                       */
+	S_LD_PLUCK,      /* how far the filter opens with each note                               */
+	S_LD_VIB,        /* vibrato, cents                                                        */
+	S_LD_LVL,
+	S_BS_SINE, S_BS_TRI, S_BS_SAW, S_BS_SQR,
+	S_BS_UPRIGHT,    /* a double bass: sine, octave, twelfth, the finger's thump (Glag's)      */
+	S_BS_OCT,        /* semitones (to the nearest octave)                                     */
+	S_BS_LVL,
+	S_CP_LVL,        /* the groove's Rhodes comping                                           */
+	S_DR_LVL,        /* the drums                                                             */
+	/* the grooves, blended: each step's hit chance is the sum of the weights of those that
+	 * hit there (see PAT in ll_synth.c) */
+	S_PAT_FOUR,      /* four on the floor: at 16ths disco, at 8ths a half-time ballad          */
+	S_PAT_CITY,      /* city pop: the boogie kick, 2 and 4, 16th hats, root-octave bass, stabs  */
+	S_PAT_JAZZ,      /* a swung ride, feathered kick, ghosts, walking bass, Charleston comping  */
+	S_PAT_DOOM,      /* after Bohren: a kick a bar, a snare on 3, long roots, a chord a bar     */
+	S_PAT_BREAK, S_PAT_DUB, S_PAT_GLITCH,
+	S_PAT_HEART,     /* a heartbeat: lub-dub                                                  */
+	S_KICK_TUNE,     /* semitones                                                             */
+	S_KICK_LEN,
+	S_SNR_TONE,      /* 0 soft, 1 a bright crack                                              */
+	S_HAT_LEN,
+	S_BRUSH,         /* brushes for sticks: sweeps, and taps on the snare                     */
+	S_CRUNCH,        /* the kit through drive and fewer bits                                  */
+	S_DLY_MIX,       /* sends to the delay from the lead (full), the comping and the snares     */
+	S_DLY_STEPS,     /* the echo's time in steps of the grid (3: a dotted eighth in 16ths)     */
+	S_DLY_FB, S_DLY_TONE, S_DLY_PP,               /* feedback, brightness, ping-pong          */
+	S_VERB_SIZE,     /* the room: 0.6 s to 10 s (its level is the engine's reverb)            */
+	S_VERB_PRE,      /* pre-delay, 0..150 ms                                                  */
+	S_WOW,           /* tape wow and flutter                                                  */
+	S_LOFI,          /* fewer samples and bits, the whole mix                                 */
+	S_DRIVE,         /* saturation, the whole mix                                             */
+	S_CUT,           /* filters, octaves brighter (or darker) than the engine's morph says     */
+	S_N
+};
+extern const float LS_SOUND[16][S_N];
+
 void ls_init(uint32_t seed);
-/* After each ll_tick(): take the engine's live parameters, chord and play state. */
+/* After each ll_tick(): take the engine's live parameters, weights, chord and play state. */
 void ls_control(const ll_engine *e);
+/* The time of the next event, in seconds (for the log only). */
+void ls_clock(float t);
 /* Start an event now (the caller renders up to its sample first). */
 void ls_event(const ll_event *ev);
-/* Render n samples (any n), added to nothing: L and R are overwritten. */
+/* Render n samples (any n): L and R are overwritten. */
 void ls_render(float *L, float *R, int n);
 void ls_volume(float v);            /* master, 0..1 */
 float ls_level(void);               /* output level, a slow peak meter, 0..1 */
+const float *ls_sound(void);        /* the sound table's blend at the last ls_control(), S_N values */
+const char *ls_names(void);         /* the columns' names, one a line */
+/* What the groove played since the last ls_log_clear(): rows of 5 (time, lane, note, vel,
+ * length); lane 0-8 drums (kick, snare, clap, hat, open hat, ride, rim, tom, brush), 9 the
+ * bass line, 10 the comping. */
+const float *ls_log(void);
+int ls_log_n(void);
+void ls_log_clear(void);
 
 #endif
