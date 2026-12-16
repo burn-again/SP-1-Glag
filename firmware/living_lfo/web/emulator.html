@@ -496,7 +496,13 @@ $("copyall").addEventListener("click", async () => {
   const text = saved.map((p) => `${p.note || "(no note)"}${p.where ? " [" + p.where + "]" : ""}\n${p.code}`).join("\n\n");
   msg(await copyText(text, $("saved")) ? `Copied ${saved.length} patch${saved.length === 1 ? "" : "es"} with notes.` : "This page can't reach the clipboard here: the list is selected, press Ctrl+C or ⌘C.");
 });
-$("clearall").addEventListener("click", () => { if (confirm("Delete all saved patches?")) { saved = []; saveList(); drawSaved(); } });
+let clearT = 0;
+$("clearall").addEventListener("click", () => {
+  const b = $("clearall");
+  if (!b.classList.contains("on")) { b.classList.add("on"); b.textContent = "Tap again to delete all"; clearTimeout(clearT); clearT = setTimeout(() => { b.classList.remove("on"); b.textContent = "Delete all"; }, 4000); return; }
+  clearTimeout(clearT); b.classList.remove("on"); b.textContent = "Delete all";
+  saved = []; saveList(); drawSaved(); msg("Deleted all saved patches.");
+});
 
 /* ---- the state the page shows ---- */
 function onState(m) {
