@@ -233,6 +233,14 @@ static const uint8_t PENT[5][7] = {
 	{0, 2, 5, 5, 7, 9, 9},           /* yo                                                */
 	{0, 3, 3, 5, 7, 10, 10},         /* minor pentatonic                                  */
 };
+/* v6: the Japanese ones, the same way (the 4th and 7th degrees a neighbour's note) */
+static const uint8_t JAPAN[5][7] = {
+	{0, 2, 3, 3, 7, 8, 8},           /* hirajoshi                                         */
+	{0, 1, 5, 5, 7, 8, 8},           /* in (miyako-bushi)                                 */
+	{0, 1, 5, 5, 7, 10, 10},         /* insen                                             */
+	{0, 1, 5, 5, 6, 10, 10},         /* iwato                                             */
+	{0, 2, 3, 3, 7, 9, 9},           /* kumoi                                             */
+};
 
 /* Spread presets: the rule for 0, 1, 2, 3 and 4 faders up. */
 const uint8_t LL_SPREAD_PRESET[LL_NSPREAD][LL_NV + 1] = {
@@ -272,7 +280,7 @@ const float LL_HARBOR[16][LL_NP] = {
 	/* 0001 */ {0.25f, 2.0f, 0.15f, 1.40f, 0.15f, 0.15f, 0.80f, 0.45f, 0.05f, 0.00f, 2.00f, 0.30f, 8.0f},
 	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 40.0f},
 	/* 0011 */ {0.00f, 1.0f, 0.25f, 8.00f, 0.75f, 0.40f, 0.75f, 0.85f, 0.00f, 0.10f, 0.15f, 0.00f, 16.0f},
-	/* 0100 */ {0.00f, 1.0f, 0.30f, 3.00f, 0.35f, 0.20f, 0.10f, 0.00f, 0.00f, 0.00f, 0.30f, 0.00f, 30.0f},
+	/* 0100 */ {0.00f, 2.0f, 0.30f, 2.40f, 0.35f, 0.20f, 0.55f, 0.00f, 0.00f, 0.00f, 1.50f, 0.06f, 8.0f},
 	/* 0101 */ {0.00f, 1.0f, 0.35f, 2.00f, 0.40f, 0.35f, 0.55f, 0.05f, 0.00f, 0.05f, 0.25f, 0.10f, 8.0f},
 	/* 0110 */ {0.00f, 1.0f, 0.55f, 5.00f, 0.95f, 0.55f, 0.35f, 0.00f, 0.00f, 0.05f, 0.35f, 0.00f, 12.0f},
 	/* 0111 */ {0.00f, 1.0f, 0.45f, 3.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.08f, 0.20f, 2.00f, 0.00f, 20.0f},
@@ -294,18 +302,18 @@ const float LL_HARBOR[16][LL_NP] = {
  *   0001 embers      C  harmonic minor      1001 fog           Bb  Aeolian
  *   0010 wind        E  Lydian augmented    1010 tide          Eb  yo (pentatonic)
  *   0011 Geiger      F# altered             1011 off-world     B   Lydian
- *   0100 raindrops   G  major pentatonic    1100 lamplight     G   harmonic minor
+ *   0100 umbrella    Eb Ionian (v6)         1100 lamplight     G   harmonic minor
  *   0101 dripping    A  minor pentatonic    1101 submerged     E   Hungarian minor
- *   0110 glass       F  Lydian dominant     1110 sequencer     Eb  Ionian
+ *   0110 glass       F  hirajoshi (v6)      1110 sequencer     Eb  Ionian
  *   0111 aurora      Ab Mixolydian b6       1111 full bloom    Db  Ionian                  */
 const uint8_t LL_HARBOR_FAMILY[16] = {
 	LL_FAM_MAJOR, LL_FAM_HARMONIC, LL_FAM_MELODIC, LL_FAM_MELODIC,
-	LL_FAM_PENT, LL_FAM_PENT, LL_FAM_MELODIC, LL_FAM_MELODIC,
+	LL_FAM_MAJOR, LL_FAM_PENT, LL_FAM_JAPAN, LL_FAM_MELODIC,
 	LL_FAM_HARMONIC, LL_FAM_MAJOR, LL_FAM_PENT, LL_FAM_MAJOR,
 	LL_FAM_HARMONIC, LL_FAM_DOUBLE, LL_FAM_MAJOR, LL_FAM_MAJOR,
 };
-const uint8_t LL_HARBOR_MODE[16] = {1, 0, 2, 6, 0, 4, 3, 4, 4, 5, 3, 3, 0, 3, 0, 0};
-const uint8_t LL_HARBOR_KEY[16] = {2, 0, 4, 6, 7, 9, 5, 8, 1, 10, 3, 11, 7, 4, 3, 1};
+const uint8_t LL_HARBOR_MODE[16] = {1, 0, 2, 6, 0, 4, 0, 4, 4, 5, 3, 3, 0, 3, 0, 0};
+const uint8_t LL_HARBOR_KEY[16] = {2, 0, 4, 6, 3, 9, 5, 8, 1, 10, 3, 11, 7, 4, 3, 1};
 const int8_t LL_HARBOR_PROG[16][8] = {
 	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, -1}, {0, 1, -1},
 	{0, 3, -1}, {0, 3, -1}, {0, 4, 1, 0, -1}, {0, 6, 3, 0, -1},
@@ -437,7 +445,8 @@ const char *const LL_GLUE_NAME[LL_NGLUE] = {
 const int8_t LL_HARBOR_GPROG[16][7] = {
 	{-1}, {LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_CLICHE2, LL_PROG_LIFT, LL_PROG_MINB, LL_PROG_BOSSA,
 	LL_PROG_MINV}, {-1}, {-1},
-	{-1}, {-1}, {-1}, {-1},
+	{LL_PROG_BALLAD, LL_PROG_DIMBALLAD, LL_PROG_LETTER, LL_PROG_TURN, LL_PROG_WALKDOWN, -1},
+	{-1}, {-1}, {-1},
 	{-1}, {LL_PROG_CLICHE2, LL_PROG_DOOM, LL_PROG_WALL, LL_PROG_CLICHE, LL_PROG_LAMENT, LL_PROG_MINC, -1},
 	{-1},
 	{LL_PROG_RAIN, LL_PROG_PINES, -1},
@@ -476,7 +485,7 @@ const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.
 	0.4f, 0.85f, 0.0f, 0.6f, 0.35f, 0.3f, 0.0f, 0.3f};
 
 const char *const LL_HARBOR_NAME[16] = {
-	"room tone", "embers", "wind", "Geiger", "raindrops", "dripping", "glass", "aurora",
+	"room tone", "embers", "wind", "Geiger", "umbrella", "dripping", "glass", "aurora",
 	"monolith", "fog", "tide", "off-world", "lamplight", "submerged", "sequencer",
 	"full bloom",
 };
@@ -685,6 +694,8 @@ void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
 	}
 	e->out.pat_len = 8;
 	e->out.every = 1;
+	e->out.tf = 1.0f;
+	e->out.world = 0;
 	e->out.mutate = 1.0f;
 	e->rng_roll = seed ^ 0x8F1BBCDCu;
 	if (!e->rng_roll)
@@ -767,6 +778,8 @@ void ll_play(ll_engine *e, int on) { e->out.playing = on ? 1 : 0; }
  * ========================================================================================== */
 int ll_scale_step(int family, int mode, int i)
 {
+	if (family == LL_FAM_JAPAN)
+		return JAPAN[(mode < 0 ? 0 : mode) % 5][i];
 	if (family >= LL_FAM_PENT || family < 0)
 		return PENT[(mode < 0 ? 0 : mode) % 5][i];
 	mode = (mode < 0 ? 0 : mode) % 7;
@@ -1235,10 +1248,17 @@ static void gchord_move(ll_engine *e, int start)
 	e->chord = 0;
 }
 /* a harbor's progressions: one (a verse and a chorus for a song form), by the seed and the rolls */
+/* v6: full bloom's other worlds: the noir's minor progressions (Glag's shift presets'), the
+ * brighter city pop's */
+static const int8_t FB_WORLD[2][7] = {
+	{LL_PROG_MINB, LL_PROG_CLICHE2, LL_PROG_LAMENT, LL_PROG_MINV, LL_PROG_BOSSA, LL_PROG_DOOM, -1},
+	{LL_PROG_COAST, LL_PROG_PINES, LL_PROG_ROYAL, LL_PROG_INTER, LL_PROG_SOPH, -1},
+};
 static void gprog_pick(ll_engine *e, int h)
 {
+	const int8_t *L = h == 15 && e->out.world ? FB_WORLD[e->out.world - 1] : LL_HARBOR_GPROG[h];
 	int n = 0;
-	while (n < 7 && LL_HARBOR_GPROG[h][n] >= 0)
+	while (n < 7 && L[n] >= 0)
 		n++;
 	uint32_t x = e->seed ^ (e->out.rolls * 0x9E3779B9u) ^ ((uint32_t)h * 0x85EBCA6Bu);
 	x ^= x >> 15;
@@ -1246,8 +1266,8 @@ static void gprog_pick(ll_engine *e, int h)
 	x ^= x >> 12;
 	const int a = (int)(x % (uint32_t)n);
 	const int b = n > 1 ? (a + 1 + (int)((x >> 8) % (uint32_t)(n - 1))) % n : a;
-	e->gprog_a = LL_HARBOR_GPROG[h][a];
-	e->gprog_b = LL_HARBOR_GPROG[h][b];
+	e->gprog_a = L[a];
+	e->gprog_b = L[b];
 }
 
 /* The latched harbor's harmony (or cfg's), its progression from the start, the first chord on
@@ -1261,6 +1281,16 @@ static void apply_harmony(ll_engine *e)
 		o->family = LL_HARBOR_FAMILY[h];
 		o->scale = LL_HARBOR_MODE[h];
 		o->key = c->harbor_modes >= 2 ? ll_key_midi(LL_HARBOR_KEY[h]) : c->key;
+		if (h != 15)
+			o->world = 0;
+		if (h == 15 && o->world == 1) {              /* (v6: noir: the relative minor) */
+			o->key = ll_key_midi((o->key + 9) % 12);
+			o->family = LL_FAM_MAJOR;
+			o->scale = 5;
+		} else if (h == 15 && o->world == 2) {
+			o->family = LL_FAM_MAJOR;
+			o->scale = 3;                            /* (bright: Lydian) */
+		}
 		o->harmony = h;
 		e->prog_i = 0;
 		e->chord_due = 1;
@@ -1408,7 +1438,8 @@ static void arp_grid(ll_engine *e, float frac, float sw, float g0)
 		const int bar = HARBOR_BAR[o->harmony < 0 ? 0 : o->harmony];
 		int move = e->chord_due;                     /* a new harmony's first chord: now */
 		if (!move) {
-			e->gsteps_left -= e->cfg.time_shapes && o->time_scale < 1.0f ? o->time_scale : 1.0f;
+			e->gsteps_left -= e->cfg.time_shapes && o->time_scale < 1.0f && o->harmony != 15 ?
+				o->time_scale : 1.0f;
 			if (e->gsteps_left <= 0.0f && e->step_n % (uint32_t)bar == 0u) {
 				gchord_move(e, 0);
 				move = 1;
@@ -1698,12 +1729,13 @@ typedef struct { uint8_t space, glacial, sparse, hook, orn, answer, lag, floor; 
 static const manner MANNER[16] = {
 	[1] = {75, 25, 60, 0, 6, 55, 60, 20, 46, 65},
 	[9] = {85, 50, 70, 0, 4, 70, 80, 25, 46, 63},
-	[11] = {60, 25, 85, 0, 0, 40, 40, 20, 50, 70},
+	[4] = {50, 20, 50, 0, 0, 50, 20, 20, 48, 67},   /* (v6: umbrella's cello, Umbrella Season's) */
+	[11] = {60, 25, 85, 0, 0, 75, 40, 20, 50, 70},  /* (v6: the low voice answers more) */
 	[12] = {55, 20, 55, 0, 35, 55, 50, 25, 53, 69},
 	[14] = {45, 10, 45, 0, 0, 35, 0, 15, 55, 74},
 	[15] = {45, 10, 45, 1, 0, 40, 0, 15, 55, 74},
 };
-const float LL_HARBOR_MELODY[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+const float LL_HARBOR_MELODY[16] = {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
 	0.0f, 1.0f, 0.0f, 0.6f, 1.0f, 0.0f, 0.5f, 0.8f};
 /* noir rhythms in eighths: B's sparest (one and two notes), B's fuller, A's (PH_RHY); the
  * last a long tone */
@@ -2035,7 +2067,10 @@ static void mel_step(ll_engine *e, float frac, float g0)
 	}
 	if ((e->step_n - 1u) % (uint32_t)every)
 		return;
-	const manner *M = &MANNER[h];
+	/* v6: full bloom's noir sings as embers' sax; its bright world higher, hooked, fuller */
+	static const manner M_BRIGHT = {35, 5, 35, 1, 0, 45, 0, 25, 60, 79};
+	const manner *M = h == 15 && o->world == 1 ? &MANNER[1] : h == 15 && o->world == 2 ? &M_BRIGHT :
+		&MANNER[h];
 	const int bar = HARBOR_BAR[h];
 	const int city = bar == 16;
 	const int pos = (int)(((e->step_n - 1u) / (uint32_t)every) % (uint32_t)bar);
@@ -2470,6 +2505,33 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		const float fast = c->time_shapes ? clampf(o->tpos * (1.0f / 3.0f), 0.0f, 1.0f) : 0.0f;
 		o->every = slow < 0.3f ? 1 : slow < 0.6f ? 2 : slow < 0.9f ? 4 : 8;
 		o->mutate = fast > 0.01f ? 1.0f - fast * (0.9f - 0.5f * o->wg) : 1.0f;
+		/* v6: full bloom keeps time as Glag's city pop crosses to its noir: the band plays on
+		 * (no thinning), the tempo eases down to 0.78 of itself at the slowest (Glag's shifts
+		 * 0.72-0.86) and up to 1.18 at the fastest, gliding; past a half of the rocker's
+		 * way it crosses: slower, to the noir (the relative minor, its minor progressions,
+		 * the horns, upright and brushes); faster, to a brighter world (Lydian, the brighter
+		 * progressions, the melody higher, hooked) */
+		const int fb = c->time_shapes && o->harmony == 15;
+		int w = o->world;
+		if (!fb)
+			w = 0;
+		else if (w != 1 && o->tpos <= -1.5f)
+			w = 1;
+		else if (w == 1 && o->tpos > -0.5f)
+			w = 0;
+		else if (w != 2 && o->tpos >= 1.5f)
+			w = 2;
+		else if (w == 2 && o->tpos < 0.5f)
+			w = 0;
+		if (w != o->world) {
+			o->world = w;
+			if (fb && !o->locked)
+				e->harm_due = 1;
+		}
+		if (fb)
+			o->every = 1;
+		const float tft = fb ? fexp2(o->tpos * (o->tpos < 0.0f ? 0.12f : 0.08f)) : 1.0f;
+		o->tf += (tft - o->tf) * dt * (1.0f / 3.0f);
 	}
 
 	/* 1. faders: smooth; snap the ends to the rails and stretch the middle over 0..1; a
@@ -2700,7 +2762,7 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	o->bar_len = c->harbor_modes && o->harmony >= 0 ? HARBOR_BAR[o->harmony] : 8;
 	o->rit = 1.0f;
 	o->bar_pos = (float)(e->step_n % (uint32_t)o->bar_len) / (float)o->bar_len;
-	const float g0 = 1.0f / (o->p[LP_ARP_RATE] * o->rit);
+	const float g0 = 1.0f / (o->p[LP_ARP_RATE] * o->rit * o->tf);
 	if (!c->grid_lock)
 		o->mel_part = -1;                            /* (the melody writes on the grid only) */
 	if (c->grid_lock)

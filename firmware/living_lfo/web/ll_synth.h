@@ -85,6 +85,22 @@ enum ls_param {
 	S_FUZZ,          /* Glag's fuzz (a biased hard clip) on the bass                          */
 	S_XOR,           /* Glag's XOR: the kit crushed to fewer bits, XORed with its last sample   */
 	S_GLUE,          /* Glag's master compressor: -10 to -22 dBFS, 1.5:1 to 6:1, soft knee      */
+	/* v6 */
+	S_LD_CELLO,      /* Glag's cello: a bowed saw, rosin, two poles, a body; slow bow, late vib  */
+	S_LD_KOTO,       /* a plucked string on the lead (Glag's upright's pluck, up high): a koto   */
+	S_LD_CHR,        /* Glag's character: the trumpet's Harmon, the sax's breath, the cello's
+	                  * rosin and body, the vibes' motor (0..1)                                 */
+	S_CP_VIBE,       /* the comping on vibes instead of the Rhodes                             */
+	S_CRK_GRID,      /* how many crackles land on the grid as ghost notes                      */
+	S_CRK_EUC,       /* ... on a Euclidean rhythm of this many pulses in 16 (0: the groove's gaps) */
+	S_CRK_FORM,      /* a room that comes and goes, the crackles taking form in it              */
+	S_CRK_TRAP,      /* the crackles play trap hats: eighths, sixteenths, rolls                */
+	S_CRK_OFF,       /* no crackles                                                            */
+	S_SNR_MUTE,      /* the snare muted: short and dark                                        */
+	S_ANS_BASS,      /* the melody's answers on a soft low voice: a counterpoint                */
+	S_THICK,         /* slower times: the noise glides down, the oscillators thicken            */
+	S_WEAVE,         /* slower times: the layers weave in staggered Euclidean tremolos          */
+	S_STUTTER,       /* faster times: stutters (a beat repeat) and vamps                       */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];

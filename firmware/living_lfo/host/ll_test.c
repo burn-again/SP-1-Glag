@@ -212,7 +212,7 @@ static void test2(void)
 	const float rail[LL_NV] = {0.0f, 1.0f, 0.0f, 0.0f};   /* raindrops: F2 up, the rest down */
 	int n, r, nu, ir, dy;
 	repeats(rail, LL_SRC_LOGISTIC, 300.0f, &n, &r, &nu, &ir, &dy);
-	CHECK(n > 20 && r > 0 && nu == 0, "at the rails (0100 raindrops): %d notes, %d repeats, %d nudged",
+	CHECK(n > 20 && r > 0 && nu == 0, "at the rails (0100 umbrella): %d notes, %d repeats, %d nudged",
 		n, r, nu);
 }
 

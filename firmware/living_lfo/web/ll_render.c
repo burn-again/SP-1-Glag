@@ -70,6 +70,7 @@ static const char *const MODE3[LL_NFAM][7] = {
 	{"double-harmonic", "lydian-s2-s6", "ultraphrygian", "hungarian-minor", "oriental",
 		"ionian-s2-s5", "locrian-bb3-bb7"},
 	{"major-pentatonic", "suspended", "blues-minor", "yo", "minor-pentatonic", "", ""},
+	{"hirajoshi", "in", "insen", "iwato", "kumoi", "", ""},
 };
 
 /* the page's patch code: words of key=value; unknown keys are ignored. LL2 (v2), LL3 and LL4
@@ -186,6 +187,7 @@ static int parse_code(const char *code, patch *p)
 	return 0;
 }
 
+static int show_load, mute_bits;
 static void start(const patch *p)
 {
 	ll_init(&E, &p->cfg, p->seed);
@@ -193,6 +195,8 @@ static void start(const patch *p)
 	E.out.time_scale = p->time_scale < 0.125f ? 0.125f : p->time_scale > 8.0f ? 8.0f : p->time_scale;
 	ls_init(p->seed ^ 0xA5A5A5A5u);
 	ls_volume(p->vol);
+	for (int k = 0; k < 4; k++)
+		ls_mute(k, (mute_bits >> k) & 1);
 	if (p->restore) {                       /* as the page's lw_restore() */
 		ll_rolls_set(&E, (uint32_t)(p->rolls < 0 ? 0 : p->rolls));
 		ll_latch_to(&E, p->harbor, p->key, p->family, p->mode);
@@ -265,7 +269,6 @@ typedef struct { double peak, sum, n, clip, nan, notes, hits; 	double voices, lo
 	int vmax, shed;
 	double ly[LS_NLY], nly;
 } stats;
-static int show_load;
 
 static void run(const patch *p, float secs, FILE *wav, stats *s)
 {
@@ -341,6 +344,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-mel")) show_mel = 1;
 		else if (!strcmp(argv[i], "-glog")) show_glog = 1;
 		else if (!strcmp(argv[i], "-load")) show_load = 1;
+		else if (!strcmp(argv[i], "-mute") && i + 1 < argc) mute_bits = atoi(argv[++i]);   /* 1 drone 2 lead 4 bass 8 groove */
 		else if (!strcmp(argv[i], "-times")) harbors = 3;
 		else if (!strcmp(argv[i], "-ts") && i + 1 < argc) p.time_scale = (float)atof(argv[++i]);
 	}

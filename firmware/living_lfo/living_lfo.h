@@ -95,6 +95,8 @@ enum ll_family {
 	                  * Hungarian minor, Oriental, Ionian #2 #5, Locrian bb3 bb7         */
 	LL_FAM_PENT,     /* pentatonic (five modes; 5 and 6 are 0 and 1): major, suspended,
 	                  * blues minor, yo, minor                                          */
+	LL_FAM_JAPAN,    /* v6, Japanese pentatonics: hirajoshi, in (miyako-bushi), insen, iwato,
+	                  * kumoi                                                            */
 	LL_NFAM
 };
 
@@ -277,6 +279,8 @@ typedef struct {
 	float bar_pos;          /* where in the bar the grid is, 0..1 (its steps: bar_len)    */
 	int bar_len;            /* grid steps to the bar here: 8 (eighths) or 16 (sixteenths) */
 	float rit;              /* the grid's tempo over the harbor's (v5: always 1)          */
+	int world;              /* v6, full bloom: 0 city pop, 1 noir (slow), 2 bright (fast)  */
+	float tf;               /* v6: the tempo's factor (full bloom's Glag-like shift)      */
 	int kshift;             /* semitones the song form has lifted the key (last chorus)   */
 	int next_root;          /* the next chord's root, semitones above the key; -99 none   */
 	float chord_steps;      /* grid steps before the chord moves                          */

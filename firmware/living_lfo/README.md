@@ -37,12 +37,76 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v5**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v6**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
-is commit `507afec`, and v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
-`1f71f06`. All four pages are still published on their own for comparison.
+is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
+`1f71f06`, and v5 (the melody writer, MIDI from the page) is commit `bca81e9`. All five pages
+are still published on their own for comparison.
 
-**What v5 adds:**
+**What v6 adds:**
+
+- **Glag's voices, everywhere they play** (`glag_new2.h`'s `horn_render`, `glag_engine.c`'s
+  voices). The **trumpet** and **sax**: a saw through two one-pole low-passes that open with
+  the level squared and the velocity, darker up the keyboard (×2^−(note−48)/24, 0.35–1.3),
+  capped at 950–2050 Hz (trumpet) or 900–2100 Hz (sax); a scoop up into each note (−0.12 or
+  −0.3 semitones, 2^−9t); Glag's attacks (0.22 s or 0.28 s, slower the softer, never longer than
+  0.03 + 0.3 × the note), sustain 0.8, a release; vibrato only on long notes, from 0.9 s or half
+  the note, growing over 1.5 s, 4.2–5.3 Hz; the trumpet's Harmon mute (a band at 900–1300 Hz)
+  and the sax's breath, by the harbor's *character*. The **cello** (new): a bowed saw with
+  rosin noise, its two poles opening to 1000–2500 Hz, a body band at 450–1650 Hz, a 0.7 s bow
+  and a late vibrato. The **double bass**: sine, 2nd and 3rd (the 3rd fading), the finger's
+  thump (noise below 500 Hz, 20 ms), a 0.12-semitone pluck sharp, about 1.8 s of ring. The
+  **vibes**: the bar's 4th harmonic fading in 0.35 s (less up high), the motor at 3–7 Hz by the
+  character, the low bars ringing longer and the high ones softer. Every **sine is Glag's
+  glow**: a 2nd and a −3rd that fade out above about G3, 0.5 dB softer for each semitone
+  above C4 (Glag's from E3; from C4 so the page's levels hold), a 70 ms attack. A **koto** is
+  the double bass's pluck on the lead.
+- **Crackles on the beat.** A share of the crackle (`S_CRK_GRID`) lands on the grid as ghost
+  notes, in the groove's gaps (not on its kick, snare, clap or rim) with the grid's swing,
+  softer than the brushes and a little louder before a backbeat: soft brushes of noise below
+  3 kHz that open into little hisses as time slows. Free vinyl clicks are a third quieter,
+  come in over a third of a millisecond and are low-passed; the old click jumped from silence
+  in one sample. **Room tone**: a room that comes and goes (about 26 s round, dry most of it)
+  and, as it comes, the crackles take a Euclidean form (5 in 16, turned every four bars).
+  **Submerged**: the crackles play trap hats, eighths with rolls of 2, 3 or 4 in a step,
+  rising or falling, and a clap on 3. **Off-world** and **umbrella** have none.
+- **Harbors.** *Wind* quieter, half low-pass from the start, and every step of the time rocker
+  glides over a second (all the envelopes do now). *Geiger* loses its woodblock (the rim's
+  resonator), tom, open hat and square "harmonica" lead: glow and triangle blips, hats in the
+  kit's gaps. **0100 umbrella** replaces raindrops: Glag's *Umbrella Season*, a city pop
+  ballad in E♭ at 72 BPM in eighths, the cello singing (the melody writer), vibes comping on
+  a slow motor, double bass, brushes; the ballad, diminished ballad, summer letter, turnaround
+  and walk-down progressions. *Dripping*: the bass heavier (full level, Glag's fuzz a little,
+  the kick lower) and the one drop on a muted snare, not the rim. *Glass*: a koto and the glow
+  in **hirajoshi** (a new family, `LL_FAM_JAPAN`: hirajoshi, in, insen, iwato, kumoi), no
+  bells, two octaves down. *Aurora* two octaves down. *Fog* Glag's sax, its arp two octaves
+  down. *Tide*: as time slows the noise glides further down and quieter, and the drone
+  thickens (up to 1.8× its level, its filter 1.5 octaves more open). *Off-world*: no crackle;
+  the melody's answers (now 75 %) on a soft low voice, glow and triangle, an octave down: a
+  counterpoint. *Lamplight*: Glag's trumpet, the crackle on the beat. *Sequencer*: at ×8 a
+  stutter (the lead and comping's last eighth or sixteenth repeated for a step or two, each
+  pass faded over 2 ms) and the comping vamping on the a of each beat; at ÷8 the layers weave,
+  each in its own Euclidean rhythm (3 in 8, 5 in 13, 4 in 11, 5 in 9) at its own pace,
+  cross-fading over 25 ms.
+- **Full bloom keeps time as Glag's city pop crosses to its noir** (Glag's D+ shift presets):
+  slower than ÷2.8 it crosses to the noir (the relative minor, Aeolian; the minor ballad,
+  line cliché, lament, minor i11, bossa and doom progressions; a sax, the upright, the
+  Rhodes, brushes, the room wetter; the melody in embers' manner); faster than ×2.8, a brighter
+  world (Lydian; the coast, pines, royal road, interchange and sophisticated progressions; the
+  melody higher and hooked; Rhodes and vibes). The band never thins and the tempo only eases:
+  0.78 of itself at ÷8 (Glag's shifts are 0.72–0.86) and 1.18 at ×8, gliding over 3 s; the
+  chords keep their bars; the time envelopes go a third as far.
+- **Clicks found and fixed.** The pops in the reported code (full bloom at ÷8) were three
+  things: (1) the fractional delay read (chorus, echo, tape): a position a hair below zero
+  wrapped to exactly the buffer's length and read one past it, a single sample of whatever
+  memory sat there (here a pan gain, 0.707), every so often on every harbor; (2) a note's voice
+  taken while it still sounded stopped dead (now its last sample is let go over 3 ms); (3) the
+  vinyl click. The code's largest jump went from 0.65 to 0.07, a drum's attack. The kick's own
+  click is softer and its level 1.3 (was 1.5, into the limiter).
+- **The page:** `LL6` codes (`LL5` codes load as they were), the new columns in the sound
+  table, Japanese scales in the settings.
+
+**What v5 added:**
 
 - **A melody writer** (`cfg.melody`, the engine's), after Glag's noir and city pop phrase
   writers (`glag_new2.h`). Each harbor that has one (`LL_HARBOR_MELODY`: embers, fog,
@@ -415,7 +479,7 @@ shed. The core % is of one core of this computer for the page's synth, 48 kHz.
 | embers | 3.2 | 7.2/12 | 62.7 | |
 | wind | 1.2 | 0/0 | 51.5 | |
 | Geiger | 1.4 | 0.7/4 | 64.7 (68.7) | shapers |
-| raindrops | 1.0 | 0.6/4 | 45.6 | |
+| raindrops (v5; umbrella in v6) | 1.0 | 0.6/4 | 45.6 | |
 | dripping | 1.6 | 3.6/9 | 56.3 | |
 | glass | 1.3 | 1.5/4 | 60.3 | |
 | aurora | 1.7 | 7.3/8 | 61.0 | |
@@ -435,6 +499,32 @@ quiet ones fit without shedding. Monolith's 71.5 is notes still ringing while th
 down. The sequencer sheds its comping at its busiest; to keep it there, the sequencer's drone
 should go on the device (its engine `body`, 0.45 now). The engine with the melody writer is
 about 1 % of the device's processor (`host/run_tests.sh`, the cycle count).
+
+### v6, measured
+
+`ll_render -harbors -t 60` (a minute at each corner, ×1; load in Glag's points of 68, before
+the governor in brackets):
+
+```
+                    peak  rms dB  clip  NaN groove/s  core %   voices  mel/s  ans/s load (before)  time x1
+0000 room tone     0.069   -35.4     0    0      0.0    1.23   0.0/0    0.00   0.00  50.5 ( 50.5) 
+0001 embers        0.800   -16.1     0    0      3.2    3.60   6.3/12   0.22   0.10  61.2 ( 61.2) 
+0010 wind          0.248   -27.5     0    0      0.0    1.52   0.0/0    0.00   0.00  51.5 ( 51.5) 
+0011 Geiger        0.590   -19.5     0    0      9.2    1.57   0.9/4    0.00   0.00  68.0 ( 68.2) shed shapers
+0100 umbrella      0.857   -15.1     0    0      5.4    3.19   8.1/12   0.38   0.10  58.8 ( 58.8) 
+0101 dripping      0.803   -16.4     0    0      3.0    2.69   3.6/9    0.00   0.00  58.5 ( 58.5) 
+0110 glass         0.727   -20.7     0    0      0.0    2.51   5.6/8    0.00   0.00  53.2 ( 53.2) 
+0111 aurora        0.874   -17.0     0    0      0.0    2.72   7.1/8    0.00   0.00  61.0 ( 61.0) 
+1000 monolith      0.548   -15.1     0    0      0.5    5.64   7.6/10   0.00   0.00  71.5 ( 71.5) shed 2 voices
+1001 fog           0.839   -15.3     0    0      2.8    4.02   6.4/12   0.22   0.10  64.2 ( 64.2) 
+1010 tide          0.381   -22.2     0    0      0.0    2.30   0.0/0    0.00   0.00  49.5 ( 49.5) 
+1011 off-world     0.715   -16.7     0    0      0.0    3.00   3.3/6    0.18   0.05  68.0 ( 74.0) shed wind
+1100 lamplight     0.849   -15.7     0    0      5.0    2.57   7.2/13   0.48   0.13  55.4 ( 55.4) 
+1101 submerged     0.904   -19.2     0    0      1.0    5.48   6.4/8    0.00   0.00  67.2 ( 73.2) shed wind,shapers
+1110 sequencer     0.944   -15.6     0    0     14.9    2.63   4.8/9    1.40   0.00  68.0 ( 76.1) shed drone,comp
+1111 full bloom    0.944   -16.9     0    0     14.4    2.96   6.6/11   1.18   0.05  68.0 ( 74.1) shed drone
+0000 open water    0.604   -19.6     0    0      3.1    3.00   7.1/11   0.47   0.05  68.0 ( 82.0) shed drone,comp,hats,shapers
+```
 
 ## Glag's glue and distortions, and where they sit here
 
