@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Living LFO v4</title>
-<meta name="claude:search" content="Living LFO v4: a playable browser emulator of a generative instrument for a four-fader SP-1. Hold T1 to T4 for five seconds to keep what plays as a scene, tap one to fade there over six seconds, longer or shorter with the time rocker, like an A to B macro fade, and tap again to turn back. Sixteen harbors at the fader corners, each reached in the last 3% of every fader, with its own key, scale and sound: Glag's noir doom jazz with sax, Rhodes, upright and brushes, city pop with its boogie and song form (verse, pre-chorus, chorus, bridge and glue sections), and Lesnoto brass in 7/8 in G harmonic minor. The arp keeps a steady grid, plays in phrases and follows Glag's chord progressions. Patch codes keep the scenes. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, live bars and a scrolling piano roll.">
+<title>Living LFO v5</title>
+<meta name="claude:search" content="Living LFO v5: a playable browser emulator of a generative instrument for a four-fader SP-1, with sixteen harbors at the fader corners. It writes melodies after Glag's noir doom jazz and city pop phrase writers, a motif, played again and varied, an answer and a breath, with a Rhodes replying below, and its noir brushes ghost, accent and drop out. Records what plays and saves the chords, melody, bass and drums as a MIDI file. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, a device load meter and a scrolling piano roll.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -98,7 +98,8 @@ details.ld textarea{width:100%;min-height:72px;border-radius:10px;border:1px sol
 .hb.lt{box-shadow:inset 0 0 0 3px var(--sand)}
 .hb.lt.at{box-shadow:inset 0 0 0 3px var(--sand),inset 0 0 0 5px var(--ink)}
 .hb.hi span{color:#1d0d09}
-.maph{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px}
+.maph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:8px}
+.maph h2{flex:none}
 .maph small,.note{font-size:13px;color:var(--mute)}
 
 /* roll, parameters, settings, sound */
@@ -136,14 +137,25 @@ input[type=range]{accent-color:var(--coral);min-height:44px}
 .facts p{color:var(--mute);font-size:15px}
 .facts b{color:var(--ink)}
 code{font-size:14px;overflow-wrap:anywhere}
+.midi{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,3vw,48px);align-items:start}
+@media(max-width:880px){.midi{grid-template-columns:minmax(0,1fr)}}
+.parts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.parts .tog{padding:0 14px}
+#m_info{font-size:14px;color:var(--mute);margin-top:12px}
+#m_msg{font-size:14px;color:var(--sand);min-height:1.4em;margin-top:6px}
+.chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:10px}
+.chart span{background:var(--sea2);border-radius:8px;padding:8px 10px;font-weight:600;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.chart span small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.chart span.ch2{background:var(--sea3)}
+.meter i.over{background:var(--sand)}
 </style>
 </head>
 <body>
 <header class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>Living LFO <small>v4</small></h1>
-      <p>Four faders steer four coupled modulators. Each of the sixteen fader corners is a harbor with its own sound, key and scale, reached when every fader is in its last 3%. Hold T1–T4 for 5 seconds to keep what plays now as a scene; tap one to fade there over 6 seconds (the time rocker makes it longer or shorter), tap again to turn back. Full bloom and Lesnoto brass play whole songs, with Glag's glue between the sections.</p>
+      <h1>Living LFO <small>v5</small></h1>
+      <p>Four faders steer four coupled modulators; each of the sixteen fader corners is a harbor with its own sound, key and scale. v5 writes melodies the way Glag's noir and city pop phrase writers do: a motif, played again and varied, an answer, then a breath, while the Rhodes replies a bar later, lower. The noir brushes ghost, accent and drop out as Glag's do. The device side is leaner, and the page records what plays, so you can take the chords, melody and bass out as MIDI.</p>
     </div>
     <div class="go">
       <button id="start" type="button">Start sound</button>
@@ -163,8 +175,8 @@ code{font-size:14px;overflow-wrap:anywhere}
     <div id="pcmsg" role="status"></div>
     <details class="ld">
       <summary>Load a code</summary>
-      <textarea id="paste" aria-label="Paste a patch code" placeholder="LL4 seed=… f=…"></textarea>
-      <div class="pcr" style="margin-top:8px"><button class="btn" id="load" type="button">Load</button><span class="note">Loading starts again from the seed, at the harbor, harmony and motion the code was copied at, with its scenes. v3 (LL3) and v2 (LL2) codes load too, with v4's sounds and without the grid, phrases and Glag's chords.</span></div>
+      <textarea id="paste" aria-label="Paste a patch code" placeholder="LL5 seed=… f=…"></textarea>
+      <div class="pcr" style="margin-top:8px"><button class="btn" id="load" type="button">Load</button><span class="note">Loading starts again from the seed, at the harbor, harmony and motion the code was copied at, with its scenes. v4 (LL4) codes load without the melody writer; v3 (LL3) and v2 (LL2) codes also without the grid, phrases and Glag's chords. All of them play with v5's sounds.</span></div>
     </details>
   </div>
 </div></header>
@@ -190,9 +202,9 @@ code{font-size:14px;overflow-wrap:anywhere}
     <div class="where" id="where">open water</div>
     <p id="near"></p>
     <div class="stats">
-      <div class="stat"><span>Wildness</span><b id="sw">–</b><div class="meter"><i id="mw"></i></div></div>
+      <div class="stat"><span>Device load</span><b id="sw">–</b><div class="meter"><i id="mw"></i></div><span id="swr"></span></div>
       <div class="stat"><span>Scene</span><b id="sx">–</b><span id="sxr"></span></div>
-      <div class="stat"><span>Song</span><b id="so">–</b><span id="sor"></span></div>
+      <div class="stat"><span>Song and melody</span><b id="so">–</b><span id="sor"></span></div>
       <div class="stat"><span>Holding the harmony</span><b id="sl">–</b><span id="slr"></span></div>
       <div class="stat"><span>Key and scale</span><b id="sk">–</b><span id="skr"></span></div>
       <div class="stat"><span>Chord</span><b id="sch">–</b><span id="schr"></span></div>
@@ -209,7 +221,28 @@ code{font-size:14px;overflow-wrap:anywhere}
   <div class="wrap">
     <h2>The last 16 seconds</h2>
     <canvas id="roll" aria-label="Piano roll of the last sixteen seconds: notes by voice, the bass line and comping, the drum hits, chord changes and the four modulators"></canvas>
-    <p class="note" style="margin-top:8px"><span style="color:var(--sand)">|</span> a harbor hit &nbsp; <span style="color:var(--lilac)">|</span> a scene takes over &nbsp; <span style="color:var(--foam)">|</span> a song section &nbsp; <span style="color:var(--coral)">■</span> low voice &nbsp; <span style="color:var(--foam)">■</span> voice 2 &nbsp; <span style="color:var(--sand)">■</span> voice 3 &nbsp; <span style="color:var(--lilac)">■</span> voice 4 &nbsp; <span style="color:var(--coral)">□</span> bass line &nbsp; <span style="color:var(--sand)">□</span> comping &nbsp; ticks at the foot, bottom up: kick, snare, clap, hat, open hat, ride, rim, tom, brush &nbsp; dots: crackle &nbsp; faint waves: the four modulators</p>
+    <p class="note" style="margin-top:8px"><span style="color:var(--sand)">|</span> a harbor hit &nbsp; <span style="color:var(--lilac)">|</span> a scene takes over &nbsp; <span style="color:var(--foam)">|</span> a song section &nbsp; <span style="color:var(--coral)">■</span> low voice &nbsp; <span style="color:var(--foam)">■</span> voice 2 &nbsp; <span style="color:var(--sand)">■</span> voice 3 &nbsp; <span style="color:var(--lilac)">■</span> voice 4 &nbsp; <span style="color:var(--ink)">▣</span> the melody &nbsp; <span style="color:var(--lilac)">▣</span> its answer &nbsp; <span style="color:var(--coral)">□</span> bass line &nbsp; <span style="color:var(--sand)">□</span> comping &nbsp; ticks at the foot, bottom up: kick, snare, clap, hat, open hat, ride, rim, tom, brush &nbsp; dots: crackle &nbsp; faint waves: the four modulators</p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="midih">
+  <div class="wrap midi">
+    <div>
+      <h2 id="midih">Take it to MIDI</h2>
+      <p class="note" style="margin:-6px 0 14px;max-width:62ch">The page records what plays, from the moment it loads; the device doesn't. A save is a zip with a format 1 MIDI file, a part a track, bars and tempo following the grid, the chords as markers, and a text chart with the patch code that made it.</p>
+      <div class="set">
+        <label>Take<select id="m_len"><option value="8">the last 8 bars</option><option value="16">the last 16 bars</option><option value="32">the last 32 bars</option><option value="64">the last 64 bars</option><option value="0">all of it (up to 10 min)</option></select></label>
+      </div>
+      <div class="parts" id="m_parts" role="group" aria-label="Parts to include"></div>
+      <div class="row"><button class="btn" id="m_save" type="button">Save MIDI</button><button class="tog" id="m_copy" type="button">Copy the chords</button></div>
+      <p id="m_info"></p>
+      <div id="m_msg" role="status"></div>
+    </div>
+    <div>
+      <h3>The chords, bar by bar</h3>
+      <p class="note">What a save takes, four bars a row; a bar with a change shows both.</p>
+      <div class="chart" id="m_chart" aria-live="off"></div>
+    </div>
   </div>
 </section>
 
@@ -247,8 +280,10 @@ code{font-size:14px;overflow-wrap:anywhere}
         <label>The arp plays<select id="c_grid"><option value="1">on a steady grid</option><option value="0">free gaps (v3)</option></select></label>
         <label>Phrases<select id="c_phr"><option value="1">where a harbor asks</option><option value="0">off (v3)</option></select></label>
         <label>Chords<select id="c_gch"><option value="1">Glag's progressions</option><option value="0">the scale's (v3)</option></select></label>
+        <label>Melody<select id="c_mel"><option value="1">Glag's phrase writers</option><option value="0">off: the arp (v4)</option></select></label>
+        <label>Device budget<select id="c_gov"><option value="1">Glag's governor</option><option value="0">off: everything plays</option></select></label>
       </div>
-      <p class="note" style="margin:8px 0 18px">On the grid, every gap is a whole number of steps: 1, 2, 3, 4, 6 or 8. Phrases breathe between lines in the noir harbors. Glag's progressions bring its chromatic chords with their ninths and elevenths, and full bloom and Lesnoto brass play them as songs.</p>
+      <p class="note" style="margin:8px 0 18px">On the grid, every gap is a whole number of steps: 1, 2, 3, 4, 6 or 8. Phrases breathe between lines in the noir harbors. Glag's progressions bring its chromatic chords with their ninths and elevenths, and full bloom plays them as a song. The melody writer plays in embers, fog, lamplight and the city pop harbors, and the arp steps back while it does. The governor keeps the sound inside the 68 points Glag budgets for the device, shedding the least missed layers first.</p>
       <h3>Motion</h3>
       <p class="note" style="margin-bottom:8px">Each hit rolls these, so they show what is playing. Set one by hand and it plays until the next hit, or for good with rolls off.</p>
       <div class="set">
@@ -292,17 +327,20 @@ code{font-size:14px;overflow-wrap:anywhere}
 
 <section class="band" style="background:var(--sea2)">
   <div class="wrap facts">
+    <p><b>A harbor is the last 3%.</b> Every fader has to be within 3% of the corner for a hit, as the faders read on the device. A hit holds the harmony for 16 seconds and until the next. Full bloom then plays a song, verses, choruses and a bridge, with Glag's glue between: the drums or the bass alone, stop time, kime, a wash, a filter sweep, dub, a half-time vamp.</p>
     <p><b>Scenes are A to B fades.</b> Hold T1–T4 for 5 seconds and it keeps what plays: where the faders sound, the time, the harbor and harmony, the motion and its loop, and which layers are muted. Tap it and everything fades there over 6 seconds at ×1 (12 s at ÷4, 3 s at ×4); the harmony and motion change halfway. Tap the one you are going to and it turns back; tap the one you are at and it fades back to your faders. Move a fader by hand and that fader is yours again.</p>
-    <p><b>A harbor is the last 3%.</b> Every fader has to be within 3% of the corner for a hit, as the faders read on the device. A hit holds the harmony for 16 seconds and until the next. Full bloom and Lesnoto brass then play songs, verses, choruses and a bridge, with Glag's glue between: the drums or the bass alone, stop time, kime, a ritardando, a wash, a filter sweep, dub, a half-time vamp.</p>
-    <p><b>v1, v2 and v3 are kept for comparison.</b> Each is still published as its own page, and their patch codes load here. The engine is the real <code>living_lfo.c</code> in WebAssembly; the sound is a sketch after Glag's kits, Rhodes, sax, brass, brushes, Chebyshev exciter, fuzz, XOR crush and glue compressor.</p>
+    <p><b>The melody is written, not arpeggiated.</b> As Glag's phrase writers do it: a motif on the chord's third, seventh, fifth or a colour, in a rhythm from Glag's noir or city pop tables; then again, whole, cut short, late or with another colour; then an answer, down, up or long; then a breath. The Rhodes replies a bar later and lower. The phrases follow an arc over four minutes, sparse at the ends and fullest near the middle.</p>
+    <p><b>The noir drums breathe.</b> As Glag's brushes: sweeps on 1 and 3, taps on 2 and 4, ghost taps between, most on the and of 2 and 4; accents that rise and fall over the phrase; and a bar in a phrase with the kick, the hats or all but the hats left out. City pop's backbeat sits a few milliseconds late, drifting.</p>
+    <p><b>Lean on the device.</b> Lesnoto's 7/8, its ritardando and brass section are gone; its melodies stay, in lamplight's muted trumpet. The load is counted in Glag's own points for each sounding voice, and its governor sheds the extra voices, the wind, the shapers, the hats, the second timbre and the drone, in that order, before it touches the comping. The engine itself takes about 1% of the device's processor.</p>
+    <p><b>v1 to v4 are kept for comparison.</b> Each is still published as its own page, and their patch codes load here. The engine is the real <code>living_lfo.c</code> in WebAssembly; the sound is a sketch after Glag's kits, Rhodes, sax, muted trumpet, brushes, Chebyshev exciter, fuzz, XOR crush and glue compressor.</p>
   </div>
 </section>
 
 <script>
 {
 const WASM_B64 = "@@WASM@@";
-const NAMES = ["room tone","embers","wind","Geiger","raindrops","dripping","glass","aurora","monolith","fog","tide","off-world","Lesnoto brass","submerged","sequencer","full bloom"];
-const STYLE = ["hum, hiss, tape","noir jazz: sax, brushes","wind and echoes","glitch kit, hats","dry plucks, echoes","dub","bells, dotted echo","sine ghosts, vast","doom drone, fuzz","noir doom jazz","sweeping pad","brass swells, sax","Balkan brass in 7/8","heartbeat, murk","disco, city pop","city pop, a song"];
+const NAMES = ["room tone","embers","wind","Geiger","raindrops","dripping","glass","aurora","monolith","fog","tide","off-world","lamplight","submerged","sequencer","full bloom"];
+const STYLE = ["hum, hiss, tape","noir jazz: the sax's phrases, brushes","wind and echoes","glitch kit, hats","dry plucks, echoes","dub","bells, dotted echo","sine ghosts, vast","doom drone, fuzz","noir doom jazz, the sax low","sweeping pad","brass swells, sax","a muted trumpet, minor ballads","heartbeat, murk","disco, city pop","city pop, a song with its hook"];
 /* LL_HARBOR_PROG, as degrees of each harbor's mode */
 const PROG = [[0],[0,3,0,4],[0,1],[0,1],[0,3],[0,3],[0,4,1,0],[0,6,3,0],[0,1,0,6],[0,5,3,4],[0,3],[0,1],[0,0,3,4],[0,5,6,0],[3,4,2,5],[3,2,5,1,4,0]];
 const PN = ["Body level","Detune voices","Arp chance","Steps a second","Filter morph","Resonance","Reverb","Crackle","Wind noise","Sweep","Decay ÷ gap","Swing","Chord every (s)"];
@@ -349,20 +387,25 @@ const keyIndex = (w) => { w = String(w || ""); for (const L of [K_KEY2, K_KEYF])
 /* the sound table's columns (ll_synth.h), grouped: first, last, title, what moves them */
 const rng = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const GROUPS = [[rng(0, 9), "Drone", "F1 Body sets its level; these set what it is."],
-  [[...rng(10, 16), 56, 57, ...rng(17, 21), 64], "Lead", "The arp's upper voices (F2 Notes sets how many notes): waves, Rhodes, vibes, bell, sax and trumpet, and Glag's Chebyshev exciter."],
-  [[...rng(22, 26), 58, 27, 28, 65, 29, 59], "Bass and comping", "The arp's low voice and the groove's bass line, with a tuba and Glag's fuzz; the comping, Rhodes or horns."],
-  [[30, ...rng(31, 38), 60, 61, 62, ...rng(39, 44), 66, 63], "Groove", "The drums' level, the grooves' weights and the kit, with Glag's XOR crush; how much of the crackle stays vinyl (the rest are hats)."],
-  [[...rng(45, 55), 67], "Space and tape", "F4 Space sets the reverb's level; these set the rest, and Glag's glue compressor on the mix."]];
+  [[...rng(10, 16), 56, 57, ...rng(17, 21), 61], "Lead and melody", "The melody and the arp's upper voices (F2 Notes sets how many notes): waves, Rhodes, vibes, bell, sax and muted trumpet, and Glag's Chebyshev exciter."],
+  [[...rng(22, 26), 27, 28, 62, 29], "Bass and comping", "The arp's low voice and the groove's bass line, with Glag's fuzz; the comping, a Rhodes with vibes, which also plays the melody's answers."],
+  [[30, ...rng(31, 38), 58, 59, ...rng(39, 44), 63, 60], "Groove", "The drums' level, the grooves' weights and the kit, with Glag's XOR crush; how much of the crackle stays vinyl (the rest are hats)."],
+  [[...rng(45, 55), 64], "Space and tape", "F4 Space sets the reverb's level; these set the rest, and Glag's glue compressor on the mix."]];
 const SRANGE = { 6: [-12, 12, "oct"], 7: [0, 3, "s"], 17: [-24, 12, "oct"], 18: [0, 0.3, "s"], 20: [0, 12, "c"], 27: [-12, 12, "oct"], 39: [-8, 6, "st"], 46: [1, 8, "steps"], 51: [0, 1, "pre"], 55: [-2, 1, "cut"] };
 /* the grooves' columns in the sound table, and their names */
-const PATS = [[31, "four"], [32, "city"], [33, "jazz"], [34, "doom"], [35, "break"], [36, "dub"], [37, "glitch"], [38, "heart"], [60, "brushes"], [61, "city D"], [62, "lesnoto"]];
+const PATS = [[31, "four"], [32, "city"], [33, "jazz"], [34, "doom"], [35, "break"], [36, "dub"], [37, "glitch"], [38, "heart"], [58, "brushes"], [59, "city D"]];
 /* LL_PROG_NAME, LL_GLUE_NAME (living_lfo.c) and the song form's sections */
 const PROG_NAME = ["lift: i, ♭VII7", "rain: IV, I, the long turn home", "pines: I, vi, IV, V", "doom: i, ♭vi, iv, v", "line cliché", "the wall: I, ♭VI, ♭VII, i, iv", "ballad",
   "line cliché, then away", "royal road: IV, V, iii, vi", "marusa: IV, III7, vi, v, I7", "turnaround: I, VI7, ii, V", "Dorian vamp: i, IV9", "the coast: I♯11, ♭VII, IV, Vsus",
   "summer letter: with the minor iv", "the fall: IV, iii, VI7, ii, Vsus, I", "minor circle", "two-five: ii, V, iii, vi, IV7, ♭VII", "diminished ballad",
   "walk down: IV, iii, ii, I", "sophisticated: I, vi, ii, V", "travelling: secondary dominants", "wistful: IV, III7, vi, ii", "interchange: I, IV, iv, I", "two of us: IV, III7, vi, ii, V, I",
   "blueprint: I, III7, vi, II, ii, V", "pre-chorus: ii, iii, IV, Vsus", "pre-chorus: iii, VI7, ii, V7", "pre-chorus: IV, ♯iv°, V", "bridge: ♭VI, ♭VII, iii, VI7",
-  "lesnoto: i, iv, V7", "lesnoto bridge: III, VII, i, V7"];
+  "lesnoto: i, iv, V7", "lesnoto bridge: III, VII, i, V7",
+  "minor: i11, iv9, ♭VII13, ♭III9", "minor chorus: ♭VI9, ♭VII9, v, i", "minor pre-chorus: iiø, V7♭9", "minor ballad: i9, ♭VI9, iv9, V7♭9",
+  "its chorus: ♭III9, ♭VI♯11, iiø, V7♭9", "Dorian bridge: ♭VI♯11, ♭VII9, i9", "minor bossa", "lament: i, ♭VI, ♭VII, i, iv, V7♭9"];
+/* v5: the melody writer's parts (ll_out.mel_part) and the device's layers (ls_load) */
+const MEL_PART = ["breathing", "the motif", "the motif again", "its answer", "the reply below"];
+const LAYER = ["space", "drone", "lead", "bass", "comping", "kit", "hats", "wind", "shapers", "glue", "second timbre", "two voices"];
 const GLUE_NAME = ["the drums alone", "the bass alone", "stop time", "kime", "ritardando", "wash", "filter sweep", "dub", "half-time vamp"];
 const SECTION = ["verse", "pre-chorus", "chorus", "bridge", "glue"];
 const $ = (id) => document.getElementById(id);
@@ -372,13 +415,14 @@ const q3 = (v) => Math.round(clamp(v, 0, 1) * 1000) / 1000;
 
 /* ---- what the page remembers ---- */
 let F = [0.62, 0.55, 0.48, 0.70];
-const cfg = { src: 0, shape: 0, gap: 0, spread: 0, thr: 0.85, lam: 0, dyads: 1, shared: 0, key: 2, fam: 0, mode: 1, harm: 2, latch: 16, roll: 1, shapes: 1, tmode: 0, grid: 1, phr: 1, gch: 1 };
+const cfg = { src: 0, shape: 0, gap: 0, spread: 0, thr: 0.85, lam: 0, dyads: 1, shared: 0, key: 2, fam: 0, mode: 1, harm: 2, latch: 16, roll: 1, shapes: 1, tmode: 0, grid: 1, phr: 1, gch: 1, mel: 1, gov: 1 };
 /* the scenes T1-T4, as lw_scene_get gives them (26 numbers), null when empty */
 let SC = [null, null, null, null];
 const scOk = (a) => Array.isArray(a) && a.length === 26 && a.every((x) => typeof x === "number" && isFinite(x)) && a[0] > 0.5;
 let vol = 0.7, seed = (Math.random() * 4294967295) >>> 0, tsc = 1;
 try {
-  const s = JSON.parse(localStorage.getItem("living-lfo-4") || "null");
+  /* (v4's settings come along the first time; its codes had no melody, v5's start with it on) */
+  const s = JSON.parse(localStorage.getItem("living-lfo-5") || localStorage.getItem("living-lfo-4") || "null");
   if (s) {
     if (Array.isArray(s.F) && s.F.length === 4) F = s.F.map((v) => q3(+v || 0));
     for (const k in cfg) if (s.cfg && typeof s.cfg[k] === "number") cfg[k] = s.cfg[k];
@@ -390,10 +434,10 @@ try {
 } catch (e) {}
 let saved = [];
 /* v3's saved patches come along the first time: their codes load here */
-try { const s = JSON.parse(localStorage.getItem("living-lfo-4-saved") || localStorage.getItem("living-lfo-3-saved") || "[]"); if (Array.isArray(s)) saved = s.filter((x) => x && typeof x.code === "string"); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem("living-lfo-5-saved") || localStorage.getItem("living-lfo-4-saved") || localStorage.getItem("living-lfo-3-saved") || "[]"); if (Array.isArray(s)) saved = s.filter((x) => x && typeof x.code === "string"); } catch (e) {}
 let saveT = 0;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("living-lfo-4", JSON.stringify({ F, cfg, vol, seed, tsc, sc: SC })); } catch (e) {} }, 300); };
-const saveList = () => { try { localStorage.setItem("living-lfo-4-saved", JSON.stringify(saved)); } catch (e) {} };
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("living-lfo-5", JSON.stringify({ F, cfg, vol, seed, tsc, sc: SC })); } catch (e) {} }, 300); };
+const saveList = () => { try { localStorage.setItem("living-lfo-5-saved", JSON.stringify(saved)); } catch (e) {} };
 
 /* ---- the engine and the sound: one driver, run in an AudioWorklet where the browser
  * allows it, else on the page; before Start, the same engine runs silently on the page ---- */
@@ -437,14 +481,16 @@ class LLCore {
   }
   snap() {
     const w = this.w, b = w.memory.buffer, n = w.lw_log_n(), g = w.lw_glog_n();
-    const st = new Float32Array(b, w.lw_state(), 160).slice();
+    const st = new Float32Array(b, w.lw_state(), 180).slice();
+    const ch = new Float32Array(b, w.lw_chl(), w.lw_chl_n() * 8).slice();
+    w.lw_chl_clear();
     const sc = new Float32Array(104);
     for (let k = 0; k < 4; k++) sc.set(new Float32Array(b, w.lw_scene_get(k), 26), k * 26);
     const lg = new Float32Array(b, w.lw_log(), n * 8).slice();
     const sd = new Float32Array(b, w.lw_sound(), w.lw_sound_n()).slice();
     const gl = new Float32Array(b, w.lw_glog(), g * 5).slice();
     w.lw_log_clear(); w.lw_glog_clear();
-    return { t: "st", st, lg, sd, gl, sc };
+    return { t: "st", st, lg, sd, gl, sc, ch };
   }
   names() {
     const u = new Uint8Array(this.w.memory.buffer, this.w.lw_names());
@@ -478,7 +524,7 @@ class LLCore {
 const WORKLET = LLCore.toString() + `
 class LLNode extends AudioWorkletProcessor {
   constructor(o) { super(); this.core = new LLCore(o.processorOptions); this.port.onmessage = (e) => this.core.cmd(e.data); }
-  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m, [m.st.buffer, m.lg.buffer, m.sd.buffer, m.gl.buffer, m.sc.buffer]); return true; }
+  process(_, outs) { const o = outs[0]; const m = this.core.run(o[0], o[1] || o[0]); if (m) this.port.postMessage(m, [m.st.buffer, m.lg.buffer, m.sd.buffer, m.gl.buffer, m.sc.buffer, m.ch.buffer]); return true; }
 }
 registerProcessor("living-lfo", LLNode);`;
 
@@ -507,13 +553,15 @@ function restart(rs) {
   send({ t: "cfg", k: 14, v: cfg.grid });
   send({ t: "cfg", k: 15, v: cfg.phr });
   send({ t: "cfg", k: 16, v: cfg.gch });
+  send({ t: "cfg", k: 17, v: cfg.mel });
+  send({ t: "cfg", k: 18, v: cfg.gov });
   send({ t: "tset", v: tsc });
   send({ t: "play", v: playing ? 1 : 0 });
   send({ t: "vol", v: vol });
   send({ t: "init", seed });
   if (rs) { send(Object.assign({ t: "restore" }, rs)); if (rs.lock) send({ t: "lock", v: 1 }); }
   for (let k = 0; k < 4; k++) if (SC[k]) send({ t: "sput", k, a: SC[k] });
-  events = []; trace = []; groove = []; T = 0;
+  events = []; trace = []; groove = []; T = 0; recClear();
 }
 
 /* ---- the patch code ---- */
@@ -524,12 +572,12 @@ function patchCode() {
   const g = (i, d) => S ? S[i] : d;
   const h = Math.max(0, g(98, 0) | 0), fam = g(101, cfg.fam) | 0, mode = (g(77, cfg.mode) | 0) % nModes(fam);
   const key = S ? (S[76] | 0) % 12 : cfg.key;
-  return `LL4 seed=${hex8(seed)} f=${F.map(fstr).join(",")} harbor=${h} key=${K_KEY[key]} mode=${K_MODE3[fam][mode]} ` +
+  return `LL5 seed=${hex8(seed)} f=${F.map(fstr).join(",")} harbor=${h} key=${K_KEY[key]} mode=${K_MODE3[fam][mode]} ` +
     `src=${K_SRC[g(64, cfg.src) | 0]} shape=${K_SHAPE[g(106, cfg.shape) | 0]} gap=${K_GAP[g(107, cfg.gap) | 0]} ` +
     `spread=${K_SPREAD[Math.max(0, g(104, cfg.spread) | 0)]}@${Math.round(g(105, cfg.thr) * 100)} loop=${g(108, 8) | 0} rolls=${g(112, 0) | 0} ` +
     `lock=${onoff(g(102, 0) > 0.5)} harmony=${K_HARM[cfg.harm]} latch=${cfg.latch} roll=${onoff(cfg.roll)} shapes=${onoff(cfg.shapes)} ` +
     `time=${+tsc.toFixed(4)} lambda=${cfg.lam ? "mono" : "wild"} dyads=${onoff(cfg.dyads)} shared=${onoff(cfg.shared)} ` +
-    `grid=${onoff(cfg.grid)} phrases=${onoff(cfg.phr)} chords=${cfg.gch ? "glag" : "scale"} vol=${Math.round(vol * 100)}` +
+    `grid=${onoff(cfg.grid)} phrases=${onoff(cfg.phr)} chords=${cfg.gch ? "glag" : "scale"} melody=${onoff(cfg.mel)} governor=${onoff(cfg.gov)} vol=${Math.round(vol * 100)}` +
     SC.map((a, k) => a ? ` t${k + 1}=${scWord(a)}` : "").join("");
 }
 /* a scene in a code: held, locked, loop, source, shape, gap, family, mode, harbor, harmony,
@@ -542,7 +590,7 @@ function scParse(w) {
   return [1, ...v.slice(0, 14), ...v.slice(14, 18).map((x) => clamp(x / 1000, 0, 1)), clamp(v[18], 0.125, 8), clamp(v[19] / 100, 0.4, 0.95), Math.max(0, v[20]), v[21] & 15, v[22] ? 1 : 0, 0, 0];
 }
 function parseCode(text) {
-  const m = /LL([234])/.exec(text), ver = m ? +m[1] : 4, v3 = ver >= 3;
+  const m = /LL([2345])/.exec(text), ver = m ? +m[1] : 5, v3 = ver >= 3;
   const body = (m ? text.slice(m.index + 3) : text).split(/\n/)[0];
   const kv = {};
   for (const w of body.trim().split(/\s+/)) { const i = w.indexOf("="); if (i > 0) kv[w.slice(0, i).toLowerCase()] = w.slice(i + 1); }
@@ -557,6 +605,8 @@ function parseCode(text) {
     key: keyI >= 0 ? keyI : 2, tmode: cfg.tmode,
     /* v2 and v3 codes: without v4's grid, phrases and Glag's chords */
     grid: ver >= 4 && kv.grid !== "off" ? 1 : 0, phr: ver >= 4 && kv.phrases !== "off" ? 1 : 0, gch: ver >= 4 && kv.chords !== "scale" ? 1 : 0,
+    /* v4 and before: no melody writer; the governor, as the device would run them */
+    mel: ver >= 5 && kv.melody !== "off" ? 1 : 0, gov: kv.governor === "off" ? 0 : 1,
   };
   const out = { seed: sd >>> 0, F: f.map((v) => q3(v / 100)), vol: kv.vol !== undefined ? clamp(+kv.vol / 100, 0, 1) : vol, tsc: kv.time !== undefined ? clamp(+kv.time || 1, 0.125, 8) : 1, rs: null,
     sc: [1, 2, 3, 4].map((k) => ver >= 4 ? scParse(kv["t" + k]) : null) };
@@ -640,8 +690,9 @@ $("clearall").addEventListener("click", () => {
 
 /* ---- the state the page shows ---- */
 function onState(m) {
-  if (S && m.st[69] < T - 0.5) { events = []; trace = []; groove = []; }
+  if (S && m.st[69] < T - 0.5) { events = []; trace = []; groove = []; recClear(); }
   S = m.st; SD = m.sd; T = S[69]; recv = performance.now();
+  recFeed(m);
   if (m.sc) {
     const nsc = [0, 1, 2, 3].map((k) => m.sc[k * 26] > 0.5 ? Array.from(m.sc.subarray(k * 26, k * 26 + 26)) : null);
     const key = JSON.stringify(nsc);
@@ -665,6 +716,268 @@ function onState(m) {
   while (groove.length && groove[0].t < old) groove.shift();
   while (trace.length && trace[0].t < old) trace.shift();
   if (Math.abs(S[54] - tsc) > 1e-4) { tsc = S[54]; save(); }
+}
+
+/* ---- v5: the MIDI recorder. What plays, kept for ten minutes on the engine's clock: the grid's
+ * steps (bars and tempo come from them), the chords as the engine voiced them, the melody, its
+ * answers and the arp as heard (the sound's octaves), the groove's bass, comping and drums ---- */
+const REC_S = 600, PPQ = 480;
+let REC = null;
+function recClear() { REC = { steps: [], chords: [], notes: [], drums: [], cut: 0, sd: null, st: null }; }
+recClear();
+/* a chord's name: Glag's from the engine's own (as the Chord cell), else from its tones */
+function chordLabel(tones, s) {
+  if (s[136] > 0.5) return chordName((s[76] | 0) % 12, s[137] | 0, [s[139], s[140], s[141], s[142]], s[138] | 0, s[143] | 0);
+  if (tones.length < 3) return "–";
+  const q = QUAL[`${tones[1] - tones[0]},${tones[2] - tones[0]},-1`];
+  return KEYS[tones[0] % 12] + (q !== undefined ? q : "");
+}
+/* where the sound puts each arp voice (ll_synth.c voice_shift): the low voice the bass's octave */
+function vshift(sd, v) {
+  if (!sd) return 0;
+  if (v === 0) return 12 * Math.round(sd[27] / 12);
+  const lo = 12 * Math.round(sd[17] / 12);
+  return v >= 2 ? lo : clamp(lo + 12, -12, 0);
+}
+function recFeed(m) {
+  const s = m.st, bl = s[153] === 16 ? 16 : 8, r = m.lg;
+  REC.sd = m.sd; REC.st = s;
+  for (let i = 0; i < r.length; i += 8) {
+    const type = r[i + 1], t = r[i];
+    if (type === 4) REC.steps.push([t, Math.round(r[i + 4]), bl]);
+    else if (type === 0) {
+      const fl = r[i + 3] | 0, v = r[i + 2] | 0, trk = fl & 512 ? 2 : fl & 256 ? 1 : 3;   /* (an answer carries both flags) */
+      const sh = trk === 2 ? 0 : vshift(m.sd, v);
+      if (r[i + 4] >= 0) REC.notes.push([t, trk, (r[i + 4] | 0) + sh, r[i + 6], r[i + 7]]);
+      if (r[i + 5] >= 0) REC.notes.push([t, trk, (r[i + 5] | 0) + sh, r[i + 6] * 0.85, r[i + 7]]);
+    }
+  }
+  const g = m.gl;
+  for (let i = 0; i < g.length; i += 5) {
+    const lane = g[i + 1] | 0;
+    if (lane >= 9) REC.notes.push([g[i], lane === 9 ? 4 : 5, Math.round(g[i + 2]), g[i + 3], g[i + 4]]);
+    else REC.drums.push([g[i], lane, g[i + 3]]);
+  }
+  if (m.ch) for (let i = 0; i < m.ch.length; i += 8) {
+    const n = m.ch[i + 1] | 0, tones = Array.from(m.ch.subarray(i + 2, i + 2 + n), Math.round);
+    REC.chords.push([m.ch[i], tones, chordLabel(tones, s)]);
+  }
+  if (s[69] - REC.cut > 5) {                      /* now and then: the last ten minutes */
+    REC.cut = s[69];
+    const old = s[69] - REC_S;
+    for (const k of ["steps", "notes", "drums"]) REC[k] = REC[k].filter((x) => x[0] >= old);
+    const c = REC.chords;
+    let j = 0;
+    while (j + 1 < c.length && c[j + 1][0] <= old) j++;   /* (the chord sounding then stays) */
+    if (j) c.splice(0, j);
+  }
+}
+
+/* the take: the last n bars that are whole (0: all of it), mapped onto a beat grid */
+function midiBars(nBars) {
+  const bars = REC.steps.filter((s) => s[1] % s[2] === 0).map((s) => s[0]);
+  if (bars.length < 2) return null;
+  const i0 = nBars > 0 ? Math.max(0, bars.length - 1 - nBars) : 0;
+  return { bars: bars.slice(i0), start: bars[i0], end: bars[bars.length - 1] };
+}
+function chordAt(t) {
+  let c = null;
+  for (const x of REC.chords) { if (x[0] <= t + 0.02) c = x; else break; }
+  return c;
+}
+/* the chart: a bar a cell, the chord at its start and any that change in it */
+function chartOf(tk) {
+  const out = [];
+  for (let b = 0; b + 1 < tk.bars.length; b++) {
+    const a = tk.bars[b], z = tk.bars[b + 1], c = chordAt(a), names = [c ? c[2] : "–"];
+    for (const x of REC.chords) if (x[0] > a + 0.02 && x[0] < z - 0.02) names.push(x[2]);
+    out.push(names);
+  }
+  return out;
+}
+const ascii = (s) => String(s).replace(/♭/g, "b").replace(/♯/g, "#").replace(/°/g, "dim").replace(/ø/g, "m7b5").replace(/[^\x20-\x7e]/g, "");
+const GM_DRUM = [36, 38, 39, 42, 46, 51, 37, 45, 40];   /* kick, snare (brush taps), clap, hat, open hat, ride, rim, tom, brush sweep */
+const PARTS = [["chords", "Chords"], ["melody", "Melody"], ["answers", "Answers"], ["bass", "Bass"], ["arp", "Arp"], ["comp", "Comping"], ["drums", "Drums"]];
+let MID = { len: 16, parts: { chords: 1, melody: 1, answers: 1, bass: 1, arp: 0, comp: 0, drums: 0 } };
+try {
+  const s = JSON.parse(localStorage.getItem("living-lfo-5-midi") || "null");
+  if (s && typeof s.len === "number") MID.len = s.len;
+  if (s && s.parts) for (const [k] of PARTS) if (typeof s.parts[k] === "number") MID.parts[k] = s.parts[k];
+} catch (e) {}
+const saveMid = () => { try { localStorage.setItem("living-lfo-5-midi", JSON.stringify(MID)); } catch (e) {} };
+
+/* Standard MIDI, format 1, 480 a quarter: a beat is two grid steps in eighths, four in sixteenths */
+const vlq = (n) => { n = Math.max(0, Math.round(n)); const b = [n & 127]; while ((n >>= 7) > 0) b.unshift((n & 127) | 128); return b; };
+const be = (n, k) => Array.from({ length: k }, (_, i) => (n >>> (8 * (k - 1 - i))) & 255);
+function mtrk(evs) {
+  evs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const out = [];
+  let last = 0;
+  for (const [t, , bytes] of evs) { for (const x of vlq(t - last)) out.push(x); for (const x of bytes) out.push(x); last = t; }
+  out.push(0, 0xff, 0x2f, 0);
+  return [0x4d, 0x54, 0x72, 0x6b, ...be(out.length, 4)].concat(out);
+}
+const meta = (type, text) => { const b = Array.from(ascii(text), (c) => c.charCodeAt(0)); return [0xff, type, ...vlq(b.length), ...b]; };
+function midiTake(nBars, parts) {
+  const tk = midiBars(nBars);
+  if (!tk) return null;
+  const { start, end } = tk;
+  const beats = REC.steps.filter((s) => s[0] >= start - 1e-4 && s[0] <= end + 1e-4 && s[1] % (s[2] / 4) === 0).map((s) => s[0]);
+  if (beats.length < 2) return null;
+  const nb = beats.length - 1, endTick = nb * PPQ;
+  const tickAt = (t) => {
+    if (t <= beats[0]) return (t - beats[0]) / (beats[1] - beats[0]) * PPQ;
+    if (t >= beats[nb]) return (nb + (t - beats[nb]) / (beats[nb] - beats[nb - 1])) * PPQ;
+    let lo = 0, hi = nb;
+    while (hi - lo > 1) { const md = (lo + hi) >> 1; if (beats[md] <= t) lo = md; else hi = md; }
+    return (lo + (t - beats[lo]) / (beats[lo + 1] - beats[lo])) * PPQ;
+  };
+  const sd = REC.sd || [], s = REC.st || [], h = s[99] >= 0 ? s[99] | 0 : s[78] | 0;
+  /* the conductor: the tempo of each beat (a change of 1% or more), 4/4, the chords as markers */
+  const cond = [[0, 0, meta(3, `Living LFO v5: ${NAMES[h]}`)], [0, 0, [0xff, 0x58, 4, 4, 2, 24, 8]]];
+  let lastUs = 0;
+  for (let k = 0; k < nb; k++) {
+    const us = Math.round((beats[k + 1] - beats[k]) * 1e6);
+    if (!lastUs || Math.abs(us - lastUs) > lastUs * 0.01) { cond.push([k * PPQ, 0, [0xff, 0x51, 3, ...be(us, 3)]]); lastUs = us; }
+  }
+  const segs = [];
+  const c0 = chordAt(start);
+  if (c0) segs.push([0, c0]);
+  for (const c of REC.chords) if (c[0] > start + 0.02 && c[0] < end - 0.02) segs.push([Math.round(tickAt(c[0])), c]);
+  for (const [t, c] of segs) cond.push([t, 1, meta(6, c[2])]);
+  const tracks = [mtrk(cond)];
+  const counts = {};
+  const part = (name, ch, prog, evs) => {
+    counts[name] = evs.length;
+    if (!parts[name]) return;
+    const e = [[0, 0, meta(3, name)], [0, 0, [0xc0 | ch, prog]]];
+    /* one pitch at a time on a channel: a note that comes back cuts the one still sounding */
+    evs.sort((a, b) => a[0] - b[0]);
+    const open = {};
+    for (const n of evs) {
+      const p = clamp(n[2] | 0, 0, 127), on = Math.max(0, Math.round(n[0])), off = Math.min(endTick, Math.max(on + 1, Math.round(n[1])));
+      if (open[p] && open[p][1] > on) open[p][1] = Math.max(open[p][0] + 1, on);
+      open[p] = [on, off, p, n[3]];
+      n.push(open[p]);
+    }
+    for (const n of evs) {
+      const q = n[n.length - 1], v = clamp(Math.round(q[3] * 127), 1, 127);
+      e.push([q[0], 1, [0x90 | ch, q[2], v]], [q[1], 0, [0x80 | ch, q[2], 0]]);
+    }
+    tracks.push(mtrk(e));
+  };
+  const inTake = (t) => t >= start - 1e-4 && t < end - 1e-4;
+  const notes = (trk, cap) => REC.notes.filter((n) => n[1] === trk && inTake(n[0])).map((n) => [tickAt(n[0]), tickAt(n[0] + clamp(n[4], 0.06, cap)), n[2], clamp(n[3], 0, 1)]);
+  const chordEvs = [];
+  segs.forEach(([t, c], i) => { const z = i + 1 < segs.length ? segs[i + 1][0] : endTick; for (const p of c[1]) chordEvs.push([t, z, p, 0.6]); });
+  const lead = sd[57] > sd[56] && sd[57] > 0.2 ? 59 : sd[56] > 0.2 ? 66 : 4;
+  part("chords", 0, 4, chordEvs);
+  part("melody", 1, lead, notes(1, 12));
+  part("answers", 2, 4, notes(2, 6));
+  part("bass", 4, sd[26] > 0.3 ? 32 : 38, notes(4, 4));
+  part("arp", 3, sd[14] > 0.3 ? 4 : sd[15] > 0.3 ? 11 : 81, notes(3, 4));
+  part("comp", 5, 4, notes(5, 4));
+  part("drums", 9, sd[58] > 0.3 ? 40 : 0, REC.drums.filter((d) => inTake(d[0])).map((d) => { const t = tickAt(d[0]); return [t, t + PPQ / 8, GM_DRUM[d[1]] || 38, clamp(d[2], 0, 1)]; }));
+  const mid = [0x4d, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, ...be(tracks.length, 2), ...be(PPQ, 2)];
+  const bytes = new Uint8Array(mid.length + tracks.reduce((a, t) => a + t.length, 0));
+  bytes.set(mid, 0);
+  let o = mid.length;
+  for (const t of tracks) { bytes.set(t, o); o += t.length; }
+  /* the chart, as text */
+  const bpm = 60 / ((beats[nb] - beats[0]) / nb), bars = tk.bars.length - 1;
+  const key = (s[76] | 0) % 12, fam = s[101] | 0, mode = (s[77] | 0) % nModes(fam);
+  const chart = chartOf(tk).map((n) => n.join(" / "));
+  const rows = [];
+  for (let i = 0; i < chart.length; i += 4) rows.push("| " + chart.slice(i, i + 4).map((c) => c.padEnd(14)).join(" | ") + " |");
+  const txt = [`Living LFO v5: ${NAMES[h]}, ${KEYS[key]} ${modeName(fam, mode)}, about ${Math.round(bpm)} BPM, ${bars} bars of 4/4`,
+    `Tracks: ${PARTS.filter(([k]) => parts[k] && counts[k]).map(([, n]) => n.toLowerCase()).join(", ") || "none"}; drums on channel 10 (brush sweeps as 40, brush taps as 38)`, "",
+    ...rows, "", "The patch code of what plays now (it starts again from the seed):", patchCode(), ""].join("\n");
+  return { mid: bytes, txt, bars, bpm, counts, chart, base: `living-lfo-${NAMES[h].replace(/[^a-z0-9]+/gi, "-")}-${hex8(seed)}-${bars}-bars` };
+}
+
+/* a zip, stored: the MIDI file and its chart (a save takes a zip; it takes no .mid) */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u) => { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = CRC_T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zipStore(files) {
+  const le = (n, k) => Array.from({ length: k }, (_, i) => (n >>> (8 * i)) & 255);
+  const d = new Date(), tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dy = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const chunks = [], cen = [];
+  let off = 0;
+  for (const [name, data] of files) {
+    const nm = new TextEncoder().encode(name), crc = crc32(data), common = [...le(0x0800, 2), 0, 0, ...le(tm, 2), ...le(dy, 2), ...le(crc, 4), ...le(data.length, 4), ...le(data.length, 4), ...le(nm.length, 2), 0, 0];
+    const head = new Uint8Array([...le(0x04034b50, 4), 20, 0, ...common]);
+    chunks.push(head, nm, data);
+    cen.push(new Uint8Array([...le(0x02014b50, 4), 20, 0, 20, 0, ...common, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...le(off, 4)]), nm);
+    off += head.length + nm.length + data.length;
+  }
+  const csize = cen.reduce((a, c) => a + c.length, 0);
+  const end = new Uint8Array([...le(0x06054b50, 4), 0, 0, 0, 0, ...le(files.length, 2), ...le(files.length, 2), ...le(csize, 4), ...le(off, 4), 0, 0]);
+  const all = [...chunks, ...cen, end], out = new Uint8Array(all.reduce((a, c) => a + c.length, 0));
+  let o = 0;
+  for (const c of all) { out.set(c, o); o += c.length; }
+  return out;
+}
+
+/* the panel */
+$("m_parts").innerHTML = PARTS.map(([k, n]) => `<button class="tog" type="button" data-part="${k}" aria-pressed="false">${n}</button>`).join("");
+const showParts = () => { for (const b of $("m_parts").children) { const on = !!MID.parts[b.dataset.part]; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); } };
+showParts();
+$("m_len").value = String(MID.len);
+$("m_len").addEventListener("input", () => { MID.len = +$("m_len").value; saveMid(); midiShown = ""; });
+$("m_parts").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; MID.parts[b.dataset.part] = MID.parts[b.dataset.part] ? 0 : 1; saveMid(); showParts(); midiShown = ""; });
+let mmsgT = 0;
+const mmsg = (s) => { $("m_msg").textContent = s; clearTimeout(mmsgT); mmsgT = setTimeout(() => { $("m_msg").textContent = ""; }, 8000); };
+/* saving: through the page's host where there is one (it asks the viewer), else the browser's own */
+const hostUse = typeof window.claude === "object" && window.claude && typeof window.claude.use === "function";
+let dlNS;
+const dlReady = hostUse ? Promise.resolve().then(() => window.claude.use("downloads")).then((d) => (dlNS = d || null), () => (dlNS = null)) : Promise.resolve(null);
+dlReady.then(() => { if (hostUse && !dlNS) { $("m_save").disabled = true; mmsg("Saving files isn't available in this view: copy the chords, or open the page on claude.ai in a browser."); } });
+$("m_save").addEventListener("click", async () => {
+  const tk = midiTake(MID.len, MID.parts);
+  if (!tk) { mmsg("Nothing to save yet: let it play a bar or two."); return; }
+  if (!Object.keys(MID.parts).some((k) => MID.parts[k])) { mmsg("Choose a part to save first."); return; }
+  if (!hostUse) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([tk.mid], { type: "audio/midi" }));
+    a.download = tk.base + ".mid";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    mmsg(`Saved ${tk.base}.mid: ${tk.bars} bars.`);
+    return;
+  }
+  if (dlNS === undefined) mmsg("Asking to save…");
+  const ns = await dlReady;
+  if (!ns) return;
+  try {
+    const r = await ns.save({ filename: tk.base + ".zip", data: zipStore([[tk.base + ".mid", tk.mid], [tk.base + ".txt", new TextEncoder().encode(tk.txt)]]) });
+    mmsg(r && r.status === "delivered" ? "Sent." : `Saved ${tk.base}.zip: the MIDI file, ${tk.bars} bars, and its chord chart.`);
+  } catch (e) {
+    const c = e && e.code;
+    mmsg(c === "declined" ? "Not saved." : c === "rate_limited" ? "A save is already waiting: try again in a moment." :
+      c === "host_unavailable" ? "This app can't save files: open the page in a browser or on a computer to save it." : "Saving isn't available here: copy the chords instead.");
+  }
+});
+$("m_copy").addEventListener("click", async () => {
+  const tk = midiTake(MID.len, { chords: 1 });
+  if (!tk) { mmsg("Nothing to copy yet: let it play a bar or two."); return; }
+  mmsg(await copyText(tk.txt, $("m_chart")) ? `Copied ${tk.bars} bars of chords, with the patch code.` : "This page can't reach the clipboard here: the chart is selected, press Ctrl+C or ⌘C.");
+});
+/* the chart and the counts, once a second */
+let midiShown = "", midiAt = 0;
+function drawMidi(now) {
+  if (now - midiAt < 1000) return;
+  midiAt = now;
+  const tk = midiBars(MID.len), esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  if (!tk) { $("m_info").textContent = "Recording: the first bars come in a moment."; if (midiShown !== "-") { $("m_chart").innerHTML = ""; midiShown = "-"; } return; }
+  const inTake = (t) => t >= tk.start - 1e-4 && t < tk.end - 1e-4, nbar = tk.bars.length - 1;
+  const n = (trk) => REC.notes.reduce((a, x) => a + (x[1] === trk && inTake(x[0]) ? 1 : 0), 0);
+  const beats = (tk.end - tk.start) / (nbar * 4), bpm = Math.round(60 / beats);
+  $("m_info").textContent = `In the take: ${nbar} bar${nbar === 1 ? "" : "s"} at about ${bpm} BPM, ${n(1)} melody notes, ${n(2)} answers, ${n(4)} bass notes, ${REC.drums.reduce((a, x) => a + (inTake(x[0]) ? 1 : 0), 0)} drum hits` + (running ? "." : "; the bass, comping and drums come in with the sound.");
+  const chart = chartOf(tk), shown = chart.slice(-64), key = JSON.stringify(shown);
+  if (key === midiShown) return;
+  midiShown = key;
+  const first = chart.length - shown.length;
+  $("m_chart").innerHTML = shown.map((names, i) => `<span${names.length > 1 ? ' class="ch2"' : ""}><small>bar ${first + i + 1}</small>${names.map(esc).join(" → ")}</span>`).join("");
 }
 
 /* ---- faders ---- */
@@ -850,7 +1163,7 @@ const HARM_NOTE = ["Fixed: the key, scale and mode set here, a drift over I, IV,
   "Each harbor's own key, scale, mode and chords. The three above show what plays; choose Fixed to set them."];
 function showSettings() {
   for (const [id, k] of [["c_src", "src"], ["c_shape", "shape"], ["c_gap", "gap"], ["c_spread", "spread"], ["c_lam", "lam"], ["c_dyads", "dyads"], ["c_shared", "shared"],
-    ["c_key", "key"], ["c_fam", "fam"], ["c_harm", "harm"], ["c_latch", "latch"], ["c_roll", "roll"], ["c_shapes", "shapes"], ["c_tmode", "tmode"], ["c_grid", "grid"], ["c_phr", "phr"], ["c_gch", "gch"]]) $(id).value = String(cfg[k]);
+    ["c_key", "key"], ["c_fam", "fam"], ["c_harm", "harm"], ["c_latch", "latch"], ["c_roll", "roll"], ["c_shapes", "shapes"], ["c_tmode", "tmode"], ["c_grid", "grid"], ["c_phr", "phr"], ["c_gch", "gch"], ["c_mel", "mel"], ["c_gov", "gov"]]) $(id).value = String(cfg[k]);
   modeOpts(cfg.fam, cfg.mode);
   $("c_thr").value = String(cfg.thr); $("thrv").textContent = cfg.thr.toFixed(2);
   $("c_key").disabled = cfg.harm === 2; $("c_fam").disabled = $("c_mode").disabled = cfg.harm >= 1;
@@ -883,6 +1196,8 @@ bind("c_tmode", "tmode", () => { for (let v = 0; v < 4; v++) tUp(v, true); showS
 bind("c_grid", "grid", (v) => [{ t: "cfg", k: 14, v }]);
 bind("c_phr", "phr", (v) => [{ t: "cfg", k: 15, v }]);
 bind("c_gch", "gch", (v) => [{ t: "cfg", k: 16, v }]);
+bind("c_mel", "mel", (v) => [{ t: "cfg", k: 17, v }]);
+bind("c_gov", "gov", (v) => [{ t: "cfg", k: 18, v }]);
 
 /* the sound panel, built once the column names are known */
 let SN = [];
@@ -1021,7 +1336,13 @@ function drawPanel() {
     else hold = `${NAMES[lat]} holds the harmony, ${hname}, until you reach another harbor.`;
   }
   $("near").textContent = pos + (hold ? " " + hold : "");
-  $("sw").textContent = Math.round(S[8] * 100) + "%"; $("mw").style.width = S[8] * 100 + "%";
+  /* the device's load in Glag's points, after the governor */
+  const ldA = S[164], ldB = S[165] || 68, shedBits = S[166] | 0, ldBefore = S[167];
+  $("sw").textContent = `${Math.round(ldA)} of ${Math.round(ldB)}`;
+  $("mw").style.width = clamp(ldA / ldB, 0, 1) * 100 + "%"; $("mw").classList.toggle("over", ldA > ldB + 0.5);
+  const shedL = LAYER.filter((_, k) => shedBits >> k & 1);
+  $("swr").textContent = cfg.gov ? (shedL.length ? `points; shed: ${shedL.join(", ")} (${Math.round(ldBefore)} with them)` : "points; everything plays")
+    : ldBefore > ldB + 0.5 ? `points; ${Math.round(ldBefore - ldB)} over, the governor is off` : "points; the governor is off";
   /* the scene */
   const nm = (k) => k >= 0 ? "T" + (k + 1) : "the faders", savedL = SC.map((x, k) => x ? "T" + (k + 1) : "").filter(Boolean);
   if (to !== -2) {
@@ -1035,15 +1356,16 @@ function drawPanel() {
   /* the song */
   const sec = S[145] | 0, glu = S[146] | 0, prog = S[144] | 0, gch = S[136] > 0.5;
   const songBits = [];
-  if (S[153] === 7) songBits.push("7/8, 3+2+2");
-  if (S[154] < 0.99) songBits.push(`slowing, ×${S[154].toFixed(2)}`);
-  if (S[155] > 0.05) songBits.push(S[156] > 0.5 ? "in a phrase" : "breathing");
+  /* v5: the melody writer's part, where it plays, and the arc it follows */
+  const melOn = S[163] > 0.5, melW = S[160], melP = S[161] | 0, arc = S[162];
+  if (melOn && melP >= 0) songBits.push(`melody: ${MEL_PART[melP] || "playing"}, the arc at ${Math.round(arc * 100)}%`);
+  else if (S[155] > 0.05) songBits.push(S[156] > 0.5 ? "in a phrase" : "breathing");
   if (sec >= 0) {
     $("so").textContent = sec === 4 && glu >= 0 ? GLUE_NAME[glu] : SECTION[sec] + (S[148] > 0.5 ? ", up a notch" : "");
     songBits.unshift(`${Math.round(S[149] * 100)}% through the ${sec === 4 ? "glue" : SECTION[sec]}` + (S[150] > 0.5 && sec !== 4 ? ", a fill next" : ""));
   } else {
-    $("so").textContent = gch && prog >= 0 ? "a loop" : "no song";
-    if (!songBits.length) songBits.push(S[159] > 0.5 ? "songs: full bloom, Lesnoto brass" : "Glag's chords are off (Settings)");
+    $("so").textContent = melOn && melP >= 0 ? MEL_PART[melP] || "a melody" : gch && prog >= 0 ? "a loop" : "no song";
+    if (!songBits.length) songBits.push(!melOn ? "the melody is off (Settings)" : melW < 0.3 ? "no melody here: embers, fog, lamplight, the sequencer and full bloom have one" : S[159] > 0.5 ? "the song: full bloom" : "Glag's chords are off (Settings)");
   }
   $("sor").textContent = songBits.join("; ");
   const src = S[64] | 0;
@@ -1068,7 +1390,7 @@ function drawPanel() {
   const shp = S[106] | 0, gp = S[107] | 0, spr = S[104] | 0;
   $("ss").textContent = `${SRC[src]} · ${SHAPES[shp]}`;
   const srcNow = src === 3 ? `|ζ| ${S[50].toFixed(2)}${S[50] < 0.2 ? ", near a zero" : ""}` : src === 0 ? `λ ${S[48].toFixed(2)}, ${regime(S[48])}` : "";
-  $("ssr").textContent = `gaps ${GAPS[gp]}${S[157] > 0.5 ? " on the grid" : ""}; ${spr >= 0 ? SPREADS[spr] : "spread by hand"} over ${S[105].toFixed(2)}; roll ${S[112] | 0}` + (srcNow ? "; " + srcNow : "");
+  $("ssr").textContent = `wildness ${Math.round(S[8] * 100)}%; gaps ${GAPS[gp]}${S[157] > 0.5 ? " on the grid" : ""}; ${spr >= 0 ? SPREADS[spr] : "spread by hand"} over ${S[105].toFixed(2)}; roll ${S[112] | 0}` + (srcNow ? "; " + srcNow : "");
   for (const [id, v] of [["c_src", src], ["c_shape", shp], ["c_gap", gp], ["c_spread", Math.max(0, spr)]])
     if (document.activeElement !== $(id) && +$(id).value !== v) $(id).value = String(v);
   if (document.activeElement !== $("c_thr") && Math.abs(+$("c_thr").value - S[105]) > 0.004) { $("c_thr").value = String(S[105]); $("thrv").textContent = S[105].toFixed(2); }
@@ -1084,7 +1406,7 @@ function drawPanel() {
   else if (mut < 1) $("str").textContent = `a loop of ${loop}, ${Math.round(mut * 100)}% new each pass; attack ${ms(S[114])}, notes ×${S[117].toFixed(2)}`;
   else $("str").textContent = `free; attack ${ms(S[114])}` + (S[55] > 0.5 ? (running ? "" : ", silent preview") : ", stopped");
   /* the groove: its grooves' weights, and the grid as a tempo */
-  const rate = S[25] * (S[154] > 0 ? S[154] : 1), sixteenths = rate >= 4, bpm = `${Math.round(rate * (sixteenths ? 15 : 30))} BPM in ${S[153] === 7 ? "7/8" : sixteenths ? "16ths" : "8ths"}`;
+  const rate = S[25], sixteenths = S[153] === 16, bpm = `${Math.round(rate * (sixteenths ? 15 : 30))} BPM in ${sixteenths ? "16ths" : "8ths"}`;
   if (SD) {
     const pw = PATS.map(([k, n]) => [n, Math.max(0, SD[k] || 0)]).filter((x) => x[1] > 0.02).sort((a, b) => b[1] - a[1]);
     const sum = pw.reduce((a, x) => a + x[1], 0);
@@ -1130,7 +1452,11 @@ function drawRoll() {
       const w = Math.max(3, Math.min(e.len, 4) / span * RW);
       rc.globalAlpha = 0.35 + 0.65 * e.vel;
       rc.fillStyle = VC[e.v & 3];
-      rc.fillRect(x, Y(e.n) - 3, w, 6);
+      if (e.fl & 768) {                            /* v5: the melody (white) and its answer (lilac) */
+        rc.fillRect(x, Y(e.n) - 4, w, 8);
+        rc.globalAlpha = 1; rc.lineWidth = 2; rc.strokeStyle = e.fl & 512 ? "#b8a5f2" : "#eaf3f0";
+        rc.strokeRect(x, Y(e.n) - 4, w, 8);
+      } else rc.fillRect(x, Y(e.n) - 3, w, 6);
       if (e.n2 >= 0) rc.fillRect(x, Y(e.n2) - 1.5, w, 3);
     } else if (e.type === 1) {
       rc.globalAlpha = 0.5 + 0.5 * e.vel; rc.fillStyle = "#ffffff";
@@ -1187,7 +1513,7 @@ function frame(t) {
     while (acc >= 10 && n < 12) { prev.step(); acc -= 10; n++; }
     if (n) onState(prev.snap());
   }
-  drawPanel(); drawSound(); drawRoll(); showCode();
+  drawPanel(); drawSound(); drawRoll(); showCode(); drawMidi(t);
   requestAnimationFrame(frame);
 }
 

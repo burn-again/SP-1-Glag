@@ -8,6 +8,7 @@
  * the same seed and settings from the start. The same placement as ll_wasm.c: one tick, then
  * its 480 samples, events at their sample. */
 #include <math.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,6 +40,7 @@ static void patch_default(patch *p)
 	p->cfg.grid_lock = 1;                   /* v4: the steady grid, phrases, Glag's chords */
 	p->cfg.phrasing = 1;
 	p->cfg.gchords = 1;
+	p->cfg.melody = 1;                      /* v5: the lead sings */
 	p->restore = 0;
 	p->seed = 1;
 	for (int i = 0; i < 4; i++)
@@ -84,9 +86,12 @@ static int parse_code(const char *code, patch *p)
 	char buf[2048];
 	strncpy(buf, code, sizeof buf - 1);
 	buf[sizeof buf - 1] = 0;
-	const int v4 = strstr(code, "LL4") != NULL, v3 = v4 || strstr(code, "LL3") != NULL;
+	const int v5 = strstr(code, "LL5") != NULL, v4 = v5 || strstr(code, "LL4") != NULL;
+	const int v3 = v4 || strstr(code, "LL3") != NULL;
 	if (!v4)                                     /* v2 and v3 codes: without v4's additions */
 		p->cfg.grid_lock = p->cfg.phrasing = p->cfg.gchords = 0;
+	if (!v5)                                     /* before v5: no melody */
+		p->cfg.melody = 0;
 	if (v3) {
 		p->restore = 1;
 		p->harbor = 0;
@@ -200,6 +205,7 @@ static void start(const patch *p)
 	}
 }
 
+static int n_mel, n_ans, show_mel, show_glog;
 static int render_tick(float *L, float *R, const float f[4])
 {
 	ll_event ev[LL_MAX_EVENTS];
@@ -216,6 +222,15 @@ static int render_tick(float *L, float *R, const float f[4])
 		}
 		ls_clock(((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz);
 		ls_event(&ev[i]);
+		n_mel += ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_MELODY) && !(ev[i].flags & LL_EVF_ANSWER);
+		if (show_mel && ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_MELODY)) {
+			static const char *const NN[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
+			printf("%7.2f %s %-3s%d len %.2f vel %.2f part %d arc %.2f chord %d%s%s\n",
+				((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz, ev[i].flags & LL_EVF_ANSWER ? "  answer" : "melody",
+				NN[ev[i].note % 12], ev[i].note / 12 - 1, ev[i].length, ev[i].vel, E.out.mel_part, E.out.arc,
+				E.out.chord_root, ev[i].flags & LL_EVF_ORN ? " orn" : "", ev[i].flags & LL_EVF_PHRASE ? " held" : "");
+		}
+		n_ans += ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_ANSWER) != 0;
 	}
 	ls_render(L + pos, R + pos, TICK - pos);
 	return n;
@@ -233,18 +248,56 @@ static void wav_header(FILE *fp, unsigned frames)
 	fwrite(h, 1, 44, fp);
 }
 
-typedef struct { double peak, sum, n, clip, nan, notes, hits; } stats;
+static const char *shed_names(int m)
+{
+	static char b[96];
+	static const char *const N[LS_NLY] = {"space", "drone", "lead", "bass", "comp", "kit", "hats",
+		"wind", "shapers", "glue", "lead2", "2 voices"};
+	b[0] = 0;
+	for (int k = 0; k < LS_NLY; k++)
+		if ((m >> k) & 1) {
+			strcat(b, b[0] ? "," : "shed ");
+			strcat(b, N[k]);
+		}
+	return b;
+}
+typedef struct { double peak, sum, n, clip, nan, notes, hits; 	double voices, load, loadb;
+	int vmax, shed;
+	double ly[LS_NLY], nly;
+} stats;
+static int show_load;
 
 static void run(const patch *p, float secs, FILE *wav, stats *s)
 {
 	start(p);
 	memset(s, 0, sizeof *s);
+	n_mel = n_ans = 0;
 	const int ticks = (int)(secs * 100.0f);
 	float L[TICK], R[TICK];
 	for (int t = 0; t < ticks; t++) {
 		render_tick(L, R, p->f);
 		s->hits += ls_log_n();
+		if (show_glog) {
+			static const char *const LN[11] = {"kick", "snare", "clap", "hat", "ohat", "ride", "rim", "tom",
+				"brush", "bass", "comp"};
+			const float *g = ls_log();
+			for (int k = 0; k < ls_log_n(); k++)
+				if (g[5 * k + 1] < 9.0f)
+					printf("%7.2f bar %3d %-6s %.2f\n", g[5 * k], (int)(E.step_n / 8u), LN[(int)g[5 * k + 1]], g[5 * k + 3]);
+		}
 		ls_log_clear();
+		const int v = ls_voices(-1);
+		s->voices += v;
+		s->vmax = v > s->vmax ? v : s->vmax;
+		if (t >= 200) {                            /* the device's load, Glag's points */
+			const float *ld = ls_load();
+			s->load = ld[0] > s->load ? ld[0] : s->load;
+			s->loadb = ld[3] > s->loadb ? ld[3] : s->loadb;
+			s->shed = (int)ld[2];          /* (as it ends) */
+			for (int k = 0; k < LS_NLY; k++)
+				s->ly[k] += ld[4 + k];
+			s->nly++;
+		}
 		for (int i = 0; i < TICK; i++) {
 			const float a[2] = {L[i], R[i]};
 			for (int c = 0; c < 2; c++) {
@@ -285,6 +338,9 @@ int main(int argc, char **argv)
 		} else if (!strcmp(argv[i], "-brief")) p.cfg.harbor_modes = 0;
 		else if (!strcmp(argv[i], "-v3")) p.cfg.grid_lock = p.cfg.phrasing = p.cfg.gchords = 0;
 		else if (!strcmp(argv[i], "-harbors")) harbors = 1;
+		else if (!strcmp(argv[i], "-mel")) show_mel = 1;
+		else if (!strcmp(argv[i], "-glog")) show_glog = 1;
+		else if (!strcmp(argv[i], "-load")) show_load = 1;
 		else if (!strcmp(argv[i], "-times")) harbors = 3;
 		else if (!strcmp(argv[i], "-ts") && i + 1 < argc) p.time_scale = (float)atof(argv[++i]);
 	}
@@ -293,17 +349,28 @@ int main(int argc, char **argv)
 		static const float TS[3] = {0.125f, 1.0f, 8.0f};
 		if (harbors == 3)
 			p.time_scale = TS[pass];
-		printf("%s%-16s %8s %8s %8s %6s %8s   time x%g\n", pass ? "\n" : "", "", "peak", "rms dB",
-			"clipped", "NaN", "groove/s", p.time_scale);
+		printf("%s%-16s %7s %7s %5s %4s %8s %7s %8s %6s %6s %13s  time x%g\n", pass ? "\n" : "", "", "peak", "rms dB",
+			"clip", "NaN", "groove/s", "core %", "voices", "mel/s", "ans/s", "load (before)", p.time_scale);
 		for (int c = 0; c <= 16; c++) {
 			patch q = p;
 			for (int i = 0; i < 4; i++)
 				q.f[i] = c == 16 ? 0.5f : (float)((c >> (3 - i)) & 1);
+			const clock_t c0 = clock();
 			run(&q, secs, NULL, &s);
+			const double core = 100.0 * (double)(clock() - c0) / CLOCKS_PER_SEC / secs;   /* of one core, here */
 			const double rms = sqrt(s.sum / (s.n > 0 ? s.n : 1));
-			printf("%d%d%d%d %-11s %8.3f %8.1f %8.0f %6.0f %8.1f\n", (int)q.f[0], (int)q.f[1], (int)q.f[2], (int)q.f[3],
+			printf("%d%d%d%d %-11s %7.3f %7.1f %5.0f %4.0f %8.1f %7.2f %5.1f/%-2d %6.2f %6.2f %5.1f (%5.1f) %s\n", (int)q.f[0], (int)q.f[1], (int)q.f[2], (int)q.f[3],
 				c == 16 ? "open water" : LL_HARBOR_NAME[c], s.peak, 20.0 * log10(rms + 1e-12), s.clip, s.nan,
-				s.hits / secs);
+				s.hits / secs, core, s.voices / (secs * 100.0f), s.vmax, n_mel / secs, n_ans / secs, s.load, s.loadb,
+				shed_names(s.shed));
+			if (show_load) {
+				static const char *const N[LS_NLY] = {"space", "drone", "lead", "bass", "comp", "kit",
+					"hats", "wind", "shape", "glue", "lead2", "poly"};
+				printf("     ");
+				for (int k = 0; k < LS_NLY; k++)
+					printf(" %s %.1f", N[k], s.ly[k] / (s.nly > 0 ? s.nly : 1));
+				printf("\n");
+			}
 		}
 	}
 	if (harbors)

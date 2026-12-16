@@ -6,13 +6,14 @@
  * a sound table of its own (S_*, 16 rows like the engine's harbor table) blended by the same
  * weights (out.wt), so every fader moves every one of these settings. Its parts:
  *   drone    detuned sine/triangle/saw/square stacks on the chord, a sub, swells, tremolo
- *   lead     the arp's voices 2-4: sine, triangle, saw, square, a Rhodes, vibes, a soft bell
+ *   lead     the arp's voices 2-4: sine, triangle, saw, square, a Rhodes, vibes, a soft bell, a
+ *            tenor sax, a trumpet; each note the blend's two strongest
  *   bass     the arp's voice 1 and the groove's bass line: the four waves and a double bass
  *   groove   on the engine's grid (LL_EV_STEP): eleven patterns blended (four on the floor, city
  *            pop's boogie and its D, a jazz ride, Glag's brushes, doom, breaks, dub, glitch, a
- *            heartbeat, the lesnoto's 7/8), each with drums, a bass line and comping; the drums
- *            after Glag's Lite Kit, plus a ride and Glag's brushes. In a song form (full bloom,
- *            Lesnoto brass) the sections are arranged and the glue between them played
+ *            heartbeat), each with drums, a bass line and comping; the drums after Glag's Lite
+ *            Kit, plus a ride and Glag's brushes. In full bloom's song form the sections are
+ *            arranged and the glue between them played
  *   effects  Glag's exciter, fuzz and XOR, chorus, a ping-pong delay in steps of the grid, a
  *            reverb, tape wow, lo-fi, Glag's overdrive, its glue compressor
  * With the engine's cfg.time_shapes, the time rocker is also a global envelope: slower, the
@@ -77,11 +78,8 @@ enum ls_param {
 	/* v4 */
 	S_LD_SAX,        /* a tenor sax: reed and breath, a scoop up into each note, vibrato late  */
 	S_LD_BRASS,      /* a trumpet: brighter the louder it plays, a short scoop                 */
-	S_BS_TUBA,       /* a tuba's oom                                                          */
-	S_CP_HORN,       /* the comping by horns (sax and trumpet) instead of the Rhodes           */
 	S_PAT_BRUSH,     /* Glag's Brushes: circling sweeps, taps on 2 and 4, a felt kick, a stir   */
 	S_PAT_CITYD,     /* Glag's city pop D: kick 1, the a of 2, 3's and; ghosts; 16th hats       */
-	S_PAT_LESNOTO,   /* the lesnoto's 7/8: the tapan's beater on the groups, its switch between */
 	S_CRK_VINYL,     /* how much of the crackle stays a crackle; the rest are hats on the grid  */
 	S_CHEB,          /* Glag's Chebyshev exciter on the lead and comping, before the effects    */
 	S_FUZZ,          /* Glag's fuzz (a biased hard clip) on the bass                          */
@@ -119,6 +117,18 @@ const char *ls_names(void);         /* the columns' names, one a line */
  * bass line, 10 the comping. */
 const float *ls_log(void);
 int ls_log_n(void);
+int ls_voices(int kind);           /* notes sounding now (kind -1: all) */
+/* v5: the device's load, estimated in Glag's model points (the README's table): what each
+ * layer would cost as Glag's nearest voices, its space and output chain, and the governor that
+ * sheds over the budget (68, Shuffle's), cheapest to lose first: two voices (as Glag's gives up
+ * two), the wind, the shapers, the crackle's hats, the lead's second timbre, the drone, the
+ * comping. Returns
+ * [0] the total after shedding, [1] the budget, [2] the shed layers (bit k: LS_LY_ k),
+ * [3] the total before, then LS_NLY layers' points. */
+enum { LS_LY_SPACE, LS_LY_DRONE, LS_LY_LEAD, LS_LY_BASS, LS_LY_COMP, LS_LY_KIT, LS_LY_HATS,
+       LS_LY_HISS, LS_LY_SHAPE, LS_LY_GLUE, LS_LY_LEAD2, LS_LY_POLY, LS_NLY };
+const float *ls_load(void);
+void ls_governor(int on);          /* shed layers over the budget (on by default) */
 void ls_log_clear(void);
 
 #endif

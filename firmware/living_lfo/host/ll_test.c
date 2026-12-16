@@ -8,6 +8,8 @@
  *   4  spread: one fader up = a single voice; four up = unison
  *   5  zeta: dips in |zeta| thin the arp out to nothing, then it comes back
  *   6  cost per control tick and event timing, at one voice and at unison
+ *   7  v5's melody writer: phrases with breaths, answers below, one note at a time, none
+ *      where a harbor has no melody or the setting is off; the same seed writes the same line
  *
  * Prints a report; exits 1 if any check fails. Deterministic: fixed seeds throughout.
  */
@@ -573,6 +575,83 @@ static void test6(void)
 		"   compiler and the Python unicorn module are there)\n");
 }
 
+/* ----------------------------------------------------------------------------------------- */
+/* 7. v5: the melody writer (after Glag's noir and city pop phrase writers) */
+
+typedef struct { int n, ans, same, lo, hi, ans_lo; double sum, ans_sum, gap_max; uint32_t hash; } mel_run;
+
+static void melody_run(const float f[LL_NV], int on, unsigned seed, float secs, mel_run *m)
+{
+	ll_config c;
+	ll_config_default(&c);
+	c.harbor_modes = 2;          /* the page's settings */
+	c.latch_s = 16.0f;
+	c.roll = 1;
+	c.time_shapes = 1;
+	c.grid_lock = 1;
+	c.phrasing = 1;
+	c.gchords = 1;
+	c.melody = on;
+	ll_init(&A, &c, seed);
+	memset(m, 0, sizeof *m);
+	m->lo = 999;
+	m->ans_lo = 999;
+	m->hash = 2166136261u;
+	double last = -1.0, prev_t = -1.0;
+	const int n = (int)(secs * hz());
+	for (int t = 0; t < n; t++) {
+		const int k = step(&A, f);
+		for (int j = 0; j < k; j++) {
+			const ll_event *x = &ev[j];
+			if (x->type != LL_EV_NOTE || !(x->flags & (LL_EVF_MELODY | LL_EVF_ANSWER)))
+				continue;
+			const double at = ((double)x->tick + x->frac) / hz();
+			if (x->flags & LL_EVF_ANSWER) {
+				m->ans++;
+				m->ans_sum += x->note;
+				m->ans_lo = x->note < m->ans_lo ? x->note : m->ans_lo;
+				continue;
+			}
+			m->n++;
+			m->sum += x->note;
+			m->lo = x->note < m->lo ? x->note : m->lo;
+			m->hi = x->note > m->hi ? x->note : m->hi;
+			m->same += at == prev_t;
+			if (last >= 30.0 && at - last > m->gap_max)   /* (after the first half-minute) */
+				m->gap_max = at - last;
+			last = prev_t = at;
+			m->hash = (m->hash ^ (uint32_t)x->note ^ (x->tick << 8)) * 16777619u;
+		}
+	}
+}
+
+static void test7(void)
+{
+	printf("\n7. v5: the melody writer\n");
+	static const float embers[LL_NV] = {0, 0, 0, 1}, bloom[LL_NV] = {1, 1, 1, 1},
+		lamp[LL_NV] = {1, 1, 0, 0}, room[LL_NV] = {0, 0, 0, 0};
+	mel_run m, b, l, r, off, again;
+	melody_run(embers, 1, 7, 300.0f, &m);
+	const float rate = (float)m.n / 300.0f;
+	CHECK(m.n > 0 && rate < 2.0f, "embers, 5 min: %d melody notes (%.2f a second: slow, the sax's)", m.n, rate);
+	CHECK(m.gap_max >= 2.0, "embers: it breathes (the longest rest %.1f s)", m.gap_max);
+	CHECK(m.lo >= 40 && m.hi <= 80, "embers: the line stays in the horn's range (MIDI %d..%d)", m.lo, m.hi);
+	CHECK(m.ans > 0 && m.ans_sum / m.ans < m.sum / m.n && m.ans_lo >= 43,
+		"embers: %d answers, below the call (mean %.1f under %.1f), none under MIDI 43", m.ans,
+		m.ans ? m.ans_sum / m.ans : 0.0, m.n ? m.sum / m.n : 0.0);
+	CHECK(m.same == 0, "embers: one melody note at a time (%d at once)", m.same);
+	melody_run(embers, 1, 7, 300.0f, &again);
+	CHECK(again.hash == m.hash && again.n == m.n, "the same seed writes the same line (%08x)", (unsigned)m.hash);
+	melody_run(bloom, 1, 7, 300.0f, &b);
+	CHECK(b.n > m.n, "full bloom's city pop hook is busier than embers' noir (%d against %d notes)", b.n, m.n);
+	melody_run(lamp, 1, 7, 300.0f, &l);
+	CHECK(l.n > 0 && l.same == 0, "lamplight: %d melody notes, one at a time", l.n);
+	melody_run(room, 1, 7, 120.0f, &r);
+	CHECK(r.n == 0 && r.ans == 0, "room tone has no melody (%d notes)", r.n);
+	melody_run(embers, 0, 7, 120.0f, &off);
+	CHECK(off.n == 0 && off.ans == 0, "melody off: no melody notes (%d)", off.n);
+}
+
 int main(int argc, char **argv)
 {
 	const int only = argc > 1 ? atoi(argv[1]) : 0;
@@ -583,6 +662,7 @@ int main(int argc, char **argv)
 	if (!only || only == 4) test4();
 	if (!only || only == 5) test5();
 	if (!only || only == 6) test6();
+	if (!only || only == 7) test7();
 	printf("\n%s: %d failed\n", failures ? "FAILED" : "all passed", failures);
 	return failures ? 1 : 0;
 }

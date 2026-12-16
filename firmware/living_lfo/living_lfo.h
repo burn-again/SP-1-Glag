@@ -133,13 +133,15 @@ enum ll_ev_type { LL_EV_NOTE, LL_EV_CRACKLE, LL_EV_CHOP, LL_EV_CHORD, LL_EV_STEP
 #define LL_EVF_LOOP    0x20u    /* replayed from the pattern loop                      */
 #define LL_EVF_PHRASE  0x40u    /* a phrase's last note, held (cfg.phrasing)           */
 #define LL_EVF_ORN     0x80u    /* an ornament: a grace or a mordent's upper note      */
+#define LL_EVF_MELODY  0x100u   /* v5: the melody writer's (cfg.melody)                */
+#define LL_EVF_ANSWER  0x200u   /* v5: the responder's answer (the comping plays it)   */
 
 typedef struct {
 	uint32_t tick;          /* when: (tick + frac) / tick_hz seconds from ll_init          */
 	float frac;             /* 0..1 within that tick                                      */
 	uint8_t type;           /* ll_ev_type                                                 */
 	uint8_t voice;          /* 0..3                                                       */
-	uint8_t flags;          /* LL_EVF_*                                                   */
+	uint16_t flags;         /* LL_EVF_*                                                   */
 	uint8_t source;         /* ll_source that made the note                               */
 	int16_t degree;         /* scale degree from the key's root, voice offset included    */
 	int16_t note;           /* MIDI note (-1 for non-note events)                         */
@@ -208,6 +210,9 @@ typedef struct {
 	int gchords;                /* 1 (with harbor_modes): the harbors with a progression
 	                             * after Glag's (LL_HARBOR_GPROG) play its chromatic
 	                             * chords, their notes the chord's own and its colours   */
+	int melody;                 /* v5: 1 where a harbor asks (LL_HARBOR_MELODY), the lead
+	                             * voice sings Glag's noir and city pop phrases: a motif,
+	                             * again, an answer, a breath, and the comping answers   */
 } ll_config;
 
 /* What the device reads after every tick. */
@@ -263,15 +268,15 @@ typedef struct {
 	                         * third, eleventh, fifth, thirteenth, seventh (a tension
 	                         * that would rub doubles the tone below it)                  */
 	int prog;               /* the progression (LL_PROG_*), -1 none                       */
-	int section;            /* a song form's section (full bloom, Lesnoto): 0 verse,
+	int section;            /* a song form's section (full bloom): 0 verse,
 	                         * 1 pre-chorus, 2 chorus, 3 bridge, 4 glue; -1 none          */
 	int glue;               /* in a glue, its kind (LL_GLUE_*); -1 none                   */
 	int lift;               /* 1 in the last chorus (a notch up)                          */
 	float sec_pos;          /* how far through its section, 0..1                          */
 	int sec_last;           /* 1 while the section's last chord plays (a fill is due)     */
 	float bar_pos;          /* where in the bar the grid is, 0..1 (its steps: bar_len)    */
-	int bar_len;            /* grid steps to the bar here (7 in Lesnoto's 7/8)            */
-	float rit;              /* the grid's tempo over the harbor's (a ritardando: < 1)     */
+	int bar_len;            /* grid steps to the bar here: 8 (eighths) or 16 (sixteenths) */
+	float rit;              /* the grid's tempo over the harbor's (v5: always 1)          */
 	int kshift;             /* semitones the song form has lifted the key (last chorus)   */
 	int next_root;          /* the next chord's root, semitones above the key; -99 none   */
 	float chord_steps;      /* grid steps before the chord moves                          */
@@ -279,6 +284,13 @@ typedef struct {
 	/* cfg.phrasing */
 	float phrase;           /* how much the arp plays in phrases here, 0..1               */
 	int in_phrase;          /* 1 inside a phrase, 0 breathing                             */
+	/* cfg.melody (v5) */
+	float melody;           /* how much the lead sings here, 0..1 (sings past 0.3)        */
+	int mel_part;           /* -1 not singing, 0 a breath, 1 the motif, 2 again, 3 the
+	                         * answer, 4 waiting for the responder                        */
+	float arc;              /* the piece's arc, 0 sparest .. 1 fullest (Glag's C: over
+	                         * four minutes, the lead's modulator in it): the phrases'
+	                         * fullness, the breaths, the answers, the brushes            */
 	/* scenes (ll_scene_*) */
 	int scene_at;           /* the scene sounding, 0..3; -1 the faders                    */
 	int scene_to;           /* a morph's target, 0..3 or -1 (the faders); -2 no morph     */
@@ -356,6 +368,15 @@ typedef struct {
 	int arp_wait, cross_pend;
 	/* cfg.phrasing */
 	int ph_in, ph_left, ph_k, ph_n;
+	/* cfg.melody (v5): the part, steps to its next note, the note in it; the motif (its
+	 * long tone, its steps through the melody's set, its rhythm); what the phrase played, for
+	 * the responder; the arc's clock */
+	int m_part, m_wait, m_k, m_n, m_tone, m_role, m_last, m_hn, m_late;
+	uint8_t m_rhy[8], m_mrhy[8], m_mn, m_have;
+	int8_t m_off[8], m_moff[8];
+	int16_t m_hist[4];
+	uint8_t m_hrhy[4];
+	float m_lag, m_arc_t;
 	/* cfg.gchords: the progressions (verse and chorus for a song form), where in them */
 	uint32_t seed;
 	int gact, gprog_a, gprog_b, gstep, form_i, gpass;
@@ -427,17 +448,19 @@ enum { LL_PROG_LIFT, LL_PROG_RAIN, LL_PROG_PINES, LL_PROG_DOOM, LL_PROG_CLICHE, 
 	LL_PROG_COAST, LL_PROG_LETTER, LL_PROG_FALL, LL_PROG_CIRCLE, LL_PROG_TWOFIVE,
 	LL_PROG_DIMBALLAD, LL_PROG_WALKDOWN, LL_PROG_SOPH, LL_PROG_TRAVEL, LL_PROG_WIST,
 	LL_PROG_INTER, LL_PROG_JTTOX, LL_PROG_RECIPE, LL_PROG_PRE1, LL_PROG_PRE2, LL_PROG_PRE3,
-	LL_PROG_BR1, LL_PROG_LESNOTO, LL_PROG_LESBR, LL_NPROG };
+	LL_PROG_BR1, LL_PROG_LESNOTO, LL_PROG_LESBR, LL_PROG_MINV, LL_PROG_MINC, LL_PROG_MINP,
+	LL_PROG_MINB, LL_PROG_MINC2, LL_PROG_DORB, LL_PROG_BOSSA, LL_PROG_LAMENT, LL_NPROG };
 /* Glag's glue between a song's sections (World II and city pop): the drums alone, the bass
  * alone, stop time (the band on the downbeat, the lead playing through), kime (the band hitting
- * a figure), a ritardando, a wash (the drums out, the echo and reverb up), a filter sweep, dub
- * (stabs thrown into the echo), the half-time vamp */
+ * a figure), a ritardando (v5: no harbor draws it), a wash (the drums out, the echo and reverb
+ * up), a filter sweep, dub (stabs thrown into the echo), the half-time vamp */
 enum { LL_GLUE_DRUMS, LL_GLUE_BASS, LL_GLUE_STOP, LL_GLUE_KIME, LL_GLUE_RIT, LL_GLUE_WASH,
 	LL_GLUE_FILT, LL_GLUE_DUB, LL_GLUE_VAMP, LL_NGLUE };
 extern const char *const LL_GLUE_NAME[LL_NGLUE];
 extern const char *const LL_PROG_NAME[LL_NPROG];
 extern const int8_t LL_HARBOR_GPROG[16][7];
 extern const float LL_HARBOR_PHRASE[16];
+extern const float LL_HARBOR_MELODY[16];   /* v5: how much each harbor's lead sings */
 
 /* The MIDI note of a scale degree (0 = the key's root) in the engine's key and scale: for the
  * drone, which plays the chord (out.chord, a degree) itself. */

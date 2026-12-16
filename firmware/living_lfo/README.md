@@ -37,11 +37,63 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v4**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
-harbor) is commit `af5ff5b`, and v3 (harbors that hold their key, the time envelope, T1–T4 roles)
-is commit `507afec`. All three pages are still published on their own for comparison.
+This is **v5**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
+is commit `507afec`, and v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
+`1f71f06`. All four pages are still published on their own for comparison.
 
-**What v4 adds:**
+**What v5 adds:**
+
+- **A melody writer** (`cfg.melody`, the engine's), after Glag's noir and city pop phrase
+  writers (`glag_new2.h`). Each harbor that has one (`LL_HARBOR_MELODY`: embers, fog,
+  lamplight, the sequencer and full bloom; open water a little) has a manner: how much space,
+  how slow, how sparse, a hook or not, how ornamented, how often it answers, how late, its
+  floor and its range. A phrase is a motif (two to seven notes, its long tone on the chord's
+  third 35 %, seventh 25 %, fifth 12 % or a colour 28 %, the shape a sigh, an arch, a turn or a
+  rise, rhythms from Glag's noir `RN` and city `RC` tables), then the motif again (whole, cut
+  short, late, another colour, or a neighbour), then an answer (none, down, up or long), then a
+  breath. Avoid notes, a semitone over a chord tone, are left out of the long tones. The
+  responder answers a bar later on the comping, an octave lower (not under MIDI 43). Full
+  bloom's hook keeps its role and comes back on the I chord. Phrases follow Glag's four-minute
+  arc (`KX`/`KY`): sparse at the ends, fullest about two thirds in. The arp steps back while
+  the melody plays (its chance ×(1 − 0.85 × melody), its second voice given to the melody).
+  Notes carry `LL_EVF_MELODY`, answers `LL_EVF_ANSWER` as well.
+- **Noir drums after Glag's brushes and kit director.** Ghost taps between the beats (0.22 on
+  the and of 2 and 4, 0.05 elsewhere); sweep and tap accents that rise and fall over a phrase
+  (bars ×1, 0.86, 0.94, 0.9), the phrase's last backbeat ×1.15; the brushes thin out with the
+  arc; and in a 4-bar phrase, with a chance that grows with the arc, a dropout bar (bar 3, or
+  bar 2): the kick, the hats or all but the hats left out. City pop D's backbeat sits 3–9 ms
+  late, drifting.
+- **Lean.** Lesnoto brass is gone as a sound: no 7/8, no ritardando, no tuba, horn section or
+  Lesnoto groove (the sound table is 65 columns, not 68). Its melodies stay, in 1100
+  **lamplight**: a muted trumpet over upright and brushes, G harmonic minor, the Lesnoto and
+  Glag's minor-ballad progressions, a 66 BPM swung-eighths ballad. Embers and fog lose their
+  Rhodes lead (the Rhodes answers). Notes keep their two strongest timbres; the pad has five
+  voices, not seven; each kind of note has a cap (lead 6, arp bass 2, bass 2, comping 4).
+- **The device's load in Glag's own points** (`ls_load`): each sounding voice at Glag's
+  `GL_VCOST` (sine or triangle 1, saw or square 2, Rhodes 1.5, the upright 0.5, a full kit
+  14.5, the space 42.5 or 49.5 for a big room ...), and **Glag's governor** (`ls_governor`):
+  over 68 points it sheds two voices, the wind, the shapers, the crackle's hats, the second
+  timbre, the drone and the comping, in that order, and takes one back only after 1.5 s with
+  2 points to spare. v4's table below guessed; v5's figures are in "v5, measured".
+- **The wind mellows as time slows:** at ÷4 and ÷8 it turns pink, its band slides down by up
+  to 2.5 octaves and opens into a low-pass, a little louder so it stays (its centre 3.3 kHz at
+  ×1, 1.5 kHz at ÷4, 740 Hz at ÷8).
+- **MIDI from the page.** The page records what plays (the grid's steps, each chord's tones as
+  the engine voiced them, the melody, answers, arp, bass, comping and drums) for 10 minutes and
+  saves the last 8, 16, 32 or 64 bars, or all of it: a format 1 file at 480 a quarter, a part a
+  track, one beat for every two steps in eighths or four in sixteenths, a tempo change where a
+  beat moves by 1 % or more, the chords as markers, drums on channel 10 (General MIDI; brush
+  sweeps 40, the GM2 brush kit chosen when the brushes lead). In the artifact viewer the save is
+  a zip, with a text chart and the patch code beside the `.mid` (the viewer saves no `.mid`); a
+  plain copy of the page saves the `.mid` itself. *Copy the chords* puts the chart on the
+  clipboard.
+- **The page:** a *Device load* cell (points of 68 and what is shed), the melody's part and the
+  arc in *Song and melody*, the melody and its answers outlined on the roll, settings for the
+  melody and the governor, `LL5` codes (`melody=` and `governor=`; `LL4` codes load without the
+  melody), and the 8 new progressions by name.
+
+**What v4 added:**
 
 - **Scenes on T1–T4, an A-to-B macro fade.** Hold a T button for 5 seconds and it keeps what
   plays: where the faders sound, the time, the latched harbor and harmony, the motion, its loop,
@@ -217,6 +269,11 @@ Options:
   `-gap logistic|zeta|ball|cross` choose the source, modulator shape and gap generator.
 - `-seed N`, `-p EVERY_S` (parameter-line interval), `-q` (no event lines), `-csv FILE`.
 
+The page's synth renders offline with `web/build/ll_render` (`sh web/build.sh` builds it):
+`-harbors` (every harbor, levels, voices and load), `-load` (each layer's points), `-mel`
+(the melody's and answers' notes), `-glog` (every drum hit), `-code 'LL5 ...'` (a patch code),
+`-o out.wav`.
+
 To regenerate the zeta table:
 
 ```bash
@@ -225,14 +282,14 @@ python3 firmware/living_lfo/tools/gen_zeta.py
 
 ## Checklist results
 
-All six tests pass. The run takes a few seconds.
+All seven tests pass. The run takes a few seconds.
 
 1. **F2 held.** λ 2.95 gives one fixed note. λ 3.20, 3.50 and 3.555 give 2-, 4- and 8-step
    patterns. λ 3.70 and 3.99 are chaotic. λ 3.835 gives a clean 3-step pattern. All of these
    hold with the deliberate fader jitter on and off. With jitter on, a few notes of the 4- and
    8-step patterns are off (4 of 48 and 2 of 48).
 
-   The 3-step window is λ 3.8284–3.8415. That is F2 raw 0.6476–0.6540, which is **0.64 % of
+   The 3-step window is λ 3.8284–3.8415. That is F2 raw 0.6735–0.6810, which is **0.75 % of
    fader travel**. It is findable on the device, but only just.
 2. **No immediate repeats in open water.** There were 0 repeats for each of the four sources
    (411–517 notes each; the no-repeat nudge fired 3–23 times). There were also 0 repeated dyad
@@ -254,17 +311,18 @@ All six tests pass. The run takes a few seconds.
 
    | Scenario | Average cycles | Worst cycles (µs) | CPU at 100 Hz | ×1.4 (Glag's model-to-device ratio) |
    |---|---|---|---|---|
-   | One voice | 7,015 | 9,475 (148) | 1.10 % | 1.5 % |
-   | Unison | 5,630 | 10,934 (171) | 0.88 % | 1.2 % |
-   | Open water | 8,592 | 11,108 (174) | 1.34 % | 1.9 % |
-   | Open water, zeta + fold | 8,800 | 12,446 (194) | 1.38 % | 1.9 % |
-   | v4: full bloom, its song form | 6,154 | 13,872 (217) | 0.96 % | 1.3 % |
-   | v4: Lesnoto brass | 5,987 | 10,224 (160) | 0.94 % | 1.3 % |
-   | v4: open water, fading to a scene and back | 8,552 | 19,786 (309) | 1.34 % | 1.9 % |
+   | One voice | 7,390 | 10,495 (164) | 1.16 % | 1.6 % |
+   | Unison | 6,017 | 11,526 (180) | 0.94 % | 1.3 % |
+   | Open water | 8,973 | 11,568 (181) | 1.40 % | 2.0 % |
+   | Open water, zeta + fold | 9,180 | 12,155 (190) | 1.43 % | 2.0 % |
+   | v5: full bloom, its song form and hook | 6,387 | 18,356 (287) | 1.00 % | 1.4 % |
+   | v5: lamplight, the melody | 6,256 | 14,637 (229) | 0.98 % | 1.4 % |
+   | v5: embers, the melody and answers | 6,245 | 13,884 (217) | 0.98 % | 1.4 % |
+   | v4: open water, fading to a scene and back | 8,820 | 18,619 (291) | 1.38 % | 1.9 % |
 
-   (Measured as of v4; Phase 0's first figures were about 15 % lower.) The worst tick, 309 µs,
-   is the one where a scene's state takes over. Flash is 44 KB with the 16 KB zeta table; RAM
-   is 7.3 KB, most of it the four scenes and their loops. The real cost is the sound: see
+   (Measured as of v5; Phase 0's first figures were about 20 % lower.) The worst ticks, about
+   290 µs, are where a scene's state takes over and where a song section turns. Flash is 50 KB
+   with the 16 KB zeta table; RAM is 7.5 KB, most of it the four scenes and their loops. The real cost is the sound: see
    below.
 
    **Timing:** every event carries a fractional position within its tick. If events fire
@@ -272,6 +330,10 @@ All six tests pass. The run takes a few seconds.
    unison on a 4 Hz grid). If they are placed by that fraction in Glag's 1 ms sub-blocks, they
    are within 1 ms. The brief's "tens of ms" of main-loop jitter doesn't apply on Glag. No
    events were dropped; the most in one tick was 5.
+7. **The melody writer (v5).** Embers over 5 minutes: 74 melody notes (0.25 a second), the
+   longest rest 23.8 s, MIDI 46–65, 12 answers below the call (mean 49.2 against 55.8), never
+   two melody notes at once, the same line from the same seed; full bloom's hook 321 notes;
+   lamplight 138; none in room tone or with the setting off.
 
 ## What I decided where the brief was open
 
@@ -339,6 +401,40 @@ What it means for the device stages:
 - **Shapers:** Glag's distortion block is 6 points on the whole mix. Ours sit on single layers
   (the Chebyshev on the lead and comping, fuzz on the bass, XOR on the kit), which should cost
   less, but follow Glag's rule: while one is on, two voices fewer.
+
+### v5, measured
+
+`web/build/ll_render -harbors -load -t 40` runs the page's synth and the governor over 40 s at
+each harbor and in open water (`-load` adds each layer's mean). Points are Glag's, as the device
+would run the sound; "before" is the most it asked for, "after" the most once the governor had
+shed. The core % is of one core of this computer for the page's synth, 48 kHz.
+
+| Harbor | Core % | Voices avg/max | After (before) | Shed at the end |
+|---|---|---|---|---|
+| room tone | 1.0 | 0/0 | 52.0 | |
+| embers | 3.2 | 7.2/12 | 62.7 | |
+| wind | 1.2 | 0/0 | 51.5 | |
+| Geiger | 1.4 | 0.7/4 | 64.7 (68.7) | shapers |
+| raindrops | 1.0 | 0.6/4 | 45.6 | |
+| dripping | 1.6 | 3.6/9 | 56.3 | |
+| glass | 1.3 | 1.5/4 | 60.3 | |
+| aurora | 1.7 | 7.3/8 | 61.0 | |
+| monolith | 3.6 | 6.9/10 | 71.5 | two voices |
+| fog | 3.7 | 7.3/12 | 65.5 | |
+| tide | 1.6 | 0/0 | 49.5 | |
+| off-world | 3.0 | 3.5/6 | 68.0 (74.0) | wind |
+| lamplight | 3.2 | 7.3/12 | 56.3 | |
+| submerged | 5.1 | 6.2/8 | 67.2 (73.2) | wind, shapers |
+| sequencer | 2.3 | 4.8/9 | 68.0 (76.1) | drone, comping |
+| full bloom | 2.8 | 6.6/11 | 68.0 (74.1) | drone |
+| open water | 2.3 | 6.0/10 | 68.0 (81.0) | drone, hats, wind, shapers |
+
+v4 measured fog at 11.7 % of a core with 18 voices on average (28 at most) and open water at
+9.8 %; v5 has fog at 3.7 % with 7 and open water at 2.3 %. The noir harbors, lamplight and the
+quiet ones fit without shedding. Monolith's 71.5 is notes still ringing while the caps come
+down. The sequencer sheds its comping at its busiest; to keep it there, the sequencer's drone
+should go on the device (its engine `body`, 0.45 now). The engine with the melody writer is
+about 1 % of the device's processor (`host/run_tests.sh`, the cycle count).
 
 ## Glag's glue and distortions, and where they sit here
 

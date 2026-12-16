@@ -111,6 +111,9 @@
 #ifndef LL_GCHORDS
 #define LL_GCHORDS        0        /* 1: Glag's chromatic progressions where a harbor has one */
 #endif
+#ifndef LL_MELODY
+#define LL_MELODY         0        /* 1 (v5): the lead sings phrases where a harbor asks      */
+#endif
 
 /* -- sources -- */
 #ifndef LL_ZETA_SPEED
@@ -259,8 +262,8 @@ static const uint8_t PAT_LEN[7] = {5, 6, 7, 8, 8, 12, 16};
  * Crackle is a Poisson density, independent of wildness, so Geiger can sputter at a corner
  * where wildness (and with it every jitter gesture) is zero.
  * The arp rate is the grid's: the harbors with drums (the page's synth) count it as their
- * sixteenths (sequencer 112 BPM, full bloom 100, Lesnoto brass's 7/8 at 75) or swung eighths
- * (embers 42 and fog 45, as Glag's Rain Window and its noir pieces at 40-45). The swing is
+ * sixteenths (sequencer 112 BPM, full bloom 100) or swung eighths (embers 42 and fog 45, as
+ * Glag's Rain Window and its noir pieces at 40-45; lamplight a ballad at 66). The swing is
  * Glag's: the boogie's 0.06, city pop D's lean in the sequencer.
  * ========================================================================================== */
 const float LL_HARBOR[16][LL_NP] = {
@@ -277,7 +280,7 @@ const float LL_HARBOR[16][LL_NP] = {
 	/* 1001 */ {0.45f, 3.0f, 0.35f, 1.50f, 0.25f, 0.20f, 0.80f, 0.15f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
 	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.50f, 3.00f, 0.00f, 20.0f},
 	/* 1011 */ {0.75f, 7.0f, 0.00f, 1.00f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f, 0.00f, 16.0f},
-	/* 1100 */ {0.25f, 3.0f, 0.55f, 5.00f, 0.40f, 0.25f, 0.50f, 0.00f, 0.00f, 0.05f, 1.50f, 0.00f, 5.6f},
+	/* 1100 */ {0.00f, 2.0f, 0.30f, 2.20f, 0.30f, 0.25f, 0.50f, 0.05f, 0.00f, 0.05f, 2.00f, 0.30f, 8.0f},
 	/* 1101 */ {0.70f, 4.0f, 0.30f, 2.00f, 0.05f, 0.50f, 0.80f, 0.10f, 0.10f, 0.15f, 2.00f, 0.15f, 12.0f},
 	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.15f, 2.14f},
 	/* 1111 */ {0.75f, 3.0f, 0.55f, 6.67f, 0.50f, 0.30f, 0.60f, 0.00f, 0.00f, 0.05f, 1.20f, 0.06f, 2.4f},
@@ -285,13 +288,13 @@ const float LL_HARBOR[16][LL_NP] = {
 /* With harbor_modes: each harbor's key, scale and progression (degrees of its mode). After
  * Glag's pieces: fog is Bohren's i, bVI, iv, v; embers the noir i, iv, i, V in harmonic minor;
  * sequencer city pop's royal road (IV, V, iii, vi); full bloom its fall (IV, iii, vi, ii, V, I);
- * Lesnoto brass Glag's World piece (i, iv, V7 in G harmonic minor, 7/8 as 3 + 2 + 2); off-world
+ * lamplight the lesnoto's i, iv, V7 in G harmonic minor (v5: in four, a noir ballad); off-world
  * Vangelis's Lydian I and II; monolith doom in Phrygian dominant (I, bII, I, vii).
  *   0000 room tone   D  Dorian              1000 monolith      C#  Phrygian dominant
  *   0001 embers      C  harmonic minor      1001 fog           Bb  Aeolian
  *   0010 wind        E  Lydian augmented    1010 tide          Eb  yo (pentatonic)
  *   0011 Geiger      F# altered             1011 off-world     B   Lydian
- *   0100 raindrops   G  major pentatonic    1100 Lesnoto brass G   harmonic minor
+ *   0100 raindrops   G  major pentatonic    1100 lamplight     G   harmonic minor
  *   0101 dripping    A  minor pentatonic    1101 submerged     E   Hungarian minor
  *   0110 glass       F  Lydian dominant     1110 sequencer     Eb  Ionian
  *   0111 aurora      Ab Mixolydian b6       1111 full bloom    Db  Ionian                  */
@@ -380,9 +383,22 @@ static const gstep GP_PRE2[] = {{4, MN7, G11, 1}, {9, DM7, GB9, 1}, {2, MN7, G9,
 static const gstep GP_PRE3[] = {{5, MJ7, G9, 1}, {6, DIM, 0, 1}, {7, DM7, G13, 1}, {7, SUS, G9, 1}};
 static const gstep GP_BR1[] = {{8, MJ7, G9, 2}, {10, DM7, G9, 2}, {4, MN7, G11, 2}, {9, DM7, GB9, 2}};
 /* Glag's World piece Lesnoto Brass (its progressions 63 and 75): i two bars, iv, V7; the
- * bridge III, VII, i, V7. A bar here is two cycles of the 7/8. */
+ * bridge III, VII, i, V7. (v5: in four, lamplight's; its 7/8 is gone, its melodies kept) */
 static const gstep GP_LESNOTO[] = {{0, MIN, 0, 2}, {5, MIN, 0, 1}, {7, DM7, 0, 1}};
 static const gstep GP_LESBR[] = {{3, MAJ, 0, 1}, {10, MAJ, 0, 1}, {0, MIN, 0, 1}, {7, DM7, 0, 1}};
+/* v5: Glag's minor ones (its 32-34, 37, 38, 41, 52, 55): the minor i m11, iv m9, bVII13,
+ * bIIImaj9, its chorus and pre-chorus; a minor ballad and its chorus; Dorian's bridge; the
+ * lounge giallo's minor bossa; the teen melodrama's minor (i, bVI, bVII, i, iv, V7b9) */
+static const gstep GP_MINV[] = {{0, MN7, G9 | G11, 1}, {5, MN7, G9, 1}, {10, DM7, G9 | G13, 1}, {3, MJ7, G9, 1}};
+static const gstep GP_MINC[] = {{8, MJ7, G9, 1}, {10, DM7, G9, 1}, {7, MN7, G11, 1}, {0, MN7, G9, 1}};
+static const gstep GP_MINP[] = {{2, HDM, 0, 2}, {7, DM7, GB9, 2}};
+static const gstep GP_MINB[] = {{0, MN7, G9, 1}, {8, MJ7, G9, 1}, {5, MN7, G9, 1}, {7, DM7, GB9, 1}};
+static const gstep GP_MINC2[] = {{3, MJ7, G9, 1}, {8, MJ7, G9 | GS11, 1}, {2, HDM, 0, 1}, {7, DM7, GB9, 1}};
+static const gstep GP_DORB[] = {{8, MJ7, G9 | GS11, 2}, {10, DM7, G9, 2}, {0, MN7, G9, 4}};
+static const gstep GP_BOSSA[] = {{0, MI6, G9, 2}, {5, MN7, G9, 2}, {10, DM7, G9 | G13, 1}, {3, MJ7, G9, 1},
+	{8, MJ7, GS11, 2}, {2, HDM, 0, 1}, {7, DM7, GB9, 1}, {0, MMJ, G9, 2}};
+static const gstep GP_LAMENT[] = {{0, MIN, 0, 2}, {8, MAJ, 0, 2}, {10, MAJ, 0, 2}, {0, MIN, 0, 2}, {5, MIN, 0, 2},
+	{7, DM7, GB9, 2}};
 #define GP(a) {a, (uint8_t)(sizeof a / sizeof a[0])}
 static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
 	GP(GP_LIFT), GP(GP_RAIN), GP(GP_PINES), GP(GP_DOOM), GP(GP_CLICHE), GP(GP_WALL), GP(GP_BALLAD),
@@ -390,6 +406,8 @@ static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
 	GP(GP_LETTER), GP(GP_FALL), GP(GP_CIRCLE), GP(GP_TWOFIVE), GP(GP_DIMBALLAD), GP(GP_WALKDOWN),
 	GP(GP_SOPH), GP(GP_TRAVEL), GP(GP_WIST), GP(GP_INTER), GP(GP_JTTOX), GP(GP_RECIPE),
 	GP(GP_PRE1), GP(GP_PRE2), GP(GP_PRE3), GP(GP_BR1), GP(GP_LESNOTO), GP(GP_LESBR),
+	GP(GP_MINV), GP(GP_MINC), GP(GP_MINP), GP(GP_MINB), GP(GP_MINC2), GP(GP_DORB), GP(GP_BOSSA),
+	GP(GP_LAMENT),
 };
 const char *const LL_PROG_NAME[LL_NPROG] = {
 	"lift: i, bVII7", "rain: IV, I, the long turn home", "pines: I, vi, IV, V",
@@ -403,42 +421,42 @@ const char *const LL_PROG_NAME[LL_NPROG] = {
 	"blueprint: I, III7, vi, II, ii, V", "pre-chorus: ii, iii, IV, Vsus",
 	"pre-chorus: iii, VI7, ii, V7", "pre-chorus: IV, #iv dim, V", "bridge: bVI, bVII, iii, VI7",
 	"lesnoto: i, iv, V7", "lesnoto bridge: III, VII, i, V7",
+	"minor: i11, iv9, bVII13, bIII9", "minor chorus: bVI9, bVII9, v, i", "minor pre-chorus: ii half-dim, V7b9",
+	"minor ballad: i9, bVI9, iv9, V7b9", "its chorus: bIII9, bVI#11, ii half-dim, V7b9",
+	"Dorian bridge: bVI#11, bVII9, i9", "minor bossa", "lament: i, bVI, bVII, i, iv, V7b9",
 };
 const char *const LL_GLUE_NAME[LL_NGLUE] = {
 	"the drums alone", "the bass alone", "stop time", "kime", "ritardando", "wash",
 	"filter sweep", "dub", "half-time vamp",
 };
 /* The harbors with progressions after Glag's: embers and fog its noir side (Bohren's pages
- * turning, the line cliche, Ascenseur's i and bVII7), off-world Vangelis's, Lesnoto brass its
- * World piece, the sequencer and full bloom city pop. A hit picks one (full bloom two: a verse
- * and a chorus, in a song form). */
+ * turning, the line cliche, Ascenseur's i and bVII7; v5: its minor ballads, the bossa, the
+ * lament), off-world Vangelis's, lamplight the lesnoto's and the noir's minor, the sequencer
+ * and full bloom city pop. A hit picks one (full bloom two: a verse and a chorus, in a song
+ * form). */
 const int8_t LL_HARBOR_GPROG[16][7] = {
-	{-1}, {LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_CLICHE2, LL_PROG_LIFT, -1}, {-1}, {-1},
+	{-1}, {LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_CLICHE2, LL_PROG_LIFT, LL_PROG_MINB, LL_PROG_BOSSA,
+	LL_PROG_MINV}, {-1}, {-1},
 	{-1}, {-1}, {-1}, {-1},
-	{-1}, {LL_PROG_CLICHE2, LL_PROG_DOOM, LL_PROG_WALL, LL_PROG_CLICHE, -1}, {-1},
+	{-1}, {LL_PROG_CLICHE2, LL_PROG_DOOM, LL_PROG_WALL, LL_PROG_CLICHE, LL_PROG_LAMENT, LL_PROG_MINC, -1},
+	{-1},
 	{LL_PROG_RAIN, LL_PROG_PINES, -1},
-	{LL_PROG_LESNOTO, -1}, {-1},
+	{LL_PROG_LESNOTO, LL_PROG_LESBR, LL_PROG_LAMENT, LL_PROG_MINB, LL_PROG_MINC2, LL_PROG_MINP,
+	LL_PROG_DORB}, {-1},
 	{LL_PROG_ROYAL, LL_PROG_FALL, LL_PROG_COAST, LL_PROG_TWOFIVE, LL_PROG_WALKDOWN, -1},
 	{LL_PROG_JTTOX, LL_PROG_MARUSA, LL_PROG_RECIPE, LL_PROG_TRAVEL, LL_PROG_TURN, LL_PROG_SOPH, -1},
 };
-/* Grid steps to a progression's bar: the city pop harbors' grid is in sixteenths, the others' in
- * eighths; Lesnoto's two cycles of its 7/8 (Glag's World pieces count a bar as two cycles) */
-static const uint8_t HARBOR_BAR[16] = {8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 14, 8, 16, 16};
-/* Grid steps to the meter's cycle (the drums' pattern): 7 for the lesnoto's 3 + 2 + 2 */
-static const uint8_t HARBOR_METER[16] = {8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 16, 16};
-/* is step k of the 7/8 a group's start (3 + 2 + 2: slow, quick, quick) */
-static int grp_start(int k) { return k == 0 || k == 3 || k == 5; }
-/* a kime's figure: the lesnoto's on its groups (Glag's "X..X.X."), in 16ths the hook's
- * dotted push (X..X..X...X.X...), in 8ths the 3 + 3 + 2 */
+/* Grid steps to a progression's bar: the city pop harbors' grid is in sixteenths, the others'
+ * in eighths (v5: the lesnoto's 7/8 gone) */
+static const uint8_t HARBOR_BAR[16] = {8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 16, 16};
+/* a kime's figure: in 16ths the hook's dotted push (X..X..X...X.X...), in 8ths the 3 + 3 + 2 */
 static int kime_on(int bar, int k)
 {
-	if (bar == 7)
-		return grp_start(k);
 	if (bar == 16)
 		return (0x1449u >> k) & 1u;
 	return k == 0 || k == 3 || k == 6;
 }
-/* Song forms (Glag's), for full bloom and Lesnoto brass. A section plays its progression
+/* Song forms (Glag's), for full bloom. A section plays its progression
  * through until it has its bars (a glue: just its bars). The glue between big sections is
  * drawn from the harbor's list, never the same twice running, each once before any again;
  * the last chorus is a notch up (full bloom's a semitone, as Glag's city pop lifts it). */
@@ -447,15 +465,11 @@ typedef struct { uint8_t sec, bars; } fsec;
 typedef struct { const fsec *f; uint8_t n; int8_t bridge, lift_k; const char *glue; } hform;
 static const fsec FORM_BLOOM[] = {{SEC_VERSE, 8}, {SEC_PRE, 4}, {SEC_CHORUS, 8}, {SEC_GLUE, 2},
 	{SEC_VERSE, 8}, {SEC_PRE, 4}, {SEC_CHORUS, 8}, {SEC_BRIDGE, 8}, {SEC_GLUE, 2}, {SEC_CHORUS, 8}};
-/* Glag's F_LESNOTO without its intro, solo and ending */
-static const fsec FORM_LESNOTO[] = {{SEC_VERSE, 8}, {SEC_CHORUS, 8}, {SEC_GLUE, 2}, {SEC_VERSE, 8},
-	{SEC_BRIDGE, 8}, {SEC_CHORUS, 8}, {SEC_GLUE, 2}, {SEC_CHORUS, 8}};
 /* glue letters as Glag's: D the drums alone, B the bass, S stop time, K kime, R ritardando,
- * W wash, F filter sweep, U dub, H the half-time vamp. Full bloom's from city pop's list,
- * Lesnoto's its own (DBSKR) */
-static const hform HF_BLOOM = {FORM_BLOOM, 10, LL_PROG_BR1, 1, "HWUKFRD"};
-static const hform HF_LESNOTO = {FORM_LESNOTO, 8, LL_PROG_LESBR, 0, "DBSKR"};
-static const hform *form_of(int h) { return h == 15 ? &HF_BLOOM : h == 12 ? &HF_LESNOTO : 0; }
+ * W wash, F filter sweep, U dub, H the half-time vamp. Full bloom's from city pop's list (v5:
+ * stop time in the ritardando's place: a slowing grid dragged the whole band) */
+static const hform HF_BLOOM = {FORM_BLOOM, 10, LL_PROG_BR1, 1, "HWUKFSD"};
+static const hform *form_of(int h) { return h == 15 ? &HF_BLOOM : 0; }
 /* How much each harbor's arp plays in phrases (cfg.phrasing): embers and fog as Glag's noir
  * leads, off-world's tenor, the ballads' singing leads a little */
 const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.35f,
@@ -463,7 +477,7 @@ const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.
 
 const char *const LL_HARBOR_NAME[16] = {
 	"room tone", "embers", "wind", "Geiger", "raindrops", "dripping", "glass", "aurora",
-	"monolith", "fog", "tide", "off-world", "Lesnoto brass", "submerged", "sequencer",
+	"monolith", "fog", "tide", "off-world", "lamplight", "submerged", "sequencer",
 	"full bloom",
 };
 const char *const LL_PARAM_NAME[LL_NP] = {
@@ -609,6 +623,7 @@ void ll_config_default(ll_config *c)
 	c->grid_lock = LL_GRID_LOCK;
 	c->phrasing = LL_PHRASING;
 	c->gchords = LL_GCHORDS;
+	c->melody = LL_MELODY;
 }
 
 void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
@@ -683,6 +698,8 @@ void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
 	e->out.prog = -1;
 	e->out.section = -1;
 	e->out.glue = -1;
+	e->out.mel_part = -1;
+	e->m_wait = 1;
 	e->out.rit = 1.0f;
 	e->out.bar_len = 8;
 	e->glue_last = -1;
@@ -1331,7 +1348,7 @@ void ll_lock(ll_engine *e, int on)
 /* An arp tick at this tick's fraction frac. g0 is the grid's gap, gap the one just chosen. */
 /* One note for voice v at scale degree d, with its dyad (dy scale steps up, 0 none) and nrat
  * ratchets after it. */
-static void emit(ll_engine *e, int v, int d, int dy, float vel, uint8_t flags, float frac,
+static void emit(ll_engine *e, int v, int d, int dy, float vel, uint16_t flags, float frac,
 	float t0, float len, float gap, int nrat, float value)
 {
 	ll_event ev;
@@ -1533,6 +1550,8 @@ static void arp_notes(ll_engine *e, float frac, float sw, float g0, float gap)
 			lean = 0.88f + 0.12f * (float)e->ph_k / (float)e->ph_n;
 		}
 	}
+	if (o->mel_part >= 0)
+		pr *= 1.0f - 0.85f * clampf(o->melody, 0.0f, 1.0f);
 	if (runi(&e->rng_main) >= pr)
 		return;
 	uint8_t pflag = 0;
@@ -1546,7 +1565,16 @@ static void arp_notes(ll_engine *e, float frac, float sw, float g0, float gap)
 	}
 
 	int vs[LL_NV];
-	const int nv = spread(e, vs);
+	int nv = spread(e, vs);
+	if (o->mel_part >= 0) {                          /* v5: voice 1 sings; the arp plays around it */
+		int j = 0;
+		for (int k = 0; k < nv; k++)
+			if (vs[k] != 1)
+				vs[j++] = vs[k];
+		nv = j;
+		if (!nv)
+			return;
+	}
 	const int unison = nv > 1;
 	/* No immediate repeat once the Notes fader is off its rails; at the rails a note may
 	 * repeat and hold (the logistic map's fixed point is one note, by design). */
@@ -1628,22 +1656,7 @@ static void arp_notes(ll_engine *e, float frac, float sw, float g0, float gap)
 		ps->dy[v] = (int8_t)dy;
 		ps->vel[v] = vel;
 		const float t0 = delay + stagger * (float)k;
-		/* the lesnoto's lead ornamented, as Glag's (WMF_ORN): on a group's downbeat or before
-		 * a long note a grace from above crushed into it, otherwise a mordent */
-		const int pos = (int)((e->step_n - 1u) % (uint32_t)o->bar_len);
-		if (o->bar_len == 7 && k == 0 && !(flags & LL_EVF_FROZEN) &&
-			runi(&e->rng_main) < (pos == 0 ? 0.3f : 0.1f) * (0.4f + 0.6f * clampf(pr, 0.0f, 1.0f))) {
-			if (pos == 0 || gap >= 2.5f * g0) {
-				emit(e, v, d + 1, 0, vel * 0.7f, LL_EVF_ORN, frac, t0, 0.05f, gap, 0, v1);
-				emit(e, v, d, dy, vel, (uint8_t)(flags | pflag), frac, t0 + 0.055f, len * hold, gap, 0, v1);
-			} else {
-				emit(e, v, d, dy, vel, (uint8_t)(flags | pflag), frac, t0, 0.3f * g0, gap, 0, v1);
-				emit(e, v, d + 1, 0, vel * 0.8f, LL_EVF_ORN, frac, t0 + 0.33f * g0, 0.3f * g0, gap, 0, v1);
-				emit(e, v, d, 0, vel * 0.9f, LL_EVF_ORN, frac, t0 + 0.66f * g0, 0.6f * len * hold, gap, 0, v1);
-			}
-			continue;
-		}
-		emit(e, v, d, dy, vel, (uint8_t)(flags | pflag), frac, t0, len * hold, gap, nrat, v1);
+		emit(e, v, d, dy, vel, (uint16_t)(flags | pflag), frac, t0, len * hold, gap, nrat, v1);
 	}
 
 	/* chopped drone: the drone muted for part of the gap */
@@ -1657,6 +1670,486 @@ static void arp_notes(ll_engine *e, float frac, float sw, float g0, float gap)
 		q_push(e, &ev);
 		e->chop_left = delay + ev.length;
 	}
+}
+
+/* ============================================================================================
+ * v5: the melody writer (cfg.melody), after Glag's noir and city pop phrase writers. Where a
+ * harbor asks (LL_HARBOR_MELODY), the lead's voice (voice 1) stops being an arp and sings: a
+ * motif of a few notes leaning into a long tone (the chord's third, seventh, fifth or a
+ * colour, approached by a sigh, an arch, a turn or a rise), the motif again on the chord then
+ * (whole, cut short and held, a beat late, landing on another colour, or a neighbour leaning
+ * in), an answer (down to the root or fifth, up to a colour, one long tone, or none: the space
+ * is the answer), then a breath. The rhythms are Glag's: the noir's in eighths (its phrase
+ * writers' A and B), city pop's in sixteenths (City Pop II's singer, halved). A noir part
+ * starts a little behind the beat. The arc (Glag's C: sparse, filling, pulling back, fullest,
+ * a coda, over four minutes, the lead's modulator in it) decides how full the rhythms are, how
+ * long the breaths, how often the comping answers. The responder (the comping: LL_EVF_ANSWER)
+ * answers in the gap at the next bar with the phrase's last notes, lower, and the lead waits
+ * for it. Lamplight's trumpet keeps the lesnoto's ornaments: a grace from above crushed into a
+ * long note, a mordent on a short one. The voice's source picks the motif and its long tone,
+ * so a harbor's source still shapes what it sings.
+ * ========================================================================================== */
+typedef struct { uint8_t space, glacial, sparse, hook, orn, answer, lag, floor; int8_t lo, hi; } manner;
+/* By harbor: Glag's PH_MANNER for its pieces (embers its Rain Window, fog Velvet Doom, lamplight
+ * Last Ferry's with the lesnoto's ornaments, off-world Neon Rain, the sequencer City Pop II,
+ * full bloom Shibuya's hook): space, glacial and sparse in per cent, the hook, ornaments and
+ * answers per cent, the lag behind the beat (ms), the arc's floor (per cent), the range (Glag's:
+ * the sax 46-65, the trumpet 53-69, the Rhodes and vibes 53-74) */
+static const manner MANNER[16] = {
+	[1] = {75, 25, 60, 0, 6, 55, 60, 20, 46, 65},
+	[9] = {85, 50, 70, 0, 4, 70, 80, 25, 46, 63},
+	[11] = {60, 25, 85, 0, 0, 40, 40, 20, 50, 70},
+	[12] = {55, 20, 55, 0, 35, 55, 50, 25, 53, 69},
+	[14] = {45, 10, 45, 0, 0, 35, 0, 15, 55, 74},
+	[15] = {45, 10, 45, 1, 0, 40, 0, 15, 55, 74},
+};
+const float LL_HARBOR_MELODY[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+	0.0f, 1.0f, 0.0f, 0.6f, 1.0f, 0.0f, 0.5f, 0.8f};
+/* noir rhythms in eighths: B's sparest (one and two notes), B's fuller, A's (PH_RHY); the
+ * last a long tone */
+static const uint8_t RN[14][6] = {{6}, {2, 6}, {1, 7}, {4, 8}, {3, 1, 6}, {1, 1, 6}, {2, 2, 8},
+	{1, 1, 2, 6}, {1, 1, 2, 6}, {2, 2, 8}, {1, 1, 1, 1, 8}, {3, 1, 8}, {2, 1, 1, 2, 6}, {4, 2, 8}};
+/* city pop in sixteenths (City Pop II's, from 32nds): low, middle, top; the hook (PD_HOOK) */
+static const uint8_t RC[18][7] = {{4, 12}, {2, 2, 12}, {3, 5, 8}, {2, 6, 8},
+	{2, 2, 2, 2, 8}, {3, 1, 2, 2, 8}, {2, 1, 1, 4, 8}, {1, 1, 2, 4, 8}, {3, 3, 2, 8}, {2, 2, 4, 8},
+	{4, 2, 2, 8}, {2, 1, 1, 2, 2, 8}, {1, 1, 1, 1, 4, 8},
+	{1, 1, 1, 1, 12}, {2, 1, 1, 2, 10}, {1, 1, 2, 2, 10}, {3, 1, 3, 1, 8}, {1, 1, 1, 3, 10}};
+static const uint8_t R_HOOK[4] = {3, 3, 2, 8};
+/* where after the bar a line starts (Glag's PD_OFF): on 1, the e, the and, the a, 2 ... */
+static const uint8_t M_OFF[8] = {0, 0, 1, 2, 3, 4, 6, 7};
+/* the arc: Glag's C over 240 s */
+static const float ARC_X[7] = {0.0f, 35.0f, 75.0f, 110.0f, 150.0f, 195.0f, 240.0f};
+static const float ARC_Y[7] = {0.2f, 0.45f, 0.85f, 0.5f, 0.95f, 0.35f, 0.2f};
+
+typedef struct { uint16_t set, chord, beauty, home, scale; uint16_t role[4]; int root; } msets;
+static int pc_has(uint16_t s, int m)
+{
+	m %= 12;
+	return (s >> (m < 0 ? m + 12 : m)) & 1;
+}
+static uint16_t pcbit(int m)
+{
+	m %= 12;
+	return (uint16_t)(1u << (m < 0 ? m + 12 : m));
+}
+/* from m, n steps through the set (up if n > 0); m need not be in it */
+static int set_step(uint16_t s, int m, int n)
+{
+	for (; n > 0; n--)
+		for (int k = 0; k < 12 && !pc_has(s, ++m); k++)
+			;
+	for (; n < 0; n++)
+		for (int k = 0; k < 12 && !pc_has(s, --m); k++)
+			;
+	return m;
+}
+/* the note of set s nearest m within lo..hi (below first on a tie); m if none */
+static int nearest_in(uint16_t s, int m, int lo, int hi)
+{
+	for (int d = 0; d < 12; d++) {
+		if (m - d >= lo && m - d <= hi && pc_has(s, m - d))
+			return m - d;
+		if (m + d <= hi && m + d >= lo && pc_has(s, m + d))
+			return m + d;
+	}
+	return m;
+}
+/* the chord now: its tones, its colours, the melody's set (the scale less the notes a semitone
+ * off a chord tone, with the chord and its colours), its beauty (third, fifth, seventh,
+ * colours: role 0 the third, 1 the seventh, 2 the fifth, 3 the colours), its homes (root, fifth) */
+static void mel_sets(const ll_engine *e, msets *s)
+{
+	const ll_out *o = &e->out;
+	int t[7];
+	for (int k = 0; k < 7; k++)
+		t[k] = o->gchord ? o->key + o->mel[k] : midi_of(e, o->chord + k);
+	const int four = o->gchord ? o->chord_n >= 4 || (o->chord_col & GM7) : 1;
+	s->chord = (uint16_t)(pcbit(t[0]) | pcbit(t[2]) | pcbit(t[4]) | (four ? pcbit(t[6]) : 0));
+	uint16_t col = (uint16_t)((pcbit(t[1]) | pcbit(t[3]) | pcbit(t[5])) & ~s->chord);
+	uint16_t scale = 0, avoid = 0;
+	for (int p = 0; p < 12; p++)
+		if (scale_has(e, p - o->key))
+			scale |= pcbit(p);
+	for (int p = 0; p < 12; p++)
+		if ((s->chord & (pcbit(p + 1) | pcbit(p - 1))) && !(s->chord & pcbit(p)))
+			avoid |= pcbit(p);
+	col &= (uint16_t)~(avoid & ~(o->gchord ? col : 0));   /* (Glag's colours stay, the scale's must fit) */
+	s->set = (uint16_t)((scale & ~avoid) | s->chord | col);
+	s->scale = (uint16_t)(scale | s->chord | col);
+	s->role[0] = pcbit(t[2]);
+	s->role[1] = four ? pcbit(t[6]) : pcbit(t[2]);
+	s->role[2] = pcbit(t[4]);
+	s->role[3] = col ? col : pcbit(t[2]);
+	s->beauty = (uint16_t)(s->role[0] | s->role[1] | s->role[2] | col);
+	s->home = (uint16_t)(pcbit(t[0]) | pcbit(t[4]));
+	s->root = t[0];
+}
+/* the harbor whose manner sings: the harmony's if it has one, else the nearest that does */
+static int mel_harbor(const ll_out *o)
+{
+	if (o->harmony >= 0 && LL_HARBOR_MELODY[o->harmony] > 0.0f)
+		return o->harmony;
+	int best = -1;
+	float bw = 0.0f;
+	for (int h = 0; h < 16; h++)
+		if (o->wt[h] * LL_HARBOR_MELODY[h] > bw) {
+			bw = o->wt[h] * LL_HARBOR_MELODY[h];
+			best = h;
+		}
+	return best;
+}
+/* a note by its MIDI number (a melody's notes need not be the mode's) */
+static void emit_midi(ll_engine *e, int v, int m, float vel, uint16_t flags, float frac, float t0,
+	float len, float gap)
+{
+	ll_event ev;
+	ev_clear(&ev);
+	ev.type = LL_EV_NOTE;
+	ev.voice = (uint8_t)v;
+	ev.source = (uint8_t)e->src_type;
+	ev.degree = (int16_t)e->out.chord;
+	ev.note = (int16_t)m;
+	ev.vel = clampf(vel, 0.05f, 1.0f);
+	ev.length = len;
+	ev.gap = gap;
+	ev.value = 0.5f;
+	ev.flags = (uint16_t)(flags | LL_EVF_MELODY);
+	at_time(e, &ev, frac, t0);
+	q_push(e, &ev);
+	if (!(flags & LL_EVF_ANSWER)) {
+		e->voice_last[v] = m;
+		e->flash[v] = 0.06f;
+	}
+}
+/* a part's rhythm into m_rhy (n notes), by the arc and the manner */
+static int mel_rhythm(ll_engine *e, const manner *M, int city, float arc, float u)
+{
+	const uint8_t *r;
+	int cap = 6;
+	if (city) {
+		const int k = arc < 0.35f ? (int)(u * 3.999f) : arc > 0.75f ? 13 + (int)(u * 4.999f) :
+			4 + (int)(u * 8.999f);
+		r = RC[k];
+		cap = 7;
+	} else {
+		int k;
+		if (arc > 0.62f)
+			k = 8 + (int)(u * 5.999f);              /* toward the top: A's fullest */
+		else if (arc < 0.35f || runi(&e->rng_main) < 0.5f * M->sparse * 0.01f)
+			k = (int)(u * 3.999f);                  /* the sparest: one and two notes */
+		else
+			k = runi(&e->rng_main) < (arc - 0.35f) * 3.7f ? 4 + (int)(u * 3.999f) : (int)(u * 3.999f);
+		r = RN[k];
+	}
+	int n = 0;
+	while (n < cap && r[n])
+		n++;
+	for (int k = 0; k < n; k++)
+		e->m_rhy[k] = r[k];
+	return n;
+}
+/* the motif: its long tone (by role, near where the source points) and the steps into it */
+static void mel_motif(ll_engine *e, const manner *M, const msets *S, int city, float arc, float u)
+{
+	const int hook = M->hook && e->m_have;
+	if (hook) {                                      /* the hook comes back as it was */
+		e->m_n = e->m_mn;
+		for (int k = 0; k < e->m_n; k++) {
+			e->m_rhy[k] = e->m_mrhy[k];
+			e->m_off[k] = e->m_moff[k];
+		}
+	} else if (M->hook && city) {
+		e->m_n = 4;
+		for (int k = 0; k < 4; k++)
+			e->m_rhy[k] = R_HOOK[k];
+	} else
+		e->m_n = mel_rhythm(e, M, city, arc, u);
+	/* the long tone: the third, the seventh, the fifth or a colour (Glag's beauty); a hook's
+	 * the same role, as near the last as the chord lets it */
+	const int lo = M->lo + 3, hi = M->hi - 2;
+	if (hook) {
+		e->m_tone = nearest_in(S->role[e->m_role], e->m_tone, lo, hi);
+		return;
+	}
+	const float r = runi(&e->rng_main);
+	e->m_role = r < 0.35f ? 0 : r < 0.6f ? 1 : r < 0.72f ? 2 : 3;
+	const int want = lo + (int)(u * (float)(hi - lo));
+	e->m_tone = nearest_in(S->role[e->m_role], want, lo, hi);
+	/* the steps into it: a sigh (down), an arch (a leap up, then down), a turn, a rise */
+	const int m = e->m_n - 1;
+	const float sh = runi(&e->rng_main);
+	const int shape = sh < (city ? 0.3f : 0.4f) ? 0 : sh < (city ? 0.55f : 0.7f) ? 1 : sh < 0.85f ? 2 : 3;
+	for (int j = 0; j < m; j++) {
+		int off;
+		switch (shape) {
+		case 0: off = m - j; break;
+		case 1: off = j == 0 && m > 1 ? -2 : m - j; break;
+		case 2: off = ((m - j) & 1) ? 1 : -1; break;
+		default: off = j - m; break;
+		}
+		e->m_off[j] = (int8_t)off;
+	}
+	e->m_off[m] = 0;
+	/* out of range: the shape mirrored (a sigh a rise), else the tone an octave in */
+	int mx = 0, mn = 0;
+	for (int j = 0; j < m; j++) {
+		mx = e->m_off[j] > mx ? e->m_off[j] : mx;
+		mn = e->m_off[j] < mn ? e->m_off[j] : mn;
+	}
+	if (set_step(S->set, e->m_tone, mx) > M->hi + 2 || set_step(S->set, e->m_tone, mn) < M->lo - 2) {
+		const int flip_hi = set_step(S->set, e->m_tone, -mn), flip_lo = set_step(S->set, e->m_tone, -mx);
+		if (flip_hi <= M->hi + 2 && flip_lo >= M->lo - 2)
+			for (int j = 0; j < m; j++)
+				e->m_off[j] = (int8_t)-e->m_off[j];
+		else if (set_step(S->set, e->m_tone, mx) > M->hi + 2 && e->m_tone - 12 >= M->lo)
+			e->m_tone -= 12;
+		else if (e->m_tone + 12 <= M->hi)
+			e->m_tone += 12;
+	}
+	e->m_mn = (uint8_t)e->m_n;
+	for (int k = 0; k < e->m_n; k++) {
+		e->m_mrhy[k] = e->m_rhy[k];
+		e->m_moff[k] = e->m_off[k];
+	}
+	e->m_have = 1;
+}
+/* the motif again, on the chord now: whole, cut short and held, a beat late, landing on another
+ * colour, or a neighbour leaning in (Glag's B) */
+static void mel_again(ll_engine *e, const msets *S, const manner *M, int city)
+{
+	e->m_n = e->m_mn;
+	for (int k = 0; k < e->m_n; k++) {
+		e->m_rhy[k] = e->m_mrhy[k];
+		e->m_off[k] = e->m_moff[k];
+	}
+	e->m_tone = nearest_in(S->role[e->m_role], e->m_tone, M->lo, M->hi);
+	const float r = runi(&e->rng_main);
+	if (r < 0.3f || M->hook)
+		return;
+	if (r < 0.5f && e->m_n > 2) {                   /* cut short: the last step and the tone, held */
+		int held = 0;
+		for (int k = 0; k < e->m_n - 2; k++)
+			held += e->m_rhy[k];
+		e->m_rhy[0] = e->m_rhy[e->m_n - 2];
+		e->m_off[0] = e->m_off[e->m_n - 2];
+		e->m_rhy[1] = (uint8_t)(e->m_rhy[e->m_n - 1] + held);
+		e->m_off[1] = 0;
+		e->m_n = 2;
+	} else if (r < 0.7f) {
+		e->m_late = city ? 4 : 2;                    /* a beat late */
+	} else if (r < 0.85f) {                         /* another colour */
+		e->m_role = (e->m_role + 1 + (int)(runi(&e->rng_main) * 2.999f)) & 3;
+		e->m_tone = nearest_in(S->role[e->m_role], e->m_tone, M->lo, M->hi);
+	} else if (e->m_n > 1) {                        /* a neighbour leaning into the tone */
+		e->m_off[e->m_n - 2] = (int8_t)(e->m_off[e->m_n - 2] == 1 ? -1 : 1);
+	}
+}
+/* the answer: down to a home, up to a colour, one long tone, or none */
+static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc)
+{
+	const float none = 0.25f * (1.2f - arc) * (0.5f + M->space * 0.01f);
+	const float r = runi(&e->rng_main);
+	const int last = e->m_last > 0 ? e->m_last : e->m_tone;
+	if (r < none) {
+		e->m_n = 0;
+		return;
+	}
+	const float q = (r - none) / (1.0f - none);
+	if (q < 0.27f) {                                /* down, to the root or the fifth */
+		uint16_t home = S->home;
+		if (M->hook && e->out.gchord && e->out.chord_root == 0)
+			home = pcbit(e->out.key);               /* the hook on the home chord: the tonic */
+		const int t = nearest_in(home, last - 3, M->lo, last - 1);
+		const int three = runi(&e->rng_main) < 0.5f;
+		e->m_n = three ? 3 : 2;
+		e->m_rhy[0] = 2;
+		e->m_rhy[1] = (uint8_t)(three ? 2 : 8);
+		e->m_rhy[2] = 8;
+		e->m_tone = t;
+		e->m_off[0] = (int8_t)(three ? 2 : 1);
+		e->m_off[1] = (int8_t)(three ? 1 : 0);
+		e->m_off[2] = 0;
+	} else if (q < 0.67f) {                         /* up, to the third or a colour */
+		const int t = nearest_in((uint16_t)(S->role[0] | S->role[3]), last + 3, last + 1, M->hi);
+		e->m_n = 2;
+		e->m_rhy[0] = 2;
+		e->m_rhy[1] = 8;
+		e->m_tone = t;
+		e->m_off[0] = -1;
+		e->m_off[1] = 0;
+	} else {                                        /* one long tone */
+		e->m_n = 1;
+		e->m_rhy[0] = 8;
+		e->m_tone = nearest_in((uint16_t)(S->home | S->beauty), last, M->lo, M->hi);
+		e->m_off[0] = 0;
+	}
+}
+/* a breath, in steps: split (3-7 eighths, 4-8 sixteenths) or glacial; shorter the fuller the arc */
+static int mel_breath(ll_engine *e, const manner *M, int city, float arc)
+{
+	int b;
+	if (runi(&e->rng_main) < M->glacial * 0.01f * (1.2f - arc))
+		b = city ? 12 + (int)(xs32(&e->rng_main) % 5u) : 8 + (int)(xs32(&e->rng_main) % 9u);
+	else
+		b = city ? 4 + (int)(xs32(&e->rng_main) % 5u) : 3 + (int)(xs32(&e->rng_main) % 5u);
+	return (int)((float)b * (1.3f - 0.6f * arc) + 0.5f);
+}
+/* the responder: the phrase's last notes, lower, at the next bar; the lead waits for it */
+static int mel_respond(ll_engine *e, const manner *M, float frac, float g0, float sw_amt, int pos, int bar)
+{
+	if (e->m_hn < 2 || runi(&e->rng_main) >= M->answer * 0.01f * (0.6f + 0.4f * e->out.arc))
+		return 0;
+	const int n = e->m_hn > 3 ? 3 : e->m_hn;
+	int at = bar - pos;                              /* steps to the next bar */
+	if (at < 2)
+		at += bar;
+	int total = 0;
+	for (int k = e->m_hn - n; k < e->m_hn; k++) {
+		const int i = k & 3;
+		int m = e->m_hist[i] - 12;
+		while (m < 43)
+			m += 12;
+		const int st = at + total;
+		const float t0 = (float)st * g0 + (((uint32_t)(pos + st) & 1u) ? sw_amt : 0.0f);
+		const int d = e->m_hrhy[i] > 6 ? 6 : e->m_hrhy[i];
+		emit_midi(e, 2, m, 0.5f + 0.1f * e->out.arc, LL_EVF_ANSWER, frac, t0, (float)d * g0 * 0.9f,
+			(float)d * g0);
+		total += d;
+	}
+	return at + total + 1;
+}
+/* one grid step (the slow grid's at slower times) */
+static void mel_step(ll_engine *e, float frac, float g0)
+{
+	ll_out *o = &e->out;
+	const int h = mel_harbor(o);
+	const int every = o->every > 1 ? o->every : 1;
+	if (!e->cfg.melody || !o->playing || o->melody < 0.3f || h < 0 || o->glue == LL_GLUE_DRUMS ||
+		o->glue == LL_GLUE_BASS) {
+		o->mel_part = -1;
+		e->m_part = 0;
+		e->m_wait = 1;
+		e->m_k = 0;
+		e->m_n = 0;
+		return;
+	}
+	if ((e->step_n - 1u) % (uint32_t)every)
+		return;
+	const manner *M = &MANNER[h];
+	const int bar = HARBOR_BAR[h];
+	const int city = bar == 16;
+	const int pos = (int)(((e->step_n - 1u) / (uint32_t)every) % (uint32_t)bar);
+	const float arc = o->arc;
+	const float gs = g0 * (float)every;              /* a melody step, seconds */
+	const float sw_amt = clampf(e->cfg.swing * o->wg + o->p[LP_SWING], 0.0f, 0.45f) * g0;
+	if (o->mel_part < 0)
+		o->mel_part = 0;
+	if (--e->m_wait > 0)
+		return;
+	if (e->m_k >= e->m_n) {
+		/* the part is over: the next one */
+		msets S;
+		mel_sets(e, &S);
+		const int s = e->cfg.source_shared ? LL_NV : 1;
+		float v1, v2;
+		int has2;
+		src_step(e, s, &v1, &v2, &has2);
+		const float u = clampf(0.7f * v1 + 0.3f * runi(&e->rng_main), 0.0f, 0.999f);
+		e->m_late = 0;
+		e->m_k = 0;
+		switch (e->m_part) {
+		case 0:                                      /* after a breath: a motif, on its place in the bar */
+			e->m_part = 1;
+			e->m_hn = 0;
+			mel_motif(e, M, &S, city, arc, u);
+			e->m_lag = M->lag * 0.001f * (0.25f + 0.75f * runi(&e->rng_main));
+			{
+				int to = (int)M_OFF[xs32(&e->rng_main) & 7u] * (city ? 1 : 1);
+				if (!city && to > 3)
+					to = to & 3;
+				int w = (to - pos + 2 * bar) % bar;
+				if (w > bar / 2 + 1)
+					w -= bar / 2;                    /* (not more than about half a bar's wait) */
+				if (w > 0) {
+					e->m_wait = w;
+					o->mel_part = 1;
+					return;
+				}
+			}
+			break;
+		case 1:
+			e->m_part = 2;
+			mel_again(e, &S, M, city);
+			break;
+		case 2:
+			e->m_part = 3;
+			mel_answer(e, &S, M, arc);
+			if (e->m_n > 0)
+				break;
+			goto breath;                             /* (no answer: the space is the answer) */
+		default:
+		breath: {
+			const int br = mel_breath(e, M, city, arc);
+			const int resp = mel_respond(e, M, frac, gs, sw_amt, pos, bar);
+			e->m_part = 0;
+			e->m_n = 0;
+			e->m_wait = resp > br ? resp : br;
+			o->mel_part = resp ? 4 : 0;
+			return;
+		}
+		}
+		o->mel_part = e->m_part;
+		if (e->m_late > 0) {
+			e->m_wait = e->m_late;
+			e->m_late = 0;
+			return;
+		}
+	}
+	/* the part's next note */
+	msets S;
+	mel_sets(e, &S);
+	const int k = e->m_k;
+	const int last = k == e->m_n - 1;
+	int m;
+	if (last)
+		m = nearest_in(e->m_part == 3 ? (uint16_t)(S.home | S.beauty) : S.role[e->m_role], e->m_tone,
+			M->lo, M->hi);                           /* the long tone, on the chord now */
+	else
+		m = set_step(S.set, e->m_tone, e->m_off[k]);
+	if (m < M->lo - 2)
+		m += 12;
+	if (m > M->hi + 2)
+		m -= 12;
+	const int d = e->m_rhy[k] > 0 ? e->m_rhy[k] : 1;
+	const float leg = city ? 0.78f : 0.95f;
+	float len = (float)d * gs * (last ? 1.0f + 0.4f * M->space * 0.01f : leg);
+	float vel = (0.6f + 0.15f * arc + (last ? 0.08f : 0.0f)) * (0.55f + 0.45f * clampf(o->melody, 0.0f, 1.0f));
+	if (k == 0 && e->m_part == 1)
+		vel *= 0.88f;                                /* after a breath: from soft */
+	float t0 = e->m_lag + (((e->step_n - 1u) & 1u) ? sw_amt : 0.0f);
+	/* the lesnoto's ornaments: a grace from above crushed into a long tone, a mordent on a
+	 * short one */
+	if (M->orn && runi(&e->rng_main) < M->orn * 0.01f) {
+		const int up = set_step(S.scale, m, 1);   /* (the next note of the mode above) */
+		if (last || d >= 4) {
+			emit_midi(e, 1, up, vel * 0.7f, LL_EVF_ORN, frac, t0, 0.05f, gs);
+			t0 += 0.055f;
+		} else if (d >= 2) {
+			emit_midi(e, 1, m, vel, 0, frac, t0, 0.3f * gs, gs);
+			emit_midi(e, 1, up, vel * 0.8f, LL_EVF_ORN, frac, t0 + 0.33f * gs, 0.3f * gs, gs);
+			emit_midi(e, 1, m, vel * 0.9f, LL_EVF_ORN, frac, t0 + 0.66f * gs, len - 0.66f * gs, gs);
+			goto played;
+		}
+	}
+	emit_midi(e, 1, m, vel, last && e->m_part != 3 ? LL_EVF_PHRASE : 0, frac, t0, len, (float)d * gs);
+played:
+	e->m_last = m;
+	e->m_hist[e->m_hn & 3] = (int16_t)m;
+	e->m_hrhy[e->m_hn & 3] = (uint8_t)d;
+	e->m_hn++;
+	e->m_k++;
+	e->m_wait = d;
+	o->mel_part = e->m_part;
 }
 
 /* The brief's arp tick: the grid steps with the gap generator (free gaps). */
@@ -1702,6 +2195,7 @@ static void grid_arp(ll_engine *e, float dt, float g0)
 		const float sw = (e->step_n & 1u) ?
 			clampf(c->swing * o->wg + o->p[LP_SWING], 0.0f, 0.45f) * g0 : 0.0f;
 		arp_grid(e, frac, sw, g0);
+		mel_step(e, frac, g0);                       /* (v5: the lead's melody, on the grid) */
 		if (!o->playing)
 			continue;
 		if (e->arp_wait > 0)
@@ -1710,17 +2204,11 @@ static void grid_arp(ll_engine *e, float dt, float g0)
 			e->arp_wait <= 0;
 		if (!due || (o->every > 1 && (e->step_n - 1u) % (uint32_t)o->every))
 			continue;                                /* (slow times: the slow grid's step) */
-		/* the lesnoto's lead on its groups (slow, quick, quick), as Glag's trumpet; a kime's
-		 * notes on its figure */
+		/* a kime's notes on its figure */
 		const int pos = (int)((e->step_n - 1u) % (uint32_t)o->bar_len);
-		if (o->bar_len == 7 && !grp_start(pos))
-			continue;
 		if (o->glue == LL_GLUE_KIME && !kime_on(o->bar_len, pos))
 			continue;
-		int n = c->gapgen == LL_GAP_CROSS ? 1 : quant_steps(next_gap(e, g0) / g0);
-		if (o->bar_len == 7)
-			while (!grp_start((pos + n) % 7))
-				n++;
+		const int n = c->gapgen == LL_GAP_CROSS ? 1 : quant_steps(next_gap(e, g0) / g0);
 		e->arp_wait = n;
 		e->cross_pend = 0;
 		arp_notes(e, frac, sw, g0, (float)n * g0);
@@ -2110,6 +2598,24 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		if (ph <= 0.01f)
 			e->ph_in = 0;
 		o->in_phrase = e->ph_in;
+		/* v5: how much the lead sings here; the arc (Glag's C, over four minutes of playing,
+		 * the lead's modulator in it), from the singing harbor's floor */
+		float mw = 0.0f;
+		if (c->melody)
+			for (int h = 0; h < 16; h++)
+				mw += o->wt[h] * LL_HARBOR_MELODY[h];
+		o->melody = mw;
+		if (o->playing)
+			e->m_arc_t += dt;
+		const float at = e->m_arc_t - 240.0f * (float)(int)(e->m_arc_t * (1.0f / 240.0f));
+		int ak = 1;
+		while (ak < 6 && at > ARC_X[ak])
+			ak++;
+		const float ax = smoothstep((at - ARC_X[ak - 1]) / (ARC_X[ak] - ARC_X[ak - 1]));
+		const float ap = ARC_Y[ak - 1] + (ARC_Y[ak] - ARC_Y[ak - 1]) * ax;
+		const int mh = mel_harbor(o);
+		const float fl = mh >= 0 ? MANNER[mh].floor * 0.01f : 0.2f;
+		o->arc = fl + (1.0f - fl) * (0.8f * ap + 0.2f * (0.5f + 0.5f * o->lfo[1]));
 		o->latch_left = e->latch_left;
 		if (e->harm_due && !o->playing)
 			apply_harmony(e);                        /* stopped: no step to wait for */
@@ -2190,15 +2696,13 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	for (int i = 0; i < LL_NV; i++)
 		up += o->x[i] > c->spread_threshold;
 	o->up = up;
-	/* the meter here; a glue's ritardando, the grid easing to 0.82 of its tempo and back on
-	 * the next section (Glag's: 6 s down, 2.5 s back) */
-	o->bar_len = c->harbor_modes && o->harmony >= 0 ? HARBOR_METER[o->harmony] : 8;
-	{
-		const float tgt = o->glue == LL_GLUE_RIT ? 0.82f : 1.0f;
-		o->rit += (tgt - o->rit) * clampf(dt / (tgt < 1.0f ? 6.0f : 2.5f), 0.0f, 1.0f);
-	}
+	/* the meter here (v5: no ritardando: the grid keeps its tempo) */
+	o->bar_len = c->harbor_modes && o->harmony >= 0 ? HARBOR_BAR[o->harmony] : 8;
+	o->rit = 1.0f;
 	o->bar_pos = (float)(e->step_n % (uint32_t)o->bar_len) / (float)o->bar_len;
 	const float g0 = 1.0f / (o->p[LP_ARP_RATE] * o->rit);
+	if (!c->grid_lock)
+		o->mel_part = -1;                            /* (the melody writes on the grid only) */
 	if (c->grid_lock)
 		grid_arp(e, dt, g0);
 	else if (c->gapgen == LL_GAP_CROSS) {

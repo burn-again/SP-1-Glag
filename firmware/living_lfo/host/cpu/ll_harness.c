@@ -26,15 +26,16 @@ void *memmove(void *d, const void *s, size_t n)
 	return d;
 }
 
-#define NSCN 7
+#define NSCN 8
 static const float SCN[NSCN][LL_NV] = {
 	{0.3f, 1.0f, 0.3f, 0.3f},      /* 0: one voice (F2 up)       */
 	{1.0f, 1.0f, 1.0f, 1.0f},      /* 1: unison (1111)           */
 	{0.5f, 0.5f, 0.5f, 0.5f},      /* 2: open water              */
 	{0.5f, 0.5f, 0.5f, 0.5f},      /* 3: open water, zeta, fold  */
-	{1.0f, 1.0f, 1.0f, 1.0f},      /* 4: full bloom, v4: its song form, Glag's chords */
-	{1.0f, 1.0f, 0.0f, 0.0f},      /* 5: Lesnoto brass, v4: 7/8, ornaments            */
+	{1.0f, 1.0f, 1.0f, 1.0f},      /* 4: full bloom: its song form, Glag's chords, v5's hook */
+	{1.0f, 1.0f, 0.0f, 0.0f},      /* 5: lamplight, v5: the trumpet's line, ornaments  */
 	{0.5f, 0.5f, 0.5f, 0.5f},      /* 6: open water, v4, fading to a scene and back   */
+	{0.0f, 0.0f, 0.0f, 1.0f},      /* 7: embers, v5: the sax's phrases, the answers   */
 };
 
 int main(void)
@@ -45,7 +46,7 @@ int main(void)
 		ll_config_default(&c);
 		if (s == 3)
 			c.shape = LL_SHAPE_FOLD;
-		if (s >= 4) {                /* v4: the page's settings */
+		if (s >= 4) {                /* v4 and v5: the page's settings */
 			c.harbor_modes = 2;
 			c.latch_s = 16.0f;
 			c.roll = 1;
@@ -53,6 +54,7 @@ int main(void)
 			c.grid_lock = 1;
 			c.phrasing = 1;
 			c.gchords = 1;
+			c.melody = 1;
 		}
 		ll_init(&e, &c, 1234);
 		if (s == 3)

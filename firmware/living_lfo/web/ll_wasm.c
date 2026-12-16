@@ -50,6 +50,11 @@ static float pcm[2 * TICK];
 static float st[NST];
 static float logb[LOGN * LOGW];
 static int logn;
+/* v5: each chord as it starts, for the page's MIDI: time (s), tones, then up to six MIDI notes
+ * voiced from the root in the octave over C3 (Glag's chords: its 7th and colours over it) */
+#define CHLN 64
+static float chl[CHLN * 8];
+static int chln;
 /* the layers' mutes and the drop as the page set them; each scene's (and the faders' own) */
 static int mute_on[4], drop_on;
 static int sc_mute[LL_NSCENE + 1][4], sc_drop[LL_NSCENE + 1];
@@ -78,6 +83,7 @@ EXPORT void lw_init(uint32_t seed)
 	ll_play(&E, play_sel);
 	ls_init(seed ^ 0xA5A5A5A5u);
 	logn = 0;
+	chln = 0;
 	drop_on = 0;
 	for (int k = 0; k <= LL_NSCENE; k++) {
 		sc_drop[k] = 0;
@@ -226,7 +232,8 @@ EXPORT void lw_restore(int h, int key, int family, int mode, int src, int shape,
  * 4 mode, 5 key, 6 spread threshold, 7 shared source, 8 harbor_modes (0 fixed, 1 the
  * harbor's scale and mode, 2 its key too), 9 family, 10 latch seconds (0 the nearest),
  * 11 roll on each hit, 12 time shapes the rhythm and envelopes, 13 spread preset,
- * 14 the rhythm on a steady grid, 15 phrases, 16 Glag's chords and song forms */
+ * 14 the rhythm on a steady grid, 15 phrases, 16 Glag's chords and song forms, 17 (v5) the
+ * melody writer, 18 (v5) the synth's load governor */
 EXPORT void lw_cfg(int k, float v)
 {
 	conf();
@@ -249,6 +256,8 @@ EXPORT void lw_cfg(int k, float v)
 		case 14: c->grid_lock = (int)v ? 1 : 0; break;
 		case 15: c->phrasing = (int)v ? 1 : 0; break;
 		case 16: c->gchords = (int)v ? 1 : 0; break;
+		case 17: c->melody = (int)v ? 1 : 0; break;
+		case 18: if (pass) ls_governor((int)v); break;
 		case 13:
 			if ((int)v >= 0 && (int)v < LL_NSPREAD) {
 				if (pass)
@@ -265,6 +274,46 @@ EXPORT void lw_cfg(int k, float v)
 		ll_retune(&E);
 }
 
+static void chord_log(const ll_event *x)
+{
+	if (chln >= CHLN)
+		return;
+	const ll_out *o = &E.out;
+	float *r = &chl[8 * chln++];
+	for (int k = 0; k < 8; k++)
+		r[k] = 0.0f;
+	r[0] = ((float)x->tick + x->frac) / E.cfg.tick_hz;
+	const int d = x->degree, m0 = ll_midi(&E, d);
+	int root = m0;
+	while (root < 48)
+		root += 12;
+	while (root >= 60)
+		root -= 12;
+	int use[6] = {0, 2, 4, -1, -1, -1}, n = 3;
+	if (o->gchord) {                 /* the 7th and the colours the page names */
+		if (o->chord_n >= 4 || (o->chord_col & 2048))
+			use[n++] = 6;
+		if (o->chord_col & (2 | 4))
+			use[n++] = 1;
+		if (o->chord_col & (32 | 64))
+			use[n++] = 3;
+		if (o->chord_col & 512)
+			use[n++] = 5;
+	}
+	for (int k = 0; k < n; k++) {
+		int t = ll_midi(&E, d + use[k]) - m0 + root;
+		while (t < root)
+			t += 12;
+		while (use[k] && t <= root)
+			t += 12;
+		if (use[k] & 1)              /* 9th, 11th, 13th: over the octave */
+			while (t < root + 12)
+				t += 12;
+		r[2 + k] = (float)t;
+	}
+	r[1] = (float)n;
+}
+
 static int tick(void)
 {
 	ll_faders(&E, fader);
@@ -272,6 +321,8 @@ static int tick(void)
 	for (int i = 0; i < n; i++)
 		if (ev[i].type == LL_EV_SCENE)
 			sc_apply(ev[i].note < 0 ? LL_NSCENE : ev[i].note % LL_NSCENE);
+		else if (ev[i].type == LL_EV_CHORD)
+			chord_log(&ev[i]);
 	for (int i = 0; i < n && logn < LOGN; i++) {
 		float *r = &logb[logn++ * LOGW];
 		r[0] = ((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz;
@@ -434,12 +485,26 @@ EXPORT float *lw_state(void)
 	st[157] = (float)E.cfg.grid_lock;
 	st[158] = (float)E.cfg.phrasing;
 	st[159] = (float)E.cfg.gchords;
+	/* v5: the melody (its weight, part, the arc, cfg); the device's load in Glag's points (after
+	 * the governor, the budget, the shed layers' bits, before, then each layer's) */
+	st[160] = o->melody;
+	st[161] = (float)o->mel_part;
+	st[162] = o->arc;
+	st[163] = (float)E.cfg.melody;
+	{
+		const float *ld = ls_load();
+		for (int k = 0; k < 4 + LS_NLY; k++)
+			st[164 + k] = ld[k];
+	}
 	return st;
 }
 
 EXPORT float *lw_log(void) { return logb; }
 EXPORT int lw_log_n(void) { return logn; }
 EXPORT void lw_log_clear(void) { logn = 0; }
+EXPORT float *lw_chl(void) { return chl; }
+EXPORT int lw_chl_n(void) { return chln; }
+EXPORT void lw_chl_clear(void) { chln = 0; }
 
 /* the sound table's blend now (S_N values) and its column names, one a line */
 EXPORT const float *lw_sound(void) { return ls_sound(); }
