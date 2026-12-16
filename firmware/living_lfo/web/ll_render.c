@@ -209,7 +209,7 @@ static void start(const patch *p)
 	}
 }
 
-static int n_mel, n_ans, show_mel, show_glog;
+static int n_mel, n_ans, show_mel, show_glog, n_arp[4], s_arp[4], x_arp[4];
 static int render_tick(float *L, float *R, const float f[4])
 {
 	ll_event ev[LL_MAX_EVENTS];
@@ -235,6 +235,8 @@ static int render_tick(float *L, float *R, const float f[4])
 				E.out.chord_root, ev[i].flags & LL_EVF_ORN ? " orn" : "", ev[i].flags & LL_EVF_PHRASE ? " held" : "");
 		}
 		n_ans += ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_ANSWER) != 0;
+		if (ev[i].type == LL_EV_NOTE && !(ev[i].flags & LL_EVF_MELODY))
+			{ n_arp[ev[i].voice & 3]++; s_arp[ev[i].voice & 3] += ev[i].note; if (ev[i].note > x_arp[ev[i].voice & 3]) x_arp[ev[i].voice & 3] = ev[i].note; }
 	}
 	ls_render(L + pos, R + pos, TICK - pos);
 	return n;
@@ -286,7 +288,7 @@ static void run(const patch *p, float secs, FILE *wav, stats *s)
 				"brush", "bass", "comp"};
 			const float *g = ls_log();
 			for (int k = 0; k < ls_log_n(); k++)
-				if (g[5 * k + 1] < 9.0f)
+				if (g[5 * k + 1] < 9.0f || show_glog > 1)
 					printf("%7.2f bar %3d %-6s %.2f\n", g[5 * k], (int)(E.step_n / 8u), LN[(int)g[5 * k + 1]], g[5 * k + 3]);
 		}
 		ls_log_clear();
@@ -344,6 +346,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-harbors")) harbors = 1;
 		else if (!strcmp(argv[i], "-mel")) show_mel = 1;
 		else if (!strcmp(argv[i], "-glog")) show_glog = 1;
+		else if (!strcmp(argv[i], "-glog2")) show_glog = 2;
 		else if (!strcmp(argv[i], "-load")) show_load = 1;
 		else if (!strcmp(argv[i], "-mute") && i + 1 < argc) mute_bits = atoi(argv[++i]);   /* 1 drone 2 lead 4 bass 8 groove */
 		else if (!strcmp(argv[i], "-times")) harbors = 3;
@@ -392,5 +395,9 @@ int main(int argc, char **argv)
 		fclose(wav);
 	printf("peak %.3f  rms %.1f dB  clipped %.0f  NaN %.0f  groove hits %.0f\n", s.peak,
 		20.0 * log10(sqrt(s.sum / (s.n > 0 ? s.n : 1)) + 1e-12), s.clip, s.nan, s.hits);
+	printf("arp notes by voice %d %d %d %d  melody %d  answers %d\n", n_arp[0], n_arp[1], n_arp[2], n_arp[3], n_mel, n_ans);
+	for (int v = 0; v < 4; v++)
+		if (n_arp[v])
+			printf("  voice %d: mean MIDI %.1f, top %d (before the synth's octave)\n", v, (double)s_arp[v] / n_arp[v], x_arp[v]);
 	return 0;
 }

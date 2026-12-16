@@ -278,18 +278,18 @@ const float LL_HARBOR[16][LL_NP] = {
 	/*         body  detune arp   rate   morph res   verb  crk   noise sweep decay swing chord */
 	/* 0000 */ {0.16f, 1.0f, 0.00f, 1.00f, 0.05f, 0.05f, 0.70f, 0.06f, 0.06f, 0.00f, 1.00f, 0.00f, 60.0f},
 	/* 0001 */ {0.25f, 2.0f, 0.15f, 1.40f, 0.15f, 0.15f, 0.80f, 0.45f, 0.05f, 0.00f, 2.00f, 0.30f, 8.0f},
-	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 40.0f},
+	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 18.0f},
 	/* 0011 */ {0.00f, 1.0f, 0.25f, 8.00f, 0.75f, 0.40f, 0.75f, 0.85f, 0.00f, 0.10f, 0.15f, 0.00f, 16.0f},
 	/* 0100 */ {0.00f, 2.0f, 0.30f, 2.10f, 0.35f, 0.20f, 0.55f, 0.00f, 0.00f, 0.00f, 1.50f, 0.06f, 8.0f},
 	/* 0101 */ {0.00f, 1.0f, 0.35f, 2.00f, 0.40f, 0.35f, 0.55f, 0.05f, 0.00f, 0.05f, 0.25f, 0.10f, 8.0f},
-	/* 0110 */ {0.00f, 1.0f, 0.30f, 4.00f, 0.95f, 0.55f, 0.35f, 0.00f, 0.00f, 0.05f, 0.35f, 0.00f, 12.0f},
-	/* 0111 */ {0.00f, 1.0f, 0.45f, 3.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.04f, 0.20f, 2.00f, 0.00f, 20.0f},
-	/* 1000 */ {0.95f, 6.0f, 0.00f, 1.00f, 0.05f, 0.30f, 0.40f, 0.00f, 0.03f, 0.05f, 4.00f, 0.00f, 24.0f},
-	/* 1001 */ {0.45f, 3.0f, 0.35f, 1.50f, 0.25f, 0.20f, 0.80f, 0.15f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
+	/* 0110 */ {0.00f, 1.0f, 0.30f, 4.00f, 0.25f, 0.25f, 0.45f, 0.00f, 0.00f, 0.05f, 0.35f, 0.00f, 12.0f},
+	/* 0111 */ {0.00f, 1.0f, 0.22f, 2.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.04f, 0.20f, 2.00f, 0.00f, 20.0f},
+	/* 1000 */ {0.95f, 6.0f, 0.00f, 1.00f, 0.05f, 0.30f, 0.40f, 0.00f, 0.03f, 0.05f, 4.00f, 0.00f, 16.0f},
+	/* 1001 */ {0.45f, 3.0f, 0.35f, 1.50f, 0.25f, 0.20f, 0.80f, 0.04f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
 	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.50f, 3.00f, 0.00f, 20.0f},
 	/* 1011 */ {0.75f, 7.0f, 0.00f, 1.00f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f, 0.00f, 16.0f},
 	/* 1100 */ {0.00f, 2.0f, 0.30f, 2.20f, 0.30f, 0.25f, 0.50f, 0.05f, 0.00f, 0.05f, 2.00f, 0.30f, 8.0f},
-	/* 1101 */ {0.70f, 4.0f, 0.30f, 2.00f, 0.05f, 0.50f, 0.80f, 0.10f, 0.10f, 0.15f, 2.00f, 0.15f, 12.0f},
+	/* 1101 */ {0.60f, 3.0f, 0.12f, 2.00f, 0.10f, 0.35f, 0.70f, 0.03f, 0.04f, 0.10f, 2.00f, 0.08f, 12.0f},
 	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.15f, 2.14f},
 	/* 1111 */ {0.75f, 3.0f, 0.55f, 6.67f, 0.50f, 0.30f, 0.60f, 0.00f, 0.00f, 0.05f, 1.20f, 0.06f, 2.4f},
 };
@@ -315,9 +315,9 @@ const uint8_t LL_HARBOR_FAMILY[16] = {
 const uint8_t LL_HARBOR_MODE[16] = {1, 0, 2, 6, 0, 4, 0, 4, 4, 5, 3, 3, 0, 3, 0, 0};
 const uint8_t LL_HARBOR_KEY[16] = {2, 0, 4, 6, 3, 9, 5, 8, 1, 10, 3, 11, 7, 4, 3, 1};
 const int8_t LL_HARBOR_PROG[16][8] = {
-	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, -1}, {0, 1, -1},
+	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, 5, 1, 3, 1, -1}, {0, 1, -1},
 	{0, 3, -1}, {0, 3, -1}, {0, 4, 1, 0, -1}, {0, 6, 3, 0, -1},
-	{0, 1, 0, 6, -1}, {0, 5, 3, 4, -1}, {0, 3, -1}, {0, 1, -1},
+	{0, 1, 3, 1, 0, 5, 6, 1}, {0, 5, 3, 4, -1}, {0, 3, -1}, {0, 1, -1},
 	{0, 0, 3, 4, -1}, {0, 5, 6, 0, -1}, {3, 4, 2, 5, -1}, {3, 2, 5, 1, 4, 0, -1},
 };
 /* ============================================================================================
@@ -487,7 +487,7 @@ static const hform HF_BLOOM = {FORM_BLOOM, 10, LL_PROG_BR1, 1, "HWUKFSD"};
 static const hform *form_of(int h) { return h == 15 ? &HF_BLOOM : 0; }
 /* How much each harbor's arp plays in phrases (cfg.phrasing): embers and fog as Glag's noir
  * leads, off-world's tenor, the ballads' singing leads a little */
-const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.35f,
+const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.85f,
 	0.4f, 0.85f, 0.0f, 0.6f, 0.35f, 0.3f, 0.0f, 0.3f};
 
 const char *const LL_HARBOR_NAME[16] = {
@@ -1187,10 +1187,24 @@ static const gstep *gnow(const ll_engine *e)
 	return &GPROG[p].s[e->gstep % GPROG[p].n];
 }
 /* the chord's tones, colours and the seven notes the arp takes from it */
+/* v8: full bloom toward the noir's crossing borrows from Aeolian: iv, bVI, bVII, the minor v */
+static const gstep BORROW[4] = {{5, MN7, G9, 2}, {8, MJ7, G9 | GS11, 2}, {10, DM7, G9 | G13, 2}, {7, MN7, G11, 2}};
 static void gchord_build(ll_engine *e)
 {
 	ll_out *o = &e->out;
 	const gstep *g = gnow(e);
+	gstep gb;
+	if (o->harmony == 15 && o->world == 0 && o->dusk > 0.3f) {
+		uint32_t x = (o->chord_count + 1u) * 0x9E3779B9u ^ e->seed;
+		x ^= x >> 13;
+		x *= 0x85EBCA6Bu;
+		x ^= x >> 16;
+		if ((float)(x & 0xFFFFu) * (1.0f / 65536.0f) < 0.25f + 0.6f * o->dusk) {
+			gb = BORROW[(x >> 16) & 3u];
+			gb.bars = g->bars;
+			g = &gb;
+		}
+	}
 	int r = (g->root + o->kshift) % 12;
 	if (r > 6)
 		r -= 12;                                     /* nearest the key: registers kept */
@@ -1445,7 +1459,7 @@ static void arp_grid(ll_engine *e, float frac, float sw, float g0)
 		int move = e->chord_due;                     /* a new harmony's first chord: now */
 		if (!move) {
 			e->gsteps_left -= e->cfg.time_shapes && o->time_scale < 1.0f && o->harmony != 15 ?
-				(o->harmony == 10 && o->time_scale < 0.25f ? 0.25f : o->time_scale) : 1.0f;
+				((o->harmony == 10 || o->harmony == 5) && o->time_scale < 0.25f ? 0.25f : o->time_scale) : 1.0f;
 			if (e->gsteps_left <= 0.0f && e->step_n % (uint32_t)bar == 0u) {
 				gchord_move(e, 0);
 				move = 1;
@@ -1503,6 +1517,16 @@ static void arp_grid(ll_engine *e, float frac, float sw, float g0)
 		ce.value = (float)o->chord_count;
 		at_time(e, &ce, frac, sw);
 		q_push(e, &ce);
+	}
+	if (e->g_tier != o->tier && e->step_n % (uint32_t)(o->bar_len > 0 ? o->bar_len : 8) == 0u) {
+		/* v8: Geiger's new tier on the bar: its loop's length, the loop drawn afresh (in
+		 * the key: the source's next notes) */
+		static const uint8_t TIER_LEN[7] = {8, 6, 5, 7, 9, 11, 13};
+		o->tier = e->g_tier;
+		o->pat_len = TIER_LEN[o->tier];
+		for (int k = 0; k < LL_PAT_MAX; k++)
+			e->pat[k].valid = 0;
+		e->pat_pos = 0;
 	}
 	ll_event st;
 	ev_clear(&st);
@@ -1735,12 +1759,16 @@ typedef struct { uint8_t space, glacial, sparse, hook, orn, answer, lag, floor; 
 static const manner MANNER[16] = {
 	[1] = {75, 25, 60, 0, 6, 55, 60, 20, 46, 65},
 	[9] = {85, 50, 70, 0, 4, 70, 80, 25, 46, 63},
-	[4] = {50, 20, 50, 0, 0, 50, 20, 20, 48, 67},   /* (v6: umbrella's cello, Umbrella Season's) */
+	[4] = {65, 30, 60, 0, 0, 50, 25, 15, 48, 67},   /* (v6: umbrella's cello, Umbrella Season's; v8: more room) */
 	[11] = {60, 25, 85, 0, 0, 75, 40, 20, 50, 70},  /* (v6: the low voice answers more) */
-	[12] = {55, 20, 55, 0, 35, 55, 50, 25, 53, 69},
+	[12] = {65, 30, 65, 0, 20, 55, 50, 20, 53, 69},   /* (v8: Chet's and Badalamenti's space) */
 	[14] = {45, 10, 45, 0, 0, 35, 0, 15, 55, 74},
 	[15] = {45, 10, 45, 1, 0, 40, 0, 15, 55, 74},
 };
+/* v8: how unresolved each noir lead is (Chet Baker's and Badalamenti's lines in Glag: the
+ * long tones on the seventh and the colours, the answer seldom home): umbrella and lamplight
+ * most, embers and fog a little */
+static const float UNRES[16] = {[1] = 0.4f, [4] = 0.6f, [9] = 0.4f, [11] = 0.3f, [12] = 0.8f};
 const float LL_HARBOR_MELODY[16] = {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
 	0.0f, 1.0f, 0.0f, 0.6f, 1.0f, 0.0f, 0.5f, 0.8f};
 /* noir rhythms in eighths: B's sparest (one and two notes), B's fuller, A's (PH_RHY); the
@@ -1910,7 +1938,8 @@ static void mel_motif(ll_engine *e, const manner *M, const msets *S, int city, f
 		return;
 	}
 	const float r = runi(&e->rng_main);
-	e->m_role = r < 0.35f ? 0 : r < 0.6f ? 1 : r < 0.72f ? 2 : 3;
+	const float un = city ? 0.0f : UNRES[mel_harbor(&e->out) & 15];
+	e->m_role = r < 0.35f - 0.2f * un ? 0 : r < 0.6f - 0.05f * un ? 1 : r < 0.72f - 0.1f * un ? 2 : 3;
 	const int want = lo + (int)(u * (float)(hi - lo));
 	e->m_tone = nearest_in(S->role[e->m_role], want, lo, hi);
 	/* the steps into it: a sigh (down), an arch (a leap up, then down), a turn, a rise */
@@ -1993,7 +2022,8 @@ static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc)
 		return;
 	}
 	const float q = (r - none) / (1.0f - none);
-	if (q < 0.27f) {                                /* down, to the root or the fifth */
+	const float un = UNRES[mel_harbor(&e->out) & 15];
+	if (q < 0.27f - 0.2f * un) {                    /* down, to the root or the fifth */
 		uint16_t home = S->home;
 		if (M->hook && e->out.gchord && e->out.chord_root == 0)
 			home = pcbit(e->out.key);               /* the hook on the home chord: the tonic */
@@ -2018,8 +2048,24 @@ static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc)
 	} else {                                        /* one long tone */
 		e->m_n = 1;
 		e->m_rhy[0] = 8;
-		e->m_tone = nearest_in((uint16_t)(S->home | S->beauty), last, M->lo, M->hi);
+		e->m_tone = nearest_in(un > 0.3f ? S->beauty : (uint16_t)(S->home | S->beauty), last, M->lo, M->hi);
 		e->m_off[0] = 0;
+	}
+}
+/* v8: Glag's B and C: the breath inside a phrase, chosen afresh each time it is played: after
+ * the first note (or the second), three to seven eighths, at times a bar or two; none near the
+ * arc's top, always near its bottom */
+static void mel_split(ll_engine *e, const manner *M, float arc)
+{
+	e->m_split = e->m_gap = 0;
+	float space = arc > 0.7f ? 0.0f : arc < 0.35f ? 1.0f : M->space * 0.01f * (1.4f - arc);
+	const float glac = arc < 0.35f ? M->glacial * 0.015f : arc < 0.55f ? M->glacial * 0.005f : 0.0f;
+	if (M->hook)
+		space = 0.0f;
+	if (e->m_n >= 2 && runi(&e->rng_main) < space) {
+		e->m_split = e->m_n >= 3 && runi(&e->rng_main) < 0.55f ? 2 : 1;
+		e->m_gap = runi(&e->rng_main) < glac ? 8 + (int)(xs32(&e->rng_main) % 9u) :
+			3 + (int)(xs32(&e->rng_main) % 5u);
 	}
 }
 /* a breath, in steps: split (3-7 eighths, 4-8 sixteenths) or glacial; shorter the fuller the arc */
@@ -2103,6 +2149,8 @@ static void mel_step(ll_engine *e, float frac, float g0)
 			e->m_part = 1;
 			e->m_hn = 0;
 			mel_motif(e, M, &S, city, arc, u);
+			if (!city)
+				mel_split(e, M, arc);
 			e->m_lag = M->lag * 0.001f * (0.25f + 0.75f * runi(&e->rng_main));
 			{
 				int to = (int)M_OFF[xs32(&e->rng_main) & 7u] * (city ? 1 : 1);
@@ -2118,26 +2166,64 @@ static void mel_step(ll_engine *e, float frac, float g0)
 				}
 			}
 			break;
-		case 1:
+		case 1: {
+			/* v8: the noir, as Glag's C: the motif again, or straight to its answer, or
+			 * nothing, by the arc (near its bottom mostly nothing) */
+			const float again = arc > 0.6f ? 1.0f : arc < 0.35f ? 0.35f : 0.75f;
+			const float ansp = arc > 0.6f ? 1.0f : arc < 0.35f ? 0.3f : 0.7f;
+			if (!city && runi(&e->rng_main) >= again) {
+				if (runi(&e->rng_main) < ansp)
+					goto answer;
+				goto breath;
+			}
 			e->m_part = 2;
 			mel_again(e, &S, M, city);
+			if (!city)
+				mel_split(e, M, arc);
 			break;
+		}
 		case 2:
+			if (!city && runi(&e->rng_main) >= (arc > 0.6f ? 1.0f : arc < 0.35f ? 0.3f : 0.7f))
+				goto breath;
+		answer:
 			e->m_part = 3;
+			e->m_split = e->m_gap = 0;
 			mel_answer(e, &S, M, arc);
 			if (e->m_n > 0)
 				break;
 			goto breath;                             /* (no answer: the space is the answer) */
 		default:
 		breath: {
-			const int br = mel_breath(e, M, city, arc);
+			int br = mel_breath(e, M, city, arc);
+			if (!city) {
+				/* v8: Glag's noir rests whole bars between phrases: near the arc's top
+				 * a bar at most, at its bottom two to four, else one or two; a
+				 * spacious manner one more now and then */
+				int bars = arc > 0.7f ? (int)(xs32(&e->rng_main) % 2u) :
+					arc < 0.35f ? 2 + (int)(xs32(&e->rng_main) % 3u) : 1 + (int)(xs32(&e->rng_main) % 2u);
+				if (M->space > 60 && runi(&e->rng_main) < 0.5f)
+					bars++;
+				if (bars > 0)
+					br = bars * bar + (bar - pos) % bar;
+			}
 			const int resp = mel_respond(e, M, frac, gs, sw_amt, pos, bar);
 			e->m_part = 0;
 			e->m_n = 0;
+			e->m_split = e->m_gap = 0;
 			e->m_wait = resp > br ? resp : br;
 			o->mel_part = resp ? 4 : 0;
 			return;
 		}
+		}
+		/* v8: in the noir each part comes in on a bar (or an eighth or a quarter after it),
+		 * as Glag's do: the room between them is the music */
+		if (!city && e->m_part >= 2) {
+			int w = (bar - pos) % bar;
+			if (w > 0) {
+				const float r = runi(&e->rng_main);
+				w += r < 0.5f ? 0 : r < 0.8f ? 1 : 2;
+				e->m_late = w > e->m_late ? w : e->m_late;
+			}
 		}
 		o->mel_part = e->m_part;
 		if (e->m_late > 0) {
@@ -2146,6 +2232,12 @@ static void mel_step(ll_engine *e, float frac, float g0)
 			return;
 		}
 	}
+	/* v8: the breath inside the phrase, before its note */
+	if (e->m_gap > 0 && e->m_k == e->m_split && e->m_k > 0) {
+		e->m_wait = e->m_gap;
+		e->m_gap = 0;
+		return;
+	}
 	/* the part's next note */
 	msets S;
 	mel_sets(e, &S);
@@ -2153,7 +2245,8 @@ static void mel_step(ll_engine *e, float frac, float g0)
 	const int last = k == e->m_n - 1;
 	int m;
 	if (last)
-		m = nearest_in(e->m_part == 3 ? (uint16_t)(S.home | S.beauty) : S.role[e->m_role], e->m_tone,
+		m = nearest_in(e->m_part == 3 ? (!city && UNRES[h] > 0.3f ? S.beauty : (uint16_t)(S.home | S.beauty)) :
+			S.role[e->m_role], e->m_tone,
 			M->lo, M->hi);                           /* the long tone, on the chord now */
 	else
 		m = set_step(S.set, e->m_tone, e->m_off[k]);
@@ -2502,7 +2595,8 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	scene_tick(e, dt);
 	/* v7: tide at its slowest keeps the pace of a quarter (the notes, the chords, the
 	 * envelopes as at /4) */
-	const float ts = c->time_shapes && o->harmony == 10 && o->time_scale < 0.25f ? 0.25f :
+	/* v8: and dripping's dub (its slowest felt as /4, not a crawl) */
+	const float ts = c->time_shapes && (o->harmony == 10 || o->harmony == 5) && o->time_scale < 0.25f ? 0.25f :
 		o->time_scale;
 
 	/* 0. time: log2 of the time scale, -3 (slowest) .. 3; with time_shapes, slower times thin
@@ -2545,6 +2639,22 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		}
 		if (fb)
 			o->every = 1;
+		/* v8: full bloom's dusk: from /2 toward the noir's crossing the band thins and the
+		 * chords borrow from Aeolian, so the crossing is a step, not a cliff */
+		{
+			const float dk = fb && o->world == 0 ? smoothstep((-o->tpos - 0.6f) * (1.0f / 0.9f)) : 0.0f;
+			o->dusk += (dk - o->dusk) * dt * 0.5f;
+		}
+		/* v8: Geiger's tiers: each half-octave of time past x1 its own groove and pattern,
+		 * taken up on the next bar's line (arp_grid) */
+		if (c->time_shapes && o->harmony == 3 && o->tpos > 0.0f) {
+			int t = (int)(2.0f * o->tpos + 0.5f);
+			e->g_tier = t > 6 ? 6 : t;
+		} else
+			e->g_tier = 0;
+		o->tier_next = e->g_tier;
+		if (o->harmony != 3)
+			o->tier = 0;
 		const float tft = fb && o->world == 1 ? 0.70f :
 			fb ? fexp2(o->tpos * (o->tpos < 0.0f ? 0.12f : 0.08f)) : 1.0f;
 		o->tf += (tft - o->tf) * dt * (1.0f / 6.0f);

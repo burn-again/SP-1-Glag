@@ -281,6 +281,11 @@ typedef struct {
 	float rit;              /* the grid's tempo over the harbor's (v5: always 1)          */
 	int world;              /* v6, full bloom: 0 city pop, 1 noir (slow), 2 bright (fast)  */
 	float tf;               /* v6: the tempo's factor (full bloom's Glag-like shift)      */
+	int tier;               /* v8, Geiger: the faster time's level, 0 (x1) .. 6 (x8), taken
+	                         * up on a bar's line                                          */
+	int tier_next;          /* v8: the level asked for (the bar before it comes)           */
+	float dusk;             /* v8, full bloom: 0 .. 1 from /2 toward the noir's crossing:
+	                         * the band thins, the chords borrow from Aeolian              */
 	int kshift;             /* semitones the song form has lifted the key (last chorus)   */
 	int next_root;          /* the next chord's root, semitones above the key; -99 none   */
 	float chord_steps;      /* grid steps before the chord moves                          */
@@ -376,6 +381,8 @@ typedef struct {
 	 * long tone, its steps through the melody's set, its rhythm); what the phrase played, for
 	 * the responder; the arc's clock */
 	int m_part, m_wait, m_k, m_n, m_tone, m_role, m_last, m_hn, m_late;
+	int m_split, m_gap;     /* v8: the breath inside a phrase: before note m_split, m_gap steps */
+	int g_tier;             /* v8: Geiger's tier asked for, waiting for the bar             */
 	uint8_t m_rhy[8], m_mrhy[8], m_mn, m_have;
 	int8_t m_off[8], m_moff[8];
 	int16_t m_hist[4];

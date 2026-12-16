@@ -104,6 +104,12 @@ enum ls_param {
 	/* v7 */
 	S_WIND_LP,       /* the wind low-passed and softer, at every time                          */
 	S_DUB_THROW,     /* dub throws: now and then a bass note sent into the echo                */
+	/* v8 */
+	S_HUM_MEL,       /* faster times: the hum finds a slow melody of its own                   */
+	S_HAMMER,        /* a man hammering in a distant room: knocks in threes, now and then      */
+	S_GUST,          /* the wind's swell on tangled cosines and parabolas; the chords glide    */
+	S_TWINKLE,       /* slower times: a few high unresolved notes after the theme              */
+	S_PHASE,         /* two players on one figure drifting apart (Reich), in the murk          */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];

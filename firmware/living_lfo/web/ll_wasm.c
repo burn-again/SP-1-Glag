@@ -500,6 +500,9 @@ EXPORT float *lw_state(void)
 	 * full bloom's world */
 	st[180] = o->p[LP_ARP_RATE] * o->rit * o->tf / (o->bar_len == 8 && o->harmony == 15 ? 2.0f : 1.0f);
 	st[181] = (float)o->world;
+	/* v8: Geiger's tier, full bloom's dusk */
+	st[182] = (float)o->tier;
+	st[183] = o->dusk;
 	return st;
 }
 

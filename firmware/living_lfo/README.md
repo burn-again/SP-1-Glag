@@ -37,14 +37,48 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v7**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v8**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
-`1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, and v6 (Glag's
-voices, crackles on the beat, full bloom's worlds) is commit `7ea3dcb`. All six pages are still
-published on their own for comparison.
+`1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
+voices, crackles on the beat, full bloom's worlds) is commit `7ea3dcb`, and v7 (the noir at
+Glag's pace, no pops on transitions) is commit `0b90bd5`. All seven pages are still published on
+their own for comparison.
 
-**What v7 changes:**
+**What v8 changes:**
+
+- **The noir waits.** Embers, umbrella, fog and lamplight now phrase the way Glag's `ph_new_b`
+  does: a motif of one or two notes, a breath inside the phrase (`mel_split`), then a rest of
+  0–4 whole bars by the arc. Later parts of a phrase wait for the bar line. Glag's upright plays
+  the root on the one when the chord changes and little else; the Rhodes strikes on the change
+  and only now and then otherwise. Every fourth bar may be a hushed bar: the brushes on 1 and 3
+  and nothing more. A per-harbor `UNRES` weight leans motifs to the 7th and colour notes and
+  makes the walk home the rarest answer (lamplight most, then umbrella, embers, fog, off-world).
+  Comp notes in 120 s: embers 126 → 57, umbrella 192 → 69, lamplight 198 → 120.
+- **Geiger past ×1 gets new rhythms.** Each half-step of time above ×1 is a tier (up to six at
+  ×8). A tier is a set of lanes with lengths 6, 5, 7, 9, 11, 13 counted from where the tier
+  started, so they drift against the bar. The melody loop's length follows, in the key. A
+  change only lands on a bar line, and the second half of the bar before it drops the hats and
+  bass, so the new rhythm arrives on a kick.
+- **Room tone** hums a slow melody of chord degrees at ×8 and has a distant hammer: 3, 4 or 6
+  knocks a third slower than the grid, in 3 against the 4, mostly in the reverb.
+- **Wind** walks a slow chord progression and its gust is three slow cosines and a
+  parabola, never a plain sine.
+- **Dripping** is a dub: a riff that drips through 4 sections (steppers, one drop, dub space,
+  throw) with the echo time taken from them, hushed bars that keep only the downbeat, and a
+  floor of ÷4 so ÷8 no longer drags.
+- **Glass** is Glag's vibes two octaves lower with a long dotted echo; **aurora** is an octave
+  lower and sparser; **monolith** walks the cliché line down and never repeats its last note;
+  **tide** keeps a thick unfiltered path when slow; **off-world** twinkles 3–5 notes of the
+  recent theme an octave or two up when slow, never ending on home.
+- **Submerged is rerolled**: Hungarian minor murk with a sine and koto lead, dub throws, light
+  fuzz and lo-fi, no hats, and a phasing pair (two copies of a figure, one 0.6–1.4% slower).
+- **Sequencer** slow: the weave stretches up to 6×, repeats steps at half, ¾ or reversed rate.
+- **Full bloom** has a dusk between ÷1.4 and ÷2.83: the hats and offbeat kicks thin, brushes
+  come in, and the harmony borrows iv, bVI, bVII and minor v, so the noir at ÷2.83 doesn't
+  arrive out of nowhere.
+
+**What v7 added:**
 
 - **The noir at Glag's pace.** Full bloom's noir world played the eighth-note brushes, the
   walking bass and city pop's sixteenth melody rhythms on its sixteenth grid, at 0.78–0.88 of
@@ -536,6 +570,36 @@ quiet ones fit without shedding. Monolith's 71.5 is notes still ringing while th
 down. The sequencer sheds its comping at its busiest; to keep it there, the sequencer's drone
 should go on the device (its engine `body`, 0.45 now). The engine with the melody writer is
 about 1 % of the device's processor (`host/run_tests.sh`, the cycle count).
+
+### v8, measured
+
+`ll_render -harbors -t 60`. Melody rates fall where the noir now rests between phrases. Room
+tone is louder by its hammer; glass is up 9 dB after the vibes move down two octaves.
+
+```
+                    peak  rms dB  clip  NaN groove/s  core %   voices  mel/s  ans/s load (before)  time x1
+0000 room tone     0.180   -32.5     0    0      0.0    0.97   0.0/0    0.00   0.00  57.5 ( 57.5) 
+0001 embers        0.671   -17.3     0    0      2.1    3.30   6.2/10   0.17   0.05  60.0 ( 60.0) 
+0010 wind          0.262   -29.6     0    0      0.0    1.66   0.0/0    0.00   0.00  51.5 ( 51.5) 
+0011 Geiger        0.590   -19.5     0    0      9.2    1.51   0.9/4    0.00   0.00  68.0 ( 68.2) shed shapers
+0100 umbrella      0.805   -17.1     0    0      2.9    2.13   6.4/10   0.23   0.05  58.0 ( 58.0) 
+0101 dripping      0.944   -14.2     0    0      3.2    1.85   3.6/9    0.00   0.00  58.7 ( 58.7) 
+0110 glass         0.756   -16.0     0    0      0.0    1.80   6.0/8    0.00   0.00  50.3 ( 50.3) 
+0111 aurora        0.843   -17.5     0    0      0.0    1.87   6.6/8    0.00   0.00  59.0 ( 59.0) 
+1000 monolith      0.577   -14.9     0    0      0.5    4.36   7.6/10   0.00   0.00  71.5 ( 71.5) shed 2 voices
+1001 fog           0.758   -16.5     0    0      2.2    3.79   6.2/9    0.22   0.00  63.0 ( 63.0) 
+1010 tide          0.344   -22.2     0    0      0.0    2.16   0.0/0    0.00   0.00  49.5 ( 49.5) 
+1011 off-world     0.782   -13.6     0    0      0.1    2.32   4.8/7    0.15   0.05  68.0 ( 72.0) shed wind,shapers
+1100 lamplight     0.730   -16.0     0    0      3.5    2.63   6.3/10   0.37   0.05  57.0 ( 57.0) 
+1101 submerged     0.697   -17.1     0    0      1.2    2.99   6.6/8    0.00   0.00  67.8 ( 73.3) shed hats,shapers
+1110 sequencer     0.944   -15.6     0    0     14.9    2.68   4.8/9    1.40   0.00  68.0 ( 76.1) shed drone,comp
+1111 full bloom    0.944   -16.9     0    0     14.4    2.74   6.6/11   1.18   0.05  68.0 ( 74.1) shed drone
+0000 open water    0.678   -18.8     0    0      3.5    2.27   7.2/11   0.30   0.00  70.9 ( 84.1) shed drone,comp,hats,shapers,lead2
+```
+
+Clicks (a second-difference detector, 0.03 over 10× the local level): none at the noir harbors,
+dripping, fog at ÷8 to ×8, room tone at ×8, or across the moves 1101→1001, 1101→1100, 1111→1101 and
+0110→0111. Geiger's detections are its own 1–2 ms attacks and match v7 exactly.
 
 ### v7, measured
 
