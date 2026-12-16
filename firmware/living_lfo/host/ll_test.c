@@ -90,7 +90,9 @@ static float raw_for_lambda(float lam)
 {
 	const float w2 = (lam - 2.9f) / 1.09f;
 	const float x = 0.5f + 0.5f * sqrtf(1.0f - w2);
-	return 0.1f + 0.8f * x;                     /* undo the snap's stretch */
+	ll_config c;
+	ll_config_default(&c);
+	return c.snap + (1.0f - 2.0f * c.snap) * x;   /* undo the snap's stretch */
 }
 
 static int bif_run(float lam, float jitter, int *deg_period, int *deg_miss, float *lam_seen, int *nnotes)
@@ -275,8 +277,8 @@ static void test3(void)
 		float fa[LL_NV], fb[LL_NV];
 		for (int i = 0; i < LL_NV; i++) {
 			const int up = (c >> (3 - i)) & 1;
-			fa[i] = up ? 0.97f : 0.02f;
-			fb[i] = up ? 0.93f : 0.06f;
+			fa[i] = up ? 0.995f : 0.004f;       /* (the snap is the last 3 %) */
+			fb[i] = up ? 0.975f : 0.024f;
 		}
 		ll_init(&A, NULL, 100u + (uint32_t)c);
 		ll_init(&B, NULL, 900u + (uint32_t)c);

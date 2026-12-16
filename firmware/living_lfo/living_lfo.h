@@ -120,13 +120,19 @@ extern const char *const LL_SPREAD_NAME[LL_NSPREAD];
  * LL_EV_LATCH: a harbor was hit (or T2 rolled again). degree: the latched harbor; value: how
  * many rolls so far, for a synth to vary its own patterns by. The harmony follows on the next
  * grid step (out.key, out.family, out.scale). */
-enum ll_ev_type { LL_EV_NOTE, LL_EV_CRACKLE, LL_EV_CHOP, LL_EV_CHORD, LL_EV_STEP, LL_EV_LATCH };
+/* LL_EV_SCENE: a scene's state took over, halfway through a morph (or the faders' own, on the
+ * way back). note: the scene, 0..3, or -1 for the faders; degree: its harbor; value: its rolls,
+ * as LL_EV_LATCH's. LL_EV_CHORD's value counts the chords. */
+enum ll_ev_type { LL_EV_NOTE, LL_EV_CRACKLE, LL_EV_CHOP, LL_EV_CHORD, LL_EV_STEP, LL_EV_LATCH,
+	LL_EV_SCENE };
 #define LL_EVF_RATCHET 0x01u    /* a repeat inside a ratchet                           */
 #define LL_EVF_UNISON  0x02u    /* one of a unison hit                                 */
 #define LL_EVF_DYAD    0x04u    /* note2 sounds with note                              */
 #define LL_EVF_NUDGED  0x08u    /* moved one step by the no-repeat rule                */
 #define LL_EVF_FROZEN  0x10u    /* the voice is frozen: its note is held               */
 #define LL_EVF_LOOP    0x20u    /* replayed from the pattern loop                      */
+#define LL_EVF_PHRASE  0x40u    /* a phrase's last note, held (cfg.phrasing)           */
+#define LL_EVF_ORN     0x80u    /* an ornament: a grace or a mordent's upper note      */
 
 typedef struct {
 	uint32_t tick;          /* when: (tick + frac) / tick_hz seconds from ll_init          */
@@ -192,6 +198,16 @@ typedef struct {
 	int time_shapes;            /* 1: the time rocker shapes the rhythm too: slower, the
 	                             * arp plays every 2nd, 4th or 8th step, notes longer;
 	                             * faster, it loops its last pat_len notes, mutating     */
+	int grid_lock;              /* 1: the grid keeps a steady pulse whatever the gap
+	                             * generator does; the generator sets how many steps to
+	                             * the next note (1, 2, 3, 4, 6 or 8), ratchets split a
+	                             * step evenly. 0: the brief's free gaps                 */
+	int phrasing;               /* 1: where a harbor asks (LL_HARBOR_PHRASE), the arp
+	                             * plays in phrases of a few notes, the last one held,
+	                             * then breathes, as Glag's noir leads do                 */
+	int gchords;                /* 1 (with harbor_modes): the harbors with a progression
+	                             * after Glag's (LL_HARBOR_GPROG) play its chromatic
+	                             * chords, their notes the chord's own and its colours   */
 } ll_config;
 
 /* What the device reads after every tick. */
@@ -235,6 +251,41 @@ typedef struct {
 	float mutate;           /* chance a loop step is played afresh (1: no loop)           */
 	float tpos;             /* log2 of the time scale, -3..3                              */
 	uint32_t rolls;         /* rolls since ll_init                                        */
+	/* cfg.gchords: the chord playing, when it is one of Glag's progressions */
+	int gchord;             /* 1: a chromatic chord sets the notes (mel)                  */
+	int chord_root;         /* its root, semitones above the key (-6..6, nearest the key) */
+	int chord_n;            /* its tones, 3 or 4                                          */
+	int8_t chord_iv[4];     /* the tones above its root                                   */
+	uint16_t chord_col;     /* its colours, bits above its root (2 the ninth, 1 the flat
+	                         * ninth, 5 the eleventh, 6 the sharp eleventh, 9 the 13th,
+	                         * 11 the major seventh)                                      */
+	int8_t mel[7];          /* degrees 0..6 now, semitones above the key: root, ninth,
+	                         * third, eleventh, fifth, thirteenth, seventh (a tension
+	                         * that would rub doubles the tone below it)                  */
+	int prog;               /* the progression (LL_PROG_*), -1 none                       */
+	int section;            /* a song form's section (full bloom, Lesnoto): 0 verse,
+	                         * 1 pre-chorus, 2 chorus, 3 bridge, 4 glue; -1 none          */
+	int glue;               /* in a glue, its kind (LL_GLUE_*); -1 none                   */
+	int lift;               /* 1 in the last chorus (a notch up)                          */
+	float bar_pos;          /* where in the bar the grid is, 0..1 (its steps: bar_len)    */
+	int bar_len;            /* grid steps to the bar here (7 in Lesnoto's 7/8)            */
+	float rit;              /* the grid's tempo over the harbor's (a ritardando: < 1)     */
+	int kshift;             /* semitones the song form has lifted the key (last chorus)   */
+	int next_root;          /* the next chord's root, semitones above the key; -99 none   */
+	float chord_steps;      /* grid steps before the chord moves                          */
+	uint32_t chord_count;   /* chords since ll_init                                       */
+	/* cfg.phrasing */
+	float phrase;           /* how much the arp plays in phrases here, 0..1               */
+	int in_phrase;          /* 1 inside a phrase, 0 breathing                             */
+	/* scenes (ll_scene_*) */
+	int scene_at;           /* the scene sounding, 0..3; -1 the faders                    */
+	int scene_to;           /* a morph's target, 0..3 or -1 (the faders); -2 no morph     */
+	float morph;            /* the morph, 0 (where it started) .. 1 (the target)          */
+	int morph_dir;          /* 1 toward the target, -1 back                               */
+	float morph_s;          /* its length, seconds                                        */
+	uint8_t took;           /* faders taken back by hand during a scene (bit per fader)   */
+	uint8_t scenes;         /* saved scenes (bit per scene)                               */
+	float sound_x[LL_NV];   /* where the engine's faders are: the hand's, or a scene's    */
 } ll_out;
 
 /* A pending event, waiting for its tick (ratchets, stagger, swing, jitter). */
@@ -249,6 +300,18 @@ typedef struct {
 	int8_t dy[LL_NV];        /* dyad interval in scale steps, 0 none                      */
 	float vel[LL_NV];
 } ll_pstep;
+
+/* A scene: what was sounding when it was saved (T1-T4 held), to morph back to. */
+#define LL_NSCENE 4
+typedef struct {
+	uint8_t valid, held, locked, pat_len, src, shape, gap, family, mode;
+	int8_t harbor, harmony, spread, prog_a, prog_b;
+	int16_t key;
+	float x[LL_NV], ts, thr;
+	uint32_t rolls;
+	ll_pstep pat[LL_PAT_MAX];
+	uint32_t pat_pos;
+} ll_scene;
 
 typedef struct {
 	ll_config cfg;
@@ -286,6 +349,23 @@ typedef struct {
 	/* the loop */
 	ll_pstep pat[LL_PAT_MAX];
 	uint32_t pat_pos;
+	/* cfg.grid_lock: the pulse, and the steps to the next note */
+	float grid_left, rat_sp;
+	int arp_wait, cross_pend;
+	/* cfg.phrasing */
+	int ph_in, ph_left, ph_k, ph_n;
+	/* cfg.gchords: the progressions (verse and chorus for a song form), where in them */
+	uint32_t seed;
+	int gact, gprog_a, gprog_b, gstep, form_i, gpass;
+	float gsteps_left;
+	/* the glue drawn between sections: the last, those used this pass */
+	int glue_last;
+	uint32_t glue_used;
+	/* scenes: the four, where a morph started, the faders' own state while away */
+	ll_scene scene[LL_NSCENE], orig, home;
+	float hand[LL_NV], from[LL_NV], hand_ref[LL_NV], ts_from, ts_to, mu, mdur;
+	int m_to, m_from, m_dir, m_switched, at;
+	uint8_t took;
 	/* the queue */
 	ll_event q[LL_QUEUE];
 	int nq;
@@ -325,6 +405,37 @@ void ll_retune(ll_engine *e);
 /* Right after ll_init: put the roll generator where it was after n rolls, so a patch code's
  * later rolls come out as they would have. */
 void ll_rolls_set(ll_engine *e, uint32_t n);
+
+/* Scenes (the page's T1-T4): save what sounds now, the faders, time, harmony, motion and loop;
+ * go to one over a morph (6 s at x1, longer at slower times, shorter at faster): the faders
+ * glide, the harmony and motion change halfway. Go again to the scene you are going to: back
+ * where you came from. Go to the one you are at: back to the faders. A fader moved by hand
+ * during a scene glides back to the hand. ll_faders gives the hand's positions. */
+void ll_scene_save(ll_engine *e, int k);
+void ll_scene_go(ll_engine *e, int k);
+void ll_scene_home(ll_engine *e);
+void ll_scene_clear(ll_engine *e, int k);
+const ll_scene *ll_scene_get(const ll_engine *e, int k);
+void ll_scene_put(ll_engine *e, int k, const ll_scene *s);   /* a patch code's */
+void ll_time_set(ll_engine *e, float ts);
+
+/* Glag's progressions (cfg.gchords), and each harbor's (-1 ends; none: LL_HARBOR_PROG) */
+enum { LL_PROG_LIFT, LL_PROG_RAIN, LL_PROG_PINES, LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_WALL,
+	LL_PROG_BALLAD, LL_PROG_CLICHE2, LL_PROG_ROYAL, LL_PROG_MARUSA, LL_PROG_TURN, LL_PROG_VAMP,
+	LL_PROG_COAST, LL_PROG_LETTER, LL_PROG_FALL, LL_PROG_CIRCLE, LL_PROG_TWOFIVE,
+	LL_PROG_DIMBALLAD, LL_PROG_WALKDOWN, LL_PROG_SOPH, LL_PROG_TRAVEL, LL_PROG_WIST,
+	LL_PROG_INTER, LL_PROG_JTTOX, LL_PROG_RECIPE, LL_PROG_PRE1, LL_PROG_PRE2, LL_PROG_PRE3,
+	LL_PROG_BR1, LL_PROG_LESNOTO, LL_PROG_LESBR, LL_NPROG };
+/* Glag's glue between a song's sections (World II and city pop): the drums alone, the bass
+ * alone, stop time (the band on the downbeat, the lead playing through), kime (the band hitting
+ * a figure), a ritardando, a wash (the drums out, the echo and reverb up), a filter sweep, dub
+ * (stabs thrown into the echo), the half-time vamp */
+enum { LL_GLUE_DRUMS, LL_GLUE_BASS, LL_GLUE_STOP, LL_GLUE_KIME, LL_GLUE_RIT, LL_GLUE_WASH,
+	LL_GLUE_FILT, LL_GLUE_DUB, LL_GLUE_VAMP, LL_NGLUE };
+extern const char *const LL_GLUE_NAME[LL_NGLUE];
+extern const char *const LL_PROG_NAME[LL_NPROG];
+extern const int8_t LL_HARBOR_GPROG[16][7];
+extern const float LL_HARBOR_PHRASE[16];
 
 /* The MIDI note of a scale degree (0 = the key's root) in the engine's key and scale: for the
  * drone, which plays the chord (out.chord, a degree) itself. */

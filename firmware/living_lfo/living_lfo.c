@@ -17,7 +17,8 @@
 #define LL_TICK_HZ        100.0f   /* control tick                                           */
 #endif
 #ifndef LL_SNAP
-#define LL_SNAP           0.10f    /* bottom and top 10 % of travel snap to the rails         */
+#define LL_SNAP           0.03f    /* bottom and top 3 % of travel snap to the rails: the
+                                    * SP-1's faders read true, so a harbor is its last 3 %     */
 #endif
 #ifndef LL_SMOOTH
 #define LL_SMOOTH         0.25f    /* fader one-pole per tick (~40 ms at 100 Hz)             */
@@ -82,22 +83,33 @@
 #endif
 
 /* -- the latch (cfg.latch_s): a harbor is hit when its blend weight passes LATCH_ON, and
- *    left (so that coming back is a new hit) when it falls under LATCH_OFF. 0.5 is all four
- *    faders within 16 % of the corner, or two at it and two within 29 %. -- */
+ *    left (so that coming back is a new hit) when it falls under LATCH_OFF. The SP-1's faders
+ *    read true, so a hit is all four in the snap at the harbor's corner (weight 1); leaning
+ *    toward another harbor plays its sound without taking its harmony. 0.85 is one fader
+ *    about 15 % out, or all four about 4 % each. -- */
 #ifndef LL_LATCH_S
 #define LL_LATCH_S        0.0f     /* 0: the nearest harbor sets the harmony                 */
 #endif
 #ifndef LL_LATCH_ON
-#define LL_LATCH_ON       0.5f
+#define LL_LATCH_ON       0.999f   /* at the harbor: all four faders in its last 3 % (snapped) */
 #endif
 #ifndef LL_LATCH_OFF
-#define LL_LATCH_OFF      0.3f
+#define LL_LATCH_OFF      0.85f    /* left: about a tenth of the way out on one fader        */
 #endif
 #ifndef LL_ROLL
 #define LL_ROLL           0        /* 1: each hit rolls the motion                           */
 #endif
 #ifndef LL_TIME_SHAPES
 #define LL_TIME_SHAPES    0        /* 1: time also thins (slow) or loops (fast) the arp       */
+#endif
+#ifndef LL_GRID_LOCK
+#define LL_GRID_LOCK      0        /* 1: a steady pulse; the gap generators count its steps  */
+#endif
+#ifndef LL_PHRASING
+#define LL_PHRASING       0        /* 1: phrases and breaths where a harbor asks              */
+#endif
+#ifndef LL_GCHORDS
+#define LL_GCHORDS        0        /* 1: Glag's chromatic progressions where a harbor has one */
 #endif
 
 /* -- sources -- */
@@ -247,7 +259,8 @@ static const uint8_t PAT_LEN[7] = {5, 6, 7, 8, 8, 12, 16};
  * Crackle is a Poisson density, independent of wildness, so Geiger can sputter at a corner
  * where wildness (and with it every jitter gesture) is zero.
  * The arp rate is the grid's: the harbors with drums (the page's synth) count it as their
- * sixteenths (sequencer 112 BPM, full bloom 100) or swung eighths (fog and embers 60).
+ * sixteenths (sequencer 112 BPM, full bloom 100, Lesnoto brass's 7/8 at 75) or swung eighths
+ * (fog and embers 60).
  * ========================================================================================== */
 const float LL_HARBOR[16][LL_NP] = {
 	/*         body  detune arp   rate   morph res   verb  crk   noise sweep decay swing chord */
@@ -263,7 +276,7 @@ const float LL_HARBOR[16][LL_NP] = {
 	/* 1001 */ {0.45f, 3.0f, 0.35f, 2.00f, 0.25f, 0.20f, 0.80f, 0.15f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
 	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.50f, 3.00f, 0.00f, 20.0f},
 	/* 1011 */ {0.75f, 7.0f, 0.00f, 1.00f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f, 0.00f, 16.0f},
-	/* 1100 */ {0.60f, 3.0f, 0.45f, 2.67f, 0.35f, 0.25f, 0.55f, 0.00f, 0.00f, 0.05f, 1.50f, 0.08f, 6.0f},
+	/* 1100 */ {0.55f, 3.0f, 0.55f, 5.00f, 0.40f, 0.25f, 0.50f, 0.00f, 0.00f, 0.05f, 1.50f, 0.00f, 5.6f},
 	/* 1101 */ {0.70f, 4.0f, 0.30f, 2.00f, 0.05f, 0.50f, 0.80f, 0.10f, 0.10f, 0.15f, 2.00f, 0.15f, 12.0f},
 	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.05f, 2.14f},
 	/* 1111 */ {0.75f, 3.0f, 0.55f, 6.67f, 0.50f, 0.30f, 0.60f, 0.00f, 0.00f, 0.05f, 1.20f, 0.10f, 2.4f},
@@ -271,13 +284,13 @@ const float LL_HARBOR[16][LL_NP] = {
 /* With harbor_modes: each harbor's key, scale and progression (degrees of its mode). After
  * Glag's pieces: fog is Bohren's i, bVI, iv, v; embers the noir i, iv, i, V in harmonic minor;
  * sequencer city pop's royal road (IV, V, iii, vi); full bloom its fall (IV, iii, vi, ii, V, I);
- * bells over pad a ballad (I, iii, iv, ii, V, the iv minor from harmonic major); off-world
+ * Lesnoto brass Glag's World piece (i, iv, V7 in G harmonic minor, 7/8 as 3 + 2 + 2); off-world
  * Vangelis's Lydian I and II; monolith doom in Phrygian dominant (I, bII, I, vii).
  *   0000 room tone   D  Dorian              1000 monolith      C#  Phrygian dominant
  *   0001 embers      C  harmonic minor      1001 fog           Bb  Aeolian
  *   0010 wind        E  Lydian augmented    1010 tide          Eb  yo (pentatonic)
  *   0011 Geiger      F# altered             1011 off-world     B   Lydian
- *   0100 raindrops   G  major pentatonic    1100 bells o. pad  G   harmonic major
+ *   0100 raindrops   G  major pentatonic    1100 Lesnoto brass G   harmonic minor
  *   0101 dripping    A  minor pentatonic    1101 submerged     E   Hungarian minor
  *   0110 glass       F  Lydian dominant     1110 sequencer     Eb  Ionian
  *   0111 aurora      Ab Mixolydian b6       1111 full bloom    Db  Ionian                  */
@@ -285,7 +298,7 @@ const uint8_t LL_HARBOR_FAMILY[16] = {
 	LL_FAM_MAJOR, LL_FAM_HARMONIC, LL_FAM_MELODIC, LL_FAM_MELODIC,
 	LL_FAM_PENT, LL_FAM_PENT, LL_FAM_MELODIC, LL_FAM_MELODIC,
 	LL_FAM_HARMONIC, LL_FAM_MAJOR, LL_FAM_PENT, LL_FAM_MAJOR,
-	LL_FAM_HARMAJ, LL_FAM_DOUBLE, LL_FAM_MAJOR, LL_FAM_MAJOR,
+	LL_FAM_HARMONIC, LL_FAM_DOUBLE, LL_FAM_MAJOR, LL_FAM_MAJOR,
 };
 const uint8_t LL_HARBOR_MODE[16] = {1, 0, 2, 6, 0, 4, 3, 4, 4, 5, 3, 3, 0, 3, 0, 0};
 const uint8_t LL_HARBOR_KEY[16] = {2, 0, 4, 6, 7, 9, 5, 8, 1, 10, 3, 11, 7, 4, 3, 1};
@@ -293,11 +306,163 @@ const int8_t LL_HARBOR_PROG[16][8] = {
 	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, -1}, {0, 1, -1},
 	{0, 3, -1}, {0, 3, -1}, {0, 4, 1, 0, -1}, {0, 6, 3, 0, -1},
 	{0, 1, 0, 6, -1}, {0, 5, 3, 4, -1}, {0, 3, -1}, {0, 1, -1},
-	{0, 2, 3, 1, 4, -1}, {0, 5, 6, 0, -1}, {3, 4, 2, 5, -1}, {3, 2, 5, 1, 4, 0, -1},
+	{0, 0, 3, 4, -1}, {0, 5, 6, 0, -1}, {3, 4, 2, 5, -1}, {3, 2, 5, 1, 4, 0, -1},
 };
+/* ============================================================================================
+ * Glag's progressions (glag_new2.h, the noir side's and city pop's), for cfg.gchords. A chord:
+ * its root in semitones above the key, its tones above the root, its colours (bits above the
+ * root: 2 the ninth, 1 the flat ninth, 5 the eleventh, 6 the sharp eleventh, 9 the thirteenth,
+ * 11 the major seventh), its bars. Glag's comments name what each is after; the chords are as
+ * Glag writes them.
+ * ========================================================================================== */
+typedef struct { int8_t root; uint8_t n; int8_t iv[4]; uint16_t col; uint8_t bars; } gstep;
+#define G9 (1u << 2)
+#define G11 (1u << 5)
+#define GS11 (1u << 6)
+#define G13 (1u << 9)
+#define GM7 (1u << 11)
+#define GB9 (1u << 1)
+#define MJ7 4, {0, 4, 7, 11}
+#define DM7 4, {0, 4, 7, 10}
+#define MN7 4, {0, 3, 7, 10}
+#define SUS 4, {0, 5, 7, 10}
+#define DIM 4, {0, 3, 6, 9}
+#define MI6 4, {0, 3, 7, 9}
+#define HDM 4, {0, 3, 6, 10}
+#define MMJ 4, {0, 3, 7, 11}
+#define MIN 3, {0, 3, 7, 0}
+#define MAJ 3, {0, 4, 7, 0}
+static const gstep GP_LIFT[] = {{0, MN7, G9 | G11, 4}, {10, DM7, G9 | G13, 4}};
+static const gstep GP_RAIN[] = {{5, MJ7, G9 | GS11, 2}, {0, MJ7, G9 | G13, 2}, {5, MJ7, G9 | GS11, 2},
+	{0, MJ7, G9 | G13, 2}, {2, MN7, G9 | G11, 1}, {4, DM7, GB9, 1}, {9, MN7, G9, 1}, {9, DIM, 0, 1},
+	{10, MJ7, G9, 1}, {7, DM7, G9 | G13, 1}, {0, MJ7, G9 | G13, 2}};
+static const gstep GP_PINES[] = {{0, MJ7, G9, 2}, {9, MN7, G9, 2}, {5, MJ7, G9 | GS11, 2}, {7, SUS, G9, 1},
+	{7, MAJ, G9, 1}};
+static const gstep GP_DOOM[] = {{0, MIN, G9, 4}, {8, MIN, G9, 4}, {5, MN7, G9, 4}, {7, MIN, G9 | G11, 4}};
+static const gstep GP_CLICHE[] = {{0, MIN, G9, 2}, {0, MMJ, G9, 2}, {0, MN7, G9, 2}, {0, MI6, G9, 2},
+	{5, MN7, G9, 2}, {7, DM7, GB9, 2}};
+static const gstep GP_WALL[] = {{0, MAJ, G9 | GM7, 4}, {8, MAJ, G9 | GM7, 4}, {10, MAJ, G9, 4},
+	{0, MIN, G9, 4}, {5, MIN, G9, 4}};
+static const gstep GP_BALLAD[] = {{0, MJ7, G9 | G13, 2}, {9, MN7, G9, 2}, {2, MN7, G9 | G11, 2},
+	{7, DM7, G9 | G13, 2}, {4, MN7, G11, 2}, {9, DM7, G9, 2}, {2, MN7, G9 | G11, 2}, {7, DM7, G9 | G13, 2}};
+static const gstep GP_CLICHE2[] = {{0, MIN, G9, 2}, {0, MMJ, G9, 2}, {0, MN7, G9, 2}, {0, MI6, G9, 2},
+	{5, MN7, G9, 2}, {7, DM7, GB9, 2}, {0, MN7, G9 | G11, 4}, {8, MJ7, G9, 4}, {5, MN7, G9, 2},
+	{7, MAJ, G9, 2}};
+static const gstep GP_ROYAL[] = {{5, MJ7, G9, 2}, {7, DM7, G9 | G13, 2}, {4, MN7, G11, 2}, {9, MN7, G9, 2}};
+static const gstep GP_MARUSA[] = {{5, MJ7, G9, 2}, {4, DM7, GB9, 2}, {9, MN7, G9 | G11, 2}, {7, MN7, G9, 1},
+	{0, DM7, G9 | G13, 1}};
+static const gstep GP_TURN[] = {{0, MJ7, G9, 2}, {9, DM7, GB9, 2}, {2, MN7, G9 | G11, 2}, {7, DM7, G9 | G13, 2}};
+static const gstep GP_VAMP[] = {{0, MN7, G9 | G11, 2}, {5, DM7, G9 | G13, 2}};
+static const gstep GP_COAST[] = {{0, MJ7, G9 | GS11, 2}, {10, MJ7, G9, 2}, {5, MJ7, G9 | G13, 2}, {7, SUS, G9, 2}};
+static const gstep GP_LETTER[] = {{0, MJ7, G9, 2}, {4, MN7, G11, 2}, {5, MJ7, G9, 2}, {5, MI6, G9, 2},
+	{4, MN7, G9, 1}, {9, DM7, GB9, 1}, {2, MN7, G9 | G11, 2}, {7, DM7, G9 | G13, 2}};
+static const gstep GP_FALL[] = {{5, MJ7, G9, 2}, {4, MN7, G11, 2}, {9, DM7, GB9, 2}, {2, MN7, G9, 2},
+	{7, SUS, G9, 2}, {0, MJ7, G9 | G13, 2}};
+static const gstep GP_CIRCLE[] = {{5, MN7, G9, 2}, {10, DM7, G9 | G13, 2}, {3, MJ7, G9, 2},
+	{8, MJ7, G9 | GS11, 2}, {2, HDM, 0, 1}, {7, DM7, GB9, 1}, {0, MN7, G9 | G11, 2}};
+static const gstep GP_TWOFIVE[] = {{2, MN7, G9, 2}, {7, DM7, G9, 2}, {4, MN7, G11, 2}, {9, MN7, G9, 2},
+	{5, DM7, G9, 2}, {10, MJ7, G9, 2}, {4, MN7, G9, 1}, {9, DM7, GB9, 1}};
+static const gstep GP_DIMBALLAD[] = {{0, MJ7, G9, 2}, {1, DIM, 0, 2}, {2, MN7, G9, 2}, {7, DM7, G9 | G13, 2},
+	{4, MN7, G11, 2}, {3, DIM, 0, 2}, {2, MN7, G9 | G11, 2}, {7, SUS, G9, 2}};
+static const gstep GP_WALKDOWN[] = {{5, MJ7, G9, 2}, {4, MN7, G11, 2}, {2, MN7, G9, 2}, {0, MJ7, G9 | G13, 2}};
+static const gstep GP_SOPH[] = {{0, MJ7, G9, 1}, {9, MN7, G9, 1}, {2, MN7, G9, 1}, {7, DM7, G9 | G13, 1}};
+static const gstep GP_TRAVEL[] = {{0, MJ7, G9, 2}, {11, DM7, GB9, 1}, {4, MN7, G9, 1}, {9, DM7, 0, 1},
+	{2, MN7, G9, 1}, {7, DM7, G9 | G13, 2}};
+static const gstep GP_WIST[] = {{5, MJ7, G9, 1}, {4, DM7, GB9, 1}, {9, MN7, G9, 1}, {2, MN7, G9, 1}};
+static const gstep GP_INTER[] = {{0, MJ7, G9, 1}, {5, MJ7, G9, 1}, {5, MI6, G9, 1}, {0, MJ7, G9 | G13, 1}};
+static const gstep GP_JTTOX[] = {{5, MJ7, G9, 1}, {4, DM7, GB9, 1}, {9, MN7, G9, 1}, {2, MN7, G9, 1},
+	{7, DM7, G9 | G13, 2}, {0, MJ7, G9, 2}};
+static const gstep GP_RECIPE[] = {{0, MJ7, G9, 1}, {4, DM7, GB9, 1}, {9, MN7, G9, 1}, {2, DM7, G9 | G13, 1},
+	{2, MN7, G9, 1}, {7, DM7, G9 | G13, 1}, {0, MJ7, G9, 1}, {9, MN7, 0, 1}};
+static const gstep GP_PRE1[] = {{2, MN7, G9, 1}, {4, MN7, G11, 1}, {5, MJ7, G9, 1}, {7, SUS, G9, 1}};
+static const gstep GP_PRE2[] = {{4, MN7, G11, 1}, {9, DM7, GB9, 1}, {2, MN7, G9, 1}, {7, DM7, GB9, 1}};
+static const gstep GP_PRE3[] = {{5, MJ7, G9, 1}, {6, DIM, 0, 1}, {7, DM7, G13, 1}, {7, SUS, G9, 1}};
+static const gstep GP_BR1[] = {{8, MJ7, G9, 2}, {10, DM7, G9, 2}, {4, MN7, G11, 2}, {9, DM7, GB9, 2}};
+/* Glag's World piece Lesnoto Brass (its progressions 63 and 75): i two bars, iv, V7; the
+ * bridge III, VII, i, V7. A bar here is two cycles of the 7/8. */
+static const gstep GP_LESNOTO[] = {{0, MIN, 0, 2}, {5, MIN, 0, 1}, {7, DM7, 0, 1}};
+static const gstep GP_LESBR[] = {{3, MAJ, 0, 1}, {10, MAJ, 0, 1}, {0, MIN, 0, 1}, {7, DM7, 0, 1}};
+#define GP(a) {a, (uint8_t)(sizeof a / sizeof a[0])}
+static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
+	GP(GP_LIFT), GP(GP_RAIN), GP(GP_PINES), GP(GP_DOOM), GP(GP_CLICHE), GP(GP_WALL), GP(GP_BALLAD),
+	GP(GP_CLICHE2), GP(GP_ROYAL), GP(GP_MARUSA), GP(GP_TURN), GP(GP_VAMP), GP(GP_COAST),
+	GP(GP_LETTER), GP(GP_FALL), GP(GP_CIRCLE), GP(GP_TWOFIVE), GP(GP_DIMBALLAD), GP(GP_WALKDOWN),
+	GP(GP_SOPH), GP(GP_TRAVEL), GP(GP_WIST), GP(GP_INTER), GP(GP_JTTOX), GP(GP_RECIPE),
+	GP(GP_PRE1), GP(GP_PRE2), GP(GP_PRE3), GP(GP_BR1), GP(GP_LESNOTO), GP(GP_LESBR),
+};
+const char *const LL_PROG_NAME[LL_NPROG] = {
+	"lift: i, bVII7", "rain: IV, I, the long turn home", "pines: I, vi, IV, V",
+	"doom: i, bvi, iv, v", "line cliche", "the wall: I, bVI, bVII, i, iv", "ballad",
+	"line cliche, then away", "royal road: IV, V, iii, vi", "marusa: IV, III7, vi, v, I7",
+	"turnaround: I, VI7, ii, V", "Dorian vamp: i, IV9", "the coast: I#11, bVII, IV, Vsus",
+	"summer letter: with the minor iv", "the fall: IV, iii, VI7, ii, Vsus, I",
+	"minor circle", "two-five: ii, V, iii, vi, IV7, bVII", "diminished ballad",
+	"walk down: IV, iii, ii, I", "sophisticated: I, vi, ii, V", "travelling: secondary dominants",
+	"wistful: IV, III7, vi, ii", "interchange: I, IV, iv, I", "two of us: IV, III7, vi, ii, V, I",
+	"blueprint: I, III7, vi, II, ii, V", "pre-chorus: ii, iii, IV, Vsus",
+	"pre-chorus: iii, VI7, ii, V7", "pre-chorus: IV, #iv dim, V", "bridge: bVI, bVII, iii, VI7",
+	"lesnoto: i, iv, V7", "lesnoto bridge: III, VII, i, V7",
+};
+const char *const LL_GLUE_NAME[LL_NGLUE] = {
+	"the drums alone", "the bass alone", "stop time", "kime", "ritardando", "wash",
+	"filter sweep", "dub", "half-time vamp",
+};
+/* The harbors with progressions after Glag's: embers and fog its noir side (Bohren's pages
+ * turning, the line cliche, Ascenseur's i and bVII7), off-world Vangelis's, Lesnoto brass its
+ * World piece, the sequencer and full bloom city pop. A hit picks one (full bloom two: a verse
+ * and a chorus, in a song form). */
+const int8_t LL_HARBOR_GPROG[16][7] = {
+	{-1}, {LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_CLICHE2, LL_PROG_LIFT, -1}, {-1}, {-1},
+	{-1}, {-1}, {-1}, {-1},
+	{-1}, {LL_PROG_CLICHE2, LL_PROG_DOOM, LL_PROG_WALL, LL_PROG_CLICHE, -1}, {-1},
+	{LL_PROG_RAIN, LL_PROG_PINES, -1},
+	{LL_PROG_LESNOTO, -1}, {-1},
+	{LL_PROG_ROYAL, LL_PROG_FALL, LL_PROG_COAST, LL_PROG_TWOFIVE, LL_PROG_WALKDOWN, -1},
+	{LL_PROG_JTTOX, LL_PROG_MARUSA, LL_PROG_RECIPE, LL_PROG_TRAVEL, LL_PROG_TURN, LL_PROG_SOPH, -1},
+};
+/* Grid steps to a progression's bar: the city pop harbors' grid is in sixteenths, the others' in
+ * eighths; Lesnoto's two cycles of its 7/8 (Glag's World pieces count a bar as two cycles) */
+static const uint8_t HARBOR_BAR[16] = {8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 14, 8, 16, 16};
+/* Grid steps to the meter's cycle (the drums' pattern): 7 for the lesnoto's 3 + 2 + 2 */
+static const uint8_t HARBOR_METER[16] = {8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 8, 16, 16};
+/* is step k of the 7/8 a group's start (3 + 2 + 2: slow, quick, quick) */
+static int grp_start(int k) { return k == 0 || k == 3 || k == 5; }
+/* a kime's figure: the lesnoto's on its groups (Glag's "X..X.X."), in 16ths the hook's
+ * dotted push (X..X..X...X.X...), in 8ths the 3 + 3 + 2 */
+static int kime_on(int bar, int k)
+{
+	if (bar == 7)
+		return grp_start(k);
+	if (bar == 16)
+		return (0x1449u >> k) & 1u;
+	return k == 0 || k == 3 || k == 6;
+}
+/* Song forms (Glag's), for full bloom and Lesnoto brass. A section plays its progression
+ * through until it has its bars (a glue: just its bars). The glue between big sections is
+ * drawn from the harbor's list, never the same twice running, each once before any again;
+ * the last chorus is a notch up (full bloom's a semitone, as Glag's city pop lifts it). */
+enum { SEC_VERSE, SEC_PRE, SEC_CHORUS, SEC_BRIDGE, SEC_GLUE };
+typedef struct { uint8_t sec, bars; } fsec;
+typedef struct { const fsec *f; uint8_t n; int8_t bridge, lift_k; const char *glue; } hform;
+static const fsec FORM_BLOOM[] = {{SEC_VERSE, 8}, {SEC_PRE, 4}, {SEC_CHORUS, 8}, {SEC_GLUE, 2},
+	{SEC_VERSE, 8}, {SEC_PRE, 4}, {SEC_CHORUS, 8}, {SEC_BRIDGE, 8}, {SEC_GLUE, 2}, {SEC_CHORUS, 8}};
+/* Glag's F_LESNOTO without its intro, solo and ending */
+static const fsec FORM_LESNOTO[] = {{SEC_VERSE, 8}, {SEC_CHORUS, 8}, {SEC_GLUE, 2}, {SEC_VERSE, 8},
+	{SEC_BRIDGE, 8}, {SEC_CHORUS, 8}, {SEC_GLUE, 2}, {SEC_CHORUS, 8}};
+/* glue letters as Glag's: D the drums alone, B the bass, S stop time, K kime, R ritardando,
+ * W wash, F filter sweep, U dub, H the half-time vamp. Full bloom's from city pop's list,
+ * Lesnoto's its own (DBSKR) */
+static const hform HF_BLOOM = {FORM_BLOOM, 10, LL_PROG_BR1, 1, "HWUKFRD"};
+static const hform HF_LESNOTO = {FORM_LESNOTO, 8, LL_PROG_LESBR, 0, "DBSKR"};
+static const hform *form_of(int h) { return h == 15 ? &HF_BLOOM : h == 12 ? &HF_LESNOTO : 0; }
+/* How much each harbor's arp plays in phrases (cfg.phrasing): embers and fog as Glag's noir
+ * leads, off-world's tenor, the ballads' singing leads a little */
+const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.35f,
+	0.4f, 0.85f, 0.0f, 0.6f, 0.35f, 0.3f, 0.0f, 0.3f};
+
 const char *const LL_HARBOR_NAME[16] = {
 	"room tone", "embers", "wind", "Geiger", "raindrops", "dripping", "glass", "aurora",
-	"monolith", "fog", "tide", "off-world", "bells over pad", "submerged", "sequencer",
+	"monolith", "fog", "tide", "off-world", "Lesnoto brass", "submerged", "sequencer",
 	"full bloom",
 };
 const char *const LL_PARAM_NAME[LL_NP] = {
@@ -323,6 +488,37 @@ static inline float clampf(float x, float lo, float hi) { return x < lo ? lo : x
 static inline float wild(float x) { return 4.0f * x * (1.0f - x); }
 static inline float fsqrt(float x) { return x > 0.0f ? __builtin_sqrtf(x) : 0.0f; }   /* VSQRT */
 static inline float smoothstep(float x) { x = clampf(x, 0.0f, 1.0f); return x * x * (3.0f - 2.0f * x); }
+
+/* log2 of x > 0 (+-0.005) and 2^x (|x| < 24), no libm */
+static float flog2(float x)
+{
+	float l = 0.0f;
+	if (!(x > 1e-12f))
+		return -40.0f;
+	while (x >= 2.0f) {
+		x *= 0.5f;
+		l += 1.0f;
+	}
+	while (x < 1.0f) {
+		x *= 2.0f;
+		l -= 1.0f;
+	}
+	return l + (-0.34484843f * x + 2.02466578f) * x - 1.67487759f;
+}
+static float fexp2(float x)
+{
+	x = clampf(x, -24.0f, 24.0f);
+	int i = (int)x;
+	if ((float)i > x)
+		i--;
+	const float f = x - (float)i;
+	float y = 1.0f + f * (0.6931472f + f * (0.2402265f + f * (0.0555041f + f * 0.0096181f)));
+	for (; i > 0; i--)
+		y *= 2.0f;
+	for (; i < 0; i++)
+		y *= 0.5f;
+	return y;
+}
 
 float ll_sin_turns(float t)
 {
@@ -409,6 +605,9 @@ void ll_config_default(ll_config *c)
 	c->latch_s = LL_LATCH_S;
 	c->roll = LL_ROLL;
 	c->time_shapes = LL_TIME_SHAPES;
+	c->grid_lock = LL_GRID_LOCK;
+	c->phrasing = LL_PHRASING;
+	c->gchords = LL_GCHORDS;
 }
 
 void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
@@ -474,14 +673,28 @@ void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
 	e->rng_roll = seed ^ 0x8F1BBCDCu;
 	if (!e->rng_roll)
 		e->rng_roll = 3;
+	e->seed = seed;
+	e->grid_left = 0.5f;
+	e->m_to = -2;
+	e->at = -1;
+	e->out.scene_at = -1;
+	e->out.scene_to = -2;
+	e->out.prog = -1;
+	e->out.section = -1;
+	e->out.glue = -1;
+	e->out.rit = 1.0f;
+	e->out.bar_len = 8;
+	e->glue_last = -1;
+	e->out.next_root = -99;
 }
 
 void ll_faders(ll_engine *e, const float raw[LL_NV])
 {
 	for (int i = 0; i < LL_NV; i++)
-		e->raw[i] = clampf(raw[i], 0.0f, 1.0f);
+		e->hand[i] = clampf(raw[i], 0.0f, 1.0f);       /* (the engine's raw: scene_tick) */
 	if (!e->have_faders) {
 		for (int i = 0; i < LL_NV; i++) {
+			e->raw[i] = e->hand[i];
 			e->sm[i] = e->raw[i];
 			e->out.mem[i] = -1.0f;       /* taken from the first conditioned value */
 		}
@@ -508,9 +721,15 @@ void ll_freeze(ll_engine *e, int v)
 
 void ll_time_step(ll_engine *e, int dir)
 {
-	float ts = e->out.time_scale * (dir > 0 ? 1.41421356f : 0.70710678f);
-	e->out.time_scale = clampf(ts, 0.125f, 8.0f);
+	const float k = dir > 0 ? 1.41421356f : 0.70710678f;
+	e->out.time_scale = clampf(e->out.time_scale * k, 0.125f, 8.0f);
+	if (e->m_to != -2) {                             /* a morph: both its ends move */
+		e->ts_from = clampf(e->ts_from * k, 0.125f, 8.0f);
+		e->ts_to = clampf(e->ts_to * k, 0.125f, 8.0f);
+	}
 }
+
+void ll_time_set(ll_engine *e, float ts) { e->out.time_scale = clampf(ts, 0.125f, 8.0f); }
 
 void ll_source_cycle(ll_engine *e, int dir)
 {
@@ -550,6 +769,8 @@ static int midi_of(const ll_engine *e, int d)
 {
 	int oct = d >= 0 ? d / 7 : -((-d + 6) / 7);
 	int idx = d - 7 * oct;
+	if (e->out.gchord)                               /* a chromatic chord's own seven */
+		return e->out.key + 12 * oct + e->out.mel[idx];
 	return e->out.key + 12 * oct + ll_scale_step(e->out.family, e->out.scale, idx);
 }
 
@@ -691,23 +912,27 @@ static float next_gap(ll_engine *e, float g0)
 		e->gx = lam * e->gx * (1.0f - e->gx);
 		if (!(e->gx > 1e-6f && e->gx < 0.999999f))
 			e->gx = 0.31f;
-		gap = g0 * (0.35f + 1.3f * e->gx);
+		gap = g0 * (e->cfg.grid_lock ? 0.5f + 3.0f * e->gx : 0.35f + 1.3f * e->gx);
 		break;
 	}
 	case LL_GAP_ZETA: {
 		/* consecutive zero spacing over the local mean spacing (8 either side): mean 1 */
 		int z = e->zero_i;
 		const float local = (ll_zeta_zeros[z + 4] - ll_zeta_zeros[z - 4]) * 0.125f;
-		gap = g0 * (ll_zeta_zeros[z + 1] - ll_zeta_zeros[z]) / local;
+		gap = g0 * (ll_zeta_zeros[z + 1] - ll_zeta_zeros[z]) / local * (e->cfg.grid_lock ? 1.5f : 1.0f);
 		e->zero_i = z + 1 >= LL_ZETA_NZEROS - 5 ? 4 : z + 1;
 		break;
 	}
 	case LL_GAP_BALL:
 		/* each gap 0.8 of the last; a kick starts it again, and so does reaching the floor
 		 * (the brief resets it only on a button; without a floor it would buzz forever) */
-		e->gap_ball = e->gap_ball <= 0.0f ? 2.0f * g0 : e->gap_ball * 0.8f;
-		if (e->gap_ball < 0.12f * g0)
-			e->gap_ball = 2.0f * g0;
+	{
+		/* (grid_lock: from a half note down to sixteenths, 8 6 6 4 3 3 2 2 1 1 steps) */
+		const float top = e->cfg.grid_lock ? 8.0f : 2.0f, floor = e->cfg.grid_lock ? 0.9f : 0.12f;
+		e->gap_ball = e->gap_ball <= 0.0f ? top * g0 : e->gap_ball * 0.8f;
+		if (e->gap_ball < floor * g0)
+			e->gap_ball = top * g0;
+	}
 		gap = e->gap_ball;
 		break;
 	default:                                         /* LL_GAP_CROSS: the grid, see arp() */
@@ -828,6 +1053,185 @@ static void latch_event(ll_engine *e)
 	q_push(e, &ev);
 }
 
+/* ---- Glag's progressions (cfg.gchords) ---- */
+/* is st (semitones above the key) in the harbor's scale */
+static int scale_has(const ll_engine *e, int st)
+{
+	st %= 12;
+	if (st < 0)
+		st += 12;
+	for (int i = 0; i < 7; i++)
+		if (ll_scale_step(e->out.family, e->out.scale, i) % 12 == st)
+			return 1;
+	return 0;
+}
+/* the tension between two chord tones lo and hi (above root r): the chord's colour if it has
+ * one there, else a note of the scale a whole tone clear of both, else lo again (doubled) */
+static int tension(const ll_engine *e, int r, int lo, int hi, int col, int c1, int c2)
+{
+	if (col > lo && col < hi)
+		return col;
+	const int c[2] = {c1, c2};
+	for (int k = 0; k < 2; k++)
+		if (c[k] - lo >= 2 && hi - c[k] >= 2 && scale_has(e, r + c[k]))
+			return c[k];
+	return lo;
+}
+/* the progression of section sec at place fi of form F */
+static int sec_prog(const ll_engine *e, const hform *F, int sec, int fi)
+{
+	if (sec == SEC_PRE)
+		return LL_PROG_PRE1 + (int)(((e->seed >> 3) + (uint32_t)fi + e->out.rolls) % 3u);
+	if (sec == SEC_BRIDGE)
+		return F->bridge;
+	return sec == SEC_CHORUS ? e->gprog_b : e->gprog_a;
+}
+/* where in the progression and the form: now, and after this chord */
+typedef struct { int gstep, gpass, form_i, prog, section, kshift; } gpos;
+static void gpos_now(const ll_engine *e, gpos *p)
+{
+	p->gstep = e->gstep;
+	p->gpass = e->gpass;
+	p->form_i = e->form_i;
+	p->prog = e->out.prog < 0 ? 0 : e->out.prog;
+	p->section = e->out.section;
+	p->kshift = e->out.kshift;
+}
+static void gpos_next(const ll_engine *e, gpos *p)
+{
+	const hform *F = form_of(e->out.harmony);
+	const int n = GPROG[p->prog].n;
+	p->gpass += GPROG[p->prog].s[p->gstep % n].bars;
+	p->gstep++;
+	if (F && p->section >= 0 && p->gpass >= F->f[p->form_i].bars &&
+		(p->gstep >= n || F->f[p->form_i].sec == SEC_GLUE)) {
+		p->form_i = (p->form_i + 1) % F->n;
+		p->gpass = 0;
+		p->gstep = 0;
+		p->section = F->f[p->form_i].sec;
+		p->kshift = p->form_i == F->n - 1 ? F->lift_k : 0;
+		p->prog = sec_prog(e, F, p->section, p->form_i);
+	} else if (p->gstep >= n)
+		p->gstep = 0;
+}
+/* a glue from the harbor's list: never the last one again, each once before any repeats */
+static int glue_draw(ll_engine *e, const hform *F)
+{
+	int ng = 0;
+	while (F->glue[ng])
+		ng++;
+	int pick = -1;
+	for (int t = 0; t < 32 && pick < 0; t++) {
+		const int j = (int)(xs32(&e->rng_main) % (uint32_t)ng);
+		if ((j != e->glue_last || ng == 1) && (!((e->glue_used >> j) & 1u) || t >= 16))
+			pick = j;
+	}
+	if (pick < 0)
+		pick = 0;
+	e->glue_used |= 1u << pick;
+	if ((e->glue_used & ((1u << ng) - 1u)) == (1u << ng) - 1u)
+		e->glue_used = 1u << pick;                   /* (all used: a new pass) */
+	e->glue_last = pick;
+	switch (F->glue[pick]) {
+	case 'D': return LL_GLUE_DRUMS;
+	case 'B': return LL_GLUE_BASS;
+	case 'K': return LL_GLUE_KIME;
+	case 'R': return LL_GLUE_RIT;
+	case 'W': return LL_GLUE_WASH;
+	case 'F': return LL_GLUE_FILT;
+	case 'U': return LL_GLUE_DUB;
+	case 'H': return LL_GLUE_VAMP;
+	default: return LL_GLUE_STOP;
+	}
+}
+static const gstep *gnow(const ll_engine *e)
+{
+	const int p = e->out.prog < 0 ? 0 : e->out.prog;
+	return &GPROG[p].s[e->gstep % GPROG[p].n];
+}
+/* the chord's tones, colours and the seven notes the arp takes from it */
+static void gchord_build(ll_engine *e)
+{
+	ll_out *o = &e->out;
+	const gstep *g = gnow(e);
+	int r = (g->root + o->kshift) % 12;
+	if (r > 6)
+		r -= 12;                                     /* nearest the key: registers kept */
+	o->chord_root = r;
+	o->chord_n = g->n;
+	for (int k = 0; k < 4; k++)
+		o->chord_iv[k] = g->iv[k];
+	o->chord_col = g->col;
+	int cs[7];
+	cs[0] = 0;
+	cs[2] = g->iv[1];
+	cs[4] = g->iv[2];
+	cs[6] = g->n >= 4 ? g->iv[3] : (g->col & GM7) ? 11 : 12;   /* a triad: the octave */
+	cs[1] = tension(e, r, 0, cs[2], (g->col & GB9) ? 1 : (g->col & G9) ? 2 : -1, 2, 1);
+	cs[3] = tension(e, r, cs[2], cs[4], (g->col & GS11) ? 6 : (g->col & G11) ? 5 : -1, 5, 6);
+	cs[5] = tension(e, r, cs[4], cs[6], (g->col & G13) ? 9 : -1, 9, 8);
+	for (int k = 0; k < 7; k++)
+		o->mel[k] = (int8_t)(r + cs[k]);
+	o->gchord = 1;
+	/* the next chord's root, for the bass to walk to: the progression's next, or the next
+	 * section's first */
+	gpos p;
+	gpos_now(e, &p);
+	gpos_next(e, &p);
+	int nr = (GPROG[p.prog].s[p.gstep].root + p.kshift) % 12;
+	o->next_root = nr > 6 ? nr - 12 : nr;
+}
+/* the progression's next chord (start: its first, a section's first) */
+static void gchord_move(ll_engine *e, int start)
+{
+	ll_out *o = &e->out;
+	const int h = o->harmony < 0 ? 0 : o->harmony;
+	const hform *F = form_of(h);                     /* full bloom, Lesnoto: a song form */
+	const int was = o->section;
+	if (start) {
+		e->gstep = 0;
+		e->gpass = 0;
+		e->form_i = 0;
+		o->kshift = 0;
+		o->section = F ? F->f[0].sec : -1;
+		o->prog = F ? sec_prog(e, F, o->section, 0) : e->gprog_a;
+	} else {
+		gpos p;
+		gpos_now(e, &p);
+		gpos_next(e, &p);
+		e->gstep = p.gstep;
+		e->gpass = p.gpass;
+		e->form_i = p.form_i;
+		o->prog = p.prog;
+		o->section = p.section;
+		o->kshift = p.kshift;
+	}
+	if (o->section == SEC_GLUE && (start || was != SEC_GLUE))
+		o->glue = glue_draw(e, F);
+	else if (o->section != SEC_GLUE)
+		o->glue = -1;
+	o->lift = F && e->form_i == F->n - 1;
+	gchord_build(e);
+	e->gsteps_left = (float)(gnow(e)->bars * HARBOR_BAR[h]);
+	o->chord = 0;                                    /* degree 0 is the chord's root now */
+	e->chord = 0;
+}
+/* a harbor's progressions: one (a verse and a chorus for a song form), by the seed and the rolls */
+static void gprog_pick(ll_engine *e, int h)
+{
+	int n = 0;
+	while (n < 7 && LL_HARBOR_GPROG[h][n] >= 0)
+		n++;
+	uint32_t x = e->seed ^ (e->out.rolls * 0x9E3779B9u) ^ ((uint32_t)h * 0x85EBCA6Bu);
+	x ^= x >> 15;
+	x *= 0x2C1B3C6Du;
+	x ^= x >> 12;
+	const int a = (int)(x % (uint32_t)n);
+	const int b = n > 1 ? (a + 1 + (int)((x >> 8) % (uint32_t)(n - 1))) % n : a;
+	e->gprog_a = LL_HARBOR_GPROG[h][a];
+	e->gprog_b = LL_HARBOR_GPROG[h][b];
+}
+
 /* The latched harbor's harmony (or cfg's), its progression from the start, the first chord on
  * the next step. */
 static void apply_harmony(ll_engine *e)
@@ -843,6 +1247,19 @@ static void apply_harmony(ll_engine *e)
 		e->prog_i = 0;
 		e->chord_due = 1;
 		e->chord_now = 1;
+		e->gact = c->gchords && LL_HARBOR_GPROG[h][0] >= 0;
+		o->gchord = 0;
+		o->prog = -1;
+		o->section = -1;
+		o->glue = -1;
+		o->lift = 0;
+		o->kshift = 0;
+		o->next_root = -99;
+		e->glue_used = 0;
+		if (e->gact) {
+			gprog_pick(e, h);
+			gchord_move(e, 1);                       /* its notes now; its event on the step */
+		}
 	} else {
 		o->family = c->family;
 		o->scale = c->scale;
@@ -876,6 +1293,8 @@ void ll_latch_to(ll_engine *e, int h, int key, int family, int mode)
 	o->key = key;
 	o->family = family < 0 || family >= LL_NFAM ? 0 : family;
 	o->scale = mode < 0 ? 0 : mode % 7;
+	if (e->gact)
+		gchord_build(e);                             /* its tensions from this scale */
 	latch_event(e);
 }
 
@@ -935,6 +1354,12 @@ static void emit(ll_engine *e, int v, int d, int dy, float vel, uint8_t flags, f
 	q_push(e, &ev);
 
 	float t = t0, sp = clampf(0.6f * gap / (float)(nrat + 1), 0.015f, 0.09f);
+	const int even = e->cfg.grid_lock && e->rat_sp > 0.0f;   /* even repeats, inside the gap */
+	if (even) {
+		sp = e->rat_sp;
+		while (nrat > 0 && (float)nrat * sp > gap - 0.2f * sp)
+			nrat--;
+	}
 	ll_event r = ev;
 	r.flags |= LL_EVF_RATCHET;
 	for (int j = 0; j < nrat; j++) {
@@ -943,7 +1368,8 @@ static void emit(ll_engine *e, int v, int d, int dy, float vel, uint8_t flags, f
 		r.length = len < 1.5f * sp ? len : 1.5f * sp;
 		at_time(e, &r, frac, t);
 		q_push(e, &r);
-		sp *= 0.72f;
+		if (!even)
+			sp *= 0.72f;
 	}
 	e->voice_last[v] = ev.note;
 	e->last_note = ev.note;
@@ -951,7 +1377,80 @@ static void emit(ll_engine *e, int v, int d, int dy, float vel, uint8_t flags, f
 	e->flash[v] = 0.06f;
 }
 
-static void arp(ll_engine *e, float frac, float g0, float gap)
+/* One step of the grid: a chord move on the bar, the step's event. sw: its swing. */
+static void arp_grid(ll_engine *e, float frac, float sw, float g0)
+{
+	ll_out *o = &e->out;
+	if (!o->playing)
+		return;
+	if (e->harm_due)
+		apply_harmony(e);
+	if (e->gact) {
+		/* Glag's progressions: each chord its bars (longer at slower times), moving on a bar */
+		const int bar = HARBOR_BAR[o->harmony < 0 ? 0 : o->harmony];
+		int move = e->chord_due;                     /* a new harmony's first chord: now */
+		if (!move) {
+			e->gsteps_left -= e->cfg.time_shapes && o->time_scale < 1.0f ? o->time_scale : 1.0f;
+			if (e->gsteps_left <= 0.0f && e->step_n % (uint32_t)bar == 0u) {
+				gchord_move(e, 0);
+				move = 1;
+			}
+		}
+		if (move) {
+			e->chord_due = 0;
+			e->chord_now = 0;
+			o->chord_count++;
+			ll_event ce;
+			ev_clear(&ce);
+			ce.type = LL_EV_CHORD;
+			ce.degree = 0;
+			ce.note = (int16_t)midi_of(e, 0);
+			ce.value = (float)o->chord_count;
+			at_time(e, &ce, frac, sw);
+			q_push(e, &ce);
+		}
+		o->chord_steps = e->gsteps_left;
+	} else if (e->cfg.harbor_modes && e->chord_due && (e->chord_now || (e->step_n & 7u) == 0u)) {
+		/* with harbor_modes a chord move waits for the bar, eight steps; a new harmony's
+		 * first chord comes on the next step */
+		const int8_t *pg = LL_HARBOR_PROG[o->harmony < 0 ? 0 : o->harmony];
+		int len = 0;
+		while (len < 8 && pg[len] >= 0)
+			len++;
+		int pick = pg[e->prog_i % len];
+		if (!e->chord_now && len > 1 && runi(&e->rng_main) < o->wg)   /* open water: any */
+			pick = pg[xs32(&e->rng_main) % (uint32_t)len];
+		e->prog_i = (e->prog_i + 1) % len;
+		e->chord_due = 0;
+		e->chord_now = 0;
+		e->chord_left = o->p[LP_CHORD];
+		e->chord = pick;
+		o->chord = pick;
+		o->chord_count++;
+		ll_event ce;
+		ev_clear(&ce);
+		ce.type = LL_EV_CHORD;
+		ce.degree = (int16_t)pick;
+		ce.note = (int16_t)midi_of(e, pick);
+		ce.value = (float)o->chord_count;
+		at_time(e, &ce, frac, sw);
+		q_push(e, &ce);
+	}
+	ll_event st;
+	ev_clear(&st);
+	st.type = LL_EV_STEP;
+	st.value = (float)e->step_n;
+	st.degree = (int16_t)o->chord;
+	st.gap = g0;
+	at_time(e, &st, frac, sw);
+	q_push(e, &st);
+	e->step_n++;
+	if (e->ph_left > 0)
+		e->ph_left--;                                /* a phrase's breath, in steps */
+}
+
+/* An arp tick's notes (with grid_lock: a step the gap generator asked for). gap: to the next. */
+static void arp_notes(ll_engine *e, float frac, float sw, float g0, float gap)
 {
 	ll_out *o = &e->out;
 	const float w = o->wg;
@@ -960,50 +1459,10 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 		pr *= smoothstep((o->zeta_mag - e->cfg.zeta_floor) / (e->cfg.zeta_thin - e->cfg.zeta_floor));
 	if (e->cfg.time_shapes && pr > 0.02f && o->tpos > 0.0f)
 		pr += 0.35f * (o->tpos * (1.0f / 3.0f)) * (1.0f - pr);   /* faster: busier */
-	e->arp_n++;
-	/* swing: every other grid tick late, by the harbor's swing and more in open water */
-	float sw = (e->arp_n & 1u) ? clampf(e->cfg.swing * w + o->p[LP_SWING], 0.0f, 0.45f) * g0 : 0.0f;
-	if (sw > 0.6f * gap)
-		sw = 0.6f * gap;                             /* never past the next tick's note */
-	if (o->playing) {
-		if (e->harm_due)
-			apply_harmony(e);
-		/* with harbor_modes a chord move waits for the bar, eight steps; a new harmony's
-		 * first chord comes on the next step */
-		if (e->cfg.harbor_modes && e->chord_due && (e->chord_now || (e->step_n & 7u) == 0u)) {
-			const int8_t *pg = LL_HARBOR_PROG[o->harmony < 0 ? 0 : o->harmony];
-			int len = 0;
-			while (len < 8 && pg[len] >= 0)
-				len++;
-			int pick = pg[e->prog_i % len];
-			if (!e->chord_now && len > 1 && runi(&e->rng_main) < o->wg)   /* open water: any */
-				pick = pg[xs32(&e->rng_main) % (uint32_t)len];
-			e->prog_i = (e->prog_i + 1) % len;
-			e->chord_due = 0;
-			e->chord_now = 0;
-			e->chord_left = o->p[LP_CHORD];
-			e->chord = pick;
-			o->chord = pick;
-			ll_event ce;
-			ev_clear(&ce);
-			ce.type = LL_EV_CHORD;
-			ce.degree = (int16_t)pick;
-			ce.note = (int16_t)midi_of(e, pick);
-			at_time(e, &ce, frac, sw);
-			q_push(e, &ce);
-		}
-		ll_event st;
-		ev_clear(&st);
-		st.type = LL_EV_STEP;
-		st.value = (float)e->step_n;
-		st.degree = (int16_t)o->chord;
-		st.gap = g0;
-		at_time(e, &st, frac, sw);
-		q_push(e, &st);
-		e->step_n++;
-	}
 	if (!o->playing)
 		return;
+	if (o->glue == LL_GLUE_DRUMS || o->glue == LL_GLUE_BASS)
+		return;                                      /* (a glue: the drums, or the bass, alone) */
 	/* slower times: only every 2nd, 4th or 8th step */
 	if (o->every > 1 && (e->step_n - 1u) % (uint32_t)o->every)
 		return;
@@ -1024,6 +1483,7 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 			nv += (ps->vmask >> v) & 1;
 		const float delay = sw + runi(&e->rng_main) * e->cfg.jit_ms * 0.001f * w;
 		const float stagger = nv > 1 ? e->cfg.stagger_ms * 0.001f : 0.0f;
+		e->rat_sp = e->cfg.grid_lock ? 0.5f * g0 : 0.0f;
 		for (int v = 0, k = 0; v < LL_NV; v++) {
 			if (!((ps->vmask >> v) & 1u))
 				continue;
@@ -1037,8 +1497,39 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 	ps->valid = 1;
 	ps->on = 0;
 	ps->vmask = 0;
+	/* phrases (cfg.phrasing): a few notes, the last held, then a breath of a few steps (now
+	 * and then a bar or two); a little behind the beat, leaning into the last note */
+	float hold = 1.0f, lean = 1.0f, late = 0.0f;
+	const int phr = e->cfg.phrasing && o->phrase > 0.01f;
+	if (phr) {
+		const float ph = o->phrase;
+		if (!e->ph_in && e->ph_left <= 0 && ((e->step_n - 1u) & 1u) == 0u) {
+			static const uint8_t NLEN[8] = {1, 1, 2, 2, 2, 3, 3, 4};
+			e->ph_in = 1;
+			e->ph_k = 0;
+			e->ph_n = NLEN[xs32(&e->rng_main) & 7u];
+		}
+		if (!e->ph_in) {
+			if (runi(&e->rng_main) < ph)
+				return;                              /* breathing */
+		} else {
+			if (pr < 0.9f)
+				pr += ph * (0.9f - pr);
+			late = ph * (0.015f + 0.045f * runi(&e->rng_main));
+			lean = 0.88f + 0.12f * (float)e->ph_k / (float)e->ph_n;
+		}
+	}
 	if (runi(&e->rng_main) >= pr)
 		return;
+	uint8_t pflag = 0;
+	if (phr && e->ph_in && ++e->ph_k >= e->ph_n) {   /* the phrase's last: held, then a breath */
+		hold = 1.0f + 2.5f * o->phrase;
+		lean += 0.06f;
+		pflag = LL_EVF_PHRASE;
+		e->ph_in = 0;
+		e->ph_left = runi(&e->rng_main) < 0.3f * o->phrase ? 8 + (int)(xs32(&e->rng_main) % 9u) :
+			2 + (int)(xs32(&e->rng_main) % 5u);
+	}
 
 	int vs[LL_NV];
 	const int nv = spread(e, vs);
@@ -1049,7 +1540,7 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 
 	/* when: swing on odd notes and late-only jitter, both by wildness; a unison staggered,
 	 * the stagger shrinking to nothing as the faders reach the top */
-	float delay = sw, stagger = 0.0f;
+	float delay = sw + late, stagger = 0.0f;
 	delay += runi(&e->rng_main) * e->cfg.jit_ms * 0.001f * w;
 	if (unison) {
 		float m = 0.0f;
@@ -1063,6 +1554,16 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 	int nrat = 0;
 	if (runi(&e->rng_main) < e->cfg.ratchet_p * w)
 		nrat = 2 + (int)(xs32(&e->rng_main) % 5u);
+	e->rat_sp = 0.0f;
+	if (nrat && e->cfg.grid_lock) {
+		/* on the grid: one to three even repeats, halves or thirds of a step, before the next */
+		const float sub = (xs32(&e->rng_main) & 1u) ? 0.5f * g0 : g0 * (1.0f / 3.0f);
+		const int fit = (int)((gap - 0.25f * g0) / sub);
+		nrat = 1 + nrat % 3;
+		if (nrat > fit)
+			nrat = fit < 0 ? 0 : fit;
+		e->rat_sp = sub;
+	}
 	ps->on = 1;
 	ps->nrat = (uint8_t)nrat;
 
@@ -1095,8 +1596,8 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 			d = d2;
 			flags |= LL_EVF_NUDGED;
 		}
-		const float vel = clampf(0.6f + 0.25f * (1.0f - (float)g * (1.0f / 13.0f)) +
-			0.15f * w * rbip(&e->rng_main), 0.05f, 1.0f);
+		const float vel = clampf((0.6f + 0.25f * (1.0f - (float)g * (1.0f / 13.0f)) +
+			0.15f * w * rbip(&e->rng_main)) * lean, 0.05f, 1.0f);
 		int dy = 0;
 		if (e->cfg.dyads && has2) {
 			/* value 2 picks the interval; wildness opens the tenser ones */
@@ -1112,7 +1613,23 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 		ps->rel[v] = (int8_t)clampf((float)(d - o->chord), -60.0f, 60.0f);
 		ps->dy[v] = (int8_t)dy;
 		ps->vel[v] = vel;
-		emit(e, v, d, dy, vel, flags, frac, delay + stagger * (float)k, len, gap, nrat, v1);
+		const float t0 = delay + stagger * (float)k;
+		/* the lesnoto's lead ornamented, as Glag's (WMF_ORN): on a group's downbeat or before
+		 * a long note a grace from above crushed into it, otherwise a mordent */
+		const int pos = (int)((e->step_n - 1u) % (uint32_t)o->bar_len);
+		if (o->bar_len == 7 && k == 0 && !(flags & LL_EVF_FROZEN) &&
+			runi(&e->rng_main) < (pos == 0 ? 0.3f : 0.1f) * (0.4f + 0.6f * clampf(pr, 0.0f, 1.0f))) {
+			if (pos == 0 || gap >= 2.5f * g0) {
+				emit(e, v, d + 1, 0, vel * 0.7f, LL_EVF_ORN, frac, t0, 0.05f, gap, 0, v1);
+				emit(e, v, d, dy, vel, (uint8_t)(flags | pflag), frac, t0 + 0.055f, len * hold, gap, 0, v1);
+			} else {
+				emit(e, v, d, dy, vel, (uint8_t)(flags | pflag), frac, t0, 0.3f * g0, gap, 0, v1);
+				emit(e, v, d + 1, 0, vel * 0.8f, LL_EVF_ORN, frac, t0 + 0.33f * g0, 0.3f * g0, gap, 0, v1);
+				emit(e, v, d, 0, vel * 0.9f, LL_EVF_ORN, frac, t0 + 0.66f * g0, 0.6f * len * hold, gap, 0, v1);
+			}
+			continue;
+		}
+		emit(e, v, d, dy, vel, (uint8_t)(flags | pflag), frac, t0, len * hold, gap, nrat, v1);
 	}
 
 	/* chopped drone: the drone muted for part of the gap */
@@ -1126,6 +1643,293 @@ static void arp(ll_engine *e, float frac, float g0, float gap)
 		q_push(e, &ev);
 		e->chop_left = delay + ev.length;
 	}
+}
+
+/* The brief's arp tick: the grid steps with the gap generator (free gaps). */
+static void arp(ll_engine *e, float frac, float g0, float gap)
+{
+	ll_out *o = &e->out;
+	e->arp_n++;
+	/* swing: every other grid tick late, by the harbor's swing and more in open water */
+	float sw = (e->arp_n & 1u) ? clampf(e->cfg.swing * o->wg + o->p[LP_SWING], 0.0f, 0.45f) * g0 : 0.0f;
+	if (sw > 0.6f * gap)
+		sw = 0.6f * gap;                             /* never past the next tick's note */
+	arp_grid(e, frac, sw, g0);
+	arp_notes(e, frac, sw, g0, gap);
+}
+
+/* cfg.grid_lock: a steady pulse at the grid's period; the gap generator says how many steps
+ * to the next note (1, 2, 3, 4, 6 or 8: sixteenths to half notes, dotted ones for the 3 + 3 +
+ * 2 lilt), and two oscillators crossing give a note on the next step */
+static int quant_steps(float r)
+{
+	return r < 1.4142f ? 1 : r < 2.4495f ? 2 : r < 3.4641f ? 3 : r < 4.899f ? 4 : r < 6.9282f ? 6 : 8;
+}
+static void grid_arp(ll_engine *e, float dt, float g0)
+{
+	ll_out *o = &e->out;
+	const ll_config *c = &e->cfg;
+	if (c->gapgen == LL_GAP_CROSS) {
+		e->cross_a += o->p[LP_ARP_RATE] * (0.61f + 0.3f * o->lfo[1]) * dt;
+		e->cross_b += o->p[LP_ARP_RATE] * (0.47f + 0.3f * o->lfo[2]) * dt;
+		if (e->cross_a >= 1.0f)
+			e->cross_a -= 1.0f;
+		if (e->cross_b >= 1.0f)
+			e->cross_b -= 1.0f;
+		const float dl = ll_sin_turns(e->cross_a) - ll_sin_turns(e->cross_b);
+		if ((dl > 0.0f) != (e->cross_prev > 0.0f) && runi(&e->rng_main) < o->wg)
+			e->cross_pend = 1;
+		e->cross_prev = dl;
+	}
+	e->grid_left -= dt;
+	while (e->grid_left <= 0.0f) {
+		const float frac = clampf(1.0f + e->grid_left / dt, 0.0f, 1.0f);
+		e->grid_left += g0;
+		const float sw = (e->step_n & 1u) ?
+			clampf(c->swing * o->wg + o->p[LP_SWING], 0.0f, 0.45f) * g0 : 0.0f;
+		arp_grid(e, frac, sw, g0);
+		if (!o->playing)
+			continue;
+		if (e->arp_wait > 0)
+			e->arp_wait--;
+		const int due = c->gapgen == LL_GAP_CROSS ? e->cross_pend || runi(&e->rng_main) >= o->wg :
+			e->arp_wait <= 0;
+		if (!due || (o->every > 1 && (e->step_n - 1u) % (uint32_t)o->every))
+			continue;                                /* (slow times: the slow grid's step) */
+		/* the lesnoto's lead on its groups (slow, quick, quick), as Glag's trumpet; a kime's
+		 * notes on its figure */
+		const int pos = (int)((e->step_n - 1u) % (uint32_t)o->bar_len);
+		if (o->bar_len == 7 && !grp_start(pos))
+			continue;
+		if (o->glue == LL_GLUE_KIME && !kime_on(o->bar_len, pos))
+			continue;
+		int n = c->gapgen == LL_GAP_CROSS ? 1 : quant_steps(next_gap(e, g0) / g0);
+		if (o->bar_len == 7)
+			while (!grp_start((pos + n) % 7))
+				n++;
+		e->arp_wait = n;
+		e->cross_pend = 0;
+		arp_notes(e, frac, sw, g0, (float)n * g0);
+	}
+}
+
+/* ---- scenes ---- */
+static void snap(const ll_engine *e, ll_scene *s)
+{
+	const ll_out *o = &e->out;
+	s->valid = 1;
+	for (int i = 0; i < LL_NV; i++)
+		s->x[i] = e->raw[i];
+	s->ts = o->time_scale;
+	s->harbor = (int8_t)o->latched;
+	s->harmony = (int8_t)o->harmony;
+	s->key = (int16_t)o->key;
+	s->family = (uint8_t)o->family;
+	s->mode = (uint8_t)o->scale;
+	s->src = (uint8_t)e->src_type;
+	s->shape = (uint8_t)e->cfg.shape;
+	s->gap = (uint8_t)e->cfg.gapgen;
+	s->spread = (int8_t)o->spread;
+	s->thr = e->cfg.spread_threshold;
+	s->pat_len = (uint8_t)o->pat_len;
+	s->held = (uint8_t)o->held;
+	s->locked = (uint8_t)o->locked;
+	s->rolls = o->rolls;
+	s->prog_a = (int8_t)e->gprog_a;
+	s->prog_b = (int8_t)e->gprog_b;
+	for (int k = 0; k < LL_PAT_MAX; k++)
+		s->pat[k] = e->pat[k];
+	s->pat_pos = e->pat_pos;
+}
+/* a scene's harmony, motion and loop take over (k: which, -1 the faders') */
+static void unsnap(ll_engine *e, const ll_scene *s, int k)
+{
+	ll_out *o = &e->out;
+	if (s->harmony >= 0 && e->cfg.harbor_modes) {
+		o->latched = s->harmony;
+		apply_harmony(e);
+		if (e->gact && s->prog_a >= 0 && s->prog_a < LL_NPROG) {
+			e->gprog_a = s->prog_a;
+			e->gprog_b = s->prog_b >= 0 && s->prog_b < LL_NPROG ? s->prog_b : s->prog_a;
+		}
+	} else {
+		apply_harmony(e);
+	}
+	o->key = s->key;
+	o->family = s->family < LL_NFAM ? s->family : 0;
+	o->scale = s->mode % 7;
+	if (e->gact)
+		gchord_move(e, 1);
+	o->latched = s->harbor;
+	e->latch_left = e->cfg.latch_s;
+	e->away = 0;
+	e->src_type = s->src < LL_NSRC ? s->src : 0;
+	e->cfg.shape = s->shape < LL_NSHAPE ? s->shape : 0;
+	e->cfg.gapgen = s->gap < LL_NGAP ? s->gap : 0;
+	if (s->spread >= 0)
+		ll_spread_set(e, s->spread, s->thr);
+	else
+		e->cfg.spread_threshold = s->thr;
+	o->pat_len = s->pat_len ? s->pat_len : 8;
+	o->held = s->held;
+	o->locked = s->locked;
+	for (int j = 0; j < LL_PAT_MAX; j++)
+		e->pat[j] = s->pat[j];
+	e->pat_pos = s->pat_pos;
+	e->gap_ball = 0.0f;
+	ll_event ev;
+	ev_clear(&ev);
+	ev.type = LL_EV_SCENE;
+	ev.note = (int16_t)k;
+	ev.degree = (int16_t)s->harbor;
+	ev.value = (float)s->rolls;
+	at_time(e, &ev, 0.0f, 0.0f);
+	q_push(e, &ev);
+}
+/* a morph from what sounds now to scene `to` (-1: the faders) */
+static void scene_start(ll_engine *e, int to)
+{
+	if (e->m_to == -2 && e->at < 0)
+		snap(e, &e->home);                           /* leaving the faders: their state */
+	e->m_from = e->m_to == -2 ? e->at : -3;          /* -3: from part way through a morph */
+	snap(e, &e->orig);
+	for (int i = 0; i < LL_NV; i++) {
+		e->from[i] = e->raw[i];
+		e->hand_ref[i] = e->hand[i];
+	}
+	e->ts_from = e->out.time_scale;
+	e->ts_to = to >= 0 ? e->scene[to].ts : e->home.valid ? e->home.ts : e->out.time_scale;
+	e->mdur = clampf(6.0f / fsqrt(e->out.time_scale), 1.5f, 24.0f);   /* 6 s at x1 */
+	e->mu = 0.0f;
+	e->m_dir = 1;
+	e->m_to = to;
+	e->m_switched = 0;
+	e->took = 0;
+}
+void ll_scene_save(ll_engine *e, int k)
+{
+	if (k < 0 || k >= LL_NSCENE)
+		return;
+	snap(e, &e->scene[k]);
+	e->out.scenes |= (uint8_t)(1u << k);
+}
+void ll_scene_clear(ll_engine *e, int k)
+{
+	if (k < 0 || k >= LL_NSCENE)
+		return;
+	e->scene[k].valid = 0;
+	e->out.scenes &= (uint8_t)~(1u << k);
+}
+const ll_scene *ll_scene_get(const ll_engine *e, int k)
+{
+	return k >= 0 && k < LL_NSCENE ? &e->scene[k] : 0;
+}
+void ll_scene_put(ll_engine *e, int k, const ll_scene *s)
+{
+	if (k < 0 || k >= LL_NSCENE || !s)
+		return;
+	e->scene[k] = *s;
+	e->scene[k].valid = 1;
+	e->out.scenes |= (uint8_t)(1u << k);
+}
+void ll_scene_go(ll_engine *e, int k)
+{
+	if (k < 0 || k >= LL_NSCENE || !e->scene[k].valid)
+		return;
+	if (e->m_to == k) {
+		if (e->m_from >= -1)
+			e->m_dir = -e->m_dir;                    /* going there: turn back (or on again) */
+		else
+			scene_start(e, -1);                      /* (from part way: back to the faders) */
+		return;
+	}
+	if (e->m_to == -2 && e->at == k) {
+		scene_start(e, -1);                          /* at it: back to the faders */
+		return;
+	}
+	scene_start(e, k);
+}
+void ll_scene_home(ll_engine *e)
+{
+	if (e->m_to != -1 && (e->at >= 0 || e->m_to != -2))
+		scene_start(e, -1);
+}
+/* scenes hold the harmony: no hits while one sounds untouched or a morph runs */
+static int scene_hold(const ll_engine *e) { return e->m_to != -2 || (e->at >= 0 && !e->took); }
+static void scene_tick(ll_engine *e, float dt)
+{
+	ll_out *o = &e->out;
+	if (e->m_to == -2 && e->at < 0) {
+		for (int i = 0; i < LL_NV; i++)
+			e->raw[i] = e->hand[i];                  /* the faders' own */
+	} else {
+		for (int i = 0; i < LL_NV; i++) {            /* a fader moved by hand: the hand's again */
+			const float d = e->hand[i] - e->hand_ref[i];
+			if (d > 0.04f || d < -0.04f)
+				e->took |= (uint8_t)(1u << i);
+		}
+		if (e->m_to != -2) {
+			e->mu += (float)e->m_dir * dt / e->mdur;
+			if (e->m_dir > 0 && e->mu >= 0.5f && !e->m_switched) {
+				unsnap(e, e->m_to >= 0 ? &e->scene[e->m_to] : &e->home, e->m_to);
+				e->m_switched = 1;
+			} else if (e->m_dir < 0 && e->mu < 0.5f && e->m_switched) {
+				unsnap(e, &e->orig, e->m_from);
+				e->m_switched = 0;
+			}
+			const float s = smoothstep(e->mu);
+			for (int i = 0; i < LL_NV; i++) {
+				const float tg = e->m_to >= 0 ? e->scene[e->m_to].x[i] : e->hand[i];
+				if (!((e->took >> i) & 1u))
+					e->raw[i] = e->from[i] + (tg - e->from[i]) * s;
+			}
+			if (e->ts_from > 0.0f && e->ts_to > 0.0f)
+				o->time_scale = clampf(e->ts_from * fexp2(s * (flog2(e->ts_to) - flog2(e->ts_from))),
+					0.125f, 8.0f);
+			if (e->mu >= 1.0f) {
+				e->mu = 1.0f;
+				e->at = e->m_to;
+				e->m_to = -2;
+				if (e->at < 0)
+					e->took = 0;
+			} else if (e->mu <= 0.0f) {
+				e->mu = 0.0f;
+				e->at = e->m_from;
+				e->m_to = -2;
+				for (int i = 0; i < LL_NV; i++)
+					e->hand_ref[i] = e->hand[i];
+			}
+		} else if (e->at >= 0) {
+			for (int i = 0; i < LL_NV; i++)
+				if (!((e->took >> i) & 1u))
+					e->raw[i] = e->scene[e->at].x[i];
+		}
+		/* the taken faders glide to the hand at the morph's pace */
+		int all = 1;
+		const float stp = dt / (e->mdur > 0.0f ? e->mdur : 6.0f);
+		for (int i = 0; i < LL_NV; i++) {
+			if ((e->took >> i) & 1u) {
+				const float d = e->hand[i] - e->raw[i];
+				e->raw[i] += d > stp ? stp : d < -stp ? -stp : d;
+				if (d > 0.002f || d < -0.002f)
+					all = 0;
+			} else {
+				all = 0;
+			}
+		}
+		if (all && e->m_to == -2) {                  /* every fader back with the hand */
+			e->at = -1;
+			e->took = 0;
+		}
+	}
+	for (int i = 0; i < LL_NV; i++)
+		o->sound_x[i] = e->raw[i];
+	o->scene_at = e->at;
+	o->scene_to = e->m_to;
+	o->morph = e->mu;
+	o->morph_dir = e->m_dir;
+	o->morph_s = e->mdur;
+	o->took = e->took;
 }
 
 /* ============================================================================================
@@ -1152,22 +1956,14 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	const ll_config *c = &e->cfg;
 	ll_out *o = &e->out;
 	const float dt = 1.0f / c->tick_hz;
+	scene_tick(e, dt);
 	const float ts = o->time_scale;
 
 	/* 0. time: log2 of the time scale, -3 (slowest) .. 3; with time_shapes, slower times thin
 	 *    the arp to every 2nd, 4th or 8th step and faster ones loop it, mutating less the
 	 *    faster (and the calmer) it goes; a hold loops it exactly */
 	{
-		float x = clampf(ts, 0.125f, 8.0f), l = 0.0f;
-		while (x >= 2.0f) {
-			x *= 0.5f;
-			l += 1.0f;
-		}
-		while (x < 1.0f) {
-			x *= 2.0f;
-			l -= 1.0f;
-		}
-		o->tpos = l + (-0.34484843f * x + 2.02466578f) * x - 1.67487759f;   /* log2, +-0.005 */
+		o->tpos = flog2(clampf(ts, 0.125f, 8.0f));
 		const float slow = c->time_shapes ? clampf(-o->tpos * (1.0f / 3.0f), 0.0f, 1.0f) : 0.0f;
 		const float fast = c->time_shapes ? clampf(o->tpos * (1.0f / 3.0f), 0.0f, 1.0f) : 0.0f;
 		o->every = slow < 0.3f ? 1 : slow < 0.6f ? 2 : slow < 0.9f ? 4 : 8;
@@ -1277,7 +2073,7 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		/* the latch: a harbor hit keeps the harmony for latch_s and until another is hit, so
 		 * the faders can lean toward other harbors' sounds without leaving its key. Leaving
 		 * it and coming back is a new hit. Without latch_s, the nearest harbor sets it. */
-		if (c->latch_s > 0.0f) {
+		if (c->latch_s > 0.0f && !scene_hold(e)) {
 			e->latch_left -= dt;
 			if (e->latch_left < 0.0f)
 				e->latch_left = 0.0f;
@@ -1288,9 +2084,18 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 			else if (e->latch_left <= 0.0f && o->wt[best] >= LL_LATCH_ON &&
 				(best != o->latched || e->away))
 				latch(e, best);
-		} else if (c->harbor_modes && o->harbor != o->latched) {
+		} else if (c->latch_s <= 0.0f && c->harbor_modes && o->harbor != o->latched && !scene_hold(e)) {
 			latch(e, o->harbor);
 		}
+		/* phrases: how much the harbors here ask for them */
+		float ph = 0.0f;
+		if (c->phrasing)
+			for (int h = 0; h < 16; h++)
+				ph += o->wt[h] * LL_HARBOR_PHRASE[h];
+		o->phrase = ph;
+		if (ph <= 0.01f)
+			e->ph_in = 0;
+		o->in_phrase = e->ph_in;
 		o->latch_left = e->latch_left;
 		if (e->harm_due && !o->playing)
 			apply_harmony(e);                        /* stopped: no step to wait for */
@@ -1318,7 +2123,7 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	 *    harbor_modes the harbor's progression instead, each move on a bar (see arp()) */
 	e->chord_left -= dt * ts;
 	if (c->harbor_modes) {
-		if (e->chord_left <= 0.0f)
+		if (e->chord_left <= 0.0f && !e->gact)
 			e->chord_due = 1;
 	} else if (e->chord_left <= 0.0f) {
 		static const int MOVE[4] = {0, 3, 4, 5};
@@ -1338,9 +2143,11 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		}
 		e->chord = pick;
 		e->chord_left = c->chord_s * (0.7f + 0.6f * runi(&e->rng_main));
+		o->chord_count++;
 		ll_event ev;
 		ev_clear(&ev);
 		ev.type = LL_EV_CHORD;
+		ev.value = (float)o->chord_count;
 		ev.degree = (int16_t)pick;
 		ev.note = (int16_t)midi_of(e, pick);
 		at_time(e, &ev, 0.0f, 0.0f);
@@ -1369,8 +2176,18 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	for (int i = 0; i < LL_NV; i++)
 		up += o->x[i] > c->spread_threshold;
 	o->up = up;
-	const float g0 = 1.0f / o->p[LP_ARP_RATE];
-	if (c->gapgen == LL_GAP_CROSS) {
+	/* the meter here; a glue's ritardando, the grid easing to 0.82 of its tempo and back on
+	 * the next section (Glag's: 6 s down, 2.5 s back) */
+	o->bar_len = c->harbor_modes && o->harmony >= 0 ? HARBOR_METER[o->harmony] : 8;
+	{
+		const float tgt = o->glue == LL_GLUE_RIT ? 0.82f : 1.0f;
+		o->rit += (tgt - o->rit) * clampf(dt / (tgt < 1.0f ? 6.0f : 2.5f), 0.0f, 1.0f);
+	}
+	o->bar_pos = (float)(e->step_n % (uint32_t)o->bar_len) / (float)o->bar_len;
+	const float g0 = 1.0f / (o->p[LP_ARP_RATE] * o->rit);
+	if (c->grid_lock)
+		grid_arp(e, dt, g0);
+	else if (c->gapgen == LL_GAP_CROSS) {
 		/* two oscillators near the arp rate, pulled by the Notes and Brightness modulators;
 		 * where they cross, a note (in open water; the grid below at the rails) */
 		e->cross_a += o->p[LP_ARP_RATE] * (0.61f + 0.3f * o->lfo[1]) * dt;
@@ -1386,8 +2203,9 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		}
 		e->cross_prev = dl;
 	}
-	e->countdown -= dt;
-	while (e->countdown <= 0.0f) {
+	if (!c->grid_lock)
+		e->countdown -= dt;
+	while (!c->grid_lock && e->countdown <= 0.0f) {
 		/* where in this tick it fell; 1.0 (exactly on the next tick's start) is moved there */
 		const float frac = clampf(1.0f + e->countdown / dt, 0.0f, 1.0f);
 		const float gap = next_gap(e, g0);
@@ -1397,7 +2215,8 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	}
 
 	/* 7. crackle: a Poisson process at the harbor's density, wildness or not */
-	if (o->playing && runi(&e->rng_crk) < c->crackle_hz * o->p[LP_CRACKLE] * dt) {
+	if (o->playing && runi(&e->rng_crk) < c->crackle_hz * o->p[LP_CRACKLE] * dt *
+		(c->time_shapes ? ts : 1.0f)) {                /* (time_shapes: slower, sparser) */
 		ll_event ev;
 		ev_clear(&ev);
 		ev.type = LL_EV_CRACKLE;
