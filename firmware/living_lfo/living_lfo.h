@@ -228,6 +228,10 @@ void ll_source_cycle(ll_engine *e, int dir);        /* shift + rocker: next note
 void ll_play(ll_engine *e, int on);                 /* play: start / stop new notes       */
 void ll_source_set(ll_engine *e, int source);
 
+/* The MIDI note of a scale degree (0 = the key's root) in the engine's key and scale: for the
+ * drone, which plays the chord (out.chord, a degree) itself. */
+int ll_midi(const ll_engine *e, int degree);
+
 /* The harbor table, for tests and the README: row c is corner c, where c = F1<<3 | F2<<2 |
  * F3<<1 | F4 (so "1000", F1 up, is row 8). */
 extern const float LL_HARBOR[16][LL_NP];

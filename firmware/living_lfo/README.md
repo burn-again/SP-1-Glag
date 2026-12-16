@@ -28,6 +28,34 @@ It can go into a Glag build as it is. The device stages below assume that.
 | `host/ll_sim.c` | A command-line simulator that prints events and parameter lines, or writes a CSV. |
 | `host/cpu/` | Cycle count on a Cortex-M4F model (Unicorn + Capstone, Glag-style instruction weights). |
 | `host/run_tests.sh` | Builds everything, runs the checklist, shows a minute of open water, and runs the cycle count when it can. |
+| `web/` | The browser emulator: `ll_wasm.c` (glue), `ll_synth.c` (the page's synth), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer). |
+
+## Hearing it: the browser emulator
+
+`web/` builds one page that runs the engine, unchanged, as WebAssembly. It has four faders, the
+track buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 harbors, live
+parameter bars and a scrolling piano roll. Events are started at their exact sample
+(tick + frac), as Glag's 1 ms sub-blocks would place them.
+
+The sound is the page's own sketch synth (`web/ll_synth.c`), not the device's voices:
+
+- a detuned-saw drone;
+- four FM voices through a low/band/high-pass morph;
+- band-passed wind, crackle and a feedback-delay reverb.
+
+It is float-only C with no libm, like the engine. The engine gained one function for it,
+`ll_midi()` (a scale degree to a MIDI note), which the drone needs and the device will too.
+
+```bash
+sh firmware/living_lfo/web/build.sh
+```
+
+This writes `web/build/living-lfo.html` and needs clang with the wasm32 target and wasm-ld.
+Serve the page over http to use it: opened as a `file://` page, Chromium refuses the audio
+worklet and the page falls back to the older ScriptProcessor, which can stutter.
+
+`web/build/ll_render -harbors` renders every harbor on the computer and prints its peak and
+RMS level, to check the balance without a browser. `-o out.wav` writes one to a file.
 
 ## Running
 

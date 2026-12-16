@@ -421,6 +421,8 @@ static int midi_of(const ll_engine *e, int d)
 	return e->cfg.key + 12 * oct + MODES[e->cfg.scale % 7][idx];
 }
 
+int ll_midi(const ll_engine *e, int degree) { return midi_of(e, degree); }
+
 /* One step to the key's tonic: degrees 1-3 down, 4-6 up (to the tonic an octave above).
  * The tonic itself cannot move toward itself, so it goes up a step. */
 static int nudge(int d)
