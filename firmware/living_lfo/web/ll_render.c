@@ -3,6 +3,7 @@
  *   ll_render [-t SECONDS] [-f F1,F2,F3,F4] [-o out.wav] [-seed N] [-ts TIME] [-code "LL3 ..."]
  *   ll_render -harbors      every harbor and open water for -t seconds each: levels
  *   ll_render -times        the same at the slowest, normal and fastest times
+ *   -v3                     without v4's grid, phrases and Glag's chords
  * -code takes the page's patch code (see emulator.html: patchCode) and plays what it plays:
  * the same seed and settings from the start. The same placement as ll_wasm.c: one tick, then
  * its 480 samples, events at their sample. */
@@ -35,6 +36,9 @@ static void patch_default(patch *p)
 	p->cfg.latch_s = 16.0f;                 /* scale and mode; hits roll; time shapes it all  */
 	p->cfg.roll = 1;
 	p->cfg.time_shapes = 1;
+	p->cfg.grid_lock = 1;                   /* v4: the steady grid, phrases, Glag's chords */
+	p->cfg.phrasing = 1;
+	p->cfg.gchords = 1;
 	p->restore = 0;
 	p->seed = 1;
 	for (int i = 0; i < 4; i++)
@@ -270,6 +274,7 @@ int main(int argc, char **argv)
 				return 2;
 			}
 		} else if (!strcmp(argv[i], "-brief")) p.cfg.harbor_modes = 0;
+		else if (!strcmp(argv[i], "-v3")) p.cfg.grid_lock = p.cfg.phrasing = p.cfg.gchords = 0;
 		else if (!strcmp(argv[i], "-harbors")) harbors = 1;
 		else if (!strcmp(argv[i], "-times")) harbors = 3;
 		else if (!strcmp(argv[i], "-ts") && i + 1 < argc) p.time_scale = (float)atof(argv[++i]);

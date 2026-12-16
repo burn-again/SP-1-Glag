@@ -8,10 +8,13 @@
  *   drone    detuned sine/triangle/saw/square stacks on the chord, a sub, swells, tremolo
  *   lead     the arp's voices 2-4: sine, triangle, saw, square, a Rhodes, vibes, a soft bell
  *   bass     the arp's voice 1 and the groove's bass line: the four waves and a double bass
- *   groove   on the engine's grid (LL_EV_STEP): seven patterns blended (four on the floor, city
- *            pop's boogie, a jazz ride, doom, breaks, dub, glitch), each with drums, a bass
- *            line and Rhodes comping; the drums after Glag's Lite Kit, plus a ride and brushes
- *   effects  chorus, a ping-pong delay in steps of the grid, a reverb, tape wow, lo-fi, drive
+ *   groove   on the engine's grid (LL_EV_STEP): eleven patterns blended (four on the floor, city
+ *            pop's boogie and its D, a jazz ride, Glag's brushes, doom, breaks, dub, glitch, a
+ *            heartbeat, the lesnoto's 7/8), each with drums, a bass line and comping; the drums
+ *            after Glag's Lite Kit, plus a ride and Glag's brushes. In a song form (full bloom,
+ *            Lesnoto brass) the sections are arranged and the glue between them played
+ *   effects  Glag's exciter, fuzz and XOR, chorus, a ping-pong delay in steps of the grid, a
+ *            reverb, tape wow, lo-fi, Glag's overdrive, its glue compressor
  * With the engine's cfg.time_shapes, the time rocker is also a global envelope: slower, the
  * arp's notes and the comping swell in, sustain and ring out, the drone swells on every chord
  * and glides slowly, the drums thin to the beat and the room grows; faster, attacks are a
@@ -71,6 +74,19 @@ enum ls_param {
 	S_LOFI,          /* fewer samples and bits, the whole mix                                 */
 	S_DRIVE,         /* saturation, the whole mix                                             */
 	S_CUT,           /* filters, octaves brighter (or darker) than the engine's morph says     */
+	/* v4 */
+	S_LD_SAX,        /* a tenor sax: reed and breath, a scoop up into each note, vibrato late  */
+	S_LD_BRASS,      /* a trumpet: brighter the louder it plays, a short scoop                 */
+	S_BS_TUBA,       /* a tuba's oom                                                          */
+	S_CP_HORN,       /* the comping by horns (sax and trumpet) instead of the Rhodes           */
+	S_PAT_BRUSH,     /* Glag's Brushes: circling sweeps, taps on 2 and 4, a felt kick, a stir   */
+	S_PAT_CITYD,     /* Glag's city pop D: kick 1, the a of 2, 3's and; ghosts; 16th hats       */
+	S_PAT_LESNOTO,   /* the lesnoto's 7/8: the tapan's beater on the groups, its switch between */
+	S_CRK_VINYL,     /* how much of the crackle stays a crackle; the rest are hats on the grid  */
+	S_CHEB,          /* Glag's Chebyshev exciter on the lead and comping, before the effects    */
+	S_FUZZ,          /* Glag's fuzz (a biased hard clip) on the bass                          */
+	S_XOR,           /* Glag's XOR: the kit crushed to fewer bits, XORed with its last sample   */
+	S_GLUE,          /* Glag's master compressor: -10 to -22 dBFS, 1.5:1 to 6:1, soft knee      */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];

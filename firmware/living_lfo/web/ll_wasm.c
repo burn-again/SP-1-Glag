@@ -9,7 +9,10 @@
  * start again from a seed with the same settings: a patch code plays the same every time.
  * v3: the page's defaults latch each harbor's key, scale and mode for 16 s, roll the motion
  * on each hit, and let the time rocker shape the envelopes and the rhythm. T1 hold, T2 roll,
- * T3 lock, T4 drop; shift + T mutes a layer. */
+ * T3 lock, T4 drop; shift + T mutes a layer.
+ * v4: the page also keeps the arp on a steady grid, plays in phrases where a harbor asks, and
+ * plays Glag's chords and song forms; T1-T4 are scenes (lw_scene_*), each keeping the layers'
+ * mutes and the drop as they were when it was saved. */
 #include <stdint.h>
 #include <stddef.h>
 #include "living_lfo.h"
@@ -33,7 +36,7 @@ void *memmove(void *d, const void *s, size_t n)
 #define TICK 480                 /* samples a tick: 48 kHz / 100 Hz */
 #define LOGN 512
 #define LOGW 8
-#define NST 128
+#define NST 192
 
 static ll_engine E;
 static ll_config C;
@@ -47,6 +50,9 @@ static float pcm[2 * TICK];
 static float st[NST];
 static float logb[LOGN * LOGW];
 static int logn;
+/* the layers' mutes and the drop as the page set them; each scene's (and the faders' own) */
+static int mute_on[4], drop_on;
+static int sc_mute[LL_NSCENE + 1][4], sc_drop[LL_NSCENE + 1];
 
 static void conf(void)
 {
@@ -57,6 +63,9 @@ static void conf(void)
 	C.latch_s = 16.0f;
 	C.roll = 1;
 	C.time_shapes = 1;
+	C.grid_lock = 1;                 /* v4: the rhythm on a steady grid */
+	C.phrasing = 1;                  /* v4: phrases and breaths where a harbor asks */
+	C.gchords = 1;                   /* v4: Glag's chords and song forms */
 	have_c = 1;
 }
 
@@ -69,6 +78,12 @@ EXPORT void lw_init(uint32_t seed)
 	ll_play(&E, play_sel);
 	ls_init(seed ^ 0xA5A5A5A5u);
 	logn = 0;
+	drop_on = 0;
+	for (int k = 0; k <= LL_NSCENE; k++) {
+		sc_drop[k] = 0;
+		for (int i = 0; i < 4; i++)
+			sc_mute[k][i] = mute_on[i] = 0;
+	}
 }
 
 EXPORT void lw_faders(float f1, float f2, float f3, float f4)
@@ -94,8 +109,104 @@ EXPORT void lw_volume(float v) { ls_volume(v); }
 EXPORT void lw_hold(int on) { ll_hold(&E, on); }
 EXPORT void lw_reroll(void) { ll_reroll(&E); }
 EXPORT void lw_lock(int on) { ll_lock(&E, on); }
-EXPORT void lw_drop(int on) { ls_drop(on); }
-EXPORT void lw_mute(int layer, int on) { ls_mute(layer, on); }
+EXPORT void lw_drop(int on) { drop_on = on ? 1 : 0; ls_drop(on); }
+EXPORT void lw_mute(int layer, int on)
+{
+	if (layer >= 0 && layer < 4)
+		mute_on[layer] = on ? 1 : 0;
+	ls_mute(layer, on);
+}
+
+/* scenes: T1-T4. Saved with the layers' mutes and the drop; going to one (or home to the
+ * faders) brings those back when its state takes over, halfway through the morph */
+static void sc_keep(int k)
+{
+	for (int i = 0; i < 4; i++)
+		sc_mute[k][i] = mute_on[i];
+	sc_drop[k] = drop_on;
+}
+static void sc_apply(int k)
+{
+	for (int i = 0; i < 4; i++)
+		if (sc_mute[k][i] != mute_on[i])
+			lw_mute(i, sc_mute[k][i]);
+	if (sc_drop[k] != drop_on)
+		lw_drop(sc_drop[k]);
+}
+EXPORT void lw_scene_save(int k)
+{
+	if (k < 0 || k >= LL_NSCENE)
+		return;
+	ll_scene_save(&E, k);
+	sc_keep(k);
+}
+EXPORT void lw_scene_go(int k)
+{
+	if (E.out.scene_at < 0 && E.out.scene_to == -2)
+		sc_keep(LL_NSCENE);              /* (the faders' own, for coming home) */
+	ll_scene_go(&E, k);
+}
+EXPORT void lw_scene_home(void) { ll_scene_home(&E); }
+EXPORT void lw_scene_clear(int k) { ll_scene_clear(&E, k); }
+/* a scene for a patch code: 26 numbers (see lw_scene_put); valid 0 when empty */
+static float scb[32];
+EXPORT float *lw_scene_get(int k)
+{
+	for (int i = 0; i < 32; i++)
+		scb[i] = 0.0f;
+	const ll_scene *s = ll_scene_get(&E, k);
+	if (!s || !s->valid)
+		return scb;
+	const float v[26] = {1.0f, s->held, s->locked, s->pat_len, s->src, s->shape, s->gap, s->family,
+		s->mode, s->harbor, s->harmony, s->spread, s->prog_a, s->prog_b, s->key, s->x[0], s->x[1],
+		s->x[2], s->x[3], s->ts, s->thr, (float)s->rolls,
+		(float)sc_mute[k][0] + 2.0f * (float)sc_mute[k][1] + 4.0f * (float)sc_mute[k][2] +
+		8.0f * (float)sc_mute[k][3], (float)sc_drop[k], 0.0f, 0.0f};
+	for (int i = 0; i < 26; i++)
+		scb[i] = v[i];
+	return scb;
+}
+EXPORT float *lw_scene_buf(void) { return scb; }
+/* put scene k from lw_scene_buf()'s 26 numbers (the page writes them there first) */
+EXPORT void lw_scene_put(int k)
+{
+	if (k < 0 || k >= LL_NSCENE)
+		return;
+	ll_scene s;
+	unsigned char *z = (unsigned char *)&s;
+	for (unsigned i = 0; i < sizeof s; i++)
+		z[i] = 0;
+	const float *v = scb;
+	if (v[0] < 0.5f) {
+		ll_scene_clear(&E, k);
+		return;
+	}
+	s.valid = 1;
+	s.held = (uint8_t)(v[1] > 0.5f);
+	s.locked = (uint8_t)(v[2] > 0.5f);
+	s.pat_len = (uint8_t)v[3];
+	s.src = (uint8_t)v[4];
+	s.shape = (uint8_t)v[5];
+	s.gap = (uint8_t)v[6];
+	s.family = (uint8_t)v[7];
+	s.mode = (uint8_t)v[8];
+	s.harbor = (int8_t)v[9];
+	s.harmony = (int8_t)v[10];
+	s.spread = (int8_t)v[11];
+	s.prog_a = (int8_t)v[12];
+	s.prog_b = (int8_t)v[13];
+	s.key = (int16_t)v[14];
+	for (int i = 0; i < LL_NV; i++)
+		s.x[i] = v[15 + i];
+	s.ts = v[19];
+	s.thr = v[20];
+	s.rolls = (uint32_t)v[21];
+	ll_scene_put(&E, k, &s);
+	const int mm = (int)v[22];
+	for (int i = 0; i < 4; i++)
+		sc_mute[k][i] = (mm >> i) & 1;
+	sc_drop[k] = v[23] > 0.5f;
+}
 
 /* A patch code's state, right after lw_init(): the latched harbor and the harmony it plays,
  * the motion its last roll gave and how many rolls there were. */
@@ -114,7 +225,8 @@ EXPORT void lw_restore(int h, int key, int family, int mode, int src, int shape,
 /* config, live and kept for lw_init(): 0 shape, 1 gap generator, 2 lambda mode, 3 dyads,
  * 4 mode, 5 key, 6 spread threshold, 7 shared source, 8 harbor_modes (0 fixed, 1 the
  * harbor's scale and mode, 2 its key too), 9 family, 10 latch seconds (0 the nearest),
- * 11 roll on each hit, 12 time shapes the rhythm and envelopes, 13 spread preset */
+ * 11 roll on each hit, 12 time shapes the rhythm and envelopes, 13 spread preset,
+ * 14 the rhythm on a steady grid, 15 phrases, 16 Glag's chords and song forms */
 EXPORT void lw_cfg(int k, float v)
 {
 	conf();
@@ -134,6 +246,9 @@ EXPORT void lw_cfg(int k, float v)
 		case 10: c->latch_s = v < 0.0f ? 0.0f : v; break;
 		case 11: c->roll = (int)v ? 1 : 0; break;
 		case 12: c->time_shapes = (int)v ? 1 : 0; break;
+		case 14: c->grid_lock = (int)v ? 1 : 0; break;
+		case 15: c->phrasing = (int)v ? 1 : 0; break;
+		case 16: c->gchords = (int)v ? 1 : 0; break;
 		case 13:
 			if ((int)v >= 0 && (int)v < LL_NSPREAD) {
 				if (pass)
@@ -146,7 +261,7 @@ EXPORT void lw_cfg(int k, float v)
 		default: break;
 		}
 	}
-	if (k == 4 || k == 5 || k == 8 || k == 9)
+	if (k == 4 || k == 5 || k == 8 || k == 9 || k == 16)
 		ll_retune(&E);
 }
 
@@ -154,6 +269,9 @@ static int tick(void)
 {
 	ll_faders(&E, fader);
 	const int n = ll_tick(&E, ev, LL_MAX_EVENTS);
+	for (int i = 0; i < n; i++)
+		if (ev[i].type == LL_EV_SCENE)
+			sc_apply(ev[i].note < 0 ? LL_NSCENE : ev[i].note % LL_NSCENE);
 	for (int i = 0; i < n && logn < LOGN; i++) {
 		float *r = &logb[logn++ * LOGW];
 		r[0] = ((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz;
@@ -214,7 +332,16 @@ EXPORT int lw_step(void)
  *   107 gap generator   108 loop length   109 arp every n steps   110 loop mutation
  *   111 log2 time scale   112 rolls   113 latch seconds   114 lead attack (s)   115 sustain
  *   116 release (s)   117 note length (x)   118 drop (0 in, 1 out, 2 waiting, 3 fill)
- *   119-122 layers on (drone, lead, bass, groove)   123 roll on hits   124 time shapes */
+ *   119-122 layers on (drone, lead, bass, groove)   123 roll on hits   124 time shapes
+ *   125-128 where the sound's faders are (a scene's, or the hand's)   129 the scene sounding
+ *   (-1 the faders)   130 a morph's target (-1 the faders, -2 none)   131 the morph 0..1
+ *   132 its direction   133 its length (s)   134 faders taken back (bits)   135 saved (bits)
+ *   136 Glag's chord on   137 its root (semitones over the key)   138 its tones
+ *   139-142 its intervals   143 its colours (bits)   144 the progression   145 the section
+ *   146 the glue   147 the key's lift   148 the last chorus   149 through the section
+ *   150 the section's last chord   151 the next root   152 grid steps left on the chord
+ *   153 steps to the bar   154 the tempo's ritardando   155 phrasing here   156 in a phrase
+ *   157 grid_lock   158 phrasing   159 gchords */
 EXPORT float *lw_state(void)
 {
 	const ll_out *o = &E.out;
@@ -276,6 +403,37 @@ EXPORT float *lw_state(void)
 		st[114 + i] = in[i];
 	st[123] = (float)E.cfg.roll;
 	st[124] = (float)E.cfg.time_shapes;
+	for (int i = 0; i < LL_NV; i++)
+		st[125 + i] = o->sound_x[i];
+	st[129] = (float)o->scene_at;
+	st[130] = (float)o->scene_to;
+	st[131] = o->morph;
+	st[132] = (float)o->morph_dir;
+	st[133] = o->morph_s;
+	st[134] = (float)o->took;
+	st[135] = (float)o->scenes;
+	st[136] = (float)o->gchord;
+	st[137] = (float)o->chord_root;
+	st[138] = (float)o->chord_n;
+	for (int i = 0; i < 4; i++)
+		st[139 + i] = (float)o->chord_iv[i];
+	st[143] = (float)o->chord_col;
+	st[144] = (float)o->prog;
+	st[145] = (float)o->section;
+	st[146] = (float)o->glue;
+	st[147] = (float)o->kshift;
+	st[148] = (float)o->lift;
+	st[149] = o->sec_pos;
+	st[150] = (float)o->sec_last;
+	st[151] = (float)o->next_root;
+	st[152] = o->chord_steps;
+	st[153] = (float)o->bar_len;
+	st[154] = o->rit;
+	st[155] = o->phrase;
+	st[156] = (float)o->in_phrase;
+	st[157] = (float)E.cfg.grid_lock;
+	st[158] = (float)E.cfg.phrasing;
+	st[159] = (float)E.cfg.gchords;
 	return st;
 }
 

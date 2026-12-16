@@ -260,12 +260,13 @@ static const uint8_t PAT_LEN[7] = {5, 6, 7, 8, 8, 12, 16};
  * where wildness (and with it every jitter gesture) is zero.
  * The arp rate is the grid's: the harbors with drums (the page's synth) count it as their
  * sixteenths (sequencer 112 BPM, full bloom 100, Lesnoto brass's 7/8 at 75) or swung eighths
- * (fog and embers 60).
+ * (embers 42 and fog 45, as Glag's Rain Window and its noir pieces at 40-45). The swing is
+ * Glag's: the boogie's 0.06, city pop D's lean in the sequencer.
  * ========================================================================================== */
 const float LL_HARBOR[16][LL_NP] = {
 	/*         body  detune arp   rate   morph res   verb  crk   noise sweep decay swing chord */
 	/* 0000 */ {0.12f, 1.0f, 0.00f, 1.00f, 0.05f, 0.05f, 0.25f, 0.06f, 0.06f, 0.00f, 1.00f, 0.00f, 60.0f},
-	/* 0001 */ {0.25f, 2.0f, 0.15f, 2.00f, 0.15f, 0.15f, 0.80f, 0.45f, 0.05f, 0.00f, 2.00f, 0.30f, 8.0f},
+	/* 0001 */ {0.25f, 2.0f, 0.15f, 1.40f, 0.15f, 0.15f, 0.80f, 0.45f, 0.05f, 0.00f, 2.00f, 0.30f, 8.0f},
 	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 40.0f},
 	/* 0011 */ {0.00f, 1.0f, 0.25f, 8.00f, 0.75f, 0.40f, 0.75f, 0.85f, 0.00f, 0.10f, 0.15f, 0.00f, 16.0f},
 	/* 0100 */ {0.00f, 1.0f, 0.30f, 3.00f, 0.35f, 0.20f, 0.10f, 0.00f, 0.00f, 0.00f, 0.30f, 0.00f, 30.0f},
@@ -273,13 +274,13 @@ const float LL_HARBOR[16][LL_NP] = {
 	/* 0110 */ {0.00f, 1.0f, 0.55f, 5.00f, 0.95f, 0.55f, 0.35f, 0.00f, 0.00f, 0.05f, 0.35f, 0.00f, 12.0f},
 	/* 0111 */ {0.00f, 1.0f, 0.45f, 3.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.08f, 0.20f, 2.00f, 0.00f, 20.0f},
 	/* 1000 */ {0.95f, 6.0f, 0.00f, 1.00f, 0.05f, 0.30f, 0.40f, 0.00f, 0.03f, 0.05f, 4.00f, 0.00f, 24.0f},
-	/* 1001 */ {0.45f, 3.0f, 0.35f, 2.00f, 0.25f, 0.20f, 0.80f, 0.15f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
+	/* 1001 */ {0.45f, 3.0f, 0.35f, 1.50f, 0.25f, 0.20f, 0.80f, 0.15f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
 	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.50f, 3.00f, 0.00f, 20.0f},
 	/* 1011 */ {0.75f, 7.0f, 0.00f, 1.00f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f, 0.00f, 16.0f},
-	/* 1100 */ {0.55f, 3.0f, 0.55f, 5.00f, 0.40f, 0.25f, 0.50f, 0.00f, 0.00f, 0.05f, 1.50f, 0.00f, 5.6f},
+	/* 1100 */ {0.25f, 3.0f, 0.55f, 5.00f, 0.40f, 0.25f, 0.50f, 0.00f, 0.00f, 0.05f, 1.50f, 0.00f, 5.6f},
 	/* 1101 */ {0.70f, 4.0f, 0.30f, 2.00f, 0.05f, 0.50f, 0.80f, 0.10f, 0.10f, 0.15f, 2.00f, 0.15f, 12.0f},
-	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.05f, 2.14f},
-	/* 1111 */ {0.75f, 3.0f, 0.55f, 6.67f, 0.50f, 0.30f, 0.60f, 0.00f, 0.00f, 0.05f, 1.20f, 0.10f, 2.4f},
+	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.15f, 2.14f},
+	/* 1111 */ {0.75f, 3.0f, 0.55f, 6.67f, 0.50f, 0.30f, 0.60f, 0.00f, 0.00f, 0.05f, 1.20f, 0.06f, 2.4f},
 };
 /* With harbor_modes: each harbor's key, scale and progression (degrees of its mode). After
  * Glag's pieces: fog is Bohren's i, bVI, iv, v; embers the noir i, iv, i, V in harmonic minor;
@@ -1410,6 +1411,19 @@ static void arp_grid(ll_engine *e, float frac, float sw, float g0)
 			q_push(e, &ce);
 		}
 		o->chord_steps = e->gsteps_left;
+		const hform *F = form_of(o->harmony);
+		if (F && o->section >= 0) {
+			const float B = (float)bar;
+			const float in = (float)gnow(e)->bars * B - e->gsteps_left;
+			o->sec_pos = clampf(((float)e->gpass * B + in) / ((float)F->f[e->form_i].bars * B), 0.0f, 1.0f);
+			gpos p;
+			gpos_now(e, &p);
+			gpos_next(e, &p);
+			o->sec_last = p.form_i != e->form_i;
+		} else {
+			o->sec_pos = 0.0f;
+			o->sec_last = 0;
+		}
 	} else if (e->cfg.harbor_modes && e->chord_due && (e->chord_now || (e->step_n & 7u) == 0u)) {
 		/* with harbor_modes a chord move waits for the bar, eight steps; a new harmony's
 		 * first chord comes on the next step */

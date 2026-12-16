@@ -267,6 +267,8 @@ typedef struct {
 	                         * 1 pre-chorus, 2 chorus, 3 bridge, 4 glue; -1 none          */
 	int glue;               /* in a glue, its kind (LL_GLUE_*); -1 none                   */
 	int lift;               /* 1 in the last chorus (a notch up)                          */
+	float sec_pos;          /* how far through its section, 0..1                          */
+	int sec_last;           /* 1 while the section's last chord plays (a fill is due)     */
 	float bar_pos;          /* where in the bar the grid is, 0..1 (its steps: bar_len)    */
 	int bar_len;            /* grid steps to the bar here (7 in Lesnoto's 7/8)            */
 	float rit;              /* the grid's tempo over the harbor's (a ritardando: < 1)     */
