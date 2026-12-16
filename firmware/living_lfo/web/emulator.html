@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Living LFO v6</title>
-<meta name="claude:search" content="Living LFO v6: a playable browser emulator of a generative instrument for a four-fader SP-1, with sixteen harbors at the fader corners. v6 plays Glag's own trumpet, sax, cello, glow, vibes and double bass, keeps crackles on the beat, and shifts full bloom from city pop to noir as time slows. It writes melodies after Glag's noir doom jazz and city pop phrase writers, a motif, played again and varied, an answer and a breath, with a Rhodes replying below, and its noir brushes ghost, accent and drop out. Records what plays and saves the chords, melody, bass and drums as a MIDI file. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, a device load meter and a scrolling piano roll.">
+<title>Living LFO v7</title>
+<meta name="claude:search" content="Living LFO v7: a playable browser emulator of a generative instrument for a four-fader SP-1, with sixteen harbors at the fader corners. v7 slows its noir to Glag's tempo: full bloom's noir world counts eighths near 70 BPM with brushes and the upright in two, and umbrella is a 63 BPM ballad. It also plays Glag's own trumpet, sax, cello, glow, vibes and double bass, keeps crackles on the beat, and shifts full bloom from city pop to noir as time slows. It writes melodies after Glag's noir doom jazz and city pop phrase writers, a motif, played again and varied, an answer and a breath, with a Rhodes replying below, and its noir brushes ghost, accent and drop out. Records what plays and saves the chords, melody, bass and drums as a MIDI file. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, a device load meter and a scrolling piano roll.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -154,8 +154,8 @@ code{font-size:14px;overflow-wrap:anywhere}
 <header class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>Living LFO <small>v6</small></h1>
-      <p>Four faders steer four coupled modulators; each of the sixteen fader corners is a harbor with its own sound, key and scale. v6 plays Glag's own trumpet, sax, cello, glow, vibes and double bass everywhere they appear. Crackles now fall on the beat as ghost notes, or as trap hats in submerged. Raindrops is gone; umbrella, a city pop ballad with a cello and vibes, takes its corner. In full bloom the time rocker moves between worlds as Glag's city pop does: slower turns it noir, with a sax, upright bass and brushes, and the tempo eases down only a little; faster makes it brighter. In the sequencer, ×8 stutters and ÷8 weaves. The melody writer, the MIDI recorder and the patch codes are as in v5.</p>
+      <h1>Living LFO <small>v7</small></h1>
+      <p>Four faders steer four coupled modulators; each of the sixteen fader corners is a harbor with its own sound, key and scale. v7 slows the noir to Glag's pace. Past half way down the time rocker, full bloom crosses to its noir as Glag's city pop does: at the next bar line it switches to eighths, the tempo drops halfway to 70% at once and glides the rest, and the brushes, the upright in two (beats 1 and 3) and the sax's eighth-note phrases come in. Umbrella is a 63 BPM ballad, also with the upright in two. Dripping has an audible snare, and some bass notes are thrown into a deeper echo. Room tone has a large room and an echo. At ÷8, tide moves at the ÷4 pace. Glass plays vibes, sparser. Aurora's lead is the glow with a triangle over soft, low-passed wind. Off-world has a low, warm bass, and its brass no longer pops on each chord.</p>
     </div>
     <div class="go">
       <button id="start" type="button">Start sound</button>
@@ -175,7 +175,7 @@ code{font-size:14px;overflow-wrap:anywhere}
     <div id="pcmsg" role="status"></div>
     <details class="ld">
       <summary>Load a code</summary>
-      <textarea id="paste" aria-label="Paste a patch code" placeholder="LL6 seed=… f=…"></textarea>
+      <textarea id="paste" aria-label="Paste a patch code" placeholder="LL7 seed=… f=…"></textarea>
       <div class="pcr" style="margin-top:8px"><button class="btn" id="load" type="button">Load</button><span class="note">Loading starts again from the seed, at the harbor, harmony and motion the code was copied at, with its scenes. v4 (LL4) codes load without the melody writer; v3 (LL3) and v2 (LL2) codes also without the grid, phrases and Glag's chords. LL5 codes load as they were. All of them play with v6's sounds.</span></div>
     </details>
   </div>
@@ -340,7 +340,7 @@ code{font-size:14px;overflow-wrap:anywhere}
 {
 const WASM_B64 = "@@WASM@@";
 const NAMES = ["room tone","embers","wind","Geiger","umbrella","dripping","glass","aurora","monolith","fog","tide","off-world","lamplight","submerged","sequencer","full bloom"];
-const STYLE = ["hum, a room that comes and goes, crackles in form","noir jazz: the sax's phrases, brushes","wind and echoes, soft","glitch kit, hats on the beat","city pop ballad: cello, vibes","dub, heavy bass, muted snare","koto, a Japanese scale","glow ghosts, low, vast","doom drone, fuzz","noir doom jazz, the sax low","sweeping pad, thick when slow","brass swells, sax, a low answer","a muted trumpet, minor ballads","heartbeat, trap hats, murk","disco, city pop; stutters, weaves","city pop to noir, with time"];
+const STYLE = ["hum in a big room, echoing crackles","noir jazz: the sax's phrases, brushes","wind and echoes, soft","glitch kit, hats on the beat","noir ballad, 63 BPM: cello, vibes, upright in two","dub: heavy bass, snare, echo throws","vibes, sparse, a Japanese scale","glow and triangle, low, vast","doom drone, fuzz","noir doom jazz, the sax low","sweeping pad, thick when slow","brass swells, sax, a low warm bass","a muted trumpet, minor ballads","heartbeat, trap hats, murk","disco, city pop; stutters, weaves","city pop; slower, noir at 70 BPM"];
 /* LL_HARBOR_PROG, as degrees of each harbor's mode */
 const PROG = [[0],[0,3,0,4],[0,1],[0,1],[0,3],[0,3],[0,4,1,0],[0,6,3,0],[0,1,0,6],[0,5,3,4],[0,3],[0,1],[0,0,3,4],[0,5,6,0],[3,4,2,5],[3,2,5,1,4,0]];
 const PN = ["Body level","Detune voices","Arp chance","Steps a second","Filter morph","Resonance","Reverb","Crackle","Wind noise","Sweep","Decay ÷ gap","Swing","Chord every (s)"];
@@ -393,7 +393,7 @@ const GROUPS = [[[...rng(0, 9), 76], "Drone", "F1 Body sets its level; these set
   [[...rng(10, 16), 56, 57, 65, 66, 67, ...rng(17, 21), 61], "Lead and melody", "The melody and the arp's upper voices (F2 Notes sets how many notes): the glow and other waves, Rhodes, vibes, bell, and Glag's sax, trumpet and cello, a koto, their character (the trumpet's Harmon mute, the sax's breath, the cello's rosin, the vibes' motor), and Glag's Chebyshev exciter."],
   [[...rng(22, 26), 27, 28, 62, 29, 68, 75], "Bass and comping", "The arp's low voice and the groove's bass line, with Glag's fuzz; the comping, a Rhodes or vibes, which also plays the melody's answers (or a soft low voice answers)."],
   [[30, ...rng(31, 38), 58, 59, ...rng(39, 44), 74, 63, 60, 69, 70, 71, 72, 73], "Groove and crackle", "The drums' level, the grooves' weights and the kit, with Glag's XOR crush; the crackle: how much stays vinyl, how much falls on the beat as ghosts (in the groove's gaps, or a Euclidean rhythm), a room that comes and goes, trap hats, or none."],
-  [[...rng(45, 55), 64, 77, 78], "Space, tape and time", "F4 Space sets the reverb's level; these set the rest, Glag's glue compressor on the mix, and what the time rocker does at its ends: the weave when slow, the stutter when fast."]];
+  [[...rng(45, 55), 64, 79, 80, 77, 78], "Space, tape and time", "F4 Space sets the reverb's level; these set the rest, Glag's glue compressor on the mix, the wind's low-pass, dub throws of the bass into the echo, and what the time rocker does at its ends: the weave when slow, the stutter when fast."]];
 const SRANGE = { 70: [0, 16, "pulses"], 6: [-12, 12, "oct"], 7: [0, 3, "s"], 17: [-24, 12, "oct"], 18: [0, 0.3, "s"], 20: [0, 12, "c"], 27: [-12, 12, "oct"], 39: [-8, 6, "st"], 46: [1, 8, "steps"], 51: [0, 1, "pre"], 55: [-2, 1, "cut"] };
 /* the grooves' columns in the sound table, and their names */
 const PATS = [[31, "four"], [32, "city"], [33, "jazz"], [34, "doom"], [35, "break"], [36, "dub"], [37, "glitch"], [38, "heart"], [58, "brushes"], [59, "city D"]];
@@ -425,7 +425,7 @@ const scOk = (a) => Array.isArray(a) && a.length === 26 && a.every((x) => typeof
 let vol = 0.7, seed = (Math.random() * 4294967295) >>> 0, tsc = 1;
 try {
   /* (v4's settings come along the first time; its codes had no melody, v5's start with it on) */
-  const s = JSON.parse(localStorage.getItem("living-lfo-6") || localStorage.getItem("living-lfo-5") || localStorage.getItem("living-lfo-4") || "null");
+  const s = JSON.parse(localStorage.getItem("living-lfo-7") || localStorage.getItem("living-lfo-6") || localStorage.getItem("living-lfo-5") || localStorage.getItem("living-lfo-4") || "null");
   if (s) {
     if (Array.isArray(s.F) && s.F.length === 4) F = s.F.map((v) => q3(+v || 0));
     for (const k in cfg) if (s.cfg && typeof s.cfg[k] === "number") cfg[k] = s.cfg[k];
@@ -437,10 +437,10 @@ try {
 } catch (e) {}
 let saved = [];
 /* v3's saved patches come along the first time: their codes load here */
-try { const s = JSON.parse(localStorage.getItem("living-lfo-6-saved") || localStorage.getItem("living-lfo-5-saved") || localStorage.getItem("living-lfo-4-saved") || localStorage.getItem("living-lfo-3-saved") || "[]"); if (Array.isArray(s)) saved = s.filter((x) => x && typeof x.code === "string"); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem("living-lfo-7-saved") || localStorage.getItem("living-lfo-6-saved") || localStorage.getItem("living-lfo-5-saved") || localStorage.getItem("living-lfo-4-saved") || localStorage.getItem("living-lfo-3-saved") || "[]"); if (Array.isArray(s)) saved = s.filter((x) => x && typeof x.code === "string"); } catch (e) {}
 let saveT = 0;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("living-lfo-6", JSON.stringify({ F, cfg, vol, seed, tsc, sc: SC })); } catch (e) {} }, 300); };
-const saveList = () => { try { localStorage.setItem("living-lfo-6-saved", JSON.stringify(saved)); } catch (e) {} };
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("living-lfo-7", JSON.stringify({ F, cfg, vol, seed, tsc, sc: SC })); } catch (e) {} }, 300); };
+const saveList = () => { try { localStorage.setItem("living-lfo-7-saved", JSON.stringify(saved)); } catch (e) {} };
 
 /* ---- the engine and the sound: one driver, run in an AudioWorklet where the browser
  * allows it, else on the page; before Start, the same engine runs silently on the page ---- */
@@ -484,7 +484,7 @@ class LLCore {
   }
   snap() {
     const w = this.w, b = w.memory.buffer, n = w.lw_log_n(), g = w.lw_glog_n();
-    const st = new Float32Array(b, w.lw_state(), 180).slice();
+    const st = new Float32Array(b, w.lw_state(), 182).slice();
     const ch = new Float32Array(b, w.lw_chl(), w.lw_chl_n() * 8).slice();
     w.lw_chl_clear();
     const sc = new Float32Array(104);
@@ -575,7 +575,7 @@ function patchCode() {
   const g = (i, d) => S ? S[i] : d;
   const h = Math.max(0, g(98, 0) | 0), fam = g(101, cfg.fam) | 0, mode = (g(77, cfg.mode) | 0) % nModes(fam);
   const key = S ? (S[76] | 0) % 12 : cfg.key;
-  return `LL6 seed=${hex8(seed)} f=${F.map(fstr).join(",")} harbor=${h} key=${K_KEY[key]} mode=${K_MODE3[fam][mode]} ` +
+  return `LL7 seed=${hex8(seed)} f=${F.map(fstr).join(",")} harbor=${h} key=${K_KEY[key]} mode=${K_MODE3[fam][mode]} ` +
     `src=${K_SRC[g(64, cfg.src) | 0]} shape=${K_SHAPE[g(106, cfg.shape) | 0]} gap=${K_GAP[g(107, cfg.gap) | 0]} ` +
     `spread=${K_SPREAD[Math.max(0, g(104, cfg.spread) | 0)]}@${Math.round(g(105, cfg.thr) * 100)} loop=${g(108, 8) | 0} rolls=${g(112, 0) | 0} ` +
     `lock=${onoff(g(102, 0) > 0.5)} harmony=${K_HARM[cfg.harm]} latch=${cfg.latch} roll=${onoff(cfg.roll)} shapes=${onoff(cfg.shapes)} ` +
@@ -593,7 +593,7 @@ function scParse(w) {
   return [1, ...v.slice(0, 14), ...v.slice(14, 18).map((x) => clamp(x / 1000, 0, 1)), clamp(v[18], 0.125, 8), clamp(v[19] / 100, 0.4, 0.95), Math.max(0, v[20]), v[21] & 15, v[22] ? 1 : 0, 0, 0];
 }
 function parseCode(text) {
-  const m = /LL([23456])/.exec(text), ver = m ? +m[1] : 6, v3 = ver >= 3;
+  const m = /LL([234567])/.exec(text), ver = m ? +m[1] : 7, v3 = ver >= 3;
   const body = (m ? text.slice(m.index + 3) : text).split(/\n/)[0];
   const kv = {};
   for (const w of body.trim().split(/\s+/)) { const i = w.indexOf("="); if (i > 0) kv[w.slice(0, i).toLowerCase()] = w.slice(i + 1); }
@@ -803,11 +803,11 @@ const GM_DRUM = [36, 38, 39, 42, 46, 51, 37, 45, 40];   /* kick, snare (brush ta
 const PARTS = [["chords", "Chords"], ["melody", "Melody"], ["answers", "Answers"], ["bass", "Bass"], ["arp", "Arp"], ["comp", "Comping"], ["drums", "Drums"]];
 let MID = { len: 16, parts: { chords: 1, melody: 1, answers: 1, bass: 1, arp: 0, comp: 0, drums: 0 } };
 try {
-  const s = JSON.parse(localStorage.getItem("living-lfo-6-midi") || localStorage.getItem("living-lfo-5-midi") || "null");
+  const s = JSON.parse(localStorage.getItem("living-lfo-7-midi") || localStorage.getItem("living-lfo-6-midi") || localStorage.getItem("living-lfo-5-midi") || "null");
   if (s && typeof s.len === "number") MID.len = s.len;
   if (s && s.parts) for (const [k] of PARTS) if (typeof s.parts[k] === "number") MID.parts[k] = s.parts[k];
 } catch (e) {}
-const saveMid = () => { try { localStorage.setItem("living-lfo-6-midi", JSON.stringify(MID)); } catch (e) {} };
+const saveMid = () => { try { localStorage.setItem("living-lfo-7-midi", JSON.stringify(MID)); } catch (e) {} };
 
 /* Standard MIDI, format 1, 480 a quarter: a beat is two grid steps in eighths, four in sixteenths */
 const vlq = (n) => { n = Math.max(0, Math.round(n)); const b = [n & 127]; while ((n >>= 7) > 0) b.unshift((n & 127) | 128); return b; };
@@ -837,7 +837,7 @@ function midiTake(nBars, parts) {
   };
   const sd = REC.sd || [], s = REC.st || [], h = s[99] >= 0 ? s[99] | 0 : s[78] | 0;
   /* the conductor: the tempo of each beat (a change of 1% or more), 4/4, the chords as markers */
-  const cond = [[0, 0, meta(3, `Living LFO v6: ${NAMES[h]}`)], [0, 0, [0xff, 0x58, 4, 4, 2, 24, 8]]];
+  const cond = [[0, 0, meta(3, `Living LFO v7: ${NAMES[h]}`)], [0, 0, [0xff, 0x58, 4, 4, 2, 24, 8]]];
   let lastUs = 0;
   for (let k = 0; k < nb; k++) {
     const us = Math.round((beats[k + 1] - beats[k]) * 1e6);
@@ -892,7 +892,7 @@ function midiTake(nBars, parts) {
   const chart = chartOf(tk).map((n) => n.join(" / "));
   const rows = [];
   for (let i = 0; i < chart.length; i += 4) rows.push("| " + chart.slice(i, i + 4).map((c) => c.padEnd(14)).join(" | ") + " |");
-  const txt = [`Living LFO v6: ${NAMES[h]}, ${KEYS[key]} ${modeName(fam, mode)}, about ${Math.round(bpm)} BPM, ${bars} bars of 4/4`,
+  const txt = [`Living LFO v7: ${NAMES[h]}, ${KEYS[key]} ${modeName(fam, mode)}, about ${Math.round(bpm)} BPM, ${bars} bars of 4/4`,
     `Tracks: ${PARTS.filter(([k]) => parts[k] && counts[k]).map(([, n]) => n.toLowerCase()).join(", ") || "none"}; drums on channel 10 (brush sweeps as 40, brush taps as 38)`, "",
     ...rows, "", "The patch code of what plays now (it starts again from the seed):", patchCode(), ""].join("\n");
   return { mid: bytes, txt, bars, bpm, counts, chart, base: `living-lfo-${NAMES[h].replace(/[^a-z0-9]+/gi, "-")}-${hex8(seed)}-${bars}-bars` };
@@ -1409,7 +1409,7 @@ function drawPanel() {
   else if (mut < 1) $("str").textContent = `a loop of ${loop}, ${Math.round(mut * 100)}% new each pass; attack ${ms(S[114])}, notes ×${S[117].toFixed(2)}`;
   else $("str").textContent = `free; attack ${ms(S[114])}` + (S[55] > 0.5 ? (running ? "" : ", silent preview") : ", stopped");
   /* the groove: its grooves' weights, and the grid as a tempo */
-  const rate = S[25], sixteenths = S[153] === 16, bpm = `${Math.round(rate * (sixteenths ? 15 : 30))} BPM in ${sixteenths ? "16ths" : "8ths"}`;
+  const rate = S[180] > 0 ? S[180] : S[25], sixteenths = S[153] === 16, bpm = `${Math.round(rate * (sixteenths ? 15 : 30))} BPM in ${sixteenths ? "16ths" : "8ths"}`;
   if (SD) {
     const pw = PATS.map(([k, n]) => [n, Math.max(0, SD[k] || 0)]).filter((x) => x[1] > 0.02).sort((a, b) => b[1] - a[1]);
     const sum = pw.reduce((a, x) => a + x[1], 0);

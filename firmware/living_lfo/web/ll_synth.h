@@ -101,6 +101,9 @@ enum ls_param {
 	S_THICK,         /* slower times: the noise glides down, the oscillators thicken            */
 	S_WEAVE,         /* slower times: the layers weave in staggered Euclidean tremolos          */
 	S_STUTTER,       /* faster times: stutters (a beat repeat) and vamps                       */
+	/* v7 */
+	S_WIND_LP,       /* the wind low-passed and softer, at every time                          */
+	S_DUB_THROW,     /* dub throws: now and then a bass note sent into the echo                */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];

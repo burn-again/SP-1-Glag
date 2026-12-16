@@ -37,13 +37,50 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v6**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v7**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
-`1f71f06`, and v5 (the melody writer, MIDI from the page) is commit `bca81e9`. All five pages
-are still published on their own for comparison.
+`1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, and v6 (Glag's
+voices, crackles on the beat, full bloom's worlds) is commit `7ea3dcb`. All six pages are still
+published on their own for comparison.
 
-**What v6 adds:**
+**What v7 changes:**
+
+- **The noir at Glag's pace.** Full bloom's noir world played the eighth-note brushes, the
+  walking bass and city pop's sixteenth melody rhythms on its sixteenth grid, at 0.78–0.88 of
+  100 BPM. That is double time, nothing like Glag's city pop → noir. It now follows
+  `glag_new2.h` (F2_SHIFT and the noir world's comment): the crossing waits for a bar line, the
+  grid counts **eighths** (`hbar()`, a step twice as long), and the tempo drops **halfway to
+  0.70 at once** (Glag's pivot sets halfway, then glides), then glides the rest (τ 6 s). The
+  result is **70 BPM** in eighths, with the brushes on 2 and 4, Glag's noir melody manner
+  (eighths, sparse, late), and the **upright in two**: the root on beat 1, and on beat 3 the
+  fifth or the root, 85% of the time, 1.8 beats long, walking a semitone into the next chord
+  on beat 3. Back out of the noir, the same pivot runs the other way.
+- **Umbrella** (0100), a ballad Glag plays at 86 (the Kit) and 78 (brushes), shifted to noir at
+  0.72–0.86: now **63 BPM** in eighths (rate 2.4 → 2.1), with the upright in two.
+- **Pops.** A pad that "breathes in again" on each chord (`S_PAD_SWELL`: off-world, the
+  lamplight's horns, full bloom's noir) dropped its level to 0.12 in a single sample, which
+  popped on every chord change, including the first chord when off-world loads from tide. The
+  dip now takes about 12 ms, and the drone's level is smoothed by the sample. The 1010 → 1011
+  move renders with no clicks (`ll_render -f 1,0,1,0 -to 1,0,1,1 12`, a new option that moves
+  the faders mid-render). A sweep of all 64 one-fader moves shows only drum attacks and saw
+  edges.
+- **Off-world's bass**: it had no bass line, only the drone's sub, and its arp's rare low notes
+  sat at E♭3/E♭4 as a raw saw. Now the root is held through each bar (the doom groove's bass lane,
+  no drums), an octave down, sine and triangle: −17.8 dB rms on its own, from −30.5.
+- **Tide at ÷8** keeps the ÷4 pace: notes every 4th step, chords stretched ×4, the envelopes,
+  the wind's glide and the thickening as at ÷4.
+- **Aurora**: the lead the glow and a triangle (0.55/0.45); the wind at half (noise 0.08 →
+  0.04), low-passed two octaves and 0.6 softer (`S_WIND_LP`).
+- **Glass**: vibes for the koto, an octave up from v6's koto (vibes sit there), sparser (arp
+  0.55 → 0.30, rate 5 → 4).
+- **Dripping**: the snare heard (muted 0.45, not 1, which left a 22 ms tick under the kick; tone
+  0.5, velocity 1.0, the kit up); **dub throws** (`S_DUB_THROW`): now and then a bass note (40%
+  off the one, 12% on it) goes into the echo, whose feedback is now 0.68 and its mix 0.6.
+- **Room tone**: the reverb level 0.25 → 0.70, a room of 0.8, an echo (6 steps, feedback 0.6,
+  mix 0.45) that the crackles and the hum now feed; the hum a little louder (body 0.16).
+
+**What v6 added:**
 
 - **Glag's voices, everywhere they play** (`glag_new2.h`'s `horn_render`, `glag_engine.c`'s
   voices). The **trumpet** and **sax**: a saw through two one-pole low-passes that open with
@@ -499,6 +536,32 @@ quiet ones fit without shedding. Monolith's 71.5 is notes still ringing while th
 down. The sequencer sheds its comping at its busiest; to keep it there, the sequencer's drone
 should go on the device (its engine `body`, 0.45 now). The engine with the melody writer is
 about 1 % of the device's processor (`host/run_tests.sh`, the cycle count).
+
+### v7, measured
+
+`ll_render -harbors -t 60`, as below for v6. Full bloom at ÷8 (`-times`) now plays its noir at 70 BPM in
+eighths: groove 4.8 hits/s (v6: 10, double time), melody 0.33 notes/s.
+
+```
+                    peak  rms dB  clip  NaN groove/s  core %   voices  mel/s  ans/s load (before)  time x1
+0000 room tone     0.066   -35.2     0    0      0.0    1.36   0.0/0    0.00   0.00  57.5 ( 57.5) 
+0001 embers        0.800   -16.1     0    0      3.2    2.67   6.3/12   0.22   0.10  61.2 ( 61.2) 
+0010 wind          0.248   -27.5     0    0      0.0    1.48   0.0/0    0.00   0.00  51.5 ( 51.5) 
+0011 Geiger        0.590   -19.5     0    0      9.2    1.79   0.9/4    0.00   0.00  68.0 ( 68.2) shed shapers
+0100 umbrella      0.864   -15.0     0    0      4.2    3.03   8.7/12   0.55   0.00  58.9 ( 58.9) 
+0101 dripping      0.803   -16.1     0    0      3.0    2.41   3.6/9    0.00   0.00  58.5 ( 58.5) 
+0110 glass         0.504   -25.2     0    0      0.0    2.27   6.0/8    0.00   0.00  56.3 ( 56.3) 
+0111 aurora        0.863   -16.7     0    0      0.0    1.85   7.1/8    0.00   0.00  59.0 ( 59.0) 
+1000 monolith      0.548   -15.1     0    0      0.5    4.97   7.6/10   0.00   0.00  71.5 ( 71.5) shed 2 voices
+1001 fog           0.839   -15.3     0    0      2.8    3.59   6.4/12   0.22   0.10  64.2 ( 64.2) 
+1010 tide          0.381   -22.2     0    0      0.0    1.51   0.0/0    0.00   0.00  49.5 ( 49.5) 
+1011 off-world     0.694   -13.9     0    0      0.1    2.69   4.3/8    0.18   0.05  68.0 ( 73.0) shed wind,shapers
+1100 lamplight     0.849   -15.7     0    0      5.0    2.21   7.2/13   0.48   0.13  55.4 ( 55.4) 
+1101 submerged     0.904   -19.2     0    0      1.0    4.68   6.4/8    0.00   0.00  67.2 ( 73.2) shed wind,shapers
+1110 sequencer     0.944   -15.6     0    0     14.9    2.03   4.8/9    1.40   0.00  68.0 ( 76.1) shed drone,comp
+1111 full bloom    0.944   -16.9     0    0     14.4    2.21   6.6/11   1.18   0.05  68.0 ( 74.1) shed drone
+0000 open water    0.619   -19.0     0    0      3.2    2.47   6.5/11   0.58   0.00  69.0 ( 81.5) shed drone,hats,shapers,lead2
+```
 
 ### v6, measured
 

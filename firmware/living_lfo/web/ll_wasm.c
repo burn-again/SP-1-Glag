@@ -496,6 +496,10 @@ EXPORT float *lw_state(void)
 		for (int k = 0; k < 4 + LS_NLY; k++)
 			st[164 + k] = ld[k];
 	}
+	/* v7: the grid's steps a second (full bloom's noir counts eighths at 0.70 of its tempo) and
+	 * full bloom's world */
+	st[180] = o->p[LP_ARP_RATE] * o->rit * o->tf / (o->bar_len == 8 && o->harmony == 15 ? 2.0f : 1.0f);
+	st[181] = (float)o->world;
 	return st;
 }
 

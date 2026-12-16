@@ -276,14 +276,14 @@ static const uint8_t PAT_LEN[7] = {5, 6, 7, 8, 8, 12, 16};
  * ========================================================================================== */
 const float LL_HARBOR[16][LL_NP] = {
 	/*         body  detune arp   rate   morph res   verb  crk   noise sweep decay swing chord */
-	/* 0000 */ {0.12f, 1.0f, 0.00f, 1.00f, 0.05f, 0.05f, 0.25f, 0.06f, 0.06f, 0.00f, 1.00f, 0.00f, 60.0f},
+	/* 0000 */ {0.16f, 1.0f, 0.00f, 1.00f, 0.05f, 0.05f, 0.70f, 0.06f, 0.06f, 0.00f, 1.00f, 0.00f, 60.0f},
 	/* 0001 */ {0.25f, 2.0f, 0.15f, 1.40f, 0.15f, 0.15f, 0.80f, 0.45f, 0.05f, 0.00f, 2.00f, 0.30f, 8.0f},
 	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 40.0f},
 	/* 0011 */ {0.00f, 1.0f, 0.25f, 8.00f, 0.75f, 0.40f, 0.75f, 0.85f, 0.00f, 0.10f, 0.15f, 0.00f, 16.0f},
-	/* 0100 */ {0.00f, 2.0f, 0.30f, 2.40f, 0.35f, 0.20f, 0.55f, 0.00f, 0.00f, 0.00f, 1.50f, 0.06f, 8.0f},
+	/* 0100 */ {0.00f, 2.0f, 0.30f, 2.10f, 0.35f, 0.20f, 0.55f, 0.00f, 0.00f, 0.00f, 1.50f, 0.06f, 8.0f},
 	/* 0101 */ {0.00f, 1.0f, 0.35f, 2.00f, 0.40f, 0.35f, 0.55f, 0.05f, 0.00f, 0.05f, 0.25f, 0.10f, 8.0f},
-	/* 0110 */ {0.00f, 1.0f, 0.55f, 5.00f, 0.95f, 0.55f, 0.35f, 0.00f, 0.00f, 0.05f, 0.35f, 0.00f, 12.0f},
-	/* 0111 */ {0.00f, 1.0f, 0.45f, 3.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.08f, 0.20f, 2.00f, 0.00f, 20.0f},
+	/* 0110 */ {0.00f, 1.0f, 0.30f, 4.00f, 0.95f, 0.55f, 0.35f, 0.00f, 0.00f, 0.05f, 0.35f, 0.00f, 12.0f},
+	/* 0111 */ {0.00f, 1.0f, 0.45f, 3.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.04f, 0.20f, 2.00f, 0.00f, 20.0f},
 	/* 1000 */ {0.95f, 6.0f, 0.00f, 1.00f, 0.05f, 0.30f, 0.40f, 0.00f, 0.03f, 0.05f, 4.00f, 0.00f, 24.0f},
 	/* 1001 */ {0.45f, 3.0f, 0.35f, 1.50f, 0.25f, 0.20f, 0.80f, 0.15f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
 	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.50f, 3.00f, 0.00f, 20.0f},
@@ -458,6 +458,12 @@ const int8_t LL_HARBOR_GPROG[16][7] = {
 /* Grid steps to a progression's bar: the city pop harbors' grid is in sixteenths, the others'
  * in eighths (v5: the lesnoto's 7/8 gone) */
 static const uint8_t HARBOR_BAR[16] = {8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 16, 16};
+/* v7: full bloom's noir counts eighths, as Glag's noir does (its brushes, the upright in two,
+ * the melody's eighths), the step twice as long */
+static int hbar(const ll_out *o, int h)
+{
+	return h == 15 && o->world == 1 ? 8 : HARBOR_BAR[h];
+}
 /* a kime's figure: in 16ths the hook's dotted push (X..X..X...X.X...), in 8ths the 3 + 3 + 2 */
 static int kime_on(int bar, int k)
 {
@@ -1243,7 +1249,7 @@ static void gchord_move(ll_engine *e, int start)
 		o->glue = -1;
 	o->lift = F && e->form_i == F->n - 1;
 	gchord_build(e);
-	e->gsteps_left = (float)(gnow(e)->bars * HARBOR_BAR[h]);
+	e->gsteps_left = (float)(gnow(e)->bars * hbar(&e->out, h));
 	o->chord = 0;                                    /* degree 0 is the chord's root now */
 	e->chord = 0;
 }
@@ -1435,11 +1441,11 @@ static void arp_grid(ll_engine *e, float frac, float sw, float g0)
 		apply_harmony(e);
 	if (e->gact) {
 		/* Glag's progressions: each chord its bars (longer at slower times), moving on a bar */
-		const int bar = HARBOR_BAR[o->harmony < 0 ? 0 : o->harmony];
+		const int bar = hbar(o, o->harmony < 0 ? 0 : o->harmony);
 		int move = e->chord_due;                     /* a new harmony's first chord: now */
 		if (!move) {
 			e->gsteps_left -= e->cfg.time_shapes && o->time_scale < 1.0f && o->harmony != 15 ?
-				o->time_scale : 1.0f;
+				(o->harmony == 10 && o->time_scale < 0.25f ? 0.25f : o->time_scale) : 1.0f;
 			if (e->gsteps_left <= 0.0f && e->step_n % (uint32_t)bar == 0u) {
 				gchord_move(e, 0);
 				move = 1;
@@ -2071,7 +2077,7 @@ static void mel_step(ll_engine *e, float frac, float g0)
 	static const manner M_BRIGHT = {35, 5, 35, 1, 0, 45, 0, 25, 60, 79};
 	const manner *M = h == 15 && o->world == 1 ? &MANNER[1] : h == 15 && o->world == 2 ? &M_BRIGHT :
 		&MANNER[h];
-	const int bar = HARBOR_BAR[h];
+	const int bar = hbar(o, h);
 	const int city = bar == 16;
 	const int pos = (int)(((e->step_n - 1u) / (uint32_t)every) % (uint32_t)bar);
 	const float arc = o->arc;
@@ -2494,7 +2500,10 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 	ll_out *o = &e->out;
 	const float dt = 1.0f / c->tick_hz;
 	scene_tick(e, dt);
-	const float ts = o->time_scale;
+	/* v7: tide at its slowest keeps the pace of a quarter (the notes, the chords, the
+	 * envelopes as at /4) */
+	const float ts = c->time_shapes && o->harmony == 10 && o->time_scale < 0.25f ? 0.25f :
+		o->time_scale;
 
 	/* 0. time: log2 of the time scale, -3 (slowest) .. 3; with time_shapes, slower times thin
 	 *    the arp to every 2nd, 4th or 8th step and faster ones loop it, mutating less the
@@ -2523,15 +2532,22 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 			w = 2;
 		else if (w == 2 && o->tpos < 0.5f)
 			w = 0;
-		if (w != o->world) {
+		/* v7: the crossing waits for a bar's line; into the noir as Glag's shift goes: the
+		 * tempo halfway there at once (0.70 of the song's, the eighths near 70 bpm), the
+		 * rest gliding */
+		if (w != o->world && (!fb || e->step_n % 16u == 0u)) {
+			const int into = w == 1;
 			o->world = w;
 			if (fb && !o->locked)
 				e->harm_due = 1;
+			if (fb)
+				o->tf = 0.5f * (o->tf + (into ? 0.70f : fexp2(o->tpos * (o->tpos < 0.0f ? 0.12f : 0.08f))));
 		}
 		if (fb)
 			o->every = 1;
-		const float tft = fb ? fexp2(o->tpos * (o->tpos < 0.0f ? 0.12f : 0.08f)) : 1.0f;
-		o->tf += (tft - o->tf) * dt * (1.0f / 3.0f);
+		const float tft = fb && o->world == 1 ? 0.70f :
+			fb ? fexp2(o->tpos * (o->tpos < 0.0f ? 0.12f : 0.08f)) : 1.0f;
+		o->tf += (tft - o->tf) * dt * (1.0f / 6.0f);
 	}
 
 	/* 1. faders: smooth; snap the ends to the rails and stretch the middle over 0..1; a
@@ -2759,10 +2775,11 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		up += o->x[i] > c->spread_threshold;
 	o->up = up;
 	/* the meter here (v5: no ritardando: the grid keeps its tempo) */
-	o->bar_len = c->harbor_modes && o->harmony >= 0 ? HARBOR_BAR[o->harmony] : 8;
+	o->bar_len = c->harbor_modes && o->harmony >= 0 ? hbar(o, o->harmony) : 8;
 	o->rit = 1.0f;
 	o->bar_pos = (float)(e->step_n % (uint32_t)o->bar_len) / (float)o->bar_len;
-	const float g0 = 1.0f / (o->p[LP_ARP_RATE] * o->rit * o->tf);
+	const float g0 = (o->bar_len == 8 && o->harmony == 15 ? 2.0f : 1.0f) /
+		(o->p[LP_ARP_RATE] * o->rit * o->tf);
 	if (!c->grid_lock)
 		o->mel_part = -1;                            /* (the melody writes on the grid only) */
 	if (c->grid_lock)

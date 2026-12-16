@@ -270,6 +270,7 @@ typedef struct { double peak, sum, n, clip, nan, notes, hits; 	double voices, lo
 	double ly[LS_NLY], nly;
 } stats;
 
+static float to_f[4], to_at = -1.0f;            /* -to: the faders move there at -at seconds */
 static void run(const patch *p, float secs, FILE *wav, stats *s)
 {
 	start(p);
@@ -278,7 +279,7 @@ static void run(const patch *p, float secs, FILE *wav, stats *s)
 	const int ticks = (int)(secs * 100.0f);
 	float L[TICK], R[TICK];
 	for (int t = 0; t < ticks; t++) {
-		render_tick(L, R, p->f);
+		render_tick(L, R, to_at >= 0.0f && (float)t >= to_at * 100.0f ? to_f : p->f);
 		s->hits += ls_log_n();
 		if (show_glog) {
 			static const char *const LN[11] = {"kick", "snare", "clap", "hat", "ohat", "ride", "rim", "tom",
@@ -346,6 +347,10 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-load")) show_load = 1;
 		else if (!strcmp(argv[i], "-mute") && i + 1 < argc) mute_bits = atoi(argv[++i]);   /* 1 drone 2 lead 4 bass 8 groove */
 		else if (!strcmp(argv[i], "-times")) harbors = 3;
+		else if (!strcmp(argv[i], "-to") && i + 2 < argc) {
+			sscanf(argv[++i], "%f,%f,%f,%f", &to_f[0], &to_f[1], &to_f[2], &to_f[3]);
+			to_at = (float)atof(argv[++i]);
+		}
 		else if (!strcmp(argv[i], "-ts") && i + 1 < argc) p.time_scale = (float)atof(argv[++i]);
 	}
 	stats s;

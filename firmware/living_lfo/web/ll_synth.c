@@ -159,8 +159,8 @@ const float LS_SOUND[16][S_N] = {
 	[0] = {[S_PAD_SINE] = 0.7f, [S_PAD_TRI] = 0.3f, [S_PAD_SUB] = 0.7f, [S_PAD_TREM] = 0.1f,
 	       [S_LD_SINE] = 1.0f, [S_LD_OCT] = -12.0f, [S_LD_ATT] = 0.01f, [S_LD_LVL] = 0.8f,
 	       [S_BS_SINE] = 1.0f,
-	       [S_DLY_STEPS] = 4.0f, [S_DLY_FB] = 0.3f, [S_DLY_TONE] = 0.3f,
-	       [S_VERB_SIZE] = 0.55f, [S_VERB_PRE] = 0.1f, [S_WOW] = 0.35f, [S_LOFI] = 0.35f,
+	       [S_DLY_MIX] = 0.45f, [S_DLY_STEPS] = 6.0f, [S_DLY_FB] = 0.6f, [S_DLY_TONE] = 0.3f,
+	       [S_DLY_PP] = 0.8f, [S_VERB_SIZE] = 0.8f, [S_VERB_PRE] = 0.1f, [S_WOW] = 0.35f, [S_LOFI] = 0.35f,
 	       [S_CUT] = -0.5f,
 	       [S_CRK_VINYL] = 1.0f, [S_CRK_GRID] = 0.9f, [S_CRK_EUC] = 5.0f, [S_CRK_FORM] = 1.0f,
 	       [S_LD_CHR] = 0.4f, [S_GLUE] = 0.15f},
@@ -213,32 +213,34 @@ const float LS_SOUND[16][S_N] = {
 	       [S_DLY_PP] = 0.6f, [S_VERB_SIZE] = 0.5f, [S_VERB_PRE] = 0.15f, [S_WOW] = 0.08f,
 	       [S_CUT] = -0.3f, [S_CRK_OFF] = 1.0f, [S_GLUE] = 0.35f},
 	/* 0101 dripping: dub; a one drop, a skank, a sub bass, long ping-pong */
-	/* (v6: the bass heavier, a muted snare for the woodblock) */
+	/* (v6: the bass heavier, a muted snare for the woodblock; v7: the snare heard, the bass
+	 * thrown into the echo now and then, a deeper echo: dub) */
 	[5] = {[S_PAD_SINE] = 0.5f, [S_PAD_TRI] = 0.5f,
 	       [S_LD_SINE] = 0.4f, [S_LD_TRI] = 0.3f, [S_LD_BELL] = 0.3f, [S_LD_OCT] = -12.0f,
 	       [S_LD_ATT] = 0.002f, [S_LD_PLUCK] = 0.6f, [S_LD_LVL] = 0.75f,
 	       [S_BS_SINE] = 1.0f, [S_BS_LVL] = 1.0f, [S_FUZZ] = 0.12f, [S_CP_LVL] = 0.35f,
-	       [S_DR_LVL] = 0.45f, [S_PAT_DUB] = 1.0f, [S_SNR_MUTE] = 1.0f,
-	       [S_KICK_TUNE] = -4.0f, [S_KICK_LEN] = 0.6f, [S_SNR_TONE] = 0.2f, [S_HAT_LEN] = 0.25f,
+	       [S_DR_LVL] = 0.55f, [S_PAT_DUB] = 1.0f, [S_SNR_MUTE] = 0.45f,
+	       [S_KICK_TUNE] = -4.0f, [S_KICK_LEN] = 0.6f, [S_SNR_TONE] = 0.5f, [S_HAT_LEN] = 0.25f,
 	       [S_CRUNCH] = 0.1f,
-	       [S_DLY_MIX] = 0.55f, [S_DLY_STEPS] = 3.0f, [S_DLY_FB] = 0.6f, [S_DLY_TONE] = 0.3f,
+	       [S_DLY_MIX] = 0.6f, [S_DLY_STEPS] = 3.0f, [S_DLY_FB] = 0.68f, [S_DLY_TONE] = 0.3f,
 	       [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 0.5f, [S_VERB_PRE] = 0.2f, [S_WOW] = 0.1f,
-	       [S_CUT] = -0.3f,
+	       [S_CUT] = -0.3f, [S_DUB_THROW] = 1.0f,
 	       [S_GLUE] = 0.3f},
-	/* 0110 glass: v6, a koto (a plucked string) and the glow in a Japanese scale (hirajoshi), a
-	 * dotted echo, no drums, no bells */
-	[6] = {[S_LD_KOTO] = 0.7f, [S_LD_SINE] = 0.3f, [S_LD_OCT] = -24.0f, [S_LD_ATT] = 0.002f,
+	/* 0110 glass: v6, the glow in a Japanese scale (hirajoshi), a dotted echo, no drums, no
+	 * bells; v7: vibes for the koto, sparser */
+	[6] = {[S_LD_VIBE] = 0.75f, [S_LD_SINE] = 0.25f, [S_LD_OCT] = -12.0f, [S_LD_ATT] = 0.002f,
 	       [S_LD_PLUCK] = 0.3f, [S_LD_LVL] = 0.85f, [S_LD_CHR] = 0.5f,
 	       [S_BS_SINE] = 0.6f, [S_BS_TRI] = 0.4f,
 	       [S_DLY_MIX] = 0.4f, [S_DLY_STEPS] = 3.0f, [S_DLY_FB] = 0.45f, [S_DLY_TONE] = 0.85f,
 	       [S_DLY_PP] = 0.6f, [S_VERB_SIZE] = 0.45f, [S_VERB_PRE] = 0.1f, [S_CUT] = -1.0f},
-	/* 0111 aurora: sine ghosts swelling in, a long echo, a huge room */
+	/* 0111 aurora: sine ghosts swelling in, a long echo, a huge room (v7: the glow and a triangle
+	 * together; the wind soft and low-passed) */
 	[7] = {[S_PAD_SINE] = 1.0f, [S_PAD_CHORUS] = 0.5f,
-	       [S_LD_SINE] = 0.8f, [S_LD_TRI] = 0.2f, [S_LD_OCT] = -24.0f, [S_LD_ATT] = 0.3f,
+	       [S_LD_SINE] = 0.55f, [S_LD_TRI] = 0.45f, [S_LD_OCT] = -24.0f, [S_LD_ATT] = 0.3f,
 	       [S_LD_VIB] = 10.0f, [S_LD_LVL] = 1.0f, [S_LD_CHR] = 0.5f,   /* (v6: two octaves down) */
 	       [S_BS_SINE] = 1.0f,
 	       [S_DLY_MIX] = 0.55f, [S_DLY_STEPS] = 6.0f, [S_DLY_FB] = 0.7f, [S_DLY_TONE] = 0.4f,
-	       [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 1.0f, [S_VERB_PRE] = 0.6f},
+	       [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 1.0f, [S_VERB_PRE] = 0.6f, [S_WIND_LP] = 1.0f},
 	/* 1000 monolith: a doom drone of saws and sub, a kick a bar or so, tape, driven */
 	[8] = {[S_PAD_SAW] = 1.0f, [S_PAD_SUB] = 0.8f, [S_PAD_TREM] = 0.05f, [S_PAD_CHORUS] = 0.2f,
 	       [S_LD_SAW] = 1.0f, [S_LD_OCT] = -24.0f, [S_LD_LVL] = 0.7f,
@@ -274,11 +276,12 @@ const float LS_SOUND[16][S_N] = {
 	        [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 0.6f, [S_VERB_PRE] = 0.2f, [S_THICK] = 1.0f},
 	/* 1011 off-world: saw brass swelling on each chord, a tenor sax over it, wide chorus, a
 	 * huge room */
-	[11] = {[S_PAD_SAW] = 1.0f, [S_PAD_SUB] = 0.3f, [S_PAD_EXT] = 0.5f, [S_PAD_SWELL] = 2.5f,
+	[11] = {[S_PAD_SAW] = 1.0f, [S_PAD_SUB] = 0.4f, [S_PAD_EXT] = 0.5f, [S_PAD_SWELL] = 2.5f,
 	        [S_PAD_CHORUS] = 0.85f,
 	        [S_LD_SINE] = 0.35f, [S_LD_SAW] = 0.3f, [S_LD_SAX] = 0.35f, [S_LD_OCT] = -12.0f,
 	        [S_LD_ATT] = 0.2f, [S_LD_VIB] = 5.0f, [S_LD_LVL] = 0.7f,
-	        [S_BS_SAW] = 1.0f,
+	        [S_BS_SINE] = 0.6f, [S_BS_TRI] = 0.4f, [S_BS_OCT] = -12.0f,   /* (v7: low, warm, heard: */
+	        [S_BS_LVL] = 0.85f, [S_PAT_DOOM] = 1.0f,   /* the root held through each bar, no drums) */
 	        [S_DLY_MIX] = 0.3f, [S_DLY_STEPS] = 4.0f, [S_DLY_FB] = 0.55f, [S_DLY_TONE] = 0.4f,
 	        [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 1.0f, [S_VERB_PRE] = 0.5f, [S_WOW] = 0.05f,
 	        [S_CUT] = -1.5f, [S_CHEB] = 0.15f, [S_LD_CHR] = 0.4f,
@@ -370,7 +373,7 @@ static const char NAMES[] =
 	"cutoff oct\nsax\ntrumpet\nbrushes kit\ncity pop D\n"
 	"vinyl\nexciter\nfuzz\nXOR\nglue\n"
 	"cello\nkoto\ncharacter\ncomp vibes\ncrackle grid\neuclid\nroom form\ntrap\nno crackle\n"
-	"snare mute\nanswer low\nthick\nweave\nstutter\n";
+	"snare mute\nanswer low\nthick\nweave\nstutter\nwind low-pass\ndub throws\n";
 
 /* ============================================================================================
  * the grooves: 16 steps of the engine's grid (bit i is step i) for each lane
@@ -409,7 +412,7 @@ static const float PVEL[NPAT][NLANE] = {
 	[P_JAZZ]   = {0.22f, 0.2f, 0.0f, 0.45f, 0.0f, 0.6f, 0.0f, 0.0f, 0.5f, 0.8f, 0.6f},
 	[P_DOOM]   = {0.9f, 0.55f, 0.0f, 0.3f, 0.0f, 0.4f, 0.0f, 0.0f, 0.6f, 0.9f, 0.5f},
 	[P_BREAK]  = {1.0f, 0.95f, 0.0f, 0.5f, 0.0f, 0.0f, 0.55f, 0.0f, 0.0f, 0.85f, 0.0f},
-	[P_DUB]    = {1.0f, 0.7f, 0.0f, 0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f, 0.55f},
+	[P_DUB]    = {1.0f, 1.0f, 0.0f, 0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.9f, 0.55f},
 	[P_GLITCH] = {0.9f, 0.8f, 0.0f, 0.4f, 0.45f, 0.0f, 0.55f, 0.7f, 0.0f, 0.8f, 0.0f},
 	[P_HEART]  = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f, 0.0f},
 	[P_BRUSH]  = {0.35f, 0.7f, 0.0f, 0.25f, 0.0f, 0.0f, 0.0f, 0.0f, 0.8f, 0.8f, 0.55f},
@@ -451,6 +454,7 @@ typedef struct {
 	float note;
 	int sq;                           /* level is the envelope squared (Glag's horns, cello)   */
 	float lastl, lastr;               /* v6: its last output, for the declicker on a steal     */
+	float thr;                        /* v7: a dub throw: this much of it into the echo        */
 	svf_c fc;
 	svf_s fs;
 	uint32_t age;
@@ -522,6 +526,8 @@ static float pad_w[4];                /* sine, triangle, saw, square */
 static svf_c pad_c;
 static svf_s pad_sl, pad_sr;
 static int chop_n;
+static int swell_dn;                  /* v7: ms left of the swell's dip (no step: no pop) */
+static float pad_as;                  /* v7: the drone's level, smoothed by the sample */
 static float gate = 1.0f, swell = 1.0f, trem_ph, trem_inc, trem_d, pad_mk = 0.12f;
 
 /* wind */
@@ -675,6 +681,8 @@ void ls_init(uint32_t seed)
 	play_t = play_s = 0.0f;
 	chop_n = 0;
 	gate = swell = 1.0f;
+	swell_dn = 0;
+	pad_as = 0.0f;
 	subpos = 0;
 	age = 0;
 	level = 0.0f;
@@ -1002,6 +1010,7 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		dcl_r += s->lastr;
 	}
 	s->lastl = s->lastr = 0.0f;
+	s->thr = 0.0f;
 	s->on = 1;
 	s->kind = kind;
 	s->age = age++;
@@ -1671,6 +1680,7 @@ static void step(const ll_event *ev)
 			st_from += STN;
 		st_i = 0;
 	}
+	const int in_two = o->harmony == 4 || (o->harmony == 15 && o->world == 1);
 	for (int lane = 0; lane < NLANE; lane++) {
 		const float lvl = lane == L_BASS ? snd[S_BS_LVL] : lane == L_COMP ? snd[S_CP_LVL] :
 			snd[S_DR_LVL];
@@ -1680,6 +1690,10 @@ static void step(const ll_event *ev)
 			continue;                              /* (dub: the kick, the backbeat, the stabs) */
 		if (pb == drop_bar && ((drop_lanes >> lane) & 1u))
 			continue;                              /* (the dropout bar) */
+		/* v7: Glag's noir: the upright in two (umbrella, full bloom's noir): the root on 1, on
+		 * 3 the fifth or the root, mostly */
+		if (lane == L_BASS && in_two && ((stp & 3) || ((stp & 7) == 4 && h01(st, 97u) >= 0.85f)))
+			continue;
 		float P = 0.0f;
 		for (int p = 0; p < NPAT; p++)
 			if ((PAT[p][lane] >> stp) & 1u)
@@ -1743,11 +1757,15 @@ static void step(const ll_event *ev)
 			int deg;
 			float len;
 			bass_line(pick, st, &deg, &len);
+			if (in_two) {
+				deg = (stp & 7) == 4 && h01(st, 98u) < 0.6f ? 4 : 0;
+				len = 3.6f;
+			}
 			len *= (1.0f + env_slow) * (float)every;
 			float m = (float)ll_midi(eng, ev->degree + deg - 7) + voice_shift(0);
 			/* walking into the next chord: its root a semitone away, on the chord's last note */
 			const float lo = 0.5f;
-			const float hi = (pick == P_JAZZ || pick == P_BRUSH) ? 2.5f : 1.5f;
+			const float hi = in_two ? 4.5f : (pick == P_JAZZ || pick == P_BRUSH) ? 2.5f : 1.5f;
 			if (o->gchord && o->next_root > -99 && o->next_root != o->chord_root &&
 				o->chord_steps > lo * (float)every && o->chord_steps <= hi * (float)every &&
 				pick != P_FOUR && pick != P_HEART && pick != P_DOOM) {
@@ -1762,6 +1780,9 @@ static void step(const ll_event *ev)
 			damp(bass_slot, bass_age);
 			bass_slot = note_on(K_BASS, m, vel, len * grid, 0.0f, 0, 1.0f);
 			sl[bass_slot].amp *= 0.8f * snd[S_BS_LVL];
+			/* v7: a dub throw: now and then a bass note (more often off the one) into the echo */
+			if (snd[S_DUB_THROW] > 0.01f && h01(st, 99u) < (stp & 7 ? 0.4f : 0.12f) * snd[S_DUB_THROW])
+				sl[bass_slot].thr = 1.4f * snd[S_DUB_THROW];
 			bass_age = sl[bass_slot].age;
 			glog(L_BASS, m, vel, len * grid);
 		} else if (lane == L_COMP) {
@@ -1810,7 +1831,7 @@ void ls_event(const ll_event *ev)
 			if (eng)
 				pad_targets();
 			if (snd[S_PAD_SWELL] > 0.01f || env_slow > 0.05f)
-				swell = 0.12f;                     /* the brass breathes in again */
+				swell_dn = 14;                     /* the brass breathes in again */
 		}
 		return;
 	case LL_EV_STEP:
@@ -2296,7 +2317,10 @@ static void control(void)
 	sub_g = 0.75f * clampf(snd[S_PAD_SUB], 0.0f, 1.0f);
 	/* the swell: back in over S_PAD_SWELL seconds after each chord, the filter opening too */
 	const float sw_s = snd[S_PAD_SWELL] * (1.0f + 2.0f * env_slow) + 2.5f * env_slow;
-	if (sw_s > 0.01f)
+	if (swell_dn > 0) {                                /* (v7: down over a dozen ms, not at once) */
+		swell_dn--;
+		swell += (0.12f - swell) * 0.2f;
+	} else if (sw_s > 0.01f)
 		swell += (1.0f - swell) * (3.0f / (sw_s * 1000.0f));
 	else
 		swell = 1.0f;
@@ -2310,7 +2334,8 @@ static void control(void)
 	/* wind: band-passed noise, its centre on the morph (the sweep moves it); v5: as time slows
 	 * it mellows, pinker, its band down by up to 2.5 octaves and opening into a low-pass */
 	wind_m += (env_slow_t - wind_m) * 0.001f;           /* (v6: over a second, every step) */
-	svf_set(&wind_c, fc_base * 1.6f * p2(-2.5f * wind_m - 1.5f * snd[S_THICK] * wind_m),
+	svf_set(&wind_c, fc_base * 1.6f * p2(-2.5f * wind_m - 1.5f * snd[S_THICK] * wind_m -
+		2.0f * clampf(snd[S_WIND_LP], 0.0f, 1.0f)),
 		1.3f - 0.9f * res + 0.4f * wind_m);
 
 	/* notes: each filter opens with its note */
@@ -2441,8 +2466,9 @@ void ls_render(float *L, float *R, int n)
 				sub_ph -= 1.0f;
 			const float sb = sub_g * sinv(sub_ph);
 			const float ts = sinv(trem_ph);
-			const float a = body * gate * swell * pad_mk * mg4[0] * arr_g[0] *
-				(1.0f + 0.8f * snd[S_THICK] * env_slow);   /* (v6: thicker as time slows) */
+			pad_as += (body * gate * swell * pad_mk * mg4[0] * arr_g[0] *
+				(1.0f + 0.8f * snd[S_THICK] * env_slow) - pad_as) * 0.003f;   /* (v6: thicker as time slows) */
+			const float a = pad_as;
 			const float dl = (svf_run(&pad_sl, &pad_c, pl, g_lp, g_bp, g_hp) + sb) * a *
 				(1.0f - trem_d * (0.5f + 0.5f * ts));
 			const float drr = (svf_run(&pad_sr, &pad_c, pr, g_lp, g_bp, g_hp) + sb) * a *
@@ -2453,13 +2479,16 @@ void ls_render(float *L, float *R, int n)
 			cl += dl * ch;
 			cr += drr * ch;
 			send += 0.5f * (dl + drr);
+			dsend += 0.3f * snd[S_CRK_FORM] * (dl + drr);   /* (v7: room tone's hum echoes) */
 		}
 
 		/* wind */
 		const float wind = clampf(cur[LP_NOISE], 0.0f, 1.0f) * play_s;
 		if (wind > 0.0005f) {
+			const float wlp = clampf(snd[S_WIND_LP], 0.0f, 1.0f);
 			const float m = wind_m, a = wind * 0.3f * mg4[0] * (1.0f - 0.25f * m) *
-				(1.0f - 0.55f * snd[S_THICK] * m);
+				(1.0f - 0.55f * snd[S_THICK] * m) * (1.0f - 0.6f * wlp);
+			const float wlo = 0.4f + 0.45f * m + 0.4f * wlp, wbp = (0.75f - 0.35f * m) * (1.0f - 0.7f * wlp);
 			float w[2];
 			for (int c = 0; c < 2; c++) {
 				const float x = noise();
@@ -2473,8 +2502,8 @@ void ls_render(float *L, float *R, int n)
 					w[c] = x;
 			}
 			/* (v6: quieter, and as much low-pass as band from the start) */
-			const float wl = svf_run(&wind_sl, &wind_c, w[0], 0.4f + 0.45f * m, 0.75f - 0.35f * m, 0.0f) * a;
-			const float wr = svf_run(&wind_sr, &wind_c, w[1], 0.4f + 0.45f * m, 0.75f - 0.35f * m, 0.0f) * a;
+			const float wl = svf_run(&wind_sl, &wind_c, w[0], wlo, wbp, 0.0f) * a;
+			const float wr = svf_run(&wind_sr, &wind_c, w[1], wlo, wbp, 0.0f) * a;
 			l += wl;
 			r += wr;
 			send += 0.3f * (wl + wr);
@@ -2531,6 +2560,7 @@ void ls_render(float *L, float *R, int n)
 				l += y * c->gl * mg;
 				r += y * c->gr * mg;
 				send += c->send * y;
+				dsend += 0.6f * c->send * y;          /* (v7: the crackles echo too) */
 			}
 		}
 
@@ -2708,6 +2738,7 @@ void ls_render(float *L, float *R, int n)
 				l += yl;
 				r += yr;
 				send += 0.12f * y;
+				dsend += s->thr * y;
 				break;
 			default:
 				l += yl * (1.0f - 0.4f * ch);
