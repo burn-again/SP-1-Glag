@@ -87,8 +87,11 @@ static int parse_code(const char *code, patch *p)
 	char buf[2048];
 	strncpy(buf, code, sizeof buf - 1);
 	buf[sizeof buf - 1] = 0;
-	const int v5 = strstr(code, "LL5") != NULL, v4 = v5 || strstr(code, "LL4") != NULL;
-	const int v3 = v4 || strstr(code, "LL3") != NULL;
+	/* the code's version: LL2 to LL12 (v12: read as a number, so LL6 and later count as v5's and on) */
+	const char *ll = strstr(code, "LL");
+	const int ver = ll ? atoi(ll + 2) : 0;
+	const int v5 = ver >= 5, v4 = ver >= 4;
+	const int v3 = ver >= 3;
 	if (!v4)                                     /* v2 and v3 codes: without v4's additions */
 		p->cfg.grid_lock = p->cfg.phrasing = p->cfg.gchords = 0;
 	if (!v5)                                     /* before v5: no melody */

@@ -2066,23 +2066,26 @@ static void mel_again(ll_engine *e, const msets *S, const manner *M, int city)
 	}
 }
 /* the answer: down to a home, up to a colour, one long tone, or none */
-static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc)
+static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc, int city)
 {
-	const float none = 0.25f * (1.2f - arc) * (0.5f + M->space * 0.01f);
-	const float r = runi(&e->rng_main);
+	/* v12: Glag's own forms (ph_fit_b, glag_new2.h:2958-2990): a hook on the home chord always
+	 * home to the tonic; else down home 20 %, up to a colour 30 %, one long tone, or none (C:
+	 * 0.25 (1.2 - arc)). The noir's unresolved leads (v8, UNRES) go down home less */
+	const float none = 0.25f * (1.2f - arc);
+	const float q = runi(&e->rng_main);
 	const int last = e->m_last > 0 ? e->m_last : e->m_tone;
-	if (r < none) {
-		e->m_n = 0;
+	const float un = UNRES[mel_harbor(&e->out) & 15];
+	const int home_hook = M->hook && e->out.gchord && e->out.chord_root == 0;
+	if (!home_hook && q >= 1.0f - none) {
+		e->m_n = 0;                                  /* "no answer: the space is the answer" */
 		return;
 	}
-	const float q = (r - none) / (1.0f - none);
-	const float un = UNRES[mel_harbor(&e->out) & 15];
-	if (q < 0.27f - 0.2f * un) {                    /* down, to the root or the fifth */
+	if (home_hook || q < 0.2f * (1.0f - 0.75f * un)) {   /* down, to the root or the fifth */
 		uint16_t home = S->home;
-		if (M->hook && e->out.gchord && e->out.chord_root == 0)
+		if (home_hook)
 			home = pcbit(e->out.key);               /* the hook on the home chord: the tonic */
 		const int t = nearest_in(home, last - 3, M->lo, last - 1);
-		const int three = runi(&e->rng_main) < 0.5f;
+		const int three = home_hook || runi(&e->rng_main) < 0.5f;   /* (the home: 2 2 8, AR[0]) */
 		e->m_n = three ? 3 : 2;
 		e->m_rhy[0] = 2;
 		e->m_rhy[1] = (uint8_t)(three ? 2 : 8);
@@ -2091,7 +2094,7 @@ static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc)
 		e->m_off[0] = (int8_t)(three ? 2 : 1);
 		e->m_off[1] = (int8_t)(three ? 1 : 0);
 		e->m_off[2] = 0;
-	} else if (q < 0.67f) {                         /* up, to the third or a colour */
+	} else if (q < 0.5f) {                          /* up, to the third or a colour */
 		const int t = nearest_in((uint16_t)(S->role[0] | S->role[3]), last + 3, last + 1, M->hi);
 		e->m_n = 2;
 		e->m_rhy[0] = 2;
@@ -2105,6 +2108,9 @@ static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc)
 		e->m_tone = nearest_in(un > 0.3f ? S->beauty : (uint16_t)(S->home | S->beauty), last, M->lo, M->hi);
 		e->m_off[0] = 0;
 	}
+	if (city)                                        /* (Glag's in eighths, H; the city's steps sixteenths) */
+		for (int k = 0; k < e->m_n; k++)
+			e->m_rhy[k] = (uint8_t)(e->m_rhy[k] * 2);
 }
 /* v8: Glag's B and C: the breath inside a phrase, chosen afresh each time it is played: after
  * the first note (or the second), three to seven eighths, at times a bar or two; none near the
@@ -2225,7 +2231,8 @@ static void mel_step(ll_engine *e, float frac, float g0)
 			 * nothing, by the arc (near its bottom mostly nothing) */
 			const float again = arc > 0.6f ? 1.0f : arc < 0.35f ? 0.35f : 0.75f;
 			const float ansp = arc > 0.6f ? 1.0f : arc < 0.35f ? 0.3f : 0.7f;
-			if (!city && runi(&e->rng_main) >= again) {
+			/* (v12: the city's too: Glag's C decides so for every piece, glag_new2.h:3250) */
+			if (runi(&e->rng_main) >= again) {
 				if (runi(&e->rng_main) < ansp)
 					goto answer;
 				goto breath;
@@ -2237,12 +2244,12 @@ static void mel_step(ll_engine *e, float frac, float g0)
 			break;
 		}
 		case 2:
-			if (!city && runi(&e->rng_main) >= (arc > 0.6f ? 1.0f : arc < 0.35f ? 0.3f : 0.7f))
+			if (runi(&e->rng_main) >= (arc > 0.6f ? 1.0f : arc < 0.35f ? 0.3f : 0.7f))
 				goto breath;
 		answer:
 			e->m_part = 3;
 			e->m_split = e->m_gap = 0;
-			mel_answer(e, &S, M, arc);
+			mel_answer(e, &S, M, arc, city);
 			if (e->m_n > 0)
 				break;
 			goto breath;                             /* (no answer: the space is the answer) */
@@ -2257,6 +2264,15 @@ static void mel_step(ll_engine *e, float frac, float g0)
 					arc < 0.35f ? 2 + (int)(xs32(&e->rng_main) % 3u) : 1 + (int)(xs32(&e->rng_main) % 2u);
 				if (M->space > 60 && runi(&e->rng_main) < 0.5f)
 					bars++;
+				if (bars > 0)
+					br = bars * bar + (bar - pos) % bar;
+			} else {
+				/* v12: Glag's C rests whole bars between phrases in every piece (glag_new2.h:
+				 * 3259): near the arc's top a bar at most, at its bottom two to four, else one or
+				 * two; City Pop II's singer (the sequencer's manner) a breath, at most a bar */
+				const int bars = h == 14 ? (arc > 0.6f ? 0 : (int)(xs32(&e->rng_main) % 2u)) :
+					arc > 0.7f ? (int)(xs32(&e->rng_main) % 2u) :
+					arc < 0.35f ? 2 + (int)(xs32(&e->rng_main) % 3u) : 1 + (int)(xs32(&e->rng_main) % 2u);
 				if (bars > 0)
 					br = bars * bar + (bar - pos) % bar;
 			}

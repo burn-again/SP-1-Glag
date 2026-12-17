@@ -37,18 +37,101 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v11**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v12**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
 voices, crackles on the beat, full bloom's worlds) is commit `7ea3dcb`, v7 (the noir at
 Glag's pace, no pops on transitions) is commit `0b90bd5`, v8 (the noir that waits, Geiger's
 tiers, dripping's dub) is commit `41674d9`, v9 (Geiger's own kit, wind on its chords, full
-bloom's glue) is commit `2ef9fa6`, and v10 (glue for every change of pace, open line endings,
-monolith without repeats) is commit `2c700cd`. All ten pages are still published on their own
+bloom's glue) is commit `2ef9fa6`, v10 (glue for every change of pace, open line endings,
+monolith without repeats) is commit `2c700cd`, and v11 (eight of Glag's voices, umbrella as
+wistful city pop, turns every fourth bar) is commit `6b63064`. All eleven pages are still published on their own
 for comparison.
 
-**What v11 changes:**
+**What v12 changes:**
+
+- **Glag's eight voices, run as Glag runs them** (`web/ll_gv.h`). v11 made them timbres of the
+  page's notes, with values of its own in places, and opened the page's per-note low-pass over
+  them by ten times, so they came through unfiltered. Glag puts no filter after its voices
+  (`chan_render`, `glag_engine.c` ~5729-5800: the pump, the pan and the sends only). Its low-pass
+  is each voice's own filter plus the voice rate: voices run at 24 kHz (`VOICE_HALF 1`,
+  `glag_engine.c:80, 98`) and come up to 48 kHz through a 12-tap half-band ("27 dB down by 15 kHz
+  and 42 by 16", `:5372-5375`, used at `:5874-5885`). v12 does exactly that. Each voice's control
+  runs once a millisecond (Glag's sub-block): its envelope, pitch and filter coefficients, with the
+  level and FM index ramping across the millisecond (`ramp`, `:1290`). It renders 24 samples at
+  24 kHz, and Glag's half-band, with its own taps, brings them to 48 kHz. The page's note filter
+  is bypassed for them, and its opening (`gw`, v11) is gone; the horns keep theirs, as in v10.
+  Each voice plays alone: Glag never blends two voices on a note. Where a part has two Glag
+  voices, each note goes to one, chosen by their weights (the page's choice).
+- **Times as Glag means them.** Glag's decays are "-60 dB over t seconds" (`dcoef`, `:103`); the
+  page's `decay()` is a 1/e time constant, and v11 passed Glag's times to it, so its envelopes ran
+  about 7x long. v12 uses Glag's `dcoef`, `expmap` and `flog2` as written.
+- **The knobs from Glag's own pieces.** TONE, LENGTH and CHARACTER for each voice come from one
+  of Glag's pieces (the preset table; per channel: ACTIVITY, TONE, LENGTH, REGISTER, ECHO, VERB,
+  PAN, CHARACTER, LEVEL). Glag's `eff_tone` (`:869`) also moves TONE with a section's arc and the
+  register as a piece plays; that is not ported.
+
+  | voice | piece (`glag_engine.c`) | TONE | LENGTH | CHAR |
+  |---|---|---|---|---|
+  | music box | Paper Cathedral, ch 2 (`:6760`) | 0.55 | 0.55 | 0.40 |
+  | breath | Wind Harp, ch 1 (`:6775`) | 0.45 | 0.70 | 0.55 |
+  | flute | Wobble Room, ch 3 (`:6229`) | 0.45 | 0.50 | 0.50 |
+  | ribbon | Lab Ribbon, ch 1 (`:6613`) | 0.45 | 0.55 | 0.25 |
+  | shimmer | Rain City, ch 4 (`:6161`) | 0.50 | 0.60 | 0.50 |
+  | organ | Soft Machines, ch 3 (`:6816`) | 0.40 | 0.50 | 0.55 |
+  | funk bass | Shibuya, 5 PM, ch 2 (`:6966`) | 0.40 | 0.35 | 0.25 |
+  | upright | Rain Window, ch 3 (`:6868`) | 0.30 | 0.85 | 0.10 |
+
+- **Where each voice's values come from** (all Glag's, nothing else):
+
+  | voice | control | render | trigger |
+  |---|---|---|---|
+  | music box | `glag_new.h:309` (`nv_perc` `glag_engine.c:1313`): attack 4 ms, decay `expmap(LENGTH, 0.5, 4)`, partials' life 0.4 s; partials at 2.756x and 5.404x, their level (0.3 TONE + 0.08), falling above C3; the one-pole at 1.2-4 kHz; the top softer | `glag_new.h:333` | vel x 1.35 (`glag_engine.c:2493`) |
+  | breath | `glag_new.h:359`: attack 0.06 + 0.4 (1 - TONE), release 0.3 + 1.5 LENGTH; `band_set` (`glag_new.h:225`) at the note, hz / (60 - 50 CHAR) wide, gain x 3.2 / (1 + 2 (1 - CHAR)); the sine 0.35 (1 - CHAR); level x 1.2 | `glag_new.h:395` | never above D5, the top softer; hold `expmap(LENGTH, 0.8, 7)` (`glag_engine.c:2484-2495`) |
+  | flute | `glag_engine.c:3293`: attack 0.4 + 1.2 LENGTH, release 0.6 + 2 LENGTH; feedback (0.1 + 1.1 TONE)(0.4 + 0.6 env), capped by `IDX_TOP` (`:1276`) and `idx_cap` (`:1281`); vibrato 0.0015 + 0.006 CHAR at 5.1 Hz | `:4318` (the DX7's two-sample average) | hold `expmap(LENGTH, 0.8, 7)` |
+  | shimmer | `:3449`: `nv_perc(0.04 + 0.2 LENGTH, expmap(LENGTH, 1.5, 8), 3)`; tremolo 22 % at 7.3 Hz; index (0.3 + 1.8 TONE)(0.4 + 0.6 menv), capped as a modulator 1 + 2 buzz wide; the buzz (0.4 + 1.4 CHAR), less above 800 Hz; vibrato 0.4 % | `nv_render_shimmer` `:1395` | swoop up 3 semitones, vel x 1.15; the echo an octave up at vel x 0.55 a dotted eighth later, bent 2 (`:2453-2458`, `:3450-3460`) |
+  | ribbon | Glag's default method (`alt_m[GV_RIBBON] = 1`, `:729`): `ribbon_control` `:2143-2215`: attack 0.05 + 0.12 LENGTH, release 0.25 + 0.8 LENGTH, a long note falling to 0.2; late vibrato; saws 1.0012 apart; cutoff hz (1.15 + (1 + 1.4 TONE + 1.6 CHAR) env), darker up high, 1.1 hz to 3 kHz; q 0.3; level 0.8 | `nv_render_ribbon` `:3746` (the 24 dB ladder) | blown +0.18 semitones, gliding in over 0.06 s (`ribbon_blow` `:2051`) |
+  | organ | `held_control` `glag_new.h:488`: attack 12 ms, release 80 ms; drawbars 4' 0.25 + 0.55 CHAR, 2 2/3' 0.6 CHAR², 2' (CHAR - 0.4)(0.5 + 0.8 TONE); vibrato 0.15 % under the Leslie; level 0.27, the top softer | `held_render` `glag_new.h:578` (the Leslie: 0.55 between the sides at 0.75 + 0.3 CHAR Hz) | |
+  | funk bass | `:3182`: attack 3 ms, to 0.7 over 0.4 s, release 0.12 s; the quack (120 + 700 TONE² + vel menv (250 + 3200 CHAR)) 2^((note - 40)/24), 1.2 hz to 5 kHz; Chamberlin, damping 1.3 - 0.85 CHAR; level 0.9 | `nv_render_seq` `:3714` (saw and square, x 1.5) | hold `expmap(LENGTH, 0.07, 0.6)` (`:2645`) |
+  | upright | `glag_new2.h:563`: attack 8 ms, decay `expmap(LENGTH, 1.2, 5)`, release 0.25 s, 0.08 s when the next note stops it; plucked sharp 0.12 vel 2^(-18 t); the octave 0.42 + 0.25 TONE, the twelfth with the pluck; the thump through 500 Hz; level 0.62 | `upright_render` `glag_new2.h:601` | `upright_note` `glag_new2.h:546` (the finger stops the last note) |
+
+  What is the page's own, not Glag's: how long a held voice holds (the page's note length, at most
+  Glag's for the flute and breath); the extra slow attacks of the time rocker and the monolith,
+  added to Glag's; the note's level (the page's velocity, which its parts set); and a mix level per
+  voice (`GV_MIX`), set so each voice's loudest 50 ms matches v11's and the harbors keep their
+  balance. Glag's channel LEVEL and mixer are not ported.
+- **Full bloom's hook, as Glag's phrasing C** (`glag_new2.h`). After a motif, the motif again
+  and the answer each come by the arc, in the city as in the noir (`:3250-3255`; v11 always
+  played both). Between phrases the line rests whole bars: a bar at most near the arc's top, two
+  to four at its bottom, else one or two (`:3259-3262`); City Pop II's singer (the sequencer) a
+  breath, at most a bar. The answer takes Glag's forms (`ph_fit_b`, `:2958-2990`). A hook on the
+  home chord always comes home to the tonic (2, 2, 8). Otherwise: down home 20 %, up to a colour
+  30 %, one long tone, or none at 0.25 (1.2 - arc). Lengths are in Glag's eighths. The noir's
+  unresolved leads (v8) still go home less often. The hook itself is kept from phrase to phrase,
+  as in Glag ("the hook is kept", `:2833`).
+- **Pops.** A tom (or kick) hit again while it rings starts its sine over; what it was playing
+  now goes out through the declicker (3 ms) instead of being cut. Those were the pops in full
+  bloom's tom fills. The kick loses its click as time divides in every harbor, not only the
+  monolith (at ÷8 the click read as a pop).
+- **The render tool reads LL6 to LL12 codes.** It took only LL2 to LL5, so a newer code played
+  without its latch and melody.
+
+### v12, measured
+
+- Each voice alone (one note, 4 s), share of the energy above 4 kHz, v11 → v12: flute -22.5 →
+  -56.6 dB, shimmer -14.7 → -29.8, ribbon -41.9 → -55.9, breath -57.1 → -54.9. The music box,
+  organ and funk were already dark. The upright gains Glag's thump (-98 → -57 dB above 4 kHz,
+  noise through 500 Hz, 10 ms).
+- `run_tests.sh`: all passed. `-harbors -t 60`: no clipping, no NaN. Umbrella is 3.4 dB quieter
+  (-21.4): Glag's funk bass holds 0.15 s, not the page's note.
+- Clicks (60 s, a second-difference detector), v11 → v12: the full bloom code with tom fills
+  3 → 0; the slow sequencer code 2 → 0. Over all 16 harbors at ×1, ÷4 and ÷8, none is worse than
+  v11. The remaining counts are Geiger's ratchets, which are clicks on purpose, the monolith's and
+  the slow sequencer's saw bass edges (unchanged), and tide at slow time (unchanged).
+- Nothing was listened to by ear.
+
+**What v11 changed:**
 
 - **Eight of Glag's voices, ported** (`glag_new.h`, `glag_new2.h`, `glag_engine.c`) as timbres of
   the page's notes, so the arp, the comping, the bass, the governor and the glue all reach them:

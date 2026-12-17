@@ -444,7 +444,6 @@ static const float BRUSH_LEN[NPAT] = {2.0f, 2.0f, 2.0f, 4.0f, 2.0f, 2.0f, 1.0f, 
  * (glag_new2.h's horn_render, glag_engine.c's voices), and its cello is new */
 enum { T_SINE, T_TRI, T_SAW, T_SQR, T_EP, T_VIBE, T_BELL, T_UPR, T_SAX, T_BRASS, T_CELLO,
        T_MBOX, T_BREATH, T_FLUTE, T_RIBBON, T_SHIMMER, T_ORGAN, T_FUNK, NT };   /* (v11: Glag's) */
-#define T_HELD(w) ((w)[T_BREATH] + (w)[T_FLUTE] + (w)[T_RIBBON] + (w)[T_ORGAN])
 enum { K_LEAD, K_ARPBASS, K_BASS, K_COMP, NK };
 /* each timbre's level, so that a blend of them holds its loudness */
 static const float T_GAIN[NT] = {1.0f, 1.1f, 0.62f, 0.45f, 0.9f, 0.9f, 0.8f, 0.85f, 1.25f, 1.05f, 1.3f,
@@ -474,13 +473,21 @@ typedef struct {
 	float thr;                        /* v7: a dub throw: this much of it into the echo        */
 	svf_c fc;
 	svf_s fs;
-	/* v11, Glag's voices: the music box's partials' phases; the flute's and shimmer's feedback;
-	 * the breath's band, the ribbon's ladder and the funk's filter (states, coefficients) */
-	float p2, p3, fbm, r1, r2, r3, r4, ra, rb, rg, rk, rq;
 	uint32_t age;
+	/* v12, Glag's voices as Glag runs them (ll_gv.h): which (or -1), its stage, envelope,
+	 * modulation envelope, level and its ramp, index and its ramp, the buzz's index, the
+	 * feedback, hold, time, note, bend, phases, filter states, the thump, noise, the stop
+	 * by the next note, an echo's, the page's extra attack, Glag's velocity factor; its
+	 * millisecond at 48 kHz and the half-band's history */
+	int gv, gst, gfast, gecho;
+	float genv, gmenv, gamp, gainc, gidx, giinc, gidx2, gfb, ghold, gt, gnote, gbend;
+	float gp1, gp2, gp3, gf1, gf2, gf3, gf4, gth, gatt, gvk;
+	uint32_t gnz;
+	float gbuf[48], ghb[11];
 } slot;
 static int force_t = -1;              /* v11: the next note on one timbre alone (a part's own voice) */
-static float les_ph;                  /* v11: the organ's Leslie */
+static int gv_echo_next;              /* v12: the next note is a shimmer's echo */
+#include "ll_gv.h"
 
 /* a crackle: a click of noise; or (v4) a hat on the grid's half-steps, after Glag's Kit's: six
  * squares at a cymbal's ratios and noise, high-passed twice, short. v6: a click comes in over a
@@ -575,7 +582,7 @@ static uint32_t gc_last = 0xFFFFFFFFu;
 static int turn_now = -1, gg_left, lc_k;
 static uint32_t lc_cc = 0xFFFFFFFFu;
 #define EQN 8
-static struct { int ms, t; float m, vel, len, pan; } eq[EQN];   /* notes due on a voice of their own */
+static struct { int ms, t, echo; float m, vel, len, pan; } eq[EQN];   /* notes due on a voice of their own */
 static int fe_cool, rb_cool;
 static float rp_na, rp_nb, rp_off;
 static int rp_ka, rp_kb, rp_lock, rp_sec, rp_on;
@@ -603,6 +610,7 @@ static float st_buf[2][STN];
 static int st_pos, st_len, st_left, st_from, st_i;
 static float st_g, st_fi, st_rate = 1.0f;     /* (v8: the read's place and rate: half speed, backwards) */
 static float dcl_l, dcl_r;            /* v6: a stolen note's last sample, let go over 3 ms */
+static float drum_out_g;              /* v12: the kit's level at the last sample (for its re-hits) */
 static float now_t;                   /* for the log */
 
 /* drone */
@@ -639,6 +647,7 @@ typedef struct {
 	float drag, ddec;                 /* (brushes) the tap's drag off the head */
 	int n, on;
 	int gk, left, iv;                 /* v9, Geiger's kit: a ratchet's or zap's; hits left, apart */
+	float lastl, lastr;               /* v12: its last sample (the kick's, the tom's), for a re-hit */
 	svf_c fc;
 	svf_s fs;
 } drum;
@@ -1175,11 +1184,22 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 				t2 = t;
 		if (t2 >= 0 && (tw[kind][t2] < 0.25f || (kind == K_LEAD && (shed >> LS_LY_LEAD2) & 1)))
 			t2 = -1;
+		/* v12: a Glag voice is never blended (a Glag channel plays one voice): two of them,
+		 * the note on one, chosen by their weights (the page's choice); one of them beside
+		 * one of the page's, the stronger alone */
+		if (t2 >= 0 && gv_is(t1, kind) && gv_is(t2, kind)) {
+			if ((noise() + 1.0f) * 0.5f * (tw[kind][t1] + tw[kind][t2]) < tw[kind][t2])
+				t1 = t2;
+			t2 = -1;
+		} else if (t2 >= 0 && (gv_is(t1, kind) || gv_is(t2, kind))) {
+			t2 = -1;
+		}
 		if (force_t >= 0) {                          /* (v11: a part on its own voice) */
 			t1 = force_t;
 			t2 = -1;
 			force_t = -1;
 		}
+		s->gv = t2 < 0 && gv_is(t1, kind) ? t1 : -1;
 		const float a = tw[kind][t1], b = t2 >= 0 ? tw[kind][t2] : 0.0f;
 		for (int t = 0; t < NT; t++)
 			s->w[t] = 0.0f;
@@ -1276,49 +1296,7 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		s->mdec = decay(0.25f + 0.3f * tone);       /* (the upright's twelfth) */
 	else if (w[T_VIBE] >= 0.5f)
 		s->mdec = decay(0.35f);
-	/* v11: Glag's voices (glag_new.h, glag_engine.c): their filters by the note, set once */
-	s->p2 = s->p3 = s->fbm = s->r1 = s->r2 = s->r3 = s->r4 = 0.0f;
-	s->ra = s->rb = s->rg = s->rk = s->rq = 0.0f;
-	if (w[T_MBOX] > 0.0f) {
-		/* darker as it climbs: the partials fall away above C3, a low-pass at 1.2 to 4 kHz
-		 * that does not follow the note, the high notes softer */
-		const float kt = clampf(p2(-(midi - 48.0f) * (1.0f / 24.0f)), 0.2f, 1.0f);
-		s->rk = (0.3f * tone + 0.08f) * kt;
-		s->rq = 1.0f - p2(-1.4427f * 6.2832f * (1200.0f + 2800.0f * tone) / SR);
-		s->rg = clampf(1.0f - (midi - 60.0f) * 0.02f, 0.55f, 1.0f);
-	}
-	if (w[T_BREATH] > 0.0f) {
-		/* a narrow band at the note (Glag's band_set), wider with the character; above D5 a
-		 * breath turns shrill: the band an octave down there */
-		float hz = f;
-		while (hz > 600.0f)
-			hz *= 0.5f;
-		const float bw = hz / (60.0f - 50.0f * chr);
-		const float wv = hz * (1.0f / SR), r = p2(-1.442695f * 3.1415927f * bw / SR);
-		const float cw = sinv(wv + 0.25f), c2 = sinv(2.0f * wv + 0.25f);
-		s->ra = 2.0f * r * cw;
-		s->rb = r * r;
-		const float q = 1.0f - 2.0f * r * c2 + r * r;
-		float sq = 0.5f * (1.0f + q);
-		sq = 0.5f * (sq + q / sq);
-		sq = 0.5f * (sq + q / sq);
-		s->rg = (1.0f - r) * sq * 3.2f / (1.0f + 2.0f * (1.0f - chr));
-	}
-	if (w[T_FLUTE] > 0.0f || w[T_SHIMMER] > 0.0f) {
-		/* the feedback is as rich as a saw: less of it up high, where it would fold back */
-		s->rk = clampf((3000.0f - f) * (1.0f / 2200.0f), 0.1f, 1.0f);
-	}
-	if (w[T_RIBBON] > 0.0f)
-		s->rq = 0.35f;                               /* (a little resonance: a horn's body) */
 	float att = 0.002f + 0.002f * w[T_EP] + 0.003f * w[T_VIBE] + 0.006f * w[T_UPR];
-	att += 0.004f * w[T_MBOX] + 0.003f * w[T_FUNK] + 0.012f * w[T_ORGAN];
-	{	/* the breathing voices' rises: the flute's and breath's slower the softer, the
-		 * ribbon's blowing in, the shimmer's bloom; never longer than the note wants */
-		const float dat = 0.03f + 0.35f * length;
-		const float fa = 0.12f + 0.3f * (1.0f - tone), ba = 0.06f + 0.4f * (1.0f - tone);
-		att += w[T_FLUTE] * (fa < dat ? fa : dat) + w[T_BREATH] * (ba < dat ? ba : dat) +
-			w[T_RIBBON] * (0.09f < dat ? 0.09f : dat) + w[T_SHIMMER] * (0.08f < dat ? 0.08f : dat);
-	}
 	if (kind != K_BASS)
 		att += 0.068f * w[T_SINE];                   /* (the glow's 70 ms) */
 	if (s->horn) {
@@ -1363,21 +1341,6 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		if (s->rel > 0.99999f || hr > s->rel)
 			s->rel = hr;
 	}
-	/* v11: Glag's held voices hold, and let go: the flute over 0.6 s, the breath 0.75, the
-	 * ribbon 0.7, the organ 80 ms; the funk bass holds at 0.7 and stops in 0.12 s */
-	if (T_HELD(w) >= 0.5f || w[T_FUNK] >= 0.5f) {
-		const float hs = w[T_FUNK] >= 0.5f ? 0.7f : w[T_ORGAN] >= 0.5f ? 1.0f : 0.85f;
-		if (hs > s->sus)
-			s->sus = hs;
-		const int g = (int)(clampf(length * (w[T_FUNK] >= 0.5f ? 0.6f : 0.75f), 0.04f, 8.0f) * SR);
-		if (g < s->gate)
-			s->gate = g;
-		const float rt = w[T_FUNK] >= 0.5f ? 0.12f : w[T_ORGAN] >= 0.5f ? 0.08f :
-			(0.6f * w[T_FLUTE] + 0.75f * w[T_BREATH] + 0.7f * w[T_RIBBON]) / T_HELD(w);
-		const float hr = decay(rt);
-		if (s->rel > 0.99999f || hr > s->rel)
-			s->rel = hr;
-	}
 	s->attn = (int)(att * SR);
 	if (s->attn < 1)
 		s->attn = 1;
@@ -1387,20 +1350,6 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		s->dec = decay(0.12f);                       /* (to the sustain) */
 	if (w[T_UPR] >= 0.5f)                            /* Glag's upright: 1.8 s, or its next note */
 		s->dec = decay(clampf(0.5f * length, kind == K_LEAD ? 0.25f : 0.4f, kind == K_LEAD ? 1.1f : 1.8f));
-	if (T_HELD(w) >= 0.5f)
-		s->dec = decay(0.15f);                       /* (v11: to the hold) */
-	if (w[T_FUNK] >= 0.5f) {
-		s->dec = decay(0.4f);
-		s->mdec = decay(0.12f + 0.35f * (1.0f - chr));   /* (the quack's sweep: slap is quicker) */
-	}
-	if (w[T_MBOX] >= 0.5f) {                         /* the comb rings: 0.5 to 4 s (Glag's LENGTH) */
-		s->dec = decay(clampf(length, 0.9f, 3.0f));
-		s->mdec = decay(0.4f);
-	}
-	if (w[T_SHIMMER] >= 0.5f) {
-		s->dec = decay(clampf(length, 1.5f, 5.0f));
-		s->mdec = decay(1.2f);
-	}
 	if (w[T_VIBE] >= 0.5f) {                         /* the bars ring 2.4 s, the low ones longer */
 		const float ring = clampf(1.0f + (60.0f - midi) * 0.012f, 0.6f, 1.4f);
 		const float vt = 2.4f * ring;
@@ -1412,12 +1361,28 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 	s->amp = vel;
 	pan_gains(pan, &s->gl, &s->gr);
 	svf_set(&s->fc, f * 4.0f, 1.4f);
+	/* v12: a Glag voice: its own envelope, its own filter (ll_gv.h); the page's extra slow
+	 * attacks (the time rocker's, the monolith's) added to Glag's */
+	if (s->gv >= 0) {
+		float ga = 0.0f;
+		if (eng && eng->out.harmony == 8 && env_slow > 0.0f)
+			ga += (kind == K_BASS ? 0.35f : 0.25f) * env_slow;
+		if (kind != K_BASS && env_slow > 0.0f)
+			ga += (kind == K_COMP ? 0.5f : 1.0f) * 1.5f * env_slow * env_slow;
+		gv_start(s, s->gv, midi, length, ga, gv_echo_next);
+		s->env = 1.0f;
+		s->sq = 0;
+	}
 	return i;
 }
 
 /* a quick release: a bass line and comping are one instrument each, a new note stops the last */
 static void damp(int i, uint32_t a)
 {
+	if (i >= 0 && sl[i].on && sl[i].age == a && sl[i].gv >= 0) {
+		gv_stop(&sl[i]);                             /* (v12: Glag's finger, ll_gv.h) */
+		return;
+	}
 	if (i >= 0 && sl[i].on && sl[i].age == a) {
 		sl[i].rel = decay(0.012f);
 		sl[i].gate = 0;
@@ -1926,6 +1891,8 @@ static void eq_add(int t, float m, float amp, float len, float pan, int ms)
 			eq[i].vel = amp;
 			eq[i].len = len;
 			eq[i].pan = pan;
+			eq[i].echo = gv_echo_next;
+			gv_echo_next = 0;
 			return;
 		}
 }
@@ -2840,6 +2807,13 @@ static void drum_hit(int d, float vel)
 {
 	drum *k = &dr[d];
 	const float *s = snd;
+	if (k->on && (d == L_KICK || d == L_TOM)) {
+		/* v12: hit again while it rings: its sine starts over, so what it was playing is let go
+		 * through the declicker (3 ms), not cut (the pops in full bloom's tom fills) */
+		dcl_l += k->lastl;
+		dcl_r += k->lastr;
+	}
+	k->lastl = k->lastr = 0.0f;
 	k->on = 1;
 	k->n = 0;
 	k->vel = vel;
@@ -2943,8 +2917,9 @@ static void drums(float *l, float *r, float *sv, float *sd)
 	if (k->on) {
 		k->pe *= 0.9992f;
 		/* (under brushes Glag's felt kick: from 70 Hz to 46, no click; v11: monolith's felt
-		 * too as time divides: no click, no snap) */
-		const float kbr = eng && eng->out.harmony == 8 && env_slow > brush ? env_slow : brush;
+		 * too as time divides: no click, no snap; v12: every harbor's, as time divides: at /8
+		 * the click read as a pop) */
+		const float kbr = env_slow > brush ? env_slow : brush;
 		const float f = k->f0 * (1.0f + (2.478f - 1.958f * kbr) * k->pe);
 		k->ph += f * (1.0f / SR);
 		if (k->ph >= 1.0f)
@@ -2961,6 +2936,7 @@ static void drums(float *l, float *r, float *sv, float *sd)
 		k->n++;
 		if (k->env < 1e-4f)
 			k->on = 0;
+		k->lastl = k->lastr = y * drum_out_g;
 		dl += y;
 		dright += y;
 	}
@@ -3100,6 +3076,8 @@ static void drums(float *l, float *r, float *sv, float *sd)
 		k->n++;
 		if (k->env < 1e-4f)
 			k->on = 0;
+		k->lastl = y * dr_gl[L_TOM] * drum_out_g;
+		k->lastr = y * dr_gr[L_TOM] * drum_out_g;
 		dl += y * dr_gl[L_TOM];
 		dright += y * dr_gr[L_TOM];
 		v += 0.2f * y;
@@ -3113,6 +3091,8 @@ static void drums(float *l, float *r, float *sv, float *sd)
 		k->env *= k->dec;
 		if (k->env < 1e-4f)
 			k->on = 0;
+		k->lastl = y * dr_gl[L_TOM] * drum_out_g;
+		k->lastr = y * dr_gr[L_TOM] * drum_out_g;
 		dl += y * dr_gl[L_TOM];
 		dright += y * dr_gr[L_TOM];
 		v += 0.2f * y;
@@ -3180,6 +3160,7 @@ static void drums(float *l, float *r, float *sv, float *sd)
 	const float lv = snd[S_DR_LVL] * 0.6f * mg4[3] * arr_g[3];
 	if (arr_glue == LL_GLUE_DUB)
 		dd *= 3.0f;                                 /* (dub: the backbeat thrown into the echo) */
+	drum_out_g = lv;
 	*l += dl * lv;
 	*r += dright * lv;
 	*sv += v * lv;
@@ -3200,6 +3181,14 @@ static void hammer_hit(void)
 /* ---- once a millisecond ---- */
 static void control(void)
 {
+	/* v12: Glag's LFOs (ll_gv.h), a millisecond on */
+	gv_vib += 5.1f * GV_DT;
+	gv_vib -= (float)(int)gv_vib;
+	gv_trem += 7.3f * GV_DT;
+	gv_trem -= (float)(int)gv_trem;
+	gv_les += (0.75f + 0.3f * GV_K[T_ORGAN].chr) * GV_DT;
+	gv_les -= (float)(int)gv_les;
+	gv_l0 = sinv(gv_les);
 	{
 		/* v9: the gust breathes once for every two chords, at every time: its phase follows
 		 * the chord clock (a chord's seconds, the time rocker's scale), so the chords change
@@ -3252,17 +3241,7 @@ static void control(void)
 		const int last = tw_left == 1;
 		force_t = T_MBOX;                          /* (v11: on Glag's music box) */
 		const int i = note_on(K_LEAD, (float)m, 0.45f, 1.0f, -0.6f + 1.2f * h01((uint32_t)tw_k, 386u), 0, 0.8f);
-		sl[i].hw = 0.0f;
-		sl[i].horn = 0;
-		sl[i].sq = 0;
-		/* (its own envelope, not the slow time's swell and sustain: a soft 25 ms onset and a
-		 * fall of a second, the last note two: a line, not a drone) */
-		sl[i].attn = (int)(0.025f * SR);
-		sl[i].att = 1.0f / (float)sl[i].attn;
-		sl[i].sus = 0.0f;
-		sl[i].gate = 0x7fffffff;
-		sl[i].dec = decay(last ? 2.4f : 1.4f);     /* (the comb rings a little longer) */
-		sl[i].mdec = decay(0.4f);
+		/* (v12: its envelope the music box's own, Glag's, ll_gv.h) */
 		sl[i].amp = 0.12f * snd[S_TWINKLE] * env_slow * (last ? 0.85f : 1.0f);
 #ifdef LL_DBG
 		fprintf(stderr, "twinkle %d at %.2f\n", m, (double)now_t);
@@ -3279,7 +3258,9 @@ static void control(void)
 	for (int i = 0; i < EQN; i++)
 		if (eq[i].ms > 0 && --eq[i].ms == 0 && eng && play_s > 0.01f) {
 			force_t = eq[i].t;
+			gv_echo_next = eq[i].echo;
 			const int j = note_on(K_LEAD, eq[i].m, 0.55f, eq[i].len, eq[i].pan, 0, 1.0f);
+			gv_echo_next = 0;
 			sl[j].amp = eq[i].vel;
 			glog(L_COMP, eq[i].m, eq[i].vel, eq[i].len);
 		}
@@ -3532,9 +3513,23 @@ static void control(void)
 		slot *s = &sl[i];
 		if (!s->on)
 			continue;
-		/* (v11: Glag's voices carry their own filters, as the horns do: open over them) */
-		const float gw = s->hw + s->w[T_MBOX] + s->w[T_BREATH] + s->w[T_FLUTE] + s->w[T_RIBBON] +
-			s->w[T_SHIMMER] + s->w[T_ORGAN];
+		if (s->gv >= 0) {
+			/* v12: a Glag voice: its millisecond, as Glag makes it (ll_gv.h); no page filter */
+			if (s->wait > 0) {
+				for (int j = 0; j < SUB; j++)
+					s->gbuf[j] = 0.0f;
+			} else if (!gv_block(s, s->amp, i)) {
+				s->on = 0;
+			} else if (s->gv == T_SHIMMER && !s->gecho && s->gt < 0.0015f) {
+				/* its echo an octave up, vel * 0.55, a dotted eighth later (glag_engine.c:
+				 * 2456-2458; the page's beat is four of its grid's steps) */
+				gv_echo_next = 1;
+				eq_add(T_SHIMMER, s->gnote + 12.0f, 0.55f * s->amp, 1.0f, 0.0f, (int)(3.0f * grid * 1000.0f));
+			}
+			continue;
+		}
+		/* (the horns carry their own filters: open over them) */
+		const float gw = s->hw;
 		switch (s->kind) {
 		case K_LEAD:
 		case K_ARPBASS:
@@ -3543,7 +3538,7 @@ static void control(void)
 				(0.7f + (0.3f + 3.0f * s->pluck) * s->env), kl);
 			break;
 		case K_BASS:
-			svf_set(&s->fc, s->f0 * (2.5f + 5.0f * s->env) * bass_b * (1.0f + 3.0f * s->w[T_FUNK]) *
+			svf_set(&s->fc, s->f0 * (2.5f + 5.0f * s->env) * bass_b *
 				(eng && eng->out.harmony == 8 ? 1.0f - 0.6f * env_slow : 1.0f), kb);   /* (v11: monolith slower, rounder) */
 			break;
 		default:
@@ -3611,6 +3606,7 @@ void ls_render(float *L, float *R, int n)
 	for (int i = 0; i < n; i++) {
 		if (subpos == 0)
 			control();
+		const int sp = subpos;                       /* (v12: the sample in this millisecond) */
 		subpos = subpos + 1 == SUB ? 0 : subpos + 1;
 		for (int k = 0; k < 4; k++) {
 			mute_g[k] += (mute_t[k] - mute_g[k]) * 0.0015f;    /* about 14 ms */
@@ -3781,9 +3777,6 @@ void ls_render(float *L, float *R, int n)
 		if (vib_ph >= 1.0f)
 			vib_ph -= 1.0f;
 		const float vib = sinv(vib_ph);
-		les_ph += 0.8f * (1.0f / SR);
-		if (les_ph >= 1.0f)
-			les_ph -= 1.0f;
 		const float ch = clampf(snd[S_PAD_CHORUS], 0.0f, 1.0f);
 		for (int k = 0; k < NSLOT; k++) {
 			slot *s = &sl[k];
@@ -3792,6 +3785,14 @@ void ls_render(float *L, float *R, int n)
 			if (s->wait > 0) {
 				s->wait--;
 				continue;
+			}
+			const float *w = s->w;
+			float y;
+			if (s->gv >= 0) {
+				/* v12: a Glag voice, rendered in control() at 24 kHz and brought up by Glag's
+				 * half-band: no page filter (Glag has none after its voices) */
+				y = s->gbuf[sp] * GV_MIX[s->gv];
+				goto gv_out;
 			}
 			if (s->attn > 0) {
 				s->env += s->att;
@@ -3809,7 +3810,6 @@ void ls_render(float *L, float *R, int n)
 				}
 			}
 			s->menv *= s->mdec;
-			const float *w = s->w;
 			float inc = s->inc;
 			s->n++;
 			if (s->horn && (float)s->n > s->vstart) {
@@ -3904,93 +3904,11 @@ void ls_render(float *L, float *R, int n)
 				s->pm = pm;
 				x += w[T_BELL] * T_GAIN[T_BELL] * sinv(ph + 0.25f * s->menv * sinv(pm));
 			}
-			/* v11: Glag's voices */
-			if (w[T_MBOX] > 0.0f) {                        /* a sine, 2.756x and 5.404x dying faster */
-				float a2 = s->p2 + inc * 2.756f, a3 = s->p3 + inc * 5.404f;
-				a2 -= (float)(int)a2;
-				a3 -= (float)(int)a3;
-				s->p2 = a2;
-				s->p3 = a3;
-				const float l2 = s->menv * s->rk, l3 = s->menv * s->menv * s->rk * 0.5f;
-				s->r1 += s->rq * ((s1 + l2 * sinv(a2) + l3 * sinv(a3)) - s->r1);
-				x += w[T_MBOX] * T_GAIN[T_MBOX] * s->rg * s->r1;
-			}
-			if (w[T_BREATH] > 0.0f) {                      /* noise in a narrow band, a sine under */
-				const float yb = s->ra * s->r3 - s->rb * s->r4 + s->rg * noise();
-				s->r4 = s->r3;
-				s->r3 = yb;
-				x += w[T_BREATH] * T_GAIN[T_BREATH] * (yb + 0.35f * (1.0f - s->chr) * s1);
-			}
-			if (w[T_FLUTE] > 0.0f) {                       /* a sine fed back, the DX7's average */
-				const float fk = (0.1f + 1.1f * s->tone) * (0.4f + 0.6f * clampf(s->env, 0.0f, 1.0f)) * s->rk;
-				const float o = sinv(ph + 0.15915494f * fk * s->fbm);
-				s->fbm = 0.5f * (s->fbm + o);
-				x += w[T_FLUTE] * T_GAIN[T_FLUTE] * o;
-			}
-			if (w[T_SHIMMER] > 0.0f) {                     /* the buzzing modulator, the carrier */
-				const float mo = sinv(ph + 0.15915494f * (0.4f + 1.4f * s->chr) * s->rk * s->fbm);
-				s->fbm = mo;
-				const float I = (0.3f + 1.8f * s->tone) * (0.4f + 0.6f * s->menv) * s->rk;
-				x += w[T_SHIMMER] * T_GAIN[T_SHIMMER] * sinv(ph + 0.15915494f * I * mo);
-			}
-			if (w[T_ORGAN] > 0.0f) {                       /* the drawbars: 8' 4' 2 2/3' 2' */
-				const float c1 = sinv(ph + 0.25f), q2 = 2.0f * s1 * c1, q3 = s1 * (3.0f - 4.0f * s1 * s1);
-				const float q4 = 2.0f * q2 * (1.0f - 2.0f * s1 * s1), chv = 0.35f + 0.4f * s->chr;
-				x += w[T_ORGAN] * T_GAIN[T_ORGAN] * (s1 + (0.25f + 0.55f * chv) * q2 + chv * chv * 0.6f * q3 +
-					clampf(chv - 0.4f, 0.0f, 0.6f) * (0.5f + 0.8f * s->tone) * q4);
-			}
-			if (w[T_RIBBON] > 0.0f || w[T_FUNK] > 0.0f) {
-				if ((s->n & 15) == 1) {
-					const float hz = s->f0;
-					const float t = (float)s->n * (1.0f / SR);
-					if (w[T_RIBBON] > 0.0f) {
-						/* the filter's own envelope: up with the breath, back to 60 % over 0.4 s;
-						 * the cutoff in harmonics of the note, capped low (the mute) */
-						const float fe = s->gate <= 0 ? clampf(s->env, 0.0f, 1.0f) : t < 0.08f ? t * 12.5f :
-							0.6f + 0.4f * p2(-(t - 0.08f) * 3.6f);
-						const float harm = (1.3f + 1.2f * s->chr) + (0.8f + 1.6f * s->chr + 1.2f * s->tone) * fe;
-						float fc = hz * harm * p2(-(s->note - 60.0f) * (1.0f / 72.0f));
-						float cap = 1400.0f + 1800.0f * s->chr;
-						cap = cap < 1.6f * hz ? 1.6f * hz : cap;
-						fc = clampf(fc, 1.2f * hz, cap);
-						s->rk = clampf(1.0f - p2(-fc * (9.0647f / SR)), 0.005f, 0.8f);
-					} else {
-						/* the quack: the envelope filter's sweep up from its floor */
-						const float q = s->menv * s->amp;
-						float fc = (120.0f + 700.0f * s->tone * s->tone + q * (250.0f + 3200.0f * s->chr)) *
-							p2((s->note - 40.0f) * (1.0f / 24.0f));
-						fc = clampf(fc, 1.2f * hz, 5000.0f);
-						s->ra = clampf(6.2831853f * fc * (1.0f / SR), 0.0f, 0.6f);
-						s->rb = 1.3f - 0.85f * s->chr;
-					}
-				}
-				float b2 = s->p2 + inc * (1.0f / 1.0034f);
-				b2 -= (float)(int)b2;
-				s->p2 = b2;
-				const float sa = saw(ph, inc);
-				if (w[T_RIBBON] > 0.0f) {                  /* two saws a few cents apart, the ladder */
-					const float xin = 0.5f * (sa + saw(b2, inc)) - s->rq * s->r4, g = s->rk;
-					s->r1 += g * (xin - s->r1);
-					s->r2 += g * (s->r1 - s->r2);
-					s->r3 += g * (s->r2 - s->r3);
-					s->r4 += g * (s->r3 - s->r4);
-					x += w[T_RIBBON] * T_GAIN[T_RIBBON] * s->r4 * (1.0f + 0.6f * s->rq);
-				}
-				if (w[T_FUNK] > 0.0f) {                    /* a saw and a square, the state variable */
-					float sb = ph + 0.5f;
-					sb -= sb >= 1.0f ? 1.0f : 0.0f;
-					const float xin = 0.75f * sa - 0.35f * saw(sb, inc);
-					s->r1 += s->ra * s->r2;
-					const float hi = xin - s->r1 - s->rb * s->r2;
-					s->r2 = clampf(s->r2 + s->ra * hi, -4.0f, 4.0f);
-					x += w[T_FUNK] * T_GAIN[T_FUNK] * 1.5f * s->r1;
-				}
-			}
-			float y;
 			if (s->kind == K_LEAD || s->kind == K_ARPBASS)
 				y = svf_run(&s->fs, &s->fc, x, g_lp, g_bp, g_hp);
 			else
 				y = svf_run(&s->fs, &s->fc, x, 1.0f, 0.0f, 0.0f);
+		gv_out:
 			/* Glag's waveshapers, each note its own (so no two notes intermodulate): the
 			 * Chebyshev exciter (the note brought to full scale by its own level, T2 the octave,
 			 * T3 the twelfth, the level put back) on the lead and the comping; the fuzz (a
@@ -4012,10 +3930,11 @@ void ls_render(float *L, float *R, int n)
 			y *= (s->sq ? s->env * s->env : s->env) * s->amp * mg4[s->kind == K_LEAD ? 1 : s->kind == K_COMP ? 3 : 2] *
 				arr_g[s->kind == K_LEAD ? 1 : s->kind == K_COMP ? 4 : 2];
 			float yl = y * s->gl, yr = y * s->gr;
-			if (w[T_ORGAN] > 0.0f) {                       /* (v11: the Leslie swaps the sides) */
-				const float lz = 0.55f * w[T_ORGAN] * sinv(les_ph + 0.03f * (float)(k & 3));
-				yl *= 1.0f + lz;
-				yr *= 1.0f - lz;
+			if (s->gv == T_ORGAN) {
+				/* the Leslie: "the organ's level swaps between the sides" (glag_new.h:583,
+				 * lsp 0.55, its phase once a block) */
+				yl *= 1.0f + 0.55f * gv_l0;
+				yr *= 1.0f - 0.55f * gv_l0;
 			}
 			s->lastl = yl;
 			s->lastr = yr;
