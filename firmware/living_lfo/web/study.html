@@ -103,7 +103,7 @@ input[type=text]::placeholder{color:#7f9c97}
 <header class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>Living LFO <small>melody study</small></h1>
+      <h1>Living LFO <small>melody study, v15</small></h1>
       <p>Each harbor's melody and bass over its chords, as the engine wrote them: one visit per harbor at ×1, seed 1, the faders on the corner, four rounds of four minutes each. Round 1 is the home the arrival dealt; rounds 2 and 3 stray further from it; round 4 strays furthest. Home comes back in round 5, which isn't shown. Every note is labelled with what it does. Play a phrase, slow it down, flag the ones that don't work and copy the flags back to me.</p>
     </div>
     <div class="go">
@@ -183,7 +183,7 @@ const HOW = [
   ["The melody writer, in Bohren's manner (Glag's Rain Window): a motif of a few notes leaning into a long tone, the motif again, an answer, then whole bars of rest. Sparse, behind the beat, the answer seldom home: it leaves 40 % more lines open than a plain writer would. The comping answers in the gap with the phrase's last notes, lower.", "Glag's upright in the noir: the root on the one when the chord moves, held most of the bar; on three, only when it's busier, the fifth, a passing note or the root; walking a semitone into a chord that's due."],
   ["No line: the chords are the music, two to each gust, Lydian and Ionian, the key stepping by major thirds each pass.", "None: the drone's chord."],
   ["The arp, glitched: its voices on the source's values through the altered scale, ratchets inside notes.", "The glitch groove's bass: the root, then at random the third, fifth, octave or the octave down, short."],
-  ["The melody writer in Umbrella Season's manner (more room than most): motif, motif again, answer, breath; the most unresolved after lamplight, long tones on the seventh and the colours. Under it Glag's harpsichord runs through each chord (Alberti, up and down, groups of three, or a ground of root and octave, written afresh on every chord).", "A ground in eighths, after Nyman: root and octave, leaning on the fifth on the third beat, walking a semitone into a chord that's due."],
+  ["The melody writer as a Berlin School lead (v15): long tones over the sequence, sparse, seldom answered; two octaves down, dark. Under it the sequencer in sixteenths runs through each chord's root, third and fifth over two octaves (one of five shapes, a step of it changed now and then at a chord), its filter sweeping over sixteen bars; at the arc's height a second sequence an octave up in eighths.", "The sequencer is the bass: its root under A2, and a long low root under each bar."],
   ["The arp's line on flute and breath through the minor pentatonic; in a turning bar it leaps up an octave into the echo.", "The dub riff: one riff a section, each note held to the next, out for the section's last half bar (Glag's drop) and back on the one."],
   ["The arp in phrases, never ending on the chord's root, walking from hirajoshi to in to insen and back on F, a note or two at a time.", "None: the drone and the bells."],
   ["The arp's line, open-ended (never home on the root); the ribbon answers below it after a phrase or a long gap, against the line.", "None: the arp's low voice is the floor."],
@@ -203,6 +203,11 @@ let R = 0, DATA = ROUNDS.map((x) => x[0]);
 const RNAME = ["home", "a little bolder", "bolder", "boldest"];
 const ARCN = ["Glag's arc (two tops, the second higher)", "a slow build to a late top", "an early top, a long valley, a late swell"];
 /* what v14 changed, by harbor (appended to the line's description) */
+/* v15: what changed since (the study plays the notes; the ornaments are the page's, heard there) */
+const V15 = {1: "v15: the sax an octave lower, darker, each note shaped and held no longer than a breath (the study shows the writer's lengths).",
+  4: "v15: rebuilt as the Berlin School, in E minor, at 96 bpm: i, bVI, bVII, i and its kin, four bars a chord.",
+  5: "v15: 74 bpm.",
+  6: "v15: a ribbon two octaves under the line plays back its last notes now and then, as they were or upside down (heard on the emulator page)."};
 const V14 = {1: "v14: Glag's five shapes (a question, an arch, a turn, a repeat then a leap, a sigh); the visit's motif comes back to open a phrase, changed in one thing; about one answer in five comes home to the root; louder through each phrase; vibrato only late in long notes.",
   4: "v14: Glag's five shapes, the motif coming back changed, an answer home now and then, louder through each phrase, vibrato only late in long notes.",
   9: "v14: Glag's five shapes, the motif coming back changed, an answer home now and then, louder through each phrase, vibrato only late in long notes.",
@@ -215,7 +220,7 @@ const SLUG = DATA.map((h) => h.name.replace(/\s+/g, "-").toLowerCase());
 let H = 4, hd = null, rate = 1, loop = false, cur = 0, playing = false, showN = 30;
 const on = {m: true, a: true, r: true, f: true, x: true, b: true, c: true};
 let flags = {};
-try { flags = JSON.parse(localStorage.getItem("living-lfo-study-flags-v14") || "{}") || {}; } catch (e) {}
+try { flags = JSON.parse(localStorage.getItem("living-lfo-study-flags-v15") || "{}") || {}; } catch (e) {}
 
 const nn = (m, key) => (SHARPKEYS.has(key % 12) ? SH : FL)[((Math.round(m) % 12) + 12) % 12];
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -317,7 +322,7 @@ function renderHead() {
   $("hscale").innerHTML = sc.map((p, i) => `<span>${esc(nn(p, k))}<small>${i + 1}</small></span>`).join("");
   const lineName = line ? PART[line][0] : "none";
   const tb = line ? TIMBRE[(notes.find((n) => n.p === line) || {}).tb] || "" : "";
-  $("how").innerHTML = `<p><b>The line</b> (${esc(lineName)}${tb ? ", on the " + esc(tb) : ""}). ${esc(HOW[d.h][0])}${V14[d.h] ? " " + esc(V14[d.h]) : ""}</p><p><b>The bass.</b> ${esc(HOW[d.h][1])}</p>`;
+  $("how").innerHTML = `<p><b>The line</b> (${esc(lineName)}${tb ? ", on the " + esc(tb) : ""}). ${esc(HOW[d.h][0])}${V14[d.h] ? " " + esc(V14[d.h]) : ""}${V15[d.h] ? " " + esc(V15[d.h]) : ""}</p><p><b>The bass.</b> ${esc(HOW[d.h][1])}</p>`;
   const km = d.kmove ? `, the key ${d.kmove > 0 ? "up" : "down"} ${Math.abs(d.kmove)} semitone${Math.abs(d.kmove) > 1 ? "s" : ""}` : "";
   $("hround").textContent = `Round ${R + 1} of the visit: ${RNAME[R]}${d.adv ? ` (how far it strays: ${d.adv.toFixed(2)})` : ""}. The arc: ${ARCN[d.arc] || ARCN[0]}${km}. One step is ${(d.grid * 1000).toFixed(0)} ms; a bar is ${d.bar} steps (${(d.grid * d.bar).toFixed(2)} s).`;
   $("rounds").innerHTML = ROUNDS[d.h].map((x, r) => `<button class="tog${r === R ? " on" : ""}" type="button" data-r="${r}" aria-pressed="${r === R}">Round ${r + 1}: ${esc(RNAME[r])}</button>`).join("");
@@ -353,7 +358,7 @@ function renderFlags() {
       `  bass under it: ${f.bass || "none"}\n  comping's answers: ${f.answers || "none"}\n` +
       `  time: ${f.tempo}; chords: ${f.chlen}`;
   });
-  $("flags").textContent = lines.length ? "Living LFO melody study (v14, seed 1, ×1)\n" + lines.join("\n") : "Nothing flagged yet.";
+  $("flags").textContent = lines.length ? "Living LFO melody study (v15, seed 1, ×1)\n" + lines.join("\n") : "Nothing flagged yet.";
 }
 /* v14: what the review asked the export for: octaves, lengths, loudness, the bass and the
  * answers under the phrase, the tempo and the chords' lengths in bars */
@@ -369,7 +374,7 @@ function detailOf(p) {
   const chlen = chs.map((c, i) => { const nx = hd.chords[hd.chords.indexOf(c) + 1]; return `${c.name} ${nx ? ((nx.t - c.t) / bar).toFixed(1) : "?"} bars`; }).join(", ");
   return {detail, bass, answers, chlen, tempo: `a step ${(st * 1000).toFixed(0)} ms, ${hd.d.bar} steps a bar (${bar.toFixed(2)} s, about ${(240 / bar).toFixed(0)} bpm if a bar is four beats)`};
 }
-function saveFlags() { try { localStorage.setItem("living-lfo-study-flags-v14", JSON.stringify(flags)); } catch (e) {} }
+function saveFlags() { try { localStorage.setItem("living-lfo-study-flags-v15", JSON.stringify(flags)); } catch (e) {} }
 
 /* ---- the roll ---- */
 const cv = $("roll"), cx = cv.getContext("2d");

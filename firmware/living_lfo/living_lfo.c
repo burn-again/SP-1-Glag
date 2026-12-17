@@ -280,8 +280,8 @@ const float LL_HARBOR[16][LL_NP] = {
 	/* 0001 */ {0.25f, 2.0f, 0.15f, 1.40f, 0.15f, 0.15f, 0.80f, 0.45f, 0.05f, 0.00f, 2.00f, 0.30f, 8.0f},
 	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 12.0f},
 	/* 0011 */ {0.00f, 1.0f, 0.25f, 8.00f, 0.75f, 0.40f, 0.75f, 0.85f, 0.00f, 0.10f, 0.15f, 0.00f, 16.0f},
-	/* 0100 */ {0.00f, 2.0f, 0.30f, 2.10f, 0.35f, 0.20f, 0.55f, 0.00f, 0.00f, 0.00f, 1.50f, 0.06f, 8.0f},
-	/* 0101 */ {0.00f, 1.0f, 0.35f, 2.00f, 0.40f, 0.35f, 0.55f, 0.05f, 0.00f, 0.05f, 0.25f, 0.10f, 8.0f},
+	/* 0100 */ {0.35f, 3.0f, 0.30f, 3.20f, 0.30f, 0.40f, 0.70f, 0.00f, 0.00f, 0.10f, 2.00f, 0.00f, 8.0f},   /* (v15: Berlin, 96) */
+	/* 0101 */ {0.00f, 1.0f, 0.35f, 2.47f, 0.40f, 0.35f, 0.55f, 0.05f, 0.00f, 0.05f, 0.25f, 0.10f, 8.0f},   /* (v15: 74, asked) */
 	/* 0110 */ {0.00f, 1.0f, 0.30f, 4.00f, 0.25f, 0.25f, 0.45f, 0.00f, 0.00f, 0.05f, 0.35f, 0.00f, 12.0f},
 	/* 0111 */ {0.00f, 1.0f, 0.22f, 2.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.04f, 0.20f, 2.00f, 0.00f, 20.0f},
 	/* 1000 */ {0.95f, 6.0f, 0.00f, 1.00f, 0.05f, 0.30f, 0.40f, 0.00f, 0.03f, 0.05f, 4.00f, 0.00f, 16.0f},
@@ -302,7 +302,7 @@ const float LL_HARBOR[16][LL_NP] = {
  *   0001 embers      C  harmonic minor      1001 fog           Bb  Aeolian
  *   0010 wind        E  Lydian (v11)        1010 tide          Eb  yo (pentatonic)
  *   0011 Geiger      F# altered             1011 off-world     B   Lydian
- *   0100 umbrella    Eb Ionian (v6)         1100 lamplight     G   harmonic minor
+ *   0100 umbrella    E  Aeolian (v15)       1100 lamplight     G   harmonic minor
  *   0101 dripping    A  minor pentatonic    1101 submerged     E   Hungarian minor
  *   0110 glass       F  hirajoshi (v6)      1110 sequencer     Eb  Ionian
  *   0111 aurora      Ab Mixolydian b6       1111 full bloom    Db  Ionian                  */
@@ -312,11 +312,11 @@ const uint8_t LL_HARBOR_FAMILY[16] = {
 	LL_FAM_HARMONIC, LL_FAM_MAJOR, LL_FAM_PENT, LL_FAM_MAJOR,
 	LL_FAM_HARMONIC, LL_FAM_DOUBLE, LL_FAM_MAJOR, LL_FAM_MAJOR,
 };
-const uint8_t LL_HARBOR_MODE[16] = {1, 0, 3, 6, 0, 4, 0, 4, 4, 5, 3, 3, 0, 3, 0, 0};
-const uint8_t LL_HARBOR_KEY[16] = {2, 0, 4, 6, 3, 9, 5, 8, 1, 10, 3, 11, 7, 4, 3, 1};
+const uint8_t LL_HARBOR_MODE[16] = {1, 0, 3, 6, 5, 4, 0, 4, 4, 5, 3, 3, 0, 3, 0, 0};
+const uint8_t LL_HARBOR_KEY[16] = {2, 0, 4, 6, 4, 9, 5, 8, 1, 10, 3, 11, 7, 4, 3, 1};
 const int8_t LL_HARBOR_PROG[16][8] = {
 	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, 5, 1, 2, 1, -1}, {0, 1, -1},
-	{0, 3, -1}, {0, 3, -1}, {0, 4, 1, 0, -1}, {0, 6, 3, 0, -1},
+	{0, 5, 6, 0, -1}, {0, 3, -1}, {0, 4, 1, 0, -1}, {0, 6, 3, 0, -1},
 	{0, 1, 3, 1, 0, 5, 6, 1}, {0, 5, 3, 4, -1}, {0, 3, -1}, {0, 1, -1},
 	{0, 0, 3, 4, -1}, {0, 5, 6, 0, -1}, {3, 4, 2, 5, -1}, {3, 2, 5, 1, 4, 0, -1},
 };
@@ -418,6 +418,12 @@ static const gstep GP_UMBR[] = {{5, MJ7, G9 | G13, 2}, {5, MI6, G9, 2}, {4, MN7,
 	{2, MN7, G9, 1}};
 static const gstep GP_UMBR2[] = {{5, MJ7, G9, 2}, {4, DM7, GB9, 2}, {9, MN7, G9, 2}, {10, DM7, G9 | G13, 1},
 	{0, SUS, G9, 1}};
+/* v15: umbrella as the Berlin School (asked: Tangerine Dream's and Schulze's sequencer years):
+ * minor triads held four bars under the sequence, i, bVI, bVII, i; i held long, iv, v; i, bIII,
+ * bVII, iv9 */
+static const gstep GP_BERLIN[] = {{0, MIN, G9, 4}, {8, MAJ, 0, 4}, {10, MAJ, 0, 4}, {0, MIN, 0, 4}};
+static const gstep GP_BERLIN2[] = {{0, MIN, G9, 8}, {5, MIN, 0, 4}, {7, MIN, G11, 4}};
+static const gstep GP_BERLIN3[] = {{0, MIN, G9, 4}, {3, MAJ, G9, 4}, {10, MAJ, 0, 4}, {5, MN7, G9, 4}};
 #define GP(a) {a, (uint8_t)(sizeof a / sizeof a[0])}
 static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
 	GP(GP_LIFT), GP(GP_RAIN), GP(GP_PINES), GP(GP_DOOM), GP(GP_CLICHE), GP(GP_WALL), GP(GP_BALLAD),
@@ -427,6 +433,7 @@ static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
 	GP(GP_PRE1), GP(GP_PRE2), GP(GP_PRE3), GP(GP_BR1), GP(GP_LESNOTO), GP(GP_LESBR),
 	GP(GP_MINV), GP(GP_MINC), GP(GP_MINP), GP(GP_MINB), GP(GP_MINC2), GP(GP_DORB), GP(GP_BOSSA),
 	GP(GP_LAMENT), GP(GP_EMBERS), GP(GP_NEAP), GP(GP_UMBR), GP(GP_UMBR2),
+	GP(GP_BERLIN), GP(GP_BERLIN2), GP(GP_BERLIN3),
 };
 const char *const LL_PROG_NAME[LL_NPROG] = {
 	"lift: i, bVII7", "rain: IV, I, the long turn home", "pines: I, vi, IV, V",
@@ -445,6 +452,7 @@ const char *const LL_PROG_NAME[LL_NPROG] = {
 	"Dorian bridge: bVI#11, bVII9, i9", "minor bossa", "lament: i, bVI, bVII, i, iv, V7b9",
 	"embers: i(maj7), bVI#11, iv9, V7b9", "Neapolitan: i9, bII#11, V7b9, i(maj7), bVI9",
 	"umbrella: IV9, iv6, iii, vi, ii", "umbrella: IV, III7, vi9, bVII9, Isus",
+	"Berlin: i, bVI, bVII, i", "Berlin: i held, iv, v", "Berlin: i, bIII, bVII, iv9",
 };
 const char *const LL_GLUE_NAME[LL_NGLUE] = {
 	"the drums alone", "the bass alone", "stop time", "kime", "ritardando", "wash",
@@ -458,7 +466,7 @@ const char *const LL_GLUE_NAME[LL_NGLUE] = {
 const int8_t LL_HARBOR_GPROG[16][7] = {
 	{-1}, {LL_PROG_EMBERS, LL_PROG_NEAP, LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_MINB, LL_PROG_LAMENT,
 	-1}, {-1}, {-1},
-	{LL_PROG_UMBR, LL_PROG_UMBR2, LL_PROG_WIST, LL_PROG_LETTER, LL_PROG_PINES, -1},
+	{LL_PROG_BERLIN, LL_PROG_BERLIN2, LL_PROG_BERLIN3, -1},
 	{-1}, {-1}, {-1},
 	{-1}, {LL_PROG_CLICHE2, LL_PROG_DOOM, LL_PROG_WALL, LL_PROG_CLICHE, LL_PROG_LAMENT, LL_PROG_MINC, -1},
 	{-1},
@@ -2017,7 +2025,7 @@ typedef struct { uint8_t space, glacial, sparse, hook, orn, answer, lag, floor; 
 static const manner MANNER[16] = {
 	[1] = {75, 25, 60, 0, 6, 55, 60, 20, 46, 65},
 	[9] = {85, 50, 70, 0, 4, 70, 80, 25, 46, 63},
-	[4] = {65, 30, 60, 0, 0, 50, 25, 15, 48, 67},   /* (v6: umbrella's cello, Umbrella Season's; v8: more room) */
+	[4] = {70, 55, 65, 0, 0, 20, 0, 15, 48, 64},    /* (v15: the Berlin lead: long tones over the sequence) */
 	[11] = {60, 25, 85, 0, 0, 75, 40, 20, 50, 70},  /* (v6: the low voice answers more) */
 	[12] = {85, 45, 75, 0, 10, 60, 60, 20, 53, 69},   /* (v8: Chet's and Badalamenti's space; v9: more) */
 	[14] = {45, 10, 45, 0, 0, 35, 0, 15, 55, 74},
@@ -2026,7 +2034,7 @@ static const manner MANNER[16] = {
 /* v8: how unresolved each noir lead is (Chet Baker's and Badalamenti's lines in Glag: the
  * long tones on the seventh and the colours, the answer seldom home): umbrella and lamplight
  * most, embers and fog a little */
-static const float UNRES[16] = {[1] = 0.4f, [4] = 0.6f, [9] = 0.4f, [11] = 0.3f, [12] = 0.8f};
+static const float UNRES[16] = {[1] = 0.4f, [4] = 0.3f, [9] = 0.4f, [11] = 0.3f, [12] = 0.8f};
 const float LL_HARBOR_MELODY[16] = {0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
 	0.0f, 1.0f, 0.0f, 0.6f, 1.0f, 0.0f, 0.5f, 0.8f};
 /* noir rhythms in eighths: B's sparest (one and two notes), B's fuller, A's (PH_RHY); the

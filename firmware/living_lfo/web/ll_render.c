@@ -4,6 +4,7 @@
  *   ll_render -harbors      every harbor and open water for -t seconds each: levels
  *   ll_render -times        the same at the slowest, normal and fastest times
  *   -v3                     without v4's grid, phrases and Glag's chords
+ *   -noorn                  v15: without the ornament lane
  * -code takes the page's patch code (see emulator.html: patchCode) and plays what it plays:
  * the same seed and settings from the start. The same placement as ll_wasm.c: one tick, then
  * its 480 samples, events at their sample. */
@@ -186,6 +187,8 @@ static int parse_code(const char *code, patch *p)
 			p->time_scale = (float)atof(v);
 		else if (!strcmp(w, "vol"))
 			p->vol = (float)atof(v) * 0.01f;
+		else if (!strcmp(w, "ornaments"))         /* (v15: the ornament lane) */
+			ls_ornaments(strcmp(v, "off") != 0);
 	}
 	return 0;
 }
@@ -489,6 +492,7 @@ int main(int argc, char **argv)
 				return 2;
 			}
 		} else if (!strcmp(argv[i], "-brief")) p.cfg.harbor_modes = 0;
+		else if (!strcmp(argv[i], "-noorn")) ls_ornaments(0);   /* (v15: v14's lines, no ornaments) */
 		else if (!strcmp(argv[i], "-v3")) p.cfg.grid_lock = p.cfg.phrasing = p.cfg.gchords = 0;
 		else if (!strcmp(argv[i], "-harbors")) harbors = 1;
 		else if (!strcmp(argv[i], "-mel")) show_mel = 1;

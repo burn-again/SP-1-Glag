@@ -131,6 +131,8 @@ enum ls_param {
 	S_BS_FUNK,       /* Glag's funk bass: saw and square through an envelope filter's quack     */
 	/* v14 */
 	S_LD_LATE,       /* the lead's vibrato only late in long notes (Glag's), none on short ones */
+	S_LD_SHAPE,      /* v15: the horn's shaped envelopes (Glag's 7): each note's contour by how it
+	                  * arrives, held no longer than a breath, the vibrato on hard notes or the tail */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];
@@ -153,7 +155,8 @@ void ls_mute(int layer, int on);
 void ls_drop(int on);
 /* For the page: 0 the lead's attack (s), 1 its sustain (0..1), 2 its release (s, to -17 dB; 0
  * none), 3 note length (x), 4 the drop (0 in, 1 out, 2 waiting for the fill, 3 filling),
- * 5-8 the layers (1 on, 0 muted). */
+ * 5-8 the layers (1 on, 0 muted); v15: 9 the last ornament (OR_*, -1 none), 10 where (0 a
+ * phrase's start, 1 a long note, 2 a peak, 3 an end), 11 seconds since, 12 the lane on. */
 const float *ls_info(void);
 float ls_level(void);               /* output level, a slow peak meter, 0..1 */
 const float *ls_sound(void);        /* the sound table's blend at the last ls_control(), S_N values */
@@ -175,6 +178,8 @@ enum { LS_LY_SPACE, LS_LY_DRONE, LS_LY_LEAD, LS_LY_BASS, LS_LY_COMP, LS_LY_KIT, 
        LS_LY_HISS, LS_LY_SHAPE, LS_LY_GLUE, LS_LY_LEAD2, LS_LY_POLY, LS_NLY };
 const float *ls_load(void);
 void ls_governor(int on);          /* shed layers over the budget (on by default) */
+/* v15: the melody's ornament lane, after the field guide (on by default); off plays v14's lines */
+void ls_ornaments(int on);
 void ls_log_clear(void);
 
 #endif

@@ -37,7 +37,7 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v14**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v15**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
@@ -49,7 +49,8 @@ monolith without repeats) is commit `2c700cd`, and v11 (eight of Glag's voices, 
 wistful city pop, turns every fourth bar) is commit `6b63064`, and v12 (Glag's voices as Glag
 runs them) is commit `9f2b5ab`, and v12b (the slow sequencer's clicks, Glag's sine table, kit
 rotation in Geiger and the sequencer) is commit `e1f4b00`, and v13 (umbrella after Nyman, the slow sequencer's phasing on the
-chords) is commit `02bbb8b`. All fourteen pages are still up on their own for comparison.
+chords) is commit `02bbb8b`, and v14 (each visit a piece, the melody review's lessons) is commit
+`ccee88b`. All fifteen pages are still up on their own for comparison.
 
 **The melody study page** (`web/study.html`, built by `web/build_study.sh` into
 `build/living-lfo-study.html`). It plays each harbor's melody and bass over its chords and
@@ -68,6 +69,61 @@ and lets you flag a phrase with a note and copy the flags. Since v14 a copied fl
 what the melody review (given with the v14 request) found missing: each note's name and
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
+
+**What v15 changes** (asked for after listening to v14, with "The Nocturnal Ornamentation Field
+Guide" given with the request):
+
+- **An ornament lane, to hear A/B.** The page has a button by the readouts (and a setting,
+  and `ornaments=on|off` in the patch code; `ll_render -noorn`): B plays the melody with the
+  guide's ornaments, A plays the lines as v14 did. They are the synth's (`orn_eval`,
+  `ll_synth.c`), played as Glag's legato: the pitch moves inside the one note, the neighbour
+  a little softer (−1.5 to −2 dB) and its filter a little open (×1.3). About one in four bars,
+  never two running, 60 % of the places that qualify, placed where the guide places them:
+  - a phrase's start: a crushed grace from above (45 ms), a scoop up into the note, a slide
+    from below (lower, main, upper, main), or the note entering 60–130 ms late;
+  - a long note: the slow mordent (straight, a lean into the semitone above from 30 to 50 %
+    of the note, back, vibrato only after 72 %, the tail dissolving 4 dB), the stretched
+    neighbour (starting on the semitone above and resolving after a third of the note), a
+    delayed vibrato, or a turn;
+  - the phrase's peak: a mordent from above, a turn, or a short trill;
+  - its end: a fall-off (up to five semitones down as it fades), a mordent from below, or a
+    delayed vibrato.
+  The quick ones use the scale's neighbours (city pop's upper neighbours are its 9ths and
+  13ths); the slow ones the semitone above; below the key's root, the leading tone. The
+  lamplight trumpet's own grace and mordent (the engine's, since v5) stay in both A and B.
+  Glag's voices (the shimmer, flute, ribbon and the rest) keep their own pitch: on them only
+  the late entrance.
+- **Embers' sax** (asked: too harsh up high, droning, too much vibrato; no vinyl). An octave
+  lower (it sounds 31–55, about Glag's fog register). Darker: the filter's cap 600–1300 Hz by the
+  velocity, darker again above C3 (was 900–2100). Glag's shaped envelopes (its doc, 7) on each
+  note, chosen by how the note arrives: after a breath it blooms (or pushes), rising it pushes,
+  blooms or twists, falling it leans, sags or stays, a repeat twists or sags, a step sags,
+  twists or blooms; under 0.6 s flat; a loud long note fades 2–4.5 dB after its peak; at most
+  6 dB taken, never faster than 9 dB a second. A sax breathes: a note is held no longer than
+  1.4 s (2.2 s at a phrase's end), then its release (the median note was 2 s, held). Vibrato
+  only on a hard note (velocity 0.66 and up, from near its middle) or at the tail of a long
+  note or a phrase's end, shallower. No vinyl crackle.
+- **Umbrella is the Berlin School** (asked: the Nyman scrapped; lower, low-passed). E minor
+  (Aeolian), 96 bpm, minor triads four bars a chord: i, ♭VI, ♭VII, i; i held, iv, v; i, ♭III,
+  ♭VII, iv9. A sequencer in sixteenths through each chord's root, third and fifth over two
+  octaves, its root under A2: a saw through the page's resonant low-pass, its pattern dealt
+  from five of the school's shapes (the octave bounce, a pedal root with tones leaping off it,
+  a turn, up and down, threes against the bar), a step changed now and then at a chord, now
+  and then a new shape; the filter sweeps over sixteen bars and opens with the arc; at the
+  arc's height a second sequence an octave up in eighths across the stereo. A string machine
+  (saw and triangle on a wide chorus), a long low root under each bar, a dark lead two octaves
+  down (saw, sine, triangle) singing long tones, a dotted echo, a big room, tape. No drums,
+  no comping.
+- **Dripping** at 74 bpm (was 60), and dubbier: in a held bar the echo's feedback is ridden up
+  (+0.14) and its tone opened, and so in one bar of almost half the phrases; a held bar comes
+  in half the phrases (was 40 %); one skank chord in seven is thrown into the echo.
+- **Glass** has a ribbon two octaves under its line (none below C2): at a phrase's end, about
+  half the time, it plays back the last four notes in their rhythm a little stretched, as they
+  were (the mimic) or upside down about the first (the inversion), each kept in the scale.
+- **Aurora no longer distorts when many notes sound.** At slow times its long notes piled up:
+  the echo loop saturated and the soft clip was reached. The lead and arp now go down by the
+  square root of how many sound at once (past about one at full level, at most 8 dB, in 12 ms,
+  back over 0.4 s), and the echo's feedback is 0.62 (was 0.7).
 
 **What v14 changes** (asked for after a review of the study page against Glag's noir and
 City Pop II engines, with notes on how those pieces work; both were given with the request):
@@ -152,6 +208,31 @@ and full bloom were kept as they are.
   contour on the chord's root, third, fifth, octave and tenth. At a chord change, a pair
   locked a pulse apart moves on to the next section (a lock was 6–14 s whatever the chords
   did), the music box's tails of the last chord let go, and the weave's loop is let go.
+
+### v15, measured
+
+All against v14 (`ccee88b`) built from git, the sweep's codes or seed 1. Nothing was listened
+to by ear.
+
+- **Clicks, levels** (the 148-run sweep, 60 s each, every corner and open water at seven
+  times): 681 clicks against v14's 682; peak 0.944 (v14 0.943). Glass at ×2 has 6 against 2:
+  its vibes steal each other's voices at that time in v14 too, and the run's notes went
+  another way after the ribbon's first answer; glass's ribbon plays on the comping's voices,
+  which glass leaves free, so it takes none of the vibes'. Umbrella is −2.8 to +0.7 dB of
+  v14 by the time, embers −0.6 to +0.2, the rest within 0.2 dB at the corners.
+- **Embers** (90 s, seed 1): the sax sounds 31–55 (v14 47–67); 500 Hz–1 kHz 2.6 dB and
+  1–2 kHz 1.6 dB down; the whole 1.3 dB quieter (its notes no longer held).
+- **Umbrella** (120 s): −22.5 dB against v14's −22.0, 1–2 kHz 2 dB darker; the sequencer plays
+  its sixteenths through each chord, the lead sounds 33–55.
+- **Dripping**: 63 arp notes a minute (v14 50), the groove's hits up 16 %, level the same.
+- **Glass**: the ribbon answers about every 10 s at ×1, between C2 and C4 (a first build took
+  every arp voice's notes as the line and its answers jumped to MIDI 20; fixed by folding each
+  note to within a tritone of the last).
+- **Aurora** (240 s): at ÷4 the echo loop's saturated samples went from 0.12 % to 0.003 % and the
+  output 1.1 dB down (−15.7 dB); the limiter never engages; at ×1 0.6 dB down.
+- **Ornaments** (240 s, seed 1, B): embers 8, umbrella 17, fog 8, lamplight 9, the sequencer 22,
+  full bloom 18; most at a phrase's start, then ends, peaks and long notes.
+- **Tests**: all pass (the umbrella test at the rails holds in its new key).
 
 ### v14, measured
 

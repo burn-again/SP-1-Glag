@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Living LFO v14</title>
-<meta name="claude:search" content="Living LFO v14: a playable browser emulator of a generative instrument for a four-fader SP-1, with sixteen harbors at the fader corners. v14 makes each visit to a harbor a piece: arriving deals a home (what plays, the arc's shape, the lead's register), the four-minute arc starts again (longer at slower times, shorter at faster), and each time round strays further from home before coming back to it; after two rounds home, a new home. Embers, umbrella, fog and lamplight take Glag's phrase shapes, a motif that returns changed, answers that sometimes come home, and late vibrato; dripping, glass, aurora and monolith phrase by the arc. v13 turns umbrella toward Michael Nyman (Glag's harpsichord running through the chords, a ground bass of root and octave in place of the funk bass, in the key it is in) and lets the slow sequencer's phasing move with the bass: its figure now plays each chord's third, a locked pair moves on at a chord change, and the old chord's music box tails let go. v12b, to set beside v12: the sequencer's clicks at slow time fixed (a voice stealing, the weave's loop written over while it played), Glag's sine table and phases in its voices, and the old trick of the kit's tracks rotating in Geiger past x1 and, at x8 and /8, in Geiger and the sequencer both, with a round robin on the drums and the sequencer's synth retriggers in Geiger. v12 runs Glag's eight voices as Glag does (at 24 kHz through its own half-band, each with its own filter and Glag's knob settings, no page filter over them), lets full bloom's hook rest whole bars and resolve home on the home chord, and stops the tom fills' pops. v11 ports eight of Glag's voices (music box, breath, flute, ribbon, shimmer, organ, funk bass, the upright's way of playing), reworks umbrella as wistful city pop, walks glass between hirajoshi, in and insen on F, and gives the grooves a turn every fourth bar. v10 glues the changes of pace in embers, fog, dripping and submerged over three bars as full bloom does, leaves glass, aurora and tide unresolved, and keeps monolith's voices from repeating. v9 gave Geiger its own unpitched kit (ratchets and zaps in place of the toms and woodblock), makes the off-world twinkles rare short questions, puts wind's chords on its gust (two chords to a breath, at every time) in a key that steps by major thirds, gives tide a filter on tangled waves, embers darker chords, lamplight more space, softens the cymbals of fog and monolith, folds submerged's whistling upper notes down, turns the slow sequencer's lead into Glag's glow, and glues full bloom's worlds together over three bars with fills after Glag's kit. Records what plays and saves the chords, melody, bass and drums as a MIDI file. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, a device load meter and a scrolling piano roll.">
+<title>Living LFO v15</title>
+<meta name="claude:search" content="Living LFO v15: a playable browser emulator of a generative instrument for a four-fader SP-1, with sixteen harbors at the fader corners. v15 adds an ornament lane after a field guide to nocturnal ornamentation (mordents, the stretched neighbour, turns, trills, scoops, fall-offs, delayed vibrato, late entrances, about one in four bars), to hear A/B; gives embers a lower, darker sax shaped note by note after Glag; turns umbrella into the Berlin School (a low sequencer through a sweeping filter, a string machine, E minor); speeds dripping to 74 bpm and makes it dubbier; adds a ribbon to glass that mimics or inverts its line two octaves down; and stops aurora distorting. v14 makes each visit to a harbor a piece: arriving deals a home (what plays, the arc's shape, the lead's register), the four-minute arc starts again (longer at slower times, shorter at faster), and each time round strays further from home before coming back to it; after two rounds home, a new home. Embers, umbrella, fog and lamplight take Glag's phrase shapes, a motif that returns changed, answers that sometimes come home, and late vibrato; dripping, glass, aurora and monolith phrase by the arc. v13 turns umbrella toward Michael Nyman (Glag's harpsichord running through the chords, a ground bass of root and octave in place of the funk bass, in the key it is in) and lets the slow sequencer's phasing move with the bass: its figure now plays each chord's third, a locked pair moves on at a chord change, and the old chord's music box tails let go. v12b, to set beside v12: the sequencer's clicks at slow time fixed (a voice stealing, the weave's loop written over while it played), Glag's sine table and phases in its voices, and the old trick of the kit's tracks rotating in Geiger past x1 and, at x8 and /8, in Geiger and the sequencer both, with a round robin on the drums and the sequencer's synth retriggers in Geiger. v12 runs Glag's eight voices as Glag does (at 24 kHz through its own half-band, each with its own filter and Glag's knob settings, no page filter over them), lets full bloom's hook rest whole bars and resolve home on the home chord, and stops the tom fills' pops. v11 ports eight of Glag's voices (music box, breath, flute, ribbon, shimmer, organ, funk bass, the upright's way of playing), reworks umbrella as wistful city pop, walks glass between hirajoshi, in and insen on F, and gives the grooves a turn every fourth bar. v10 glues the changes of pace in embers, fog, dripping and submerged over three bars as full bloom does, leaves glass, aurora and tide unresolved, and keeps monolith's voices from repeating. v9 gave Geiger its own unpitched kit (ratchets and zaps in place of the toms and woodblock), makes the off-world twinkles rare short questions, puts wind's chords on its gust (two chords to a breath, at every time) in a key that steps by major thirds, gives tide a filter on tangled waves, embers darker chords, lamplight more space, softens the cymbals of fog and monolith, folds submerged's whistling upper notes down, turns the slow sequencer's lead into Glag's glow, and glues full bloom's worlds together over three bars with fills after Glag's kit. Records what plays and saves the chords, melody, bass and drums as a MIDI file. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, a device load meter and a scrolling piano roll.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -84,6 +84,7 @@ details.ld textarea{width:100%;min-height:72px;border-radius:10px;border:1px sol
 .stat{padding:10px 0;border-bottom:1px solid var(--sea3)}
 .stat b{display:block;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.3}
 .stat span{font-size:13px;color:var(--mute)}
+.stat.orn .tog{display:block;margin-top:8px;min-height:40px}
 @media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .meter{height:4px;background:var(--sea3);border-radius:2px;margin-top:6px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:var(--coral)}
@@ -154,8 +155,8 @@ code{font-size:14px;overflow-wrap:anywhere}
 <header class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>Living LFO <small>v14</small></h1>
-      <p>Four faders steer four coupled modulators; each of the sixteen fader corners is a harbor with its own sound, key and scale. v14: each visit to a harbor is a piece of its own. Arriving deals a home: what the roll drew (the source, the shape, the gaps, the loop, the progressions) and, in embers, umbrella, dripping, glass, aurora, monolith, fog and lamplight, the arc's shape, the lead's register and how its phrases behave. The four-minute arc starts again on arrival (at ÷8 it takes 11 minutes, at ×8 85 seconds: the square root of the time). Each time round strays further from home (other progressions, another source, the lead higher or lower, at the boldest the key a fourth or a fifth away), then home comes back exactly; after two rounds home, a new home. Leave for less than half a minute and come back, and it carries on where it was. Embers, umbrella, fog and lamplight sing in Glag's five shapes (a question, an arch, a turn, a repeat then a leap, a sigh), the visit's motif comes back changed, about one answer in five comes home, phrases grow louder to their end, and the horns' vibrato comes only late in long notes. Dripping, glass, aurora and monolith phrase by the arc: short phrases and rests of bars at its bottom, longer ones at its top. v13: umbrella leans toward Michael Nyman, in the key it was in: Glag's harpsichord runs through each chord (Alberti, up and down, groups of three, a ground of root and octave, the figure written afresh on every chord; quarters slower, sixteenths faster, and a second harpsichord a third above at the fastest), a low string plays a ground bass in eighths in place of the funk bass, and the city groove is gone, the brushes' breath left. The slow sequencer's phasing moves with the bass: its figure (Piano Phase's contour) is now the chord's root, third and fifth, so every change of chord is heard in it; a pair locked a pulse apart moves on at the next chord, and the music box's tails of the last chord let go. v12b (to play beside v12): the sequencer's clicks at slow time are gone (a new note took a slot whose note was still sounding, and the weave's loop was written over while it played); the crackle's ghosts follow the groove's mute. Geiger past ×1 rotates its kit for a bar or two in eight: the kick's part on the snare, the snare's on the ratchet, the ratchet's on the zap, the zap's on the kick (the hats keep time). At ×8 and ÷8, Geiger and the sequencer both rotate, play a round robin on every drum (each hit a touch apart, as a sampler's alternate takes), and Geiger gets the sequencer's synth retriggers. Glag's voices read Glag's sine table with Glag's 32-bit phases. v12: Glag's eight voices run as Glag runs them, at 24 kHz through its half-band, each with its own filter, no page filter over them; full bloom's hook rests whole bars and comes home. v11: eight of Glag's voices are here: the music box (off-world's twinkles, the sequencer's second player), breath and flute (dripping's line; lamplight's echoes between its chords), the ribbon (aurora's answers, below its line, against it), the shimmer and the organ (umbrella, now a wistful city pop ballad: IVmaj9 to the borrowed minor iv, a funk bass played with the fingers), and the upright as Glag plays it (fog: the root when the chord moves, let ring). Glass stays on F and walks hirajoshi, in, insen and back, a note or two at a time. Wind is an octave down, in Lydian and Ionian. Geiger, dripping, submerged and the sequencer play three bars, then one that turns (thinned to a fill, a glue, half time); Geiger glues some changes of tier; its blips are softer as time divides. Lamplight's bass walks the line cliche down. Monolith's attacks are smooth as time divides. The sequencer slower is two players phasing (Glag's Phase, after Reich). Full bloom's rim, the popping woodblock, is 70 % quieter. v10: when the time rocker changes the pace of embers, fog, dripping or submerged, they glue it over three bars as full bloom does (thinning, a wash: the brush's circle or the snare thrown into the echo, then a fill) before the new pace comes in. Glass (now in phrases) and aurora never end a line on the chord's root, and tide's chords hang on the fourth or the second. Monolith's voices never land where they last were. v9: Geiger has its own kit, no pitched toms or woodblock: ratchets (a burst of crushed clicks into the beat) and zaps (noise falling through a band), and a ratchet into each new groove past ×1. Off-world's twinkles are rare: three or four soft notes now and then, an octave over the middle, asking the chord a question and leaving it there. Wind changes chord twice for every swell of its gust, at every time, and every pass of its progression its key steps a major third. Tide's filter follows tangled waves, not one sine. Embers has darker chords (the minor with its major seventh, the Neapolitan). Lamplight plays half as much, slower. Fog's ride bell is an octave down; monolith's cymbals are noise, no ring. Submerged's high whistling notes fold down below G4. The sequencer's lead is rounder and turns into Glag's glow as time slows. Full bloom crosses between its worlds over three bars (thinning, a wash, one of Glag's fills), its tempo gliding across them, and its fills come from a pool after Glag's kit.</p>
+      <h1>Living LFO <small>v15</small></h1>
+      <p>Four faders steer four coupled modulators; each of the sixteen fader corners is a harbor with its own sound, key and scale. v15: the melody has an ornament lane after the field guide, to hear A/B (the button by the readouts): now and then, about one in four bars, a crushed grace, a scoop, a slide or a late entrance at a phrase's start; the slow mordent, the stretched neighbour, a delayed vibrato or a turn on a long note; a mordent, a turn or a short trill at the peak; a fall-off, a mordent from below or a delayed vibrato at the end, the pitch moving inside the note, the neighbour softer and a little brighter. Embers' sax is an octave lower and darker, and breathes: each note shaped by how it arrives (Glag's shaped envelopes), held no longer than a breath, its vibrato only on hard notes or at the tail; no vinyl. Umbrella is now the Berlin School: a low sequencer in sixteenths through a resonant filter that sweeps over sixteen bars, a string machine, a dark lead two octaves down, in E minor, no drums. Dripping is at 74 bpm and dubbier (the echo ridden up in held bars, skanks thrown into it). Glass has a ribbon two octaves under its line that plays back what it just played, as it was or upside down. Aurora no longer distorts when many notes sound. v14: each visit to a harbor is a piece of its own. Arriving deals a home: what the roll drew (the source, the shape, the gaps, the loop, the progressions) and, in embers, umbrella, dripping, glass, aurora, monolith, fog and lamplight, the arc's shape, the lead's register and how its phrases behave. The four-minute arc starts again on arrival (at ÷8 it takes 11 minutes, at ×8 85 seconds: the square root of the time). Each time round strays further from home (other progressions, another source, the lead higher or lower, at the boldest the key a fourth or a fifth away), then home comes back exactly; after two rounds home, a new home. Leave for less than half a minute and come back, and it carries on where it was. Embers, umbrella, fog and lamplight sing in Glag's five shapes (a question, an arch, a turn, a repeat then a leap, a sigh), the visit's motif comes back changed, about one answer in five comes home, phrases grow louder to their end, and the horns' vibrato comes only late in long notes. Dripping, glass, aurora and monolith phrase by the arc: short phrases and rests of bars at its bottom, longer ones at its top. v13: umbrella leans toward Michael Nyman, in the key it was in: Glag's harpsichord runs through each chord (Alberti, up and down, groups of three, a ground of root and octave, the figure written afresh on every chord; quarters slower, sixteenths faster, and a second harpsichord a third above at the fastest), a low string plays a ground bass in eighths in place of the funk bass, and the city groove is gone, the brushes' breath left. The slow sequencer's phasing moves with the bass: its figure (Piano Phase's contour) is now the chord's root, third and fifth, so every change of chord is heard in it; a pair locked a pulse apart moves on at the next chord, and the music box's tails of the last chord let go. v12b (to play beside v12): the sequencer's clicks at slow time are gone (a new note took a slot whose note was still sounding, and the weave's loop was written over while it played); the crackle's ghosts follow the groove's mute. Geiger past ×1 rotates its kit for a bar or two in eight: the kick's part on the snare, the snare's on the ratchet, the ratchet's on the zap, the zap's on the kick (the hats keep time). At ×8 and ÷8, Geiger and the sequencer both rotate, play a round robin on every drum (each hit a touch apart, as a sampler's alternate takes), and Geiger gets the sequencer's synth retriggers. Glag's voices read Glag's sine table with Glag's 32-bit phases. v12: Glag's eight voices run as Glag runs them, at 24 kHz through its half-band, each with its own filter, no page filter over them; full bloom's hook rests whole bars and comes home. v11: eight of Glag's voices are here: the music box (off-world's twinkles, the sequencer's second player), breath and flute (dripping's line; lamplight's echoes between its chords), the ribbon (aurora's answers, below its line, against it), the shimmer and the organ (umbrella, now a wistful city pop ballad: IVmaj9 to the borrowed minor iv, a funk bass played with the fingers), and the upright as Glag plays it (fog: the root when the chord moves, let ring). Glass stays on F and walks hirajoshi, in, insen and back, a note or two at a time. Wind is an octave down, in Lydian and Ionian. Geiger, dripping, submerged and the sequencer play three bars, then one that turns (thinned to a fill, a glue, half time); Geiger glues some changes of tier; its blips are softer as time divides. Lamplight's bass walks the line cliche down. Monolith's attacks are smooth as time divides. The sequencer slower is two players phasing (Glag's Phase, after Reich). Full bloom's rim, the popping woodblock, is 70 % quieter. v10: when the time rocker changes the pace of embers, fog, dripping or submerged, they glue it over three bars as full bloom does (thinning, a wash: the brush's circle or the snare thrown into the echo, then a fill) before the new pace comes in. Glass (now in phrases) and aurora never end a line on the chord's root, and tide's chords hang on the fourth or the second. Monolith's voices never land where they last were. v9: Geiger has its own kit, no pitched toms or woodblock: ratchets (a burst of crushed clicks into the beat) and zaps (noise falling through a band), and a ratchet into each new groove past ×1. Off-world's twinkles are rare: three or four soft notes now and then, an octave over the middle, asking the chord a question and leaving it there. Wind changes chord twice for every swell of its gust, at every time, and every pass of its progression its key steps a major third. Tide's filter follows tangled waves, not one sine. Embers has darker chords (the minor with its major seventh, the Neapolitan). Lamplight plays half as much, slower. Fog's ride bell is an octave down; monolith's cymbals are noise, no ring. Submerged's high whistling notes fold down below G4. The sequencer's lead is rounder and turns into Glag's glow as time slows. Full bloom crosses between its worlds over three bars (thinning, a wash, one of Glag's fills), its tempo gliding across them, and its fills come from a pool after Glag's kit.</p>
     </div>
     <div class="go">
       <button id="start" type="button">Start sound</button>
@@ -211,6 +212,7 @@ code{font-size:14px;overflow-wrap:anywhere}
       <div class="stat"><span>Motion</span><b id="ss">–</b><span id="ssr"></span></div>
       <div class="stat"><span>Time</span><b id="st">–</b><span id="str"></span></div>
       <div class="stat"><span>Groove</span><b id="sg">–</b><span id="sgr"></span></div>
+      <div class="stat orn"><span>Ornaments, A/B</span><b id="sorn">–</b><span id="sornr"></span><button class="tog" id="ornab" type="button" aria-pressed="true">B: ornaments on</button></div>
     </div>
     <div class="maph"><h2 style="margin:0">Harbors</h2><small>Tap one to glide there. Lit by how much of each the sound is now; the sand outline holds the harmony, the white one is nearest. A hit needs every fader in its last 3%.</small></div>
     <div class="map" id="map"></div>
@@ -281,6 +283,7 @@ code{font-size:14px;overflow-wrap:anywhere}
         <label>Phrases<select id="c_phr"><option value="1">where a harbor asks</option><option value="0">off (v3)</option></select></label>
         <label>Chords<select id="c_gch"><option value="1">Glag's progressions</option><option value="0">the scale's (v3)</option></select></label>
         <label>Melody<select id="c_mel"><option value="1">Glag's phrase writers</option><option value="0">off: the arp (v4)</option></select></label>
+        <label>Ornaments<select id="c_orn"><option value="1">B: the field guide's</option><option value="0">A: off (v14's lines)</option></select></label>
         <label>Device budget<select id="c_gov"><option value="1">Glag's governor</option><option value="0">off: everything plays</option></select></label>
       </div>
       <p class="note" style="margin:8px 0 18px">On the grid, every gap is a whole number of steps: 1, 2, 3, 4, 6 or 8. Phrases breathe between lines in the noir harbors. Glag's progressions bring its chromatic chords with their ninths and elevenths, and full bloom plays them as a song. The melody writer plays in embers, fog, lamplight and the city pop harbors, and the arp steps back while it does. The governor keeps the sound inside the 68 points Glag budgets for the device, shedding the least missed layers first.</p>
@@ -390,8 +393,8 @@ const keyIndex = (w) => { w = String(w || ""); for (const L of [K_KEY2, K_KEYF])
 /* the sound table's columns (ll_synth.h), grouped: first, last, title, what moves them */
 const rng = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const GROUPS = [[[...rng(0, 9), 76, 90], "Drone", "F1 Body sets its level; these set what it is, and how much thicker it gets as time slows."],
-  [[...rng(10, 16), 56, 57, 65, 66, ...rng(91, 95), 67, ...rng(17, 21), 61, 89, 81, 84, 85], "Lead and melody", "The melody and the arp's upper voices (F2 Notes sets how many notes): the glow and other waves, Rhodes, vibes, bell, and Glag's sax, trumpet and cello, a koto, Glag's music box, breath, flute, ribbon and shimmer, their character (the trumpet's Harmon mute, the sax's breath, the cello's rosin, the vibes' motor), and Glag's Chebyshev exciter; the hum's melody when fast, the twinkles when slow, the phasing pair."],
-  [[...rng(22, 26), 97, 27, 28, 62, 29, 68, 96, 75], "Bass and comping", "The arp's low voice and the groove's bass line (Glag's funk bass among them, and umbrella's ground), with Glag's fuzz; the comping, a Rhodes, vibes or Glag's organ, which also plays the melody's answers (or a soft low voice answers)."],
+  [[...rng(10, 16), 56, 57, 65, 66, ...rng(91, 95), 67, ...rng(17, 21), 61, 89, 81, 84, 85, 98, 99], "Lead and melody", "The melody and the arp's upper voices (F2 Notes sets how many notes): the glow and other waves, Rhodes, vibes, bell, and Glag's sax, trumpet and cello, a koto, Glag's music box, breath, flute, ribbon and shimmer, their character (the trumpet's Harmon mute, the sax's breath, the cello's rosin, the vibes' motor), and Glag's Chebyshev exciter; the hum's melody when fast, the twinkles when slow, the phasing pair."],
+  [[...rng(22, 26), 97, 27, 28, 62, 29, 68, 96, 75], "Bass and comping", "The arp's low voice and the groove's bass line (Glag's funk bass among them, and umbrella's Berlin sequencer), with Glag's fuzz; the comping, a Rhodes, vibes or Glag's organ, which also plays the melody's answers (or a soft low voice answers)."],
   [[30, ...rng(31, 38), 58, 59, ...rng(39, 44), 74, 63, 60, 69, 70, 71, 72, 73, 82, 86, 87, 88], "Groove and crackle", "The drums' level, the grooves' weights and the kit, with Glag's XOR crush; the crackle: how much stays vinyl, how much falls on the beat as ghosts (in the groove's gaps, or a Euclidean rhythm), a room that comes and goes, trap hats, or none; the distant hammer."],
   [[...rng(45, 55), 64, 79, 83, 80, 77, 78], "Space, tape and time", "F4 Space sets the reverb's level; these set the rest, Glag's glue compressor on the mix, the wind's low-pass and gusts, dub throws of the bass into the echo, and what the time rocker does at its ends: the weave when slow, the stutter when fast."]];
 const SRANGE = { 87: [-2, 1, "oct"], 89: [0, 96, "MIDI"], 70: [0, 16, "pulses"], 6: [-12, 12, "oct"], 7: [0, 3, "s"], 17: [-36, 12, "oct"], 18: [0, 0.3, "s"], 20: [0, 12, "c"], 27: [-12, 12, "oct"], 39: [-8, 6, "st"], 46: [1, 8, "steps"], 51: [0, 1, "pre"], 55: [-2, 1, "cut"] };
@@ -407,7 +410,8 @@ const PROG_NAME = ["lift: i, ♭VII7", "rain: IV, I, the long turn home", "pines
   "minor: i11, iv9, ♭VII13, ♭III9", "minor chorus: ♭VI9, ♭VII9, v, i", "minor pre-chorus: iiø, V7♭9", "minor ballad: i9, ♭VI9, iv9, V7♭9",
   "its chorus: ♭III9, ♭VI♯11, iiø, V7♭9", "Dorian bridge: ♭VI♯11, ♭VII9, i9", "minor bossa", "lament: i, ♭VI, ♭VII, i, iv, V7♭9",
   "embers: i(maj7), ♭VI♯11, iv9, V7♭9", "Neapolitan: i9, ♭II♯11, V7♭9, i(maj7), ♭VI9",
-  "umbrella: IV9, iv6, iii, vi, ii", "umbrella: IV, III7, vi9, ♭VII9, Isus"];
+  "umbrella: IV9, iv6, iii, vi, ii", "umbrella: IV, III7, vi9, ♭VII9, Isus",
+  "Berlin: i, ♭VI, ♭VII, i", "Berlin: i held, iv, v", "Berlin: i, ♭III, ♭VII, iv9"];
 /* v5: the melody writer's parts (ll_out.mel_part) and the device's layers (ls_load) */
 const MEL_PART = ["breathing", "the motif", "the motif again", "its answer", "the reply below"];
 const LAYER = ["space", "drone", "lead", "bass", "comping", "kit", "hats", "wind", "shapers", "glue", "second timbre", "two voices"];
@@ -420,7 +424,7 @@ const q3 = (v) => Math.round(clamp(v, 0, 1) * 1000) / 1000;
 
 /* ---- what the page remembers ---- */
 let F = [0.62, 0.55, 0.48, 0.70];
-const cfg = { src: 0, shape: 0, gap: 0, spread: 0, thr: 0.85, lam: 0, dyads: 1, shared: 0, key: 2, fam: 0, mode: 1, harm: 2, latch: 16, roll: 1, shapes: 1, tmode: 0, grid: 1, phr: 1, gch: 1, mel: 1, gov: 1 };
+const cfg = { src: 0, shape: 0, gap: 0, spread: 0, thr: 0.85, lam: 0, dyads: 1, shared: 0, key: 2, fam: 0, mode: 1, harm: 2, latch: 16, roll: 1, shapes: 1, tmode: 0, grid: 1, phr: 1, gch: 1, mel: 1, gov: 1, orn: 1 };
 /* the scenes T1-T4, as lw_scene_get gives them (26 numbers), null when empty */
 let SC = [null, null, null, null];
 const scOk = (a) => Array.isArray(a) && a.length === 26 && a.every((x) => typeof x === "number" && isFinite(x)) && a[0] > 0.5;
@@ -486,7 +490,7 @@ class LLCore {
   }
   snap() {
     const w = this.w, b = w.memory.buffer, n = w.lw_log_n(), g = w.lw_glog_n();
-    const st = new Float32Array(b, w.lw_state(), 192).slice();
+    const st = new Float32Array(b, w.lw_state(), 196).slice();
     const ch = new Float32Array(b, w.lw_chl(), w.lw_chl_n() * 8).slice();
     w.lw_chl_clear();
     const sc = new Float32Array(104);
@@ -560,6 +564,7 @@ function restart(rs) {
   send({ t: "cfg", k: 16, v: cfg.gch });
   send({ t: "cfg", k: 17, v: cfg.mel });
   send({ t: "cfg", k: 18, v: cfg.gov });
+  send({ t: "cfg", k: 19, v: cfg.orn });
   send({ t: "tset", v: tsc });
   send({ t: "play", v: playing ? 1 : 0 });
   send({ t: "vol", v: vol });
@@ -582,7 +587,7 @@ function patchCode() {
     `spread=${K_SPREAD[Math.max(0, g(104, cfg.spread) | 0)]}@${Math.round(g(105, cfg.thr) * 100)} loop=${g(108, 8) | 0} rolls=${g(112, 0) | 0} ` +
     `lock=${onoff(g(102, 0) > 0.5)} harmony=${K_HARM[cfg.harm]} latch=${cfg.latch} roll=${onoff(cfg.roll)} shapes=${onoff(cfg.shapes)} ` +
     `time=${+tsc.toFixed(4)} lambda=${cfg.lam ? "mono" : "wild"} dyads=${onoff(cfg.dyads)} shared=${onoff(cfg.shared)} ` +
-    `grid=${onoff(cfg.grid)} phrases=${onoff(cfg.phr)} chords=${cfg.gch ? "glag" : "scale"} melody=${onoff(cfg.mel)} governor=${onoff(cfg.gov)} vol=${Math.round(vol * 100)}` +
+    `grid=${onoff(cfg.grid)} phrases=${onoff(cfg.phr)} chords=${cfg.gch ? "glag" : "scale"} melody=${onoff(cfg.mel)} governor=${onoff(cfg.gov)} ornaments=${onoff(cfg.orn)} vol=${Math.round(vol * 100)}` +
     SC.map((a, k) => a ? ` t${k + 1}=${scWord(a)}` : "").join("");
 }
 /* a scene in a code: held, locked, loop, source, shape, gap, family, mode, harbor, harmony,
@@ -612,6 +617,8 @@ function parseCode(text) {
     grid: ver >= 4 && kv.grid !== "off" ? 1 : 0, phr: ver >= 4 && kv.phrases !== "off" ? 1 : 0, gch: ver >= 4 && kv.chords !== "scale" ? 1 : 0,
     /* v4 and before: no melody writer; the governor, as the device would run them */
     mel: ver >= 5 && kv.melody !== "off" ? 1 : 0, gov: kv.governor === "off" ? 0 : 1,
+    /* v15: codes before it had no ornament lane */
+    orn: kv.ornaments === "on" ? 1 : 0,
   };
   const out = { seed: sd >>> 0, F: f.map((v) => q3(v / 100)), vol: kv.vol !== undefined ? clamp(+kv.vol / 100, 0, 1) : vol, tsc: kv.time !== undefined ? clamp(+kv.time || 1, 0.125, 8) : 1, rs: null,
     sc: [1, 2, 3, 4].map((k) => ver >= 4 ? scParse(kv["t" + k]) : null) };
@@ -839,7 +846,7 @@ function midiTake(nBars, parts) {
   };
   const sd = REC.sd || [], s = REC.st || [], h = s[99] >= 0 ? s[99] | 0 : s[78] | 0;
   /* the conductor: the tempo of each beat (a change of 1% or more), 4/4, the chords as markers */
-  const cond = [[0, 0, meta(3, `Living LFO v14: ${NAMES[h]}`)], [0, 0, [0xff, 0x58, 4, 4, 2, 24, 8]]];
+  const cond = [[0, 0, meta(3, `Living LFO v15: ${NAMES[h]}`)], [0, 0, [0xff, 0x58, 4, 4, 2, 24, 8]]];
   let lastUs = 0;
   for (let k = 0; k < nb; k++) {
     const us = Math.round((beats[k + 1] - beats[k]) * 1e6);
@@ -894,7 +901,7 @@ function midiTake(nBars, parts) {
   const chart = chartOf(tk).map((n) => n.join(" / "));
   const rows = [];
   for (let i = 0; i < chart.length; i += 4) rows.push("| " + chart.slice(i, i + 4).map((c) => c.padEnd(14)).join(" | ") + " |");
-  const txt = [`Living LFO v14: ${NAMES[h]}, ${KEYS[key]} ${modeName(fam, mode)}, about ${Math.round(bpm)} BPM, ${bars} bars of 4/4`,
+  const txt = [`Living LFO v15: ${NAMES[h]}, ${KEYS[key]} ${modeName(fam, mode)}, about ${Math.round(bpm)} BPM, ${bars} bars of 4/4`,
     `Tracks: ${PARTS.filter(([k]) => parts[k] && counts[k]).map(([, n]) => n.toLowerCase()).join(", ") || "none"}; drums on channel 10 (brush sweeps as 40, brush taps as 38)`, "",
     ...rows, "", "The patch code of what plays now (it starts again from the seed):", patchCode(), ""].join("\n");
   return { mid: bytes, txt, bars, bpm, counts, chart, base: `living-lfo-${NAMES[h].replace(/[^a-z0-9]+/gi, "-")}-${hex8(seed)}-${bars}-bars` };
@@ -1168,7 +1175,8 @@ const HARM_NOTE = ["Fixed: the key, scale and mode set here, a drift over I, IV,
   "Each harbor's own key, scale, mode and chords. The three above show what plays; choose Fixed to set them."];
 function showSettings() {
   for (const [id, k] of [["c_src", "src"], ["c_shape", "shape"], ["c_gap", "gap"], ["c_spread", "spread"], ["c_lam", "lam"], ["c_dyads", "dyads"], ["c_shared", "shared"],
-    ["c_key", "key"], ["c_fam", "fam"], ["c_harm", "harm"], ["c_latch", "latch"], ["c_roll", "roll"], ["c_shapes", "shapes"], ["c_tmode", "tmode"], ["c_grid", "grid"], ["c_phr", "phr"], ["c_gch", "gch"], ["c_mel", "mel"], ["c_gov", "gov"]]) $(id).value = String(cfg[k]);
+    ["c_key", "key"], ["c_fam", "fam"], ["c_harm", "harm"], ["c_latch", "latch"], ["c_roll", "roll"], ["c_shapes", "shapes"], ["c_tmode", "tmode"], ["c_grid", "grid"], ["c_phr", "phr"], ["c_gch", "gch"], ["c_mel", "mel"], ["c_gov", "gov"], ["c_orn", "orn"]]) $(id).value = String(cfg[k]);
+  showOrn();
   modeOpts(cfg.fam, cfg.mode);
   $("c_thr").value = String(cfg.thr); $("thrv").textContent = cfg.thr.toFixed(2);
   $("c_key").disabled = cfg.harm === 2; $("c_fam").disabled = $("c_mode").disabled = cfg.harm >= 1;
@@ -1203,6 +1211,15 @@ bind("c_phr", "phr", (v) => [{ t: "cfg", k: 15, v }]);
 bind("c_gch", "gch", (v) => [{ t: "cfg", k: 16, v }]);
 bind("c_mel", "mel", (v) => [{ t: "cfg", k: 17, v }]);
 bind("c_gov", "gov", (v) => [{ t: "cfg", k: 18, v }]);
+bind("c_orn", "orn", (v) => { showOrn(); return [{ t: "cfg", k: 19, v }]; });
+/* v15: the ornament lane's A/B, beside the readouts */
+function showOrn() {
+  const b = $("ornab");
+  if (!b) return;
+  b.textContent = cfg.orn ? "B: ornaments on" : "A: ornaments off";
+  b.setAttribute("aria-pressed", cfg.orn ? "true" : "false");
+}
+$("ornab").addEventListener("click", () => { cfg.orn = cfg.orn ? 0 : 1; $("c_orn").value = String(cfg.orn); showOrn(); send({ t: "cfg", k: 19, v: cfg.orn }); save(); });
 
 /* the sound panel, built once the column names are known */
 let SN = [];
@@ -1379,6 +1396,15 @@ function drawPanel() {
     if (!songBits.length) songBits.push(!melOn ? "the melody is off (Settings)" : melW < 0.3 ? "no melody here: embers, fog, lamplight, the sequencer and full bloom have one" : S[159] > 0.5 ? "the song: full bloom" : "Glag's chords are off (Settings)");
   }
   $("sor").textContent = songBits.join("; ");
+  /* v15: the last ornament, where it fell, how long ago */
+  {
+    const ot = S[192] | 0, op = S[193] | 0, ago = S[194];
+    const ON = ["a crushed grace", "a scoop", "a slide from below", "a late entrance", "a mordent from above", "a mordent from below", "a turn", "a trill", "the slow mordent", "the stretched neighbour", "a fall-off", "a delayed vibrato"];
+    const OP = ["at a phrase's start", "on a long note", "at the peak", "at the end"];
+    if (!cfg.orn) { $("sorn").textContent = "off"; $("sornr").textContent = "A: the lines as v14 played them"; }
+    else if (ot >= 0 && ago >= 0) { $("sorn").textContent = ON[ot] || "an ornament"; $("sornr").textContent = `${OP[op] || ""}, ${ago < 60 ? Math.round(ago) + " s" : Math.round(ago / 60) + " min"} ago; about one in four bars`; }
+    else { $("sorn").textContent = "waiting"; $("sornr").textContent = "about one in four bars, on the melody"; }
+  }
   const src = S[64] | 0;
   /* the latch */
   if (cfg.harm === 0 || lat < 0) { $("sl").textContent = "none"; $("slr").textContent = "harmony fixed in Settings" + (lat >= 0 ? `; ${NAMES[lat]} holds the rolls` : ""); }

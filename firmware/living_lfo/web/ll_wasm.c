@@ -36,7 +36,7 @@ void *memmove(void *d, const void *s, size_t n)
 #define TICK 480                 /* samples a tick: 48 kHz / 100 Hz */
 #define LOGN 512
 #define LOGW 8
-#define NST 192
+#define NST 196
 
 static ll_engine E;
 static ll_config C;
@@ -258,6 +258,7 @@ EXPORT void lw_cfg(int k, float v)
 		case 16: c->gchords = (int)v ? 1 : 0; break;
 		case 17: c->melody = (int)v ? 1 : 0; break;
 		case 18: if (pass) ls_governor((int)v); break;
+		case 19: if (pass) ls_ornaments((int)v); break;   /* (v15) */
 		case 13:
 			if ((int)v >= 0 && (int)v < LL_NSPREAD) {
 				if (pass)
@@ -452,6 +453,8 @@ EXPORT float *lw_state(void)
 	const float *in = ls_info();
 	for (int i = 0; i < 9; i++)
 		st[114 + i] = in[i];
+	for (int i = 0; i < 4; i++)
+		st[192 + i] = in[9 + i];                 /* (v15: the ornament lane) */
 	st[123] = (float)E.cfg.roll;
 	st[124] = (float)E.cfg.time_shapes;
 	for (int i = 0; i < LL_NV; i++)
