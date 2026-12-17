@@ -26,7 +26,7 @@ It can go into a Glag build as it is. The device stages below assume that.
 | `tools/gen_zeta.py` | Regenerates the table with mpmath (`pip install mpmath`; about 10 s; deterministic). |
 | `host/ll_test.c` | The brief's checklist, tests 1–6. Exits 1 on any failure. `ll_test N` runs one test. |
 | `host/ll_sim.c` | A command-line simulator that prints events and parameter lines, or writes a CSV. |
-| `host/cpu/` | Cycle count on a Cortex-M4F model (Unicorn + Capstone, Glag-style instruction weights). |
+| `host/cpu/` | Cycle count on a Cortex-M4F model (Unicorn + Capstone, Glag-style instruction weights): the engine (`ll_harness.c`) and, from v12b, the page's Glag voices (`gv_harness.c`). |
 | `host/run_tests.sh` | Builds everything, runs the checklist, shows a minute of open water, and runs the cycle count when it can. |
 | `web/` | The browser emulator: `ll_wasm.c` (glue), `ll_synth.c` (the page's synth and its per-harbor sound table), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer, from a patch code if given). |
 
@@ -37,7 +37,7 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v12**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v12b**, a second take on v12 to set beside it. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
@@ -46,8 +46,74 @@ Glag's pace, no pops on transitions) is commit `0b90bd5`, v8 (the noir that wait
 tiers, dripping's dub) is commit `41674d9`, v9 (Geiger's own kit, wind on its chords, full
 bloom's glue) is commit `2ef9fa6`, v10 (glue for every change of pace, open line endings,
 monolith without repeats) is commit `2c700cd`, and v11 (eight of Glag's voices, umbrella as
-wistful city pop, turns every fourth bar) is commit `6b63064`. All eleven pages are still published on their own
-for comparison.
+wistful city pop, turns every fourth bar) is commit `6b63064`, and v12 (Glag's voices as Glag
+runs them) is commit `9f2b5ab`. All twelve pages are still published on their own for
+comparison.
+
+**What v12b changes** (from the sequencer code at ÷8, `LL12 seed=31c499e0 f=100,100,100,0
+harbor=14 … time=0.125`, which had 20 clicks a minute):
+
+- **A note no longer cuts off the one begun in the same tick.** `grab()` ranks notes still in
+  their attack by 1e6 less a thousandth per note's age. At 1e6, a thousandth is below float's
+  step, so all of them tied and the first slot was always taken. The Reich pulses at slow time
+  then stole each other's slots. The ranking is now 1000 less the age.
+- **Reich's pulses stay pulses at slow time.** The rocker gave every note a 1.2 s swell at ÷8,
+  so no pulse got through its attack before the next took its slot. Pulses now skip the swell
+  (`pulse_n`).
+- **The steal's declick covers every bus.** A stolen note's last dry sample was carried over
+  3 ms, but its chorus, reverb and echo sends stopped dead. Its dry sample was also off by the
+  chorus share. All of them are now carried.
+- **The weave (the slow sequencer's stutter) declicks and stays in its memory.** It recorded
+  the lead and comping without the steal's declick, so it replayed every steal's step. Its loop
+  could also be nearly as long as its half-second memory and play three times over, so the live
+  write ran through it. The declick now goes into the recorded sum. The loop and its playing fit
+  the memory, as the ×8 stutter's always did, and the memory is now a second.
+- **Glag's sine and phases in Glag's voices.** Glag reads a 4096-point table by the phase's top
+  12 bits, with 32-bit phases stepped by integer adds (`glag_engine.c:20-24`; the organ's
+  `sin_u(2u * pc)`, `glag_new.h:597`). The port used the page's polynomial sine on float phases.
+  It now does as Glag does. On the M4F model the sine voices cost half as much or less (the
+  organ 11.6 → 4.1 points a note, the music box 10.8 → 4.6; below). The
+  table's truncation is Glag's too: about −70 dB under the voice above 4 kHz (the organ −91 →
+  −68 dB; the music box −85 → −75 dB).
+- **The crackle's ghosts and vinyl clicks follow the groove's mute** (only its hats did). This is
+  what the two pops in the code with `f=62.5,45.7,41.3,32.2` were: the crackle, on purpose.
+- **Geiger and the sequencer learn from each other** (the page's own, as asked):
+  - Geiger past ×1 rotates its kit for its last bar or two in eight (two or three at ×8). The
+    kick's part goes to the snare, the snare's to the ratchet, the ratchet's to the zap and the
+    zap's to the kick. The hats keep the time: with them in the round, the hats' sixteenths fell
+    on the ratchet and made Geiger 3-6 dB brighter above 8 kHz.
+  - At ×8 and ÷8, Geiger and the sequencer both rotate (the sequencer's kick, snare, hat and
+    clap). They also play a round robin on every drum, each hit a touch apart in level (1, 0.88,
+    0.95) and the kick in tune (±2 %), as a sampler's alternate takes. Geiger gets the
+    sequencer's synth retriggers: the stutter at ×8 and the weave at ÷8.
+  - A rotated part is played lighter where it lands heavier (a backbeat on the hats at half,
+    the kick on the snare at 0.7).
+- **The governor charges Glag's measured costs** for the voices Glag's own model now measures
+  (below), not GL_VCOST's estimates.
+
+### v12b, measured
+
+- **Clicks:** a detector that counts a spike only when nothing within 20 ms comes near it, so a
+  waveform's own corners don't count. v12's detector counted the slow sequencer's square-bass
+  corners, 207 a second, as clicks.
+  - The sequencer code at ÷8: v12 20 → v12b 0. The slow sequencer code: 2 → 1 (the crackle, on
+    purpose). The full bloom code: 9 → 9, the kick's noise beater 30 dB under it, by design.
+  - Every harbor at ×8, ×4, ×2, ×1, ÷2, ÷4 and ÷8, plus 12 open-water positions at ×8, ×1 and
+    ÷8, 60 s each (148 runs): v12 930 → v12b 833. Better in 13 runs, worse in 3 by one to
+    three.
+  - Glass gains the most: ×2 27 → 5, ×8 46 → 18, and 10 dB less above 8 kHz. What remains is
+    the same in both: open water and room tone at ×8 (the crackle's vinyl and Geiger's
+    ratchets, on purpose).
+- **Highs:** above 8 kHz, every run is within 1.5 dB of v12 except glass (10 dB darker), Geiger
+  at ×2-×4 (rotation: −20.7 to −21.6 dB against v12's −23 to −26, inside the −18 to −22 Geiger
+  has at its other speeds) and two open-water spots at ÷8. One of them (+8 dB, in a band 50 dB
+  down) is a single crackle drawn as a hat where v12 drew a vinyl click: the random sequence
+  runs differently, and that one second makes the difference.
+- **Levels:** no clipping and no NaN in any of the 148 runs. RMS is within 0.3 dB of v12 in all
+  but five, at most 0.9 dB (Geiger at ×8, an open-water spot at ×8).
+- `run_tests.sh`: all passed, the engine unchanged.
+- The page: Playwright, no errors, plays at 48 kHz.
+- Nothing was listened to by ear.
 
 **What v12 changes:**
 
@@ -731,6 +797,44 @@ What it means for the device stages:
 - **Shapers:** Glag's distortion block is 6 points on the whole mix. Ours sit on single layers
   (the Chebyshev on the lead and comping, fuzz on the bass, XOR on the kit), which should cost
   less, but follow Glag's rule: while one is on, two voices fewer.
+
+### v12b, CPU: the Glag voices on Glag's own model
+
+`host/run_tests.sh` now also cross-compiles the page's Glag voices (`web/ll_gv.h`, with what it
+takes from `ll_synth.c` cut out unchanged) for the M4F. It counts them with the same instruction
+weights as Glag's `cpu_count.py` (`host/cpu/gv_harness.c`, `gv_cpu.py`). Each voice plays a
+note every 0.4 s, let go after 0.3 s, at about one note sounding.
+
+| Voice | Page port, pts a note (v12 → v12b) | Of which the half-band | Glag's model, its own engine, one channel |
+|---|---|---|---|
+| music box | 10.8 → 4.6 | 1.9 | +2.5 |
+| breath | 6.7 → 4.5 | 1.9 | did not play (GL_VCOST est. 1) |
+| flute | 5.8 → 3.8 | 1.9 | did not play (est. 1) |
+| ribbon | 5.5 → 5.5 | 1.9 | +1.3 (GL_VCOST, measured: 2) |
+| shimmer | 8.7 → 4.6 | 1.9 | did not play (est. 1) |
+| organ | 11.6 → 4.1 | 1.9 | +8.9 (a channel of chords) |
+| funk bass | 5.7 → 5.7 | 1.9 | +1.9 (GL_VCOST: 1.5) |
+| upright | 10.9 → 4.9 | 1.9 | +2.6 (est. 0.5) |
+
+Glag's column is Glag's real engine under its own `cpu_count.py`: the voice alone on channel 0,
+the other three muted, minus the all-muted floor of 52.2 % (5 s each). Breath, flute and shimmer
+did not sound in its harness piece in that time.
+
+What it means:
+
+- **The device should run Glag's voices in Glag's channel structure, not the page's port.** The
+  port's biggest single cost is the 12-tap half-band, run once per voice (1.9 points each). Glag
+  runs it once on the mix. Without it the port is 1.9-3.8 points a note: near Glag's figure for
+  the monophonic voices (upright 3.0 against 2.6, music box 2.7 against 2.5). It is still twice
+  Glag's for the ribbon and funk, where Glag's own loops are leaner than the port's.
+- **Glag's estimates for three of these voices were low.** GL_VCOST calls the organ, music box
+  and upright "estimates, not measured" at 1.5, 1 and 0.5 points. Its model measures 8.9 (a
+  channel of chords, about 2.2 a note), 2.5 and 2.6. The page's governor now charges the
+  measured figures. After the governor, every harbor at ÷8, ×1 and ×8 still holds at 49.5-71.5
+  points (monolith at ×1 highest, as in v10). Umbrella, with its funk bass and organ, asks 69.2
+  at ×1, against about 58 before. Glag holds itself to 68 (about 88 % of the device).
+- **The engine is unchanged:** 0.95-1.44 % of the M4F model at 100 Hz (about 2 % at the device's
+  1.4×), the worst tick 385 µs (full bloom's song form).
 
 ### v5, measured
 

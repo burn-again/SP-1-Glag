@@ -81,12 +81,36 @@ static inline float gv_noise(uint32_t *r)   /* glag_new.h:204 nb_noise */
 	*r = x;
 	return (float)(int32_t)x * (1.0f / 2147483648.0f);
 }
+/* Glag's sine: a 4096-point table read by the phase's top bits, no interpolation
+ * (glag_engine.c:20-24, SIN[ph >> TBL_SHIFT]); here the phase in turns, its floor's bin (v12b:
+ * was the page's polynomial sine, half of every voice's cost on the M4F model) */
+static float GV_SIN[4096];
+static void gv_init(void)
+{
+	for (int i = 0; i < 4096; i++)
+		GV_SIN[i] = ll_sin_turns((float)i * (1.0f / 4096.0f));
+}
+static inline float gv_sin(float t)
+{
+	return GV_SIN[(int32_t)(t * 4096.0f + 1048576.0f) & 4095];   /* (t > -256 turns) */
+}
+/* and Glag's phase: 32 bits a turn, stepped by an integer add, its top 12 bits the bin (the
+ * oscillators of every voice read by a table; a modulation in turns added as Glag adds it,
+ * (uint32_t)(int32_t)(m * 2^32), here wrapped to a turn first) */
+static inline float gv_sq(uint32_t q) { return GV_SIN[q >> 20]; }
+static inline uint32_t gv_inc(float turns) { return (uint32_t)(turns * 4294967296.0f); }   /* (0 <= turns < 1) */
+static inline uint32_t gv_turn(float m)
+{
+	m -= (float)(int32_t)m;
+	return (uint32_t)(int32_t)(m * 2147483647.0f) << 1;
+}
+
 /* glag_new.h:225 band_set: a two-pole band at hz, bw Hz wide; *g its gain for a level peak */
 static void gv_band_set(float hz, float bw, float *a, float *b, float *g)
 {
 	const float w = clampf(hz, 20.0f, 0.45f * GV_SR) * (1.0f / GV_SR);   /* (in turns) */
 	const float r = p2(-1.4427f * 3.1416f * bw / GV_SR);
-	const float cw = sinv(w + 0.25f), c2 = 2.0f * cw * cw - 1.0f;
+	const float cw = gv_sin(w + 0.25f), c2 = 2.0f * cw * cw - 1.0f;
 	*a = 2.0f * r * cw;
 	*b = r * r;
 	float q = 1.0f - 2.0f * r * c2 + r * r, y = 1.0f;
@@ -123,6 +147,7 @@ static void gv_start(slot *s, int t, float midi, float len, float att_add, int e
 	s->gbend = 0.0f;
 	s->gf1 = s->gf2 = s->gf3 = s->gf4 = 0.0f;
 	s->gp1 = s->gp2 = s->gp3 = 0.0f;
+	s->gq1 = s->gq2 = s->gq3 = 0u;
 	s->gth = 1.0f;
 	s->gfast = 0;
 	s->gecho = echo;
@@ -280,14 +305,15 @@ static int gv_block(slot *s, float vel, int k)
 		a = s->genv * s->gvk;
 		gv_ramp(s, a, 0.0f);
 		const float l2 = s->gmenv * fk, l3 = s->gmenv * s->gmenv * fk * 0.5f;
-		const float i1 = hz * (1.0f / GV_SR), i2 = i1 * 2.756f, i3 = i1 * 5.404f;
+		const float i1 = hz * (1.0f / GV_SR);
+		const uint32_t q1 = gv_inc(i1), q2 = gv_inc(i1 * 2.756f), q3 = gv_inc(i1 * 5.404f);
 		float y = s->gf1, amp = s->gamp;
 		for (int j = 0; j < 24; j++) {
-			y += fq * ((sinv(s->gp1) + l2 * sinv(s->gp2) + l3 * sinv(s->gp3)) - y);
+			y += fq * ((gv_sq(s->gq1) + l2 * gv_sq(s->gq2) + l3 * gv_sq(s->gq3)) - y);
 			x[j] = y * amp * tilt;
-			s->gp1 += i1; s->gp1 -= (float)(int)s->gp1;
-			s->gp2 += i2; s->gp2 -= (float)(int)s->gp2;
-			s->gp3 += i3; s->gp3 -= (float)(int)s->gp3;
+			s->gq1 += q1;
+			s->gq2 += q2;
+			s->gq3 += q3;
 			amp += s->gainc;
 		}
 		s->gf1 = y;
@@ -304,14 +330,14 @@ static int gv_block(slot *s, float vel, int k)
 		const float sn = 0.35f * (1.0f - chr);              /* the sine under it */
 		a = s->genv * s->gvk * 1.2f;
 		gv_ramp(s, a, 0.0f);
-		const float i1 = hz * (1.0f / GV_SR);
+		const uint32_t q1 = gv_inc(hz * (1.0f / GV_SR));
 		float y1 = s->gf1, y2 = s->gf2, amp = s->gamp;
 		for (int j = 0; j < 24; j++) {
 			const float y = ba * y1 - bb * y2 + g * gv_noise(&s->gnz);
 			y2 = y1;
 			y1 = y;
-			x[j] = (y + sn * sinv(s->gp1)) * amp;
-			s->gp1 += i1; s->gp1 -= (float)(int)s->gp1;
+			x[j] = (y + sn * gv_sq(s->gq1)) * amp;
+			s->gq1 += q1;
 			amp += s->gainc;
 		}
 		s->gf1 = y1; s->gf2 = y2; s->gamp = amp;
@@ -327,13 +353,13 @@ static int gv_block(slot *s, float vel, int k)
 		fbk = fbk < top ? fbk : (top > 0.0f ? top : 0.0f);
 		gv_ramp(s, a, gv_idx_cap(hz0, hz0, fbk));            /* (ramp caps it again, :1292) */
 		/* the vibrato, each of its three voices a third of a turn apart (1000000000 / 2^32) */
-		const float vib = 1.0f + (0.0015f + 0.006f * chr) * sinv(gv_vib + 0.2328306f * (float)(k % 3));
-		const float i1 = hz0 * vib * (1.0f / GV_SR);
+		const float vib = 1.0f + (0.0015f + 0.006f * chr) * gv_sin(gv_vib + 0.2328306f * (float)(k % 3));
+		const uint32_t q1 = gv_inc(hz0 * vib * (1.0f / GV_SR));
 		float amp = s->gamp, idx = s->gidx, fb = s->gfb;
 		for (int j = 0; j < 24; j++) {
-			const float o = sinv(s->gp1 + 0.15915494f * fb * idx);
+			const float o = gv_sq(s->gq1 + gv_turn(0.15915494f * fb * idx));
 			fb = 0.5f * (fb + o);                         /* "the DX7's two-sample average" */
-			s->gp1 += i1; s->gp1 -= (float)(int)s->gp1;
+			s->gq1 += q1;
 			x[j] = o * amp;
 			amp += s->gainc;
 			idx += s->giinc;
@@ -344,24 +370,25 @@ static int gv_block(slot *s, float vel, int k)
 	case T_SHIMMER: {
 		/* glag_engine.c:3449 (control), :1395 nv_render_shimmer */
 		gv_perc_env(s, 0.04f + 0.2f * len + s->gatt, gv_expmap(len, 1.5f, 8.0f), 3.0f);
-		const float trem = 1.0f - 0.22f * (0.5f + 0.5f * sinv(gv_trem));
+		const float trem = 1.0f - 0.22f * (0.5f + 0.5f * gv_sin(gv_trem));
 		const float fbn = s->gidx2;
 		s->gbend *= gv_dcoef(0.15f);
-		const float vib = 1.0f + 0.004f * sinv(gv_vib + 0.25f * (float)(k & 3));
+		const float vib = 1.0f + 0.004f * gv_sin(gv_vib + 0.25f * (float)(k & 3));
 		const float hz = mtof(s->gnote + s->gbend) * vib;
 		float I = gv_idx_cap(hz, hz * (1.0f + 2.0f * fbn), (0.3f + 1.8f * tone) * (0.4f + 0.6f * s->gmenv));
 		I = gv_idx_cap(hz, hz, I);
 		a = s->genv * s->gvk * trem;
 		gv_ramp(s, a, I);
 		s->gidx2 = (0.4f + 1.4f * chr) * clampf((3000.0f - hz) * (1.0f / 2200.0f), 0.1f, 1.0f);
-		const float i1 = hz * (1.0f / GV_SR), fk = 0.15915494f * s->gidx2;
+		const uint32_t q1 = gv_inc(hz * (1.0f / GV_SR));
+		const float fk = 0.15915494f * s->gidx2;
 		float amp = s->gamp, idx = s->gidx, fb = s->gfb;
 		for (int j = 0; j < 24; j++) {
-			const float mo = sinv(s->gp2 + fb * fk);
+			const float mo = gv_sq(s->gq2 + gv_turn(fb * fk));
 			fb = mo;
-			x[j] = sinv(s->gp1 + 0.15915494f * mo * idx) * amp;
-			s->gp1 += i1; s->gp1 -= (float)(int)s->gp1;
-			s->gp2 += i1; s->gp2 -= (float)(int)s->gp2;
+			x[j] = gv_sq(s->gq1 + gv_turn(0.15915494f * mo * idx)) * amp;
+			s->gq1 += q1;
+			s->gq2 += q1;
 			amp += s->gainc;
 			idx += s->giinc;
 		}
@@ -394,7 +421,7 @@ static int gv_block(slot *s, float vel, int k)
 		}
 		const float e = s->genv;
 		const float late = clampf((s->gt - 0.9f) * (1.0f / 1.2f), 0.0f, 1.0f) * (s->gst == GST_REL ? 0.0f : 1.0f);
-		const float vib = 1.0f + 0.0015f * late * sinv(gv_vib);
+		const float vib = 1.0f + 0.0015f * late * gv_sin(gv_vib);
 		s->gbend *= gv_dcoef(0.06f);             /* the glide from the blow's +0.18 */
 		const float note = s->gnote + s->gbend;
 		const float hz = mtof(note) * vib;
@@ -423,19 +450,19 @@ static int gv_block(slot *s, float vel, int k)
 	case T_ORGAN: {
 		/* glag_new.h:488 held_control, :578 held_render */
 		gv_held_env(s, 0.012f + s->gatt, 0.08f);
-		const float vib = 1.0f + 0.0015f * sinv(gv_vib + 0.3333333f * (float)(k % 3)) * sinv(gv_les);
+		const float vib = 1.0f + 0.0015f * gv_sin(gv_vib + 0.3333333f * (float)(k % 3)) * gv_sin(gv_les);
 		const float hz = mtof(s->gnote) * vib;
 		const float d4 = 0.25f + 0.55f * chr, d3 = chr * chr * 0.6f;
 		const float d2 = clampf(chr - 0.4f, 0.0f, 0.6f) * (0.5f + 0.8f * tone);
 		/* the level: vel (Glag's 0.55, the page's own here) * 0.27, the top softer */
 		a = s->genv * 0.27f * clampf(1.0f - (s->gnote - 72.0f) * 0.025f, 0.6f, 1.0f);
 		gv_ramp(s, a, 0.0f);
-		const float i1 = hz * (1.0f / GV_SR);
+		const uint32_t q1 = gv_inc(hz * (1.0f / GV_SR));
 		float amp = s->gamp;
 		for (int j = 0; j < 24; j++) {
-			const float p = s->gp1;
-			x[j] = (sinv(p) + d4 * sinv(2.0f * p) + d3 * sinv(3.0f * p) + d2 * sinv(4.0f * p)) * amp;
-			s->gp1 += i1; s->gp1 -= (float)(int)s->gp1;
+			const uint32_t p = s->gq1;              /* (glag_new.h:597: sin_u(2u * pc) ...) */
+			x[j] = (gv_sq(p) + d4 * gv_sq(2u * p) + d3 * gv_sq(3u * p) + d2 * gv_sq(4u * p)) * amp;
+			s->gq1 += q1;
 			amp += s->gainc;
 		}
 		s->gamp = amp;
@@ -468,7 +495,7 @@ static int gv_block(slot *s, float vel, int k)
 		const float q = s->gmenv * vel;          /* (ratio 1: not a ghost) */
 		float fc = (120.0f + 700.0f * tone * tone + q * (250.0f + 3200.0f * slap)) * p2((s->gnote - 40.0f) * (1.0f / 24.0f));
 		fc = clampf(fc, 1.2f * hz, 5000.0f);
-		const float f = 2.0f * sinv(0.5f * clampf(fc / GV_SR, 0.0f, 0.16f));   /* 2 sin(pi fc / VSR) */
+		const float f = 2.0f * gv_sin(0.5f * clampf(fc / GV_SR, 0.0f, 0.16f));   /* 2 sin(pi fc / VSR) */
 		const float fq = 1.3f - 0.85f * slap;
 		a = s->genv * 0.9f;
 		gv_ramp(s, a, 0.0f);
@@ -516,14 +543,14 @@ static int gv_block(slot *s, float vel, int k)
 		const float kt = 1.0f - p2(-1.4427f * 6.2832f * 500.0f / GV_SR);   /* the thump's low-pass */
 		a = s->genv * 0.62f;
 		gv_ramp(s, a, 0.0f);
-		const float i1 = hz * (1.0f / GV_SR);
+		const uint32_t q1 = gv_inc(hz * (1.0f / GV_SR));
 		float amp = s->gamp, th = s->gth, y = s->gf1;
 		for (int j = 0; j < 24; j++) {
 			y += kt * (gv_noise(&s->gnz) * th - y);
 			th *= 0.996f;                          /* "the thump: ~20 ms" */
-			const float p = s->gp1;
-			x[j] = (sinv(p) + h2 * sinv(2.0f * p) + h3 * sinv(3.0f * p) + 1.5f * y) * amp;
-			s->gp1 += i1; s->gp1 -= (float)(int)s->gp1;
+			const uint32_t p = s->gq1;
+			x[j] = (gv_sq(p) + h2 * gv_sq(2u * p) + h3 * gv_sq(3u * p) + 1.5f * y) * amp;
+			s->gq1 += q1;
 			amp += s->gainc;
 		}
 		s->gamp = amp; s->gth = th; s->gf1 = y;

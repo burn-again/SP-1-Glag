@@ -25,6 +25,14 @@ if command -v "${ARM}gcc" > /dev/null 2>&1 && python3 -c 'import unicorn, capsto
 		-o "$OUT/ll_harness.elf" cpu/ll_harness.c ../living_lfo.c -lgcc
 	"${ARM}size" "$OUT/ll_harness.elf"
 	python3 cpu/ll_cpu.py "$OUT/ll_harness.elf" "$ARM"
+	# v12b: the page's Glag voices (web/ll_gv.h) on the same model, beside Glag's own figures
+	echo
+	sh cpu/gv_prelude.sh ../web/ll_synth.c > "$OUT/gv_prelude.h"
+	"${ARM}gcc" -std=c99 -O2 -mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16 -fno-math-errno \
+		-ffreestanding -nostdlib -Wall -Wextra -Wdouble-promotion -Werror -Wno-unused-function \
+		-Wno-unused-const-variable -Wno-unused-variable -I"$OUT" -I../web -I.. -T cpu/link.ld \
+		-o "$OUT/gv_harness.elf" cpu/gv_harness.c ../living_lfo.c -lgcc
+	python3 cpu/gv_cpu.py "$OUT/gv_harness.elf" "$ARM"
 else
 	echo
 	echo "(no ${ARM}gcc or no unicorn/capstone: Cortex-M4F cycle count skipped)"

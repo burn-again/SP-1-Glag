@@ -470,6 +470,7 @@ typedef struct {
 	float note;
 	int sq;                           /* level is the envelope squared (Glag's horns, cello)   */
 	float lastl, lastr;               /* v6: its last output, for the declicker on a steal     */
+	float lastcl, lastcr, lasts, lastd;   /* v12b: and what it sent the chorus, verb and echo */
 	float thr;                        /* v7: a dub throw: this much of it into the echo        */
 	svf_c fc;
 	svf_s fs;
@@ -482,9 +483,10 @@ typedef struct {
 	int gv, gst, gfast, gecho;
 	float genv, gmenv, gamp, gainc, gidx, giinc, gidx2, gfb, ghold, gt, gnote, gbend;
 	float gp1, gp2, gp3, gf1, gf2, gf3, gf4, gth, gatt, gvk;
-	uint32_t gnz;
+	uint32_t gnz, gq1, gq2, gq3;        /* (v12b: Glag's 32-bit phases) */
 	float gbuf[48], ghb[11];
 } slot;
+static int pulse_n;                    /* v12b: the next note a pulse: no slow-time swell */
 static int force_t = -1;              /* v11: the next note on one timbre alone (a part's own voice) */
 static int gv_echo_next;              /* v12: the next note is a shimmer's echo */
 #include "ll_gv.h"
@@ -605,11 +607,13 @@ static uint16_t crk_mask = 0xFFFFu;   /* v6: where a ghost may fall: the groove'
 static float crk_fph, crk_fu;         /* v6: the room that comes and goes, 0..1 */
 static float env_slow_t, env_fast_t;  /* v6: the time rocker's targets (glided over a second) */
 static float wv_t[4] = {1, 1, 1, 1}, wv_g[4] = {1, 1, 1, 1}, wv_ph[4], mg4[4] = {1, 1, 1, 1};
-#define STN 24000                     /* v6: the stutter's memory, half a second */
+#define STN 48000                     /* v6: the stutter's memory (v12b: a second) */
 static float st_buf[2][STN];
 static int st_pos, st_len, st_left, st_from, st_i;
 static float st_g, st_fi, st_rate = 1.0f;     /* (v8: the read's place and rate: half speed, backwards) */
 static float dcl_l, dcl_r;            /* v6: a stolen note's last sample, let go over 3 ms */
+static float dcl_cl, dcl_cr, dcl_s, dcl_d;   /* v12b: the same on the chorus, the verb, the echo */
+static float dcl_sl, dcl_sr;          /* v12b: a lead's or comping's, in what the stutter keeps */
 static float drum_out_g;              /* v12: the kit's level at the last sample (for its re-hits) */
 static float now_t;                   /* for the log */
 
@@ -804,6 +808,7 @@ void ls_init(uint32_t seed)
 		mute_t[k] = mute_g[k] = 1.0f;
 	drop_st = 0;
 	env_slow = env_fast = 0.0f;
+	gv_init();                                   /* (v12b: Glag's sine table) */
 	for (int t = 0; t < PADT; t++)
 		for (int j = 0; j < PADV; j++)
 			pad_ph[t][j] = (noise() + 1.0f) * 0.5f;
@@ -934,17 +939,25 @@ static void timbres(void)
  * wind, the shapers, the crackle's hats, every note's second timbre, the drone, the comping.
  * ========================================================================================== */
 #define BUDGET 68.0f
+/* (v11: Glag's GL_VCOST, a voice's share; v12b: where Glag's own model now measures a voice
+ * (its cpu_count.py, the voice alone on a channel, over the all-muted floor): the music box
+ * 2.5, the ribbon 1.3, the funk bass 1.9, the upright 2.6, a note each (they play one at a
+ * time), the organ 8.9 a channel of chords, 2.2 a note; GL_VCOST had them at 1, 2, 1.5, 0.5
+ * and 1.5 "estimates, not measured". The breath, flute and shimmer did not play in its harness
+ * piece: Glag's estimates kept; the upright's 2.6 in note_cost, T_UPR's 0.5 being the page's
+ * own double bass's) */
 static const float T_COST[NT] = {1.0f, 1.0f, 2.0f, 2.0f, 1.0f, 1.0f, 4.5f, 0.5f, 1.0f, 1.0f, 1.0f,
-	0.5f, 0.6f, 0.7f, 2.0f, 0.6f, 0.5f, 1.5f};   /* (v11: Glag's GL_VCOST, a voice's share) */
+	2.5f, 0.6f, 0.7f, 1.3f, 0.6f, 2.2f, 1.9f};
 static const int SHED_ORDER[] = {LS_LY_POLY, LS_LY_HISS, LS_LY_SHAPE, LS_LY_HATS, LS_LY_LEAD2,
 	LS_LY_DRONE, LS_LY_COMP};
 #define NSHED ((int)(sizeof SHED_ORDER / sizeof SHED_ORDER[0]))
 static float note_cost(const slot *s, int second)
 {
 	if (s->kind == K_BASS)
-		return second ? 0.0f : s->w[T_UPR] >= 0.5f ? 0.5f : s->w[T_SAW] + s->w[T_SQR] >= 0.5f ? 3.0f : 1.0f;
+		return second ? 0.0f : s->gv == T_UPR ? 2.6f : s->gv >= 0 ? T_COST[s->gv] :   /* (v12b: Glag's, as measured) */
+			s->w[T_UPR] >= 0.5f ? 0.5f : s->w[T_SAW] + s->w[T_SQR] >= 0.5f ? 3.0f : 1.0f;
 	if (s->kind == K_COMP)
-		return second ? (s->w[T_VIBE] > 0.0f ? 1.0f : 0.0f) : 1.5f;
+		return second ? (s->w[T_VIBE] > 0.0f ? 1.0f : 0.0f) : s->gv >= 0 ? T_COST[s->gv] : 1.5f;
 	int t1 = 0;
 	for (int t = 1; t < NT; t++)
 		if (s->w[t] > s->w[t1])
@@ -1138,8 +1151,16 @@ static int grab(int kind)
 	float bq = 1e9f, mq = 1e9f;
 	for (int i = 0; i < NSLOT; i++) {
 		/* a free one, else the quietest; one in its attack only if nothing else */
-		const float q = !sl[i].on ? -1.0f : (sl[i].attn > 0 || sl[i].wait > 0) ? 1e6f + (float)(age - sl[i].age) * -1e-3f :
-			sl[i].env * sl[i].amp;
+		/* (v12b: a Glag voice by its own level: it never runs the page's envelope, so its
+		 * attack count never ran out and it was never the one taken) */
+		/* (v12b: of those in their attack the oldest: 1e6 less a thousandth per note was
+		 * below float's step there, all tied, and the first slot was taken every time, one
+		 * note cutting off the one begun in the same tick) */
+		const uint32_t da = age - sl[i].age;
+		const float young = 1000.0f - (float)(da < 999u ? da : 999u);
+		const float q = !sl[i].on ? -1.0f : sl[i].gv >= 0 ? (sl[i].wait > 0 || sl[i].gst == GST_ATT ?
+			young : sl[i].gamp * sl[i].amp) :
+			(sl[i].attn > 0 || sl[i].wait > 0) ? young : sl[i].env * sl[i].amp;
 		if (sl[i].on && sl[i].kind == kind) {
 			n++;
 			if (q < mq) {
@@ -1163,10 +1184,19 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 	const int i = grab(kind);
 	slot *s = &sl[i];
 	if (s->on && s->wait <= 0) {                     /* (v6: a steal: no step where it stopped) */
-		dcl_l += s->lastl;
-		dcl_r += s->lastr;
+		if (s->kind == K_LEAD || s->kind == K_COMP) {
+			dcl_sl += s->lastl;
+			dcl_sr += s->lastr;
+		} else {
+			dcl_l += s->lastl;
+			dcl_r += s->lastr;
+		}
+		dcl_cl += s->lastcl;
+		dcl_cr += s->lastcr;
+		dcl_s += s->lasts;
+		dcl_d += s->lastd;
 	}
-	s->lastl = s->lastr = 0.0f;
+	s->lastl = s->lastr = s->lastcl = s->lastcr = s->lasts = s->lastd = 0.0f;
 	s->thr = 0.0f;
 	s->on = 1;
 	s->kind = kind;
@@ -1316,7 +1346,9 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 	s->sus = 0.0f;
 	s->gate = 0x7fffffff;
 	s->rel = 1.0f;
-	if (kind != K_BASS) {
+	const int pulse = pulse_n;
+	pulse_n = 0;
+	if (kind != K_BASS && !pulse) {
 		const float u = env_slow, v = env_fast, k = kind == K_COMP ? 0.5f : 1.0f;
 		if (u > 0.0f) {
 			att += k * 1.5f * u * u;
@@ -1367,9 +1399,14 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		float ga = 0.0f;
 		if (eng && eng->out.harmony == 8 && env_slow > 0.0f)
 			ga += (kind == K_BASS ? 0.35f : 0.25f) * env_slow;
-		if (kind != K_BASS && env_slow > 0.0f)
+		if (kind != K_BASS && env_slow > 0.0f && !pulse)
 			ga += (kind == K_COMP ? 0.5f : 1.0f) * 1.5f * env_slow * env_slow;
 		gv_start(s, s->gv, midi, length, ga, gv_echo_next);
+		/* (v12b: nothing of this millisecond's block, which was the slot's last voice or an
+		 * old one's: the new voice from the next block, the old one let go by the declick;
+		 * its stale block played on and the new one stepped in: clicks) */
+		for (int k = 0; k < SUB; k++)
+			s->gbuf[k] = 0.0f;
 		s->env = 1.0f;
 		s->sq = 0;
 	}
@@ -1952,6 +1989,100 @@ static void ribbon_answer(void)
 			0.45f, (int)((1.5f + 1.2f * (float)k) * grid * 1000.0f));
 	}
 }
+/* the lead's and comping's retriggers: at fast times the stutter, at slow the weave (v12b: a
+ * function, so Geiger's tiers, which leave step() early, have them too) */
+static void retrig(uint32_t st0, float stut_w, float weave_w)
+{
+	/* v6: faster times, wilder: the stutter, now and then */
+	const float stut = stut_w * env_fast;
+	if (stut > 0.25f && st_left <= 0 && st_g < 0.01f && h01(st0, 340u) < 0.3f * stut) {
+		const float gs = grid * SR;
+		int len = (int)(gs * (h01(st0, 341u) < 0.5f ? 0.5f : 0.25f));
+		len = len < 480 ? 480 : len > 6000 ? 6000 : len;
+		int left = (int)(gs * (h01(st0, 342u) < 0.6f ? 1.0f : 2.0f));
+		if (left > STN - len - 200)
+			left = STN - len - 200;
+		st_len = len;
+		st_left = left;
+		st_from = st_pos - len;
+		if (st_from < 0)
+			st_from += STN;
+		st_i = 0;
+		st_fi = 0.0f;
+		st_rate = 1.0f;
+	}
+	/* v8: slower times, the sequencer as strange as at x8: a beat or two of the lead and comping
+	 * again at half speed (an octave down), at three quarters, or backwards, smeared */
+	const float sl8 = weave_w * env_slow;
+	if (sl8 > 0.5f && st_left <= 0 && st_g < 0.01f && h01(st0, 343u) < 0.18f * sl8) {
+		int len = (int)(grid * SR * (h01(st0, 344u) < 0.5f ? 1.0f : 2.0f));
+		len = len < 2400 ? 2400 : len > STN - 2400 ? STN - 2400 : len;
+		const float u = h01(st0, 345u);
+		st_rate = u < 0.45f ? 0.5f : u < 0.7f ? 0.75f : -0.6f;
+		/* (v12b: the loop and its playing within the memory, as the x8 stutter's are: a loop
+		 * nearly the memory's length, played up to three times as long, was written over
+		 * while it played, and the write's seam clicked) */
+		const float k = (h01(st0, 346u) < 0.5f ? 1.0f : 1.6f) / (st_rate < 0.0f ? -st_rate : st_rate);
+		const int lmax = (int)((float)(STN - 600) / (1.0f + k));
+		if (len > lmax)
+			len = lmax;
+		st_len = len;
+		st_left = (int)((float)len * k);
+		st_from = st_pos - len;
+		if (st_from < 0)
+			st_from += STN;
+		st_fi = st_rate < 0.0f ? (float)(len - 2) : 0.0f;
+	}
+}
+
+/* v12b, Geiger and the sequencer learning from each other (the page's own idea, asked for):
+ * the old trick of the kit's tracks rotating, the first to the second to the third to the fourth
+ * and round (Geiger's kick, snare, ratchet, zap; the sequencer's kick, snare, hat, clap),
+ * for a bar or two every few, in Geiger as soon as time runs past x1; at x8 and at /8 in both,
+ * the rotation, a round robin on every drum (each hit a touch apart in level and tune, as a
+ * sampler's alternate takes) and the sequencer's synth retriggers in Geiger too */
+static int rot_k, rr_on, rr_n[L_COMP];
+/* (Geiger's: the kick, the snare, the ratchet, the zap; its hats keep the time: with them in the
+ * round, the hats' sixteenths fell on the ratchet's crushed noise, 3-6 dB brighter above 8 kHz) */
+static const int ROT3[4] = {L_KICK, L_SNARE, L_RIM, L_TOM};
+static const int ROT14[4] = {L_KICK, L_SNARE, L_HAT, L_CLAP};
+static const float RR_V[3] = {1.0f, 0.88f, 0.95f}, RR_T[3] = {1.0f, 1.025f, 0.98f};
+static void swaps(const ll_out *o, uint32_t st0)
+{
+	const int hm = o->harmony;
+	const int edge = (env_fast > 0.85f || env_slow > 0.85f) && (hm == 3 || hm == 14);
+	rr_on = edge;
+	if (hm != 3 && !edge) {
+		rot_k = 0;
+		return;
+	}
+	if (st0 & 15u)
+		return;
+	const uint32_t br = st0 >> 4;
+	if (hm == 3 && env_fast > 0.15f) {
+		/* every eight bars, its last one or two (two or three at x8) rotated */
+		const uint32_t n = 8u, blk = br / n, in = br % n;
+		const uint32_t m = (env_fast > 0.85f ? 2u : 1u) + (h01(blk, 612u) < 0.5f ? 1u : 0u);
+		rot_k = in >= n - m && h01(blk, 611u) < 0.5f + 0.5f * env_fast ?
+			1 + (env_fast > 0.85f ? (int)(blk % 3u) : 0) : 0;
+	} else if (edge) {
+		const uint32_t blk = br / 4u, in = br % 4u;
+		rot_k = in >= 2u + (h01(blk, 613u) < 0.5f ? 1u : 0u) && h01(blk, 614u) < 0.6f ? 1 : 0;
+	} else
+		rot_k = 0;
+}
+/* the drum a hit lands on, rotated */
+static int rot_lane(int d)
+{
+	if (!rot_k || !eng)
+		return d;
+	const int *t = eng->out.harmony == 3 ? ROT3 : ROT14;
+	for (int i = 0; i < 4; i++)
+		if (t[i] == d)
+			return t[(i + rot_k) & 3];
+	return d;
+}
+
 static void step(const ll_event *ev)
 {
 	const uint32_t st0 = (uint32_t)ev->value;
@@ -1975,6 +2106,9 @@ static void step(const ll_event *ev)
 	const int stp = (int)(st & 15u);
 	const int bar = o->bar_len > 0 ? o->bar_len : 8;
 	const int pos = (int)(st0 % (uint32_t)bar);
+	swaps(o, st0);
+	if (o->harmony == 3 && rr_on)                  /* (Geiger at x8 and /8: the sequencer's retriggers) */
+		retrig(st0, 1.0f, 1.0f);
 	/* the drop: out until asked back, then a fill over the half bar before the next bar */
 	const int s8 = (int)(st & 7u);
 	fill_step = grid * (float)every;
@@ -2197,39 +2331,8 @@ static void step(const ll_event *ev)
 					(1u << L_TOM) | (1u << L_BRUSH));
 		}
 	}
-	/* v6: faster times, wilder: the stutter, now and then */
 	const float stut = clampf(snd[S_STUTTER], 0.0f, 1.0f) * env_fast;
-	if (stut > 0.25f && st_left <= 0 && st_g < 0.01f && h01(st0, 340u) < 0.3f * stut) {
-		const float gs = grid * SR;
-		int len = (int)(gs * (h01(st0, 341u) < 0.5f ? 0.5f : 0.25f));
-		len = len < 480 ? 480 : len > 6000 ? 6000 : len;
-		int left = (int)(gs * (h01(st0, 342u) < 0.6f ? 1.0f : 2.0f));
-		if (left > STN - len - 200)
-			left = STN - len - 200;
-		st_len = len;
-		st_left = left;
-		st_from = st_pos - len;
-		if (st_from < 0)
-			st_from += STN;
-		st_i = 0;
-		st_fi = 0.0f;
-		st_rate = 1.0f;
-	}
-	/* v8: slower times, the sequencer as strange as at x8: a beat or two of the lead and comping
-	 * again at half speed (an octave down), at three quarters, or backwards, smeared */
-	const float sl8 = clampf(snd[S_WEAVE], 0.0f, 1.0f) * env_slow;
-	if (sl8 > 0.5f && st_left <= 0 && st_g < 0.01f && h01(st0, 343u) < 0.18f * sl8) {
-		int len = (int)(grid * SR * (h01(st0, 344u) < 0.5f ? 1.0f : 2.0f));
-		len = len < 2400 ? 2400 : len > STN - 2400 ? STN - 2400 : len;
-		const float u = h01(st0, 345u);
-		st_rate = u < 0.45f ? 0.5f : u < 0.7f ? 0.75f : -0.6f;
-		st_len = len;
-		st_left = (int)((float)len / (st_rate < 0.0f ? -st_rate : st_rate) * (h01(st0, 346u) < 0.5f ? 1.0f : 1.6f));
-		st_from = st_pos - len;
-		if (st_from < 0)
-			st_from += STN;
-		st_fi = st_rate < 0.0f ? (float)(len - 2) : 0.0f;
-	}
+	retrig(st0, clampf(snd[S_STUTTER], 0.0f, 1.0f), clampf(snd[S_WEAVE], 0.0f, 1.0f));
 	if (o->wglue > 0 && o->wglue < 3 && snd[S_DR_LVL] > 0.01f) {
 		if (pos == 0) {
 			/* (v9: the glue's wash, a cymbal swelling away; v10: under brushes the brush's
@@ -2805,6 +2908,26 @@ void ls_event(const ll_event *ev)
 /* ---- drums: Glag's Lite Kit, at 48 kHz, plus a ride and brushes ---- */
 static void drum_hit(int d, float vel)
 {
+	const int d0 = d;
+	d = rot_lane(d);
+	if (d != d0) {
+		/* (the rotated track: the hats' sixteenths softer on the kick or the clap, a backbeat
+		 * softer on the hats, the kick's weight softer off the snare) */
+		if (d0 == L_HAT)
+			vel *= 0.6f;
+		else if (d == L_HAT)                     /* (a backbeat's weight on the hats, softer) */
+			vel *= 0.5f;
+		else if (d0 == L_KICK)                   /* (the kick's weight, lighter on the snare or the rest) */
+			vel *= d == L_SNARE ? 0.7f : 0.8f;
+		if ((d == L_RIM || d == L_TOM) && dr[d0].f0 > 0.0f && (d0 == L_RIM || d0 == L_TOM))
+			dr[d].f0 = dr[d0].f0;
+	}
+	int rr = 0;
+	if (rr_on && d < L_COMP) {
+		rr = rr_n[d] % 3;
+		rr_n[d]++;
+		vel *= RR_V[rr];
+	}
 	drum *k = &dr[d];
 	const float *s = snd;
 	if (k->on && (d == L_KICK || d == L_TOM)) {
@@ -2905,6 +3028,8 @@ static void drum_hit(int d, float vel)
 	default:
 		break;
 	}
+	if (rr && d == L_KICK)                           /* (the round robin's tune: the kick's, set each hit) */
+		k->f0 *= RR_T[rr];
 }
 
 /* one sample of the kit, into l and r; the reverb and delay sends into *sv, *sd */
@@ -3284,6 +3409,9 @@ static void control(void)
 		if (rp_na <= 0.0f) {
 			rp_na += pulse;
 			const float m = (float)ll_midi(eng, pad_chord + E3[rp_ka % 12]) + 12.0f;
+			/* (v12b: Reich's pulses stay pulses as time divides: with the slow time's 1.2 s
+			 * swell no note was through its attack before the next took its slot: clicks) */
+			pulse_n = 1;
 			const int i = note_on(K_LEAD, m, 0.5f, 0.9f * pulse, -0.5f, 0, 0.9f);
 			sl[i].amp = 0.2f * lv * (rp_ka % 12 == 0 ? 1.15f : 1.0f);
 			rp_ka++;
@@ -3303,6 +3431,7 @@ static void control(void)
 				}
 			}
 			force_t = T_MBOX;
+			pulse_n = 1;
 			const float m = (float)ll_midi(eng, pad_chord + E3[rp_kb % 12]) + 12.0f;
 			const int i = note_on(K_LEAD, m, 0.5f, 1.2f, 0.5f, 0, 1.0f);
 			sl[i].amp = 0.24f * lv;
@@ -3509,6 +3638,9 @@ static void control(void)
 	/* notes: each filter opens with its note */
 	const float kl = 2.0f - 1.85f * res, kb = 1.5f - 0.6f * res;
 	const float bass_b = p2(1.5f * (morph - 0.5f)) * cutmul, comp_b = p2(2.0f * morph - 0.5f) * cutmul;
+	/* (v12b: the sequencer's square bass rounder as time divides: at slow time its raw edges
+	 * clicked; the page's own choice, after monolith's) */
+	const float seq_dark = eng && eng->out.harmony == 14 ? 1.0f - 0.6f * env_slow : 1.0f;
 	for (int i = 0; i < NSLOT; i++) {
 		slot *s = &sl[i];
 		if (!s->on)
@@ -3535,11 +3667,11 @@ static void control(void)
 		case K_ARPBASS:
 			/* (the trumpet's and the sax's bell opening the louder it plays) */
 			svf_set(&s->fc, s->f0 * key_track * s->bright * cutmul * (1.0f + 10.0f * gw) *
-				(0.7f + (0.3f + 3.0f * s->pluck) * s->env), kl);
+				(0.7f + (0.3f + 3.0f * s->pluck) * s->env) * (s->kind == K_ARPBASS ? seq_dark : 1.0f), kl);
 			break;
 		case K_BASS:
 			svf_set(&s->fc, s->f0 * (2.5f + 5.0f * s->env) * bass_b *
-				(eng && eng->out.harmony == 8 ? 1.0f - 0.6f * env_slow : 1.0f), kb);   /* (v11: monolith slower, rounder) */
+				(eng && eng->out.harmony == 8 ? 1.0f - 0.6f * env_slow : seq_dark), kb);   /* (v11: monolith slower, rounder) */
 			break;
 		default:
 			svf_set(&s->fc, s->f0 * (2.0f + 3.0f * s->env) * (1.0f + 10.0f * gw) * comp_b, 1.4f);
@@ -3764,7 +3896,7 @@ void ls_render(float *L, float *R, int n)
 				c->env *= c->dec;
 				if (c->env < 1e-4f)
 					c->on = 0;
-				const float mg = c->hat ? mg4[3] * arr_g[3] : 1.0f;
+				const float mg = c->hat ? mg4[3] * arr_g[3] : mg4[3];   /* (v12b: the ghosts and vinyl too go with the groove's mute) */
 				l += y * c->gl * mg;
 				r += y * c->gr * mg;
 				send += c->send * y;
@@ -3936,43 +4068,67 @@ void ls_render(float *L, float *R, int n)
 				yl *= 1.0f + 0.55f * gv_l0;
 				yr *= 1.0f - 0.55f * gv_l0;
 			}
-			s->lastl = yl;
-			s->lastr = yr;
+			/* (v12b: what it gives every bus, kept for a steal: before, only its dry sample
+			 * was, and its chorus, verb and echo shares stopped dead and clicked through them) */
+			float dl = yl, dr = yr, kc = 0.0f, ks, kd;
 			switch (s->kind) {
 			case K_LEAD:
-				l += yl * (1.0f - 0.3f * ch);
-				r += yr * (1.0f - 0.3f * ch);
-				stl += yl * (1.0f - 0.3f * ch);
-				str += yr * (1.0f - 0.3f * ch);
-				cl += 0.4f * ch * yl;
-				cr += 0.4f * ch * yr;
-				send += y;
-				dsend += y;
+				dl = yl * (1.0f - 0.3f * ch);
+				dr = yr * (1.0f - 0.3f * ch);
+				stl += dl;
+				str += dr;
+				kc = 0.4f * ch;
+				ks = 1.0f;
+				kd = 1.0f;
 				break;
 			case K_ARPBASS:
-				l += yl;
-				r += yr;
-				send += 0.5f * y;
-				dsend += 0.3f * y;
+				ks = 0.5f;
+				kd = 0.3f;
 				break;
 			case K_BASS:
-				l += yl;
-				r += yr;
-				send += 0.12f * y;
-				dsend += s->thr * y;
+				ks = 0.12f;
+				kd = s->thr;
 				break;
 			default:
-				l += yl * (1.0f - 0.4f * ch);
-				r += yr * (1.0f - 0.4f * ch);
-				stl += yl * (1.0f - 0.4f * ch);
-				str += yr * (1.0f - 0.4f * ch);
-				cl += 0.6f * ch * yl;
-				cr += 0.6f * ch * yr;
-				send += 0.7f * y;
-				dsend += 0.5f * y;
+				dl = yl * (1.0f - 0.4f * ch);
+				dr = yr * (1.0f - 0.4f * ch);
+				stl += dl;
+				str += dr;
+				kc = 0.6f * ch;
+				ks = 0.7f;
+				kd = 0.5f;
 				break;
 			}
+			l += dl;
+			r += dr;
+			cl += kc * yl;
+			cr += kc * yr;
+			send += ks * y;
+			dsend += kd * y;
+			s->lastl = dl;
+			s->lastr = dr;
+			s->lastcl = kc * yl;
+			s->lastcr = kc * yr;
+			s->lasts = ks * y;
+			s->lastd = kd * y;
 		}
+		/* (v12b: the lead's and comping's declick in their own dry sum, so the stutter keeps
+		 * and replays it, and takes it out with them: kept outside it, the weave's loops at
+		 * slow time replayed every steal's step, and let the declick through alone) */
+		l += dcl_sl;
+		r += dcl_sr;
+		stl += dcl_sl;
+		str += dcl_sr;
+		dcl_sl *= 0.993f;
+		dcl_sr *= 0.993f;
+		cl += dcl_cl;
+		cr += dcl_cr;
+		send += dcl_s;
+		dsend += dcl_d;
+		dcl_cl *= 0.993f;
+		dcl_cr *= 0.993f;
+		dcl_s *= 0.993f;
+		dcl_d *= 0.993f;
 
 		/* v6: the stutter: the lead's and comping's last eighth or sixteenth, again and again
 		 * for a step or two, each pass faded in and out over 2 ms */
