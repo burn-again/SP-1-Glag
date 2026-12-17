@@ -200,16 +200,18 @@ const float LS_SOUND[16][S_N] = {
 	       [S_DLY_MIX] = 0.25f, [S_DLY_STEPS] = 3.0f, [S_DLY_FB] = 0.45f, [S_DLY_TONE] = 0.7f,
 	       [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 0.25f, [S_LOFI] = 0.55f, [S_DRIVE] = 0.2f,
 	       [S_XOR] = 0.55f, [S_FUZZ] = 0.3f, [S_GLUE] = 0.3f, [S_GKIT] = 1.0f},
-	/* 0100 umbrella (v11, reworked): a wistful city pop ballad in the rain, after Glag's: its
-	 * shimmer singing (the DX7's glassy electric piano, a breath of flute in it), its organ
-	 * comping soft on a slow Leslie, its funk bass played with the fingers, a soft city groove
-	 * with brushes, a plate; IVmaj9 to the borrowed minor iv */
+	/* 0100 umbrella (v11, reworked): a wistful ballad in the rain, after Glag's: its shimmer
+	 * singing (the DX7's glassy electric piano, a breath of flute in it), its organ held soft on
+	 * a slow Leslie, a plate; IVmaj9 to the borrowed minor iv. v13, after Nyman (asked for):
+	 * Glag's harpsichord running through the chords, a ground bass in eighths (a low string,
+	 * root and octave, leaning on the fifth) in place of the funk bass, the city groove out,
+	 * only the brushes' breath left under it (see nyman()) */
 	[4] = {[S_PAD_SINE] = 0.6f, [S_PAD_TRI] = 0.4f, [S_PAD_EXT] = 1.0f, [S_PAD_SWELL] = 1.0f,
 	       [S_PAD_CHORUS] = 0.4f,
 	       [S_LD_SHIMMER] = 0.7f, [S_LD_FLUTE] = 0.3f, [S_LD_OCT] = -12.0f, [S_LD_VIB] = 3.0f,
 	       [S_LD_LVL] = 1.0f, [S_LD_CHR] = 0.25f, [S_LD_TOP] = 79.0f,
-	       [S_BS_FUNK] = 1.0f, [S_BS_LVL] = 0.7f, [S_CP_LVL] = 0.32f, [S_CP_ORGAN] = 1.0f,
-	       [S_DR_LVL] = 0.45f, [S_PAT_CITY] = 0.6f, [S_PAT_BRUSH] = 0.4f, [S_BRUSH] = 0.6f,
+	       [S_BS_TRI] = 0.55f, [S_BS_SAW] = 0.45f, [S_BS_LVL] = 0.6f, [S_CP_LVL] = 0.32f,
+	       [S_CP_ORGAN] = 1.0f, [S_DR_LVL] = 0.25f, [S_PAT_BRUSH] = 1.0f, [S_BRUSH] = 0.6f,
 	       [S_KICK_TUNE] = -2.0f, [S_KICK_LEN] = 0.3f, [S_SNR_TONE] = 0.3f, [S_HAT_LEN] = 0.3f,
 	       [S_DLY_MIX] = 0.15f, [S_DLY_STEPS] = 3.0f, [S_DLY_FB] = 0.3f, [S_DLY_TONE] = 0.4f,
 	       [S_DLY_PP] = 0.6f, [S_VERB_SIZE] = 0.5f, [S_VERB_PRE] = 0.15f, [S_WOW] = 0.08f,
@@ -588,6 +590,8 @@ static struct { int ms, t, echo; float m, vel, len, pan; } eq[EQN];   /* notes d
 static int fe_cool, rb_cool;
 static float rp_na, rp_nb, rp_off;
 static int rp_ka, rp_kb, rp_lock, rp_sec, rp_on;
+static int rp_sl[4] = {-1, -1, -1, -1};      /* v13: the music box's last notes (let go with the chord) */
+static uint32_t rp_ag[4];
 static float rp_lt;
 #define FQN 12
 static struct { int ms; uint8_t lane, tom; float vel; } fq[FQN];
@@ -724,6 +728,7 @@ static void glog_late(float dt)
 }
 
 static void song_reset(void);
+static void ny_reset(void);
 void ls_init(uint32_t seed)
 {
 	uint8_t *z;
@@ -756,6 +761,9 @@ void ls_init(uint32_t seed)
 		eq[i].ms = 0;
 	rp_na = rp_nb = rp_off = rp_lt = 0.0f;
 	rp_ka = rp_kb = rp_lock = rp_sec = rp_on = 0;
+	for (int k = 0; k < 4; k++)
+		rp_sl[k] = -1;
+	ny_reset();
 	ph_ia = ph_ib = 0;
 	ph_cc = -1;
 	gust_t = 0.0f;
@@ -2083,6 +2091,118 @@ static int rot_lane(int d)
 	return d;
 }
 
+/* v13, umbrella after Michael Nyman (asked for: the funk bass out, in the key it is in): Glag's
+ * harpsichord (glag_engine.c:2704-2735, GV_HARPSI) as Glag writes it: a figure running through
+ * the chord, written afresh on each new chord on a beat (Alberti, up and down, rising groups of
+ * three, a ground of root and octave), quarters, eighths or sixteenths by its activity (here the
+ * time: slower quarters, faster sixteenths), each note held 1.25 of its steps (its LENGTH at
+ * half), the first of four louder (0.8, else 0.6, and up to 0.15 more); Glag's "Nyman Nyman"
+ * (glag_engine.c:6456): faster, a second harpsichord a third above in eighths; the bass a
+ * ground in eighths, root and octave, leaning on the fifth (Glag's "Trysting Fields",
+ * glag_engine.c:6266), walking a semitone into a chord due. Umbrella counts eighths: its
+ * sixteenths' second halves wait in ny_q. The harpsichord is the page's saw, plucked */
+static int ny_dir, ny_i;
+static uint32_t ny_seen = 0xFFFFFFFFu;
+#define NYQ 4
+static struct { int ms; float m, vel, len, pan; } ny_q[NYQ];
+static float ny_t[8];
+static int ny_n;
+static void ny_pluck(int kind, float m, float vel, float len, float pan)
+{
+	force_t = T_SAW;
+	pulse_n = 1;                                   /* (a harpsichord cannot swell) */
+	const int i = note_on(kind, m, vel, len, pan, 0, 0.9f);
+	sl[i].pluck = 0.3f;
+	/* (softer as time divides: at /8 its quarters at a steady level stood 7 dB over v12b's
+	 * sparse umbrella; its saw darker than a lead's: brighter, 2.5-5 kHz stood 10 dB up) */
+	sl[i].amp = 0.3f * vel * vel * snd[S_LD_LVL] * (1.0f - 0.5f * env_slow);
+	glog(L_COMP, m, vel, len);
+}
+static int ny_note(int q)
+{
+	const int n = ny_n;
+	switch (ny_dir) {
+	case 0: { static const int8_t AL[4] = {0, 2, 1, 2}; return AL[q & 3]; }
+	case 1: { const int per = 2 * n - 2, r = q % per; return r < n ? r : per - r; }
+	case 2: return ((q / 3) + (q % 3)) % n;
+	default: return (q & 1) ? n / 2 + (q >> 1) % (n - n / 2) : ((q & 2) ? 100 : 0);   /* (100: the root an octave up) */
+	}
+}
+static void ny_reset(void)
+{
+	for (int k = 0; k < NYQ; k++)
+		ny_q[k].ms = 0;
+	ny_seen = 0xFFFFFFFFu;
+	ny_dir = ny_i = 0;
+}
+static void nyman(const ll_out *o, uint32_t st, int every, int hushed, int degree)
+{
+	const float act = 0.5f + 0.5f * env_fast - 0.45f * env_slow;
+	const int div16 = act < 0.3f ? 4 : act < 0.62f ? 2 : 1;   /* (Glag's, in sixteenths) */
+	const int e8 = (int)(st & 7u);                 /* the eighth in the bar */
+	const float s16 = 0.5f * grid * (float)every;   /* a sixteenth, s */
+	if (ny_seen != o->chord_count && (e8 & 1) == 0) {
+		ny_seen = o->chord_count;
+		ny_dir = (int)(h01(o->chord_count, 501u) * 3.999f);
+		ny_i = 0;
+	}
+	/* the chord over two octaves: root, third, fifth (Glag's: three of its tones) */
+	ny_n = 0;
+	for (int oc = 0; oc < 2; oc++)
+		for (int k = 0; k < 3; k++)
+			ny_t[ny_n++] = (float)ll_midi(eng, degree + 2 * k + 7 * oc) + 12.0f;
+	if (hushed)                                    /* (the noir's held breath: the band stops dead) */
+		return;
+	/* the ground: root, octave, root, octave, fifth, octave, root, octave */
+	if (snd[S_BS_LVL] > 0.01f) {
+		static const int8_t GR[2][8] = {{0, 7, 0, 7, 4, 7, 0, 7}, {0, 7, 4, 7, 0, 7, 4, 11}};
+		const int g = (int)(o->chord_count & 1u);
+		float m = (float)ll_midi(eng, degree + GR[g][e8] - 7) + voice_shift(0);
+		if (o->gchord && o->next_root > -99 && o->next_root != o->chord_root &&
+			o->chord_steps > 0.5f * (float)every && o->chord_steps <= 1.5f * (float)every) {
+			const float root = (float)ll_midi(eng, degree - 7) + voice_shift(0);
+			float t = (float)(o->key + o->next_root);
+			while (t - root > 6.0f)
+				t -= 12.0f;
+			while (root - t > 6.0f)
+				t += 12.0f;
+			m = t > root ? t - 1.0f : t + 1.0f;     /* a semitone into the next chord */
+		}
+		const float vel = ((e8 & 1) ? 0.62f : e8 == 0 ? 0.85f : 0.75f) * (0.92f + 0.12f * h01(st, 502u));
+		damp(bass_slot, bass_age);
+		bass_slot = note_on(K_BASS, m, vel, 0.8f * 2.0f * s16, 0.0f, 0, 1.0f);
+		sl[bass_slot].amp *= 0.8f * snd[S_BS_LVL];
+		bass_age = sl[bass_slot].age;
+		glog(L_BASS, m, vel, 1.6f * s16);
+	}
+	/* the harpsichord: this eighth's sixteenths, the ones its division plays */
+	for (int h = 0; h < 2; h++) {
+		const int q16 = 2 * e8 + h;
+		if (q16 % div16)
+			continue;
+		const int q = ny_i++, j = ny_note(q);
+		const float m = j >= 100 ? ny_t[0] + 12.0f : ny_t[j];
+		const float vel = ((q & 3) == 0 ? 0.8f : 0.6f) + 0.15f * h01(st, 503u + (uint32_t)h);
+		const float len = 1.25f * s16 * (float)div16;
+		if (!h)
+			ny_pluck(K_ARPBASS, m, vel, len, -0.3f);
+		else
+			for (int k = 0; k < NYQ; k++)
+				if (ny_q[k].ms <= 0) {
+					ny_q[k].ms = (int)(s16 * 1000.0f) > 1 ? (int)(s16 * 1000.0f) : 1;
+					ny_q[k].m = m;
+					ny_q[k].vel = vel;
+					ny_q[k].len = len;
+					ny_q[k].pan = -0.3f;
+					break;
+				}
+		/* faster, the second a third above (the chord's next tone), in eighths */
+		if (!h && env_fast > 0.3f && j < 100 && j + 1 < ny_n)
+			ny_pluck(K_LEAD, ny_t[j + 1], 0.85f * vel * clampf((env_fast - 0.3f) * 2.5f, 0.0f, 1.0f),
+				2.0f * 1.25f * s16, 0.35f);
+	}
+}
+
 static void step(const ll_event *ev)
 {
 	const uint32_t st0 = (uint32_t)ev->value;
@@ -2424,6 +2544,8 @@ static void step(const ll_event *ev)
 			glog(L_BASS, m, vel, len * grid);
 		}
 	}
+	if (o->harmony == 4 && !(arr_glue == LL_GLUE_STOP || arr_glue == LL_GLUE_KIME))
+		nyman(o, st, every, hushed, ev->degree);
 	if (noir) {
 		/* v8: Glag's upright in the noir (upright_step): the root on the one when the chord
 		 * has moved (else now and then), held most of the bar; on three, only when it is
@@ -2434,7 +2556,7 @@ static void step(const ll_event *ev)
 		const float act = clampf((0.22f + 0.6f * o->arc) * (o->harmony == 1 || o->harmony == 9 ? 0.8f :
 			o->harmony == 12 ? 0.5f : 1.0f), 0.0f, 1.0f);   /* (v9: lamplight sparest) */
 		const int fresh_b = nb_seen != o->chord_count, fresh_c = nc_seen != o->chord_count;
-		if (snd[S_BS_LVL] > 0.01f && !(hushed && s8b != 0) && (s8b == 0 || s8b == 4)) {
+		if (snd[S_BS_LVL] > 0.01f && o->harmony != 4 && !(hushed && s8b != 0) && (s8b == 0 || s8b == 4)) {
 			int play = 0, deg = 0;
 			float len = 7.2f;
 			if (s8b == 0)
@@ -2751,6 +2873,18 @@ void ls_event(const ll_event *ev)
 		if (eng && eng->out.harmony == 12 && h01((uint32_t)ev->value, 395u) < 0.4f)
 			flute_echo(2, 3);
 		if (ev->degree != pad_chord || ev->value != pad_cc) {
+			/* v13, the sequencer slower: the phasing moves with the bass. The music box's
+			 * tails of the last chord let go; a pair locked a pulse apart moves on to the
+			 * next (a section's lock, or the unison's, was 6-14 s whatever the chords did:
+			 * it sounded stuck); the weave's loop of the last chord let go */
+			if (rp_on) {
+				for (int k = 0; k < 4; k++)
+					damp(rp_sl[k], rp_ag[k]);
+				if (rp_lock && rp_lt > 1.0f)
+					rp_lt = 1000.0f;
+			}
+			if (eng && eng->out.harmony == 14 && st_left > 0)
+				st_left = 0;
 			/* v8: a new figure for the phasing pair now and then (on every other chord) */
 			if (ph_cc < 0 || ((int)ev->value & 1)) {
 				static const int8_t FIG[4][8] = {{0, R_, 2, 4, R_, 1, 3, R_}, {0, 4, R_, 3, 1, R_, 2, R_},
@@ -2869,6 +3003,8 @@ void ls_event(const ll_event *ev)
 	}
 	if (hush_now && eng && (eng->out.harmony == 5 || eng->out.harmony == 13) && !mel)
 		return;                                /* (v8: the dub's stop: the echo alone) */
+	if (eng && eng->out.harmony == 4 && !mel)
+		return;                                /* (v13: umbrella's arp is the harpsichord's) */
 	const int kind = v == 0 ? K_ARPBASS : K_LEAD;
 	const int n = ev->note2 >= 0 ? 2 : 1;
 	const float shift = voice_shift(v);
@@ -3375,6 +3511,9 @@ static void control(void)
 		tw_left--;
 		tw_next = tw_iv * ((tw_k & 1) ? 1 : 2) / 2 + (int)(h01((uint32_t)tw_k, 387u) * (float)tw_iv * 0.8f);
 	}
+	for (int k = 0; k < NYQ; k++)                  /* (v13: umbrella's harpsichord, its second sixteenths) */
+		if (ny_q[k].ms > 0 && --ny_q[k].ms == 0 && eng)
+			ny_pluck(K_ARPBASS, ny_q[k].m, ny_q[k].vel, ny_q[k].len, ny_q[k].pan);
 	/* v11: notes due on their own voices */
 	if (fe_cool > 0)
 		fe_cool--;
@@ -3394,7 +3533,11 @@ static void control(void)
 	 * there a while, then on to the next; after twelve, back in unison. The lead's voice and
 	 * the music box, a pulse of a sixteenth (held to 0.12-0.28 s) */
 	if (eng && eng->out.harmony == 14 && env_slow > 0.2f && play_s > 0.01f) {
-		static const int8_t E3[12] = {0, 4, 1, 4, 3, 5, 1, 4, 7, 5, 3, 1};
+		/* (v13: Piano Phase's own contour, its five notes the chord's root, third, fifth,
+		 * octave and tenth: v11's figure had no third (root, ninth, eleventh, fifth, 13th),
+		 * so a chord's change barely sounded in it while the bass walked on: it sat as if
+		 * stuck in one key) */
+		static const int8_t E3[12] = {0, 2, 4, 7, 9, 2, 0, 7, 4, 2, 9, 7};
 		const float pulse = clampf(0.5f * grid, 0.12f, 0.28f);
 		const float lv = clampf((env_slow - 0.2f) * 1.6f, 0.0f, 1.0f) * snd[S_LD_LVL];
 		if (!rp_on) {
@@ -3435,6 +3578,8 @@ static void control(void)
 			const float m = (float)ll_midi(eng, pad_chord + E3[rp_kb % 12]) + 12.0f;
 			const int i = note_on(K_LEAD, m, 0.5f, 1.2f, 0.5f, 0, 1.0f);
 			sl[i].amp = 0.24f * lv;
+			rp_sl[rp_kb & 3] = i;
+			rp_ag[rp_kb & 3] = sl[i].age;
 			glog(L_COMP, m, 0.24f * lv, 1.2f);
 			rp_kb++;
 		}

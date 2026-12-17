@@ -37,7 +37,7 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v12b**, a second take on v12 to set beside it. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v13**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
@@ -47,8 +47,66 @@ tiers, dripping's dub) is commit `41674d9`, v9 (Geiger's own kit, wind on its ch
 bloom's glue) is commit `2ef9fa6`, v10 (glue for every change of pace, open line endings,
 monolith without repeats) is commit `2c700cd`, and v11 (eight of Glag's voices, umbrella as
 wistful city pop, turns every fourth bar) is commit `6b63064`, and v12 (Glag's voices as Glag
-runs them) is commit `9f2b5ab`. All twelve pages are still published on their own for
-comparison.
+runs them) is commit `9f2b5ab`, and v12b (the slow sequencer's clicks, Glag's sine table, kit
+rotation in Geiger and the sequencer) is commit `e1f4b00`. All thirteen pages are still
+published on their own for comparison.
+
+**What v13 changes** (asked for after v12b, which is kept):
+
+- **Umbrella (0100) after Michael Nyman, in the key it was in.** The funk bass is out. In
+  its place is Glag's harpsichord (`glag_engine.c:2704-2735`, `GV_HARPSI`) as Glag writes it:
+  - a figure running through the chord's root, third and fifth over two octaves, written
+    afresh on a beat of each new chord: Alberti, up and down, rising groups of three, or a
+    ground of root and octave;
+  - quarters, eighths or sixteenths by its activity (here the time rocker: ÷ quarters, ×1
+    eighths, × sixteenths), each note held 1.25 of its steps, the first of four louder;
+  - faster, a second harpsichord a third above in eighths (Glag's "Nyman Nyman",
+    `glag_engine.c:6456`).
+  - The bass is a low string (the page's triangle and saw) playing a ground in eighths, root
+    and octave, leaning on the fifth (Glag's "Trysting Fields", `glag_engine.c:6266`), and
+    walking a semitone into a chord that is due.
+  - The city groove is out; only the brushes' breath is left. The shimmer still sings, the
+    organ still holds, the key, mode and progression are umbrella's own.
+  - The engine's arp gives way to the harpsichord in umbrella.
+  - The harpsichord is the page's saw, plucked, darker than a lead and softer as time
+    divides (a first try stood 10 dB up in 2.5–5 kHz and 7 dB over v12b's level at ÷8).
+- **The slow sequencer's phasing moves with the bass.** Its twelve-note figure (v11) was
+  root, ninth, eleventh, fifth and 13th, with no third. A chord's change barely sounded in it
+  while the bass walked on, so it seemed stuck in one key. It is now Piano Phase's own
+  contour on the chord's root, third, fifth, octave and tenth. At a chord change, a pair
+  locked a pulse apart moves on to the next section (a lock was 6–14 s whatever the chords
+  did), the music box's tails of the last chord let go, and the weave's loop is let go.
+
+### v13, measured
+
+Nothing here was listened to by ear.
+
+- **Notes, probed** (the render's notes against the engine's chord):
+  - Umbrella stays in its key (E♭ here). The harpsichord plays each chord's own tones,
+    including Glag's chromatic III chord (G, B, D).
+  - The slow sequencer's phasing (the sequencer code at ÷8): v12b played G and D, never B,
+    over a G major chord, and C, F and B♭ over a C minor; v13 plays each chord's triad.
+- **Clicks** (the click rule of v12b: a spike 3× over anything within 20 ms), every harbor at
+  seven speeds and twelve open-water spots at three, 60 s each (148 runs):
+  - All runs: v12b 837 → v13 686.
+  - Umbrella: 0, 0, 3, 8, 8, 10, 8 from ÷8 to ×8 → 0 at every speed.
+  - Open water, where umbrella blends in, mostly fewer (ow02 ×8 28 → 11, ow08 ×8 31 → 10);
+    three spots one to five more (ow04 ×1, ow06 ×1, ow11 ÷8).
+  - The sequencer: the same at every speed.
+- **Highs and level:**
+  - Umbrella above 8 kHz: 5–9 dB darker than v12b at every speed.
+  - Umbrella in 2.5–5 kHz: up to 6 dB more at ×1 to ×8 (−24 dB of the total, as the
+    sequencer's and Geiger's are).
+  - Umbrella's level: within 1 dB of v12b from ÷2 to ×8, 6.5 dB louder at ÷8 (v12b's was the
+    quietest of all; −23.9 dB now, with the others).
+  - Open water: above 8 kHz two spots 5–6 dB brighter at ×8 (ow02, ow08: −32 and −34 dB, in
+    the range of the rest); 2.5–5 kHz at ow03 ÷8 14 dB more, still −37 dB.
+  - No clips and no NaNs anywhere.
+- **The governor** (`ll_render -times -t 40`): umbrella 56.8, 59.5 and 68.5 points at ÷8, ×1
+  and ×8 (v12b asked 69.2 at ×1, the funk bass a Glag voice). The highest anywhere is still
+  monolith ×1 at 71.5.
+- **Tests:** `host/run_tests.sh` all passed. The page loads in Chromium and plays, with no
+  errors.
 
 **What v12b changes** (from the sequencer code at ÷8, `LL12 seed=31c499e0 f=100,100,100,0
 harbor=14 … time=0.125`, which had 20 clicks a minute):
