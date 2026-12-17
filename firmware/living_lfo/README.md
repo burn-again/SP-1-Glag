@@ -51,6 +51,20 @@ runs them) is commit `9f2b5ab`, and v12b (the slow sequencer's clicks, Glag's si
 rotation in Geiger and the sequencer) is commit `e1f4b00`. All thirteen pages are still
 published on their own for comparison.
 
+**The melody study page** (`web/study.html`, built by `web/build_study.sh` into
+`build/living-lfo-study.html`). It plays each harbor's melody and bass over its chords and
+labels every note. `ll_render -t 240 -study FILE` writes what it plays: four minutes a harbor
+at ×1, seed 1, the faders on the corner, every note as the synth starts it (through
+`ls_note_hook`, null in the page), each tagged by where it came from:
+- the melody writer's notes, with its part (motif, motif again, answer), its long tone's role
+  and the motif's steps;
+- the comping's answers, the arp's voices, the bass, a part played on the grid (umbrella's
+  harpsichord), and a counter-line played between the steps (the phasing, the ribbon's and
+  the flute's answers, the twinkles);
+- every chord with the key, the mode and the scale.
+The page draws them on a roll, plays them with a small WebAudio band (chords as a soft pad),
+and lets you flag a phrase with a note and copy the flags.
+
 **What v13 changes** (asked for after v12b, which is kept):
 
 - **Umbrella (0100) after Michael Nyman, in the key it was in.** The funk bass is out. In
@@ -70,6 +84,9 @@ published on their own for comparison.
   - The engine's arp gives way to the harpsichord in umbrella.
   - The harpsichord is the page's saw, plucked, darker than a lead and softer as time
     divides (a first try stood 10 dB up in 2.5–5 kHz and 7 dB over v12b's level at ÷8).
+  - (Fixed after v13 was first put up: umbrella's bass comes from the groove's bass lane,
+    not the noir's, so the brushes' walking bass still played on every beat under the
+    ground. Found by the melody study page; the lane is now out in umbrella.)
 - **The slow sequencer's phasing moves with the bass.** Its twelve-note figure (v11) was
   root, ninth, eleventh, fifth and 13th, with no third. A chord's change barely sounded in it
   while the bass walked on, so it seemed stuck in one key. It is now Piano Phase's own
@@ -98,12 +115,12 @@ Nothing here was listened to by ear.
   - Umbrella above 8 kHz: 5–9 dB darker than v12b at every speed.
   - Umbrella in 2.5–5 kHz: up to 6 dB more at ×1 to ×8 (−24 dB of the total, as the
     sequencer's and Geiger's are).
-  - Umbrella's level: within 1 dB of v12b from ÷2 to ×8, 6.5 dB louder at ÷8 (v12b's was the
-    quietest of all; −23.9 dB now, with the others).
+  - Umbrella's level: within 2.5 dB of v12b from ÷2 to ×8, 4 dB louder at ÷8 (v12b's was the
+    quietest of all; −26.3 dB now). (After the bass fix; the clicks stay 0 at every speed.)
   - Open water: above 8 kHz two spots 5–6 dB brighter at ×8 (ow02, ow08: −32 and −34 dB, in
     the range of the rest); 2.5–5 kHz at ow03 ÷8 14 dB more, still −37 dB.
   - No clips and no NaNs anywhere.
-- **The governor** (`ll_render -times -t 40`): umbrella 56.8, 59.5 and 68.5 points at ÷8, ×1
+- **The governor** (`ll_render -times -t 40`): umbrella 56.3, 59.3 and 68.5 points at ÷8, ×1
   and ×8 (v12b asked 69.2 at ×1, the funk bass a Glag voice). The highest anywhere is still
   monolith ×1 at 71.5.
 - **Tests:** `host/run_tests.sh` all passed. The page loads in Chromium and plays, with no

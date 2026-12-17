@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Living LFO melody study</title>
+<meta name="claude:search" content="A study page for the Living LFO's sixteen harbors: it plays each harbor's melody and bass over its chords, in its key and scale, on a scrolling piano roll, and says what each note is doing: the phrase's motif, its long tone, its answer, the chord tone it lands on, the bass's walk into the next chord. Phrases can be replayed, slowed down and flagged with a note, and the flags copied as text. A dark sea-coloured page with a 4x4 harbor map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sea:#0d2a2f;--sea2:#123940;--sea3:#1b4a52;--ink:#eaf3f0;--mute:#a6c0bb;--foam:#8fd3c7;--coral:#ff6f59;--sand:#f2d091;--lilac:#b8a5f2}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--sea);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;margin:0;font-weight:700}
+h1 small{font-size:.45em;font-weight:600;color:var(--sand);margin-left:.3em;vertical-align:.35em}
+h2{font-size:22px;line-height:1.2;margin:0 0 14px;font-weight:600}
+h3{font-size:16px;line-height:1.3;margin:0 0 6px;font-weight:600}
+p{margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between}
+.top p{max-width:62ch;color:var(--mute);margin-top:10px}
+.go{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
+#play{min-height:52px;padding:0 26px;border:0;border-radius:26px;background:var(--coral);color:#1d0d09;font-weight:700;font-size:18px}
+#play.on{background:var(--ink)}
+#status{font-size:14px;color:var(--mute);text-align:right;max-width:40ch}
+@media(max-width:880px){.go{align-items:flex-start}#status{text-align:left}}
+.btn{min-height:44px;border-radius:22px;border:0;background:var(--foam);padding:0 18px;color:var(--sea);font-weight:600}
+.tog{min-height:44px;border-radius:22px;border:1px solid var(--foam);background:transparent;padding:0 16px;color:var(--foam);font-weight:600}
+.tog.on{background:var(--foam);color:var(--sea)}
+select{min-height:44px;border-radius:10px;border:1px solid var(--sea3);background:var(--sea);color:var(--ink);padding:0 10px;font:inherit;font-size:16px}
+input[type=range]{accent-color:var(--coral);min-height:44px;width:100%}
+input[type=text]{min-height:44px;border-radius:22px;border:1px solid var(--sea3);background:var(--sea);color:var(--ink);padding:0 16px;font:inherit;font-size:16px;width:100%}
+input[type=text]::placeholder{color:#7f9c97}
+
+/* the harbor map (the emulator's) */
+.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.hb{position:relative;min-height:56px;border:0;border-radius:10px;background:var(--sea2);text-align:left;padding:6px 9px;line-height:1.2}
+.hb span{display:block}
+.hb .c{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.hb .n{font-size:14px;font-weight:600}
+.hb .y{font-size:13px;color:var(--mute)}
+.hb .c{display:inline!important;margin-right:6px}.hb .n{display:inline!important}
+.hb.at{box-shadow:inset 0 0 0 3px var(--sand)}
+.hb.fl .n::after{content:" ●";color:var(--coral)}
+
+/* the harbor */
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,3vw,48px);align-items:start}
+@media(max-width:880px){.head{grid-template-columns:minmax(0,1fr)}}
+.where{font-size:clamp(30px,4.2vw,44px);line-height:1.05;font-weight:700}
+.kv{color:var(--sand);font-size:18px;font-weight:600;margin-top:6px}
+.prog{color:var(--mute);margin-top:4px}
+.how p{color:var(--mute);margin-bottom:10px;max-width:68ch}
+.how b{color:var(--ink);font-weight:600}
+.scale{display:flex;flex-wrap:wrap;gap:4px;margin-top:12px}
+.scale span{background:var(--sea2);border-radius:8px;padding:4px 10px;font-weight:600;font-size:15px}
+.scale span small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+
+/* the roll */
+.rollw{background:var(--sea2)}
+#roll{display:block;width:100%;height:clamp(260px,42vh,420px);border-radius:12px;background:#0a2226;touch-action:pan-y;cursor:pointer}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.pos{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-top:8px;font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
+.key i{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px}
+
+/* now */
+.now{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px 36px}
+.now h3{color:var(--mute);font-weight:400;font-size:14px}
+.now .big{font-size:22px;font-weight:600;line-height:1.3}
+.now .why{color:var(--mute);margin-top:6px;max-width:60ch}
+
+/* phrases */
+.ph{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ph li{border:1px solid var(--sea3);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:4px 14px;align-items:start}
+.ph li.cur{border-color:var(--sand)}
+.ph li.fl{border-color:var(--coral)}
+.ph .t{font-variant-numeric:tabular-nums;color:var(--mute);padding-top:2px}
+.ph .ns{font-weight:600;overflow-wrap:anywhere}
+.ph .ns small{font-weight:400;color:var(--mute)}
+.ph .en{color:var(--mute);font-size:14px;margin-top:2px}
+.ph .bt{display:flex;gap:6px}
+.ph .bt button{min-height:44px;min-width:44px;padding:0 12px}
+.ph .nt{grid-column:2/-1}
+@media(max-width:560px){.ph li{grid-template-columns:minmax(0,1fr)}.ph .nt{grid-column:auto}}
+.more{margin-top:10px}
+.codebox{display:block;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#0a2226;border:1px solid var(--sea3);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;white-space:pre-wrap;color:var(--ink);min-height:3em}
+.note{font-size:13px;color:var(--mute)}
+#msg{font-size:14px;color:var(--sand);min-height:1.4em;margin-top:6px}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(20px,3vw,48px);align-items:start}
+@media(max-width:880px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Living LFO <small>melody study</small></h1>
+      <p>Each harbor's melody and bass over its chords, as the engine wrote them: four minutes per harbor at ×1, seed 1, the faders on the corner. Every note is labelled with what it does. Play a phrase, slow it down, flag the ones that don't work and copy the flags back to me.</p>
+    </div>
+    <div class="go">
+      <button id="play" type="button">Play</button>
+      <span id="status" role="status">Pick a harbor, then play.</span>
+    </div>
+  </div>
+</div></header>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="map" id="map" role="group" aria-label="Harbors"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap head">
+  <div>
+    <div class="where" id="hname">umbrella</div>
+    <div class="kv" id="hkey"></div>
+    <div class="prog" id="hprog"></div>
+    <div class="scale" id="hscale" aria-label="The scale"></div>
+  </div>
+  <div class="how" id="how"></div>
+</div></section>
+
+<section class="band rollw"><div class="wrap">
+  <canvas id="roll" tabindex="0" aria-label="Piano roll: tap to move the playhead and read that note"></canvas>
+  <div class="pos"><span id="tnow">0:00</span><input type="range" id="seek" min="0" max="240" step="0.1" value="0" aria-label="Position"><span id="tend">4:00</span></div>
+  <div class="ctl" id="parts"></div>
+  <div class="ctl">
+    <label for="rate">Speed <select id="rate"><option value="1">×1</option><option value="0.75">×0.75</option><option value="0.5">×0.5</option></select></label>
+    <button class="tog" id="loop" type="button" aria-pressed="false">Loop the phrase</button>
+    <button class="tog" id="back" type="button">Back a phrase</button>
+    <button class="tog" id="fwd" type="button">Next phrase</button>
+  </div>
+  <div class="key" id="legend"></div>
+</div></section>
+
+<section class="band"><div class="wrap now">
+  <div><h3>The melody, now</h3><div class="big" id="nm">–</div><p class="why" id="nmw"></p></div>
+  <div><h3>The bass, now</h3><div class="big" id="nb">–</div><p class="why" id="nbw"></p></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2 id="phh">Phrases</h2>
+    <ol class="ph" id="ph"></ol>
+    <button class="tog more" id="more" type="button">Show more</button>
+  </div>
+  <div>
+    <h2>Your flags</h2>
+    <p class="note" style="margin-bottom:8px">Flag a phrase and say what's wrong with it. Everything flagged, on every harbor, collects here as text to paste back to me.</p>
+    <output class="codebox" id="flags" aria-label="Flagged phrases"></output>
+    <div class="ctl"><button class="btn" id="copy" type="button">Copy flags</button><button class="tog" id="clear" type="button">Clear all</button></div>
+    <div id="msg" role="status"></div>
+  </div>
+</div></section>
+
+<script>
+const DATA = @@DATA@@;
+</script>
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SH = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"], FL = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+const SHARPKEYS = new Set([7, 2, 9, 4, 11, 6]);
+const TIMBRE = ["sine","triangle","saw","square","Rhodes","vibes","bell","upright","sax","trumpet","cello","music box","breath","flute","ribbon","shimmer","organ","funk bass"];
+const PART = {m:["melody","#ff6f59"], a:["comping's answer","#f2d091"], r:["arp","#8fd3c7"], f:["figure","#6fc2e0"], x:["counter-line","#79a7a0"], b:["bass","#b8a5f2"]};
+const ROLE = ["the chord's third", "its seventh", "its fifth", "a colour (the 9th, 11th or 13th)"];
+const PARTN = ["", "the motif", "the motif again", "the answer"];
+const IV = ["a unison","a half step","a whole step","a minor third","a major third","a fourth","a tritone","a fifth","a minor sixth","a major sixth","a minor seventh","a major seventh","an octave"];
+
+/* how each harbor's line and bass are made, from the engine (living_lfo.c) and the page's synth (ll_synth.c) */
+const HOW = [
+  ["No line at ×1. The hum holds the room; its melody only comes in faster than ×1, a note now and then gliding a step or two along the mode from the last. The distant hammer knocks in threes against the room's four.", "None: the drone's chord is the floor."],
+  ["The melody writer, in Bohren's manner (Glag's Rain Window): a motif of a few notes leaning into a long tone, the motif again, an answer, then whole bars of rest. Sparse, behind the beat, the answer seldom home: it leaves 40 % more lines open than a plain writer would. The comping answers in the gap with the phrase's last notes, lower.", "Glag's upright in the noir: the root on the one when the chord moves, held most of the bar; on three, only when it's busier, the fifth, a passing note or the root; walking a semitone into a chord that's due."],
+  ["No line: the chords are the music, two to each gust, Lydian and Ionian, the key stepping by major thirds each pass.", "None: the drone's chord."],
+  ["The arp, glitched: its voices on the source's values through the altered scale, ratchets inside notes.", "The glitch groove's bass: the root, then at random the third, fifth, octave or the octave down, short."],
+  ["The melody writer in Umbrella Season's manner (more room than most): motif, motif again, answer, breath; the most unresolved after lamplight, long tones on the seventh and the colours. Under it Glag's harpsichord runs through each chord (Alberti, up and down, groups of three, or a ground of root and octave, written afresh on every chord).", "A ground in eighths, after Nyman: root and octave, leaning on the fifth on the third beat, walking a semitone into a chord that's due."],
+  ["The arp's line on flute and breath through the minor pentatonic; in a turning bar it leaps up an octave into the echo.", "The dub riff: one riff a section, each note held to the next, out for the section's last half bar (Glag's drop) and back on the one."],
+  ["The arp in phrases, never ending on the chord's root, walking from hirajoshi to in to insen and back on F, a note or two at a time.", "None: the drone and the bells."],
+  ["The arp's line, open-ended (never home on the root); the ribbon answers below it after a phrase or a long gap, against the line.", "None: the arp's low voice is the floor."],
+  ["The arp's voices, which never land where they last were (no repeats).", "Doom: each bar a step of a falling or turning line under the chord (Glag's Bohren, its line cliché), never the last bar's note."],
+  ["The melody writer in Velvet Doom's manner: the most space of all, glacial breaths of a bar or two, the motif behind the beat.", "Glag's upright as it plays at an eighth of the time: the root when the chord moves, let ring; the fifth on three only now and then, when it's busiest."],
+  ["No line: the chords hang on the fourth or the second in place of the third (two in three), the ninth on top.", "None."],
+  ["The melody writer in Neon Rain's manner: very sparse, and the low voice answers more than anywhere (75 %). Slower, twinkles: three or four high notes asking the chord a question.", "The groove's bass line, long roots."],
+  ["The melody writer in Last Ferry's manner, on the muted trumpet with the lesnoto's ornaments (a grace crushed into a long note, a mordent on a short one); the most unresolved of all (80 %). Between its chords now and then, the flute's echoes (the counter-line).", "The line cliché: the root when the chord moves, then each half bar a semitone down while it holds: root, major seventh, seventh, sixth."],
+  ["Two players on one figure of the chord, the second a hair slower, drifting apart and back (the phasing): that's the counter-line here. Over it, the arp.", "The dub's steppers and one drop: the root, a fifth or an octave, a little fuzz."],
+  ["The melody writer as City Pop II's singer: in sixteenths, a breath of at most a bar, the motif coming back. Slower than ×1, Reich's two players (not in this take).", "Disco and city pop: root on the beat, octave off it, a fifth to turn round, walking a semitone into the next chord."],
+  ["The melody writer with Shibuya's hook: the hook comes back as it was, and on the home chord it always goes home to the tonic; the song's sections (verse, pre-chorus, chorus, bridge) and Glag's glue between them.", "The city groove's bass: root and octave, walking a semitone into each chord due."],
+];
+
+const SLUG = DATA.map((h) => h.name.replace(/\s+/g, "-").toLowerCase());
+let H = 4, hd = null, rate = 1, loop = false, cur = 0, playing = false, showN = 30;
+const on = {m: true, a: true, r: true, f: true, x: true, b: true, c: true};
+let flags = {};
+try { flags = JSON.parse(localStorage.getItem("living-lfo-study-flags") || "{}") || {}; } catch (e) {}
+
+const nn = (m, key) => (SHARPKEYS.has(key % 12) ? SH : FL)[((Math.round(m) % 12) + 12) % 12];
+const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+
+/* a chord record: [t, key, mode, mask, c0..c6, four] -> its tones and name */
+function chordOf(c) {
+  const r = c[4], third = (c[6] - r + 12) % 12, fifth = (c[8] - r + 12) % 12, sev = (c[10] - r + 12) % 12, four = c[11];
+  let q = third === 4 ? "" : third === 3 ? "m" : third === 5 ? "sus4" : third === 2 ? "sus2" : "";
+  if (fifth === 6 && third === 3) q = "dim";
+  if (fifth === 8 && third === 4) q = "aug";
+  let s = "";
+  if (four) s = sev === 11 ? (q === "m" ? "(maj7)" : "maj7") : sev === 10 ? "7" : sev === 9 ? (q === "dim" ? "7" : "6") : "";
+  if (q === "sus4" || q === "sus2") s = (four && sev === 10 ? "7" : "") + q, q = "";
+  const name = nn(r, c[1]) + q + s;
+  const iv = (r - c[1] % 12 + 12) % 12;
+  const RN = ["I","♭II","II","♭III","III","IV","♯IV","V","♭VI","VI","♭VII","VII"][iv];
+  const roman = (third === 3 ? RN.toLowerCase() : RN) + (q === "dim" ? "°" : "") + (s && s !== "6" ? s : "");
+  return {t: c[0], key: c[1], mode: c[2], mask: c[3], r, tones: c.slice(4, 11), four, name, roman, third};
+}
+function fn(m, ch) {
+  const pc = ((Math.round(m) % 12) + 12) % 12, t = ch.tones;
+  if (pc === t[0]) return ["R", "the root"];
+  if (pc === t[2]) return ["3", "the third"];
+  if (pc === t[4]) return ["5", "the fifth"];
+  if (ch.four && pc === t[6]) return ["7", "the seventh"];
+  if (pc === t[6]) return ["7", "the seventh (a colour here)"];
+  /* a colour, named by its interval over the root */
+  const C = {1: ["♭9", "the flat ninth"], 2: ["9", "the ninth"], 3: ["♯9", "the sharp ninth"], 5: ["11", "the eleventh"],
+    6: ["♯11", "the sharp eleventh"], 8: ["♭13", "the flat thirteenth"], 9: ["13", "the thirteenth"]}[(pc - t[0] + 12) % 12];
+  if (C && (pc === t[1] || pc === t[3] || pc === t[5])) return C;
+  return ["×", "outside the chord"];
+}
+function deg(m, ch) {
+  const pc = ((Math.round(m) % 12) + 12) % 12, k = ch.key % 12;
+  const steps = []; for (let i = 0; i < 12; i++) if (ch.mask >> ((k + i) % 12) & 1) steps.push(i);
+  const i = steps.indexOf((pc - k + 12) % 12);
+  return i >= 0 ? `degree ${i + 1} of ${nn(k, k)} ${ch.mode}` : `outside ${nn(k, k)} ${ch.mode}`;
+}
+function shape(off) {
+  const o = off.trim() ? off.trim().split(/\s+/).map(Number) : [];
+  const s = o.slice(0, -1);
+  if (!s.length) return "one long tone";
+  if (s.length > 1 && s[0] < 0 && s.slice(1).every((x) => x > 0)) return "an arch: a leap up, then down into it";
+  if (s.every((x) => x > 0)) return "a sigh: stepping down into it";
+  if (s.every((x) => x < 0)) return "a rise: stepping up into it";
+  return "a turn around it";
+}
+
+function load(h) {
+  const d = DATA[h];
+  const chords = d.chords.filter((c, i) => i > 0 || d.chords.length === 1).map(chordOf);
+  const notes = d.notes.map((n) => ({t: n[0], d: Math.max(0.05, n[1]), m: n[2], v: n[3], p: n[4], voice: n[5], tb: n[6], part: n[7], role: n[8], off: n[9], held: n[10], orn: n[11]}));
+  notes.sort((a, b) => a.t - b.t);
+  const chAt = (t) => { let c = chords[0]; for (const x of chords) { if (x.t <= t + 0.02) c = x; else break; } return c; };
+  const nextCh = (t) => chords.find((x) => x.t > t + 0.02);
+  notes.forEach((n) => n.ch = chAt(n.t));
+  /* the line studied: the melody writer's where it sings; else the counter-line, the figure or the arp */
+  const has = (p) => notes.some((n) => n.p === p);
+  const line = has("m") ? "m" : has("x") && d.h === 13 ? "x" : has("r") ? "r" : has("x") ? "x" : null;
+  const ln = notes.filter((n) => n.p === line);
+  /* phrases: the writer's motif starts one; else a gap of over two steps (and 0.6 s) */
+  const gap = Math.max(0.6, 2 * d.grid), ph = [];
+  ln.forEach((n, i) => {
+    const pr = ln[i - 1];
+    /* (a line that never pauses, as submerged's phasing: two bars a phrase) */
+    const long = pr && ph.length && n.t - ph[ph.length - 1].notes[0].t >= 2 * d.grid * d.bar - 0.01;
+    const brk = !pr || (line === "m" ? (n.part === 1 && pr.part !== 1) || n.t - (pr.t + pr.d) > d.grid * d.bar : n.t - (pr.t + pr.d) > gap || long);
+    if (brk) ph.push({notes: []});
+    ph[ph.length - 1].notes.push(n);
+  });
+  ph.forEach((p, i) => { p.i = i; p.t0 = p.notes[0].t; const l = p.notes[p.notes.length - 1]; p.t1 = l.t + l.d; });
+  let lo = 127, hi = 0;
+  notes.forEach((n) => { if (on[n.p] !== false) { lo = Math.min(lo, n.m); hi = Math.max(hi, n.m); } });
+  if (lo > hi) { lo = 40; hi = 76; }
+  const T = Math.max(1, ...notes.map((n) => n.t + n.d), ...chords.map((c) => c.t));
+  hd = {d, chords, notes, line, ph, lo: Math.floor(lo) - 2, hi: Math.ceil(hi) + 2, T, chAt, nextCh};
+}
+
+/* ---- the page ---- */
+function renderMap() {
+  $("map").innerHTML = DATA.map((d, h) => {
+    const c = d.chords.length > 1 ? chordOf(d.chords[1]) : chordOf(d.chords[0]);
+    const k = Object.keys(flags).some((f) => f.startsWith(h + ":"));
+    return `<button class="hb${h === H ? " at" : ""}${k ? " fl" : ""}" type="button" data-h="${h}" aria-pressed="${h === H}"><span class="c">${h.toString(2).padStart(4, "0")}</span><span class="n">${esc(d.name)}</span><span class="y">${esc(nn(c.key, c.key) + " " + c.mode)}</span></button>`;
+  }).join("");
+}
+function renderHead() {
+  const {d, chords, line, notes} = hd;
+  $("hname").textContent = d.name;
+  const modes = [...new Set(chords.map((c) => nn(c.key, c.key) + " " + c.mode))];
+  $("hkey").textContent = modes.join(" → ");
+  const seq = []; chords.forEach((c) => { if (seq[seq.length - 1] !== c.name) seq.push(c.name); });
+  /* the cycle once: up to where its first two chords come round again */
+  let n = seq.length; for (let i = 2; i < seq.length - 1; i++) if (seq[i] === seq[0] && seq[i + 1] === seq[1]) { n = i; break; }
+  $("hprog").textContent = (d.prog ? d.prog + ". " : "") + "Plays: " + seq.slice(0, Math.min(n, 16)).join(" · ") + (n < seq.length ? ", round again" : "");
+  const c0 = chords[0], k = c0.key % 12;
+  const sc = []; for (let i = 0; i < 12; i++) if (c0.mask >> ((k + i) % 12) & 1) sc.push((k + i) % 12);
+  $("hscale").innerHTML = sc.map((p, i) => `<span>${esc(nn(p, k))}<small>${i + 1}</small></span>`).join("");
+  const lineName = line ? PART[line][0] : "none";
+  const tb = line ? TIMBRE[(notes.find((n) => n.p === line) || {}).tb] || "" : "";
+  $("how").innerHTML = `<p><b>The line</b> (${esc(lineName)}${tb ? ", on the " + esc(tb) : ""}). ${esc(HOW[d.h][0])}</p><p><b>The bass.</b> ${esc(HOW[d.h][1])}</p>`;
+  $("tend").textContent = mmss(hd.T);
+  $("seek").max = hd.T.toFixed(1);
+  const parts = ["m", "a", "x", "f", "r", "b"].filter((p) => notes.some((n) => n.p === p));
+  $("parts").innerHTML = parts.map((p) => `<button class="tog${on[p] ? " on" : ""}" type="button" data-p="${p}" aria-pressed="${on[p]}">${esc(PART[p][0])}</button>`).join("") +
+    `<button class="tog${on.c ? " on" : ""}" type="button" data-p="c" aria-pressed="${on.c}">chords</button>`;
+  $("legend").innerHTML = parts.map((p) => `<span><i style="background:${PART[p][1]}"></i>${esc(PART[p][0])}</span>`).join("") +
+    `<span><i style="background:#2c5a61"></i>the scale's notes</span><span><i style="background:transparent;border:1px solid #eaf3f0"></i>a phrase's held last note</span>`;
+}
+function phText(p) {
+  const n = p.notes, l = n[n.length - 1], f = fn(l.m, l.ch);
+  const ends = f[0] === "R" ? "home, on the root" : f[0] === "5" ? "on the fifth, half home" : `open, on ${f[1]}`;
+  return {notes: n.map((x) => `${nn(x.m, x.ch.key)}${fn(x.m, x.ch)[0] === "×" ? "×" : "·" + fn(x.m, x.ch)[0]}`).join(" "), chords: [...new Set(n.map((x) => x.ch.name))].join(" → "), ends};
+}
+function renderPh() {
+  const {ph, line} = hd;
+  $("phh").textContent = line ? `Phrases of the ${PART[line][0]} (${ph.length})` : "No line in this harbor at ×1";
+  $("ph").innerHTML = ph.slice(0, showN).map((p) => {
+    const x = phText(p), id = `${H}:${p.i}`, fl = flags[id];
+    const parts = line === "m" ? [...new Set(p.notes.map((n) => PARTN[n.part]).filter(Boolean))].join(", ") : "";
+    return `<li data-i="${p.i}" class="${fl ? "fl" : ""}"><span class="t">${mmss(p.t0)}</span><div><div class="ns">${esc(x.notes)}</div><div class="en">over ${esc(x.chords)}; ends ${esc(x.ends)}${parts ? "; " + esc(parts) : ""}</div></div><div class="bt"><button class="tog" type="button" data-a="play" aria-label="Play this phrase">Play</button><button class="tog${fl ? " on" : ""}" type="button" data-a="flag" aria-pressed="${!!fl}">Flag</button></div>${fl ? `<input class="nt" type="text" id="n-${H}-${p.i}" data-i="${p.i}" maxlength="240" placeholder="What's wrong with it?" value="${esc(fl.note || "")}">` : ""}</li>`;
+  }).join("");
+  $("more").hidden = ph.length <= showN;
+}
+function renderFlags() {
+  const lines = Object.keys(flags).sort((a, b) => a.split(":")[0] - b.split(":")[0] || a.split(":")[1] - b.split(":")[1]).map((k) => {
+    const f = flags[k];
+    return `${f.harbor} (${f.key}) at ${f.at}: ${f.notes} over ${f.chords}; ends ${f.ends}.${f.note ? " Note: " + f.note : ""}`;
+  });
+  $("flags").textContent = lines.length ? "Living LFO melody study (v13, seed 1, ×1)\n" + lines.join("\n") : "Nothing flagged yet.";
+}
+function saveFlags() { try { localStorage.setItem("living-lfo-study-flags", JSON.stringify(flags)); } catch (e) {} }
+
+/* ---- the roll ---- */
+const cv = $("roll"), cx = cv.getContext("2d");
+let W = 0, HH = 0;
+function size() { const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; W = r.width; HH = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(HH * dpr); cx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+function span() { const bar = hd.d.grid * hd.d.bar; return Math.max(8, Math.min(24, 4 * bar)); }
+function view() { const s = span(); const t0 = Math.max(0, Math.min(hd.T - s, cur - s * 0.25)); return [t0, s]; }
+function draw() {
+  if (!hd) return;
+  const [t0, s] = view(), {lo, hi, chords, notes} = hd, top = 24, rows = hi - lo + 1, rh = (HH - top) / rows;
+  const X = (t) => (t - t0) / s * W, Y = (m) => top + (hi - m) * rh;
+  cx.clearRect(0, 0, W, HH);
+  const ch0 = hd.chAt(t0);
+  for (let m = lo; m <= hi; m++) {
+    const pc = ((m % 12) + 12) % 12;
+    if (ch0.mask >> pc & 1) { cx.fillStyle = pc === ch0.key % 12 ? "#2f6870" : "#173e45"; cx.fillRect(0, Y(m), W, Math.max(1, rh - 1)); }
+    if (pc === 0 && rh > 7) { cx.fillStyle = "#a6c0bb"; cx.font = "12px Archivo, sans-serif"; cx.fillText("C" + (Math.floor(m / 12) - 1), 4, Y(m) + rh - 2); }
+  }
+  chords.forEach((c, i) => {
+    const e = (chords[i + 1] || {t: hd.T}).t;
+    if (e < t0 || c.t > t0 + s) return;
+    const x = Math.max(0, X(c.t));
+    cx.fillStyle = "#1b4a52"; cx.fillRect(X(c.t), 0, 1, HH);
+    cx.fillStyle = "#eaf3f0"; cx.font = "600 13px Archivo, sans-serif";
+    cx.fillText(`${c.name}  ${c.roman}`, x + 4, 16);
+  });
+  for (const n of notes) {
+    if (n.t > t0 + s || n.t + n.d < t0 || !on[n.p]) continue;
+    const x = X(n.t), w = Math.max(3, n.d / s * W - 1), y = Y(n.m);
+    cx.globalAlpha = n.p === hd.line || n.p === "b" ? 1 : 0.55;
+    cx.fillStyle = PART[n.p][1];
+    cx.fillRect(x, y, w, Math.max(3, rh - 1));
+    if (n.held) { cx.strokeStyle = "#eaf3f0"; cx.lineWidth = 1.5; cx.strokeRect(x, y, w, Math.max(3, rh - 1)); }
+    if ((n.p === hd.line || n.p === "b") && w > 16 && rh > 9) {
+      cx.globalAlpha = 1; cx.fillStyle = "#04161a"; cx.font = "600 11px Archivo, sans-serif";
+      cx.fillText(fn(n.m, n.ch)[0], x + 2, y + Math.min(rh - 2, 11));
+    }
+  }
+  cx.globalAlpha = 1;
+  cx.fillStyle = "#f2d091"; cx.fillRect(X(cur), 0, 2, HH);
+}
+cv.addEventListener("click", (e) => { const r = cv.getBoundingClientRect(), [t0, s] = view(); seekTo(t0 + (e.clientX - r.left) / r.width * s); });
+cv.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { seekTo(cur + 1); e.preventDefault(); } if (e.key === "ArrowLeft") { seekTo(cur - 1); e.preventDefault(); } });
+const roll_ro = new ResizeObserver(() => { size(); draw(); }); roll_ro.observe(cv);
+
+/* ---- now ---- */
+function explain() {
+  if (!hd) return;
+  const at = (p) => { let n = null; for (const x of hd.notes) { if (x.p !== p) continue; if (x.t <= cur + 0.01) n = x; else break; } return n; };
+  const m = hd.line ? at(hd.line) : null;
+  if (!m) { $("nm").textContent = hd.line ? "Not yet" : "No line here"; $("nmw").textContent = hd.line ? "" : HOW[hd.d.h][0]; }
+  else {
+    const f = fn(m.m, m.ch), ln = hd.notes.filter((x) => x.p === hd.line), i = ln.indexOf(m), pr = ln[i - 1];
+    $("nm").textContent = `${nn(m.m, m.ch.key)} · ${f[1]} of ${m.ch.name}`;
+    let w = `${deg(m.m, m.ch)}.`;
+    if (pr && m.t - pr.t < 4) { const d = Math.round(m.m - pr.m); w += ` ${d === 0 ? "The same note again" : (d > 0 ? "Up " : "Down ") + (IV[Math.min(12, Math.abs(d))] || Math.abs(d) + " semitones")} from the last.`; }
+    if (m.p === "m") {
+      if (m.part >= 1 && m.part <= 3) w += ` Part: ${PARTN[m.part]}.`;
+      if (m.part === 1 || m.part === 2) w += ` The motif leans into a long tone, ${ROLE[m.role] || "a chord tone"}, by ${shape(m.off || "")}.`;
+      if (m.part === 3) w += " The answer goes down home (root or fifth), up to the third or a colour, or holds one long tone.";
+      if (m.orn) w += " An ornament: a grace or a mordent's upper note.";
+      if (m.held) w += f[0] === "R" ? " Held: the phrase ends home." : f[0] === "5" ? " Held: the phrase ends on the fifth, half home." : ` Held: the phrase ends open, on ${f[1]}.`;
+    }
+    if (f[0] === "×") w += " It's outside the chord: a passing or leaning note.";
+    $("nmw").textContent = w;
+  }
+  const b = at("b");
+  if (!b || cur - (b.t + b.d) > 2) { $("nb").textContent = "–"; $("nbw").textContent = HOW[hd.d.h][1]; }
+  else {
+    const f = fn(b.m, b.ch), nx = hd.nextCh(b.t);
+    $("nb").textContent = `${nn(b.m, b.ch.key)} · ${f[1]} of ${b.ch.name}`;
+    let w = deg(b.m, b.ch) + ".";
+    if (f[0] === "×" && nx && nx.t - b.t < 2.5 && Math.abs(((b.m - nx.r) % 12 + 12) % 12 - 6) === 5) w += ` A semitone into the next chord, ${nx.name}.`;
+    else if (f[0] === "×") w += " Outside the chord: a passing note.";
+    $("nbw").textContent = w;
+  }
+  const pi = hd.ph.findIndex((p) => cur >= p.t0 - 0.01 && cur <= p.t1 + 0.3);
+  document.querySelectorAll("#ph li").forEach((li) => li.classList.toggle("cur", +li.dataset.i === pi));
+}
+
+/* ---- sound: a small WebAudio band ---- */
+let ac = null, comp = null, out = null, sched = 0, songAt = 0, ctxAt = 0, lastT = 0, loopPh = null, nextN = 0;
+function audio() {
+  if (ac) return;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(ac.destination);
+}
+function bus() {
+  if (out) { const o = out; o.gain.setTargetAtTime(0, ac.currentTime, 0.02); setTimeout(() => o.disconnect(), 300); }
+  out = ac.createGain(); out.gain.value = 0.8; out.connect(comp);
+}
+function voice(n, when, dur) {
+  const v = Math.max(0.15, Math.min(1, n.v));
+  const g = ac.createGain(), f = 440 * Math.pow(2, (n.m - 69) / 12);
+  const o = ac.createOscillator(), lvl = {m: 0.22, a: 0.12, r: 0.08, f: 0.07, x: 0.07, b: 0.26}[n.p] * v;
+  let dest = g;
+  if (n.p === "b" || n.p === "f") { const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = n.p === "b" ? 520 : 1900; lp.Q.value = 0.8; lp.connect(g); dest = lp; o.type = "sawtooth"; }
+  else o.type = n.p === "m" ? "triangle" : "sine";
+  o.frequency.value = f; o.connect(dest);
+  const pluck = n.p === "r" || n.p === "f" || n.p === "x";
+  const a = n.p === "m" ? 0.02 : 0.006, end = when + dur;
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(lvl, when + a);
+  if (pluck) g.gain.setTargetAtTime(lvl * 0.15, when + a, Math.min(0.25, dur * 0.5));
+  g.gain.setTargetAtTime(0, end, 0.06);
+  g.connect(out); o.start(when); o.stop(end + 0.4);
+  if (n.p === "b") { const s = ac.createOscillator(); s.type = "sine"; s.frequency.value = f; const sg = ac.createGain(); sg.gain.value = 0.6; s.connect(sg); sg.connect(g); s.start(when); s.stop(end + 0.4); }
+}
+function chordPad(c, when, dur) {
+  const g = ac.createGain(), lvl = 0.035; g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(lvl, when + 0.25); g.gain.setTargetAtTime(0, when + dur, 0.15); g.connect(out);
+  const base = 48 + c.r;
+  [c.tones[0], c.tones[2], c.tones[4], c.four ? c.tones[6] : null].forEach((pc, i) => {
+    if (pc === null) return;
+    let m = i === 0 ? base - 12 : 48 + pc; while (i && m <= base) m += 12;
+    const o = ac.createOscillator(); o.type = "triangle"; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); o.connect(g); o.start(when); o.stop(when + dur + 0.8);
+  });
+}
+/* a chord from song time a to its end (or the loop's), at context time `when` */
+function padFrom(c, a, when) {
+  const e = Math.min((hd.chords[hd.chords.indexOf(c) + 1] || {t: hd.T}).t, loopPh ? loopPh.t1 + 0.5 : hd.T);
+  if (e > a) chordPad(c, when, (e - a) / rate);
+}
+const songNow = () => playing ? songAt + (ac.currentTime - ctxAt) * rate : cur;
+function startAt(t) {
+  audio(); ac.resume(); bus();
+  songAt = t; ctxAt = ac.currentTime + 0.05; lastT = t;
+  nextN = hd.notes.findIndex((n) => n.t >= t - 0.001); if (nextN < 0) nextN = hd.notes.length;
+  if (on.c) padFrom(hd.chAt(t), t, ctxAt);
+  playing = true; $("play").classList.add("on"); $("play").textContent = "Stop";
+  $("status").textContent = `Playing ${hd.d.name} at ×${rate}.`;
+  clearInterval(sched); sched = setInterval(pump, 40); pump(); tick();
+}
+function stop() {
+  playing = false; clearInterval(sched); $("play").classList.remove("on"); $("play").textContent = "Play";
+  $("status").textContent = "Stopped.";
+  if (out) { const o = out; o.gain.setTargetAtTime(0, ac.currentTime, 0.03); setTimeout(() => o.disconnect(), 300); out = null; }
+}
+function pump() {
+  if (!playing) return;
+  const ahead = songNow() + 0.25 * rate, toCtx = (t) => Math.max(ac.currentTime, ctxAt + (t - songAt) / rate);
+  if (on.c) for (const c of hd.chords) if (c.t > lastT + 1e-3 && c.t <= ahead) padFrom(c, c.t, toCtx(c.t));
+  while (nextN < hd.notes.length && hd.notes[nextN].t < ahead) {
+    const n = hd.notes[nextN++];
+    if (on[n.p]) voice(n, toCtx(n.t), n.d / rate);
+  }
+  lastT = ahead;
+  const end = loopPh ? loopPh.t1 + 0.6 : hd.T;
+  if (songNow() >= end) { if (loopPh && loop) startAt(loopPh.t0 - 0.05); else { loopPh = null; stop(); } }
+}
+function tick() { if (!playing) return; cur = songNow(); $("seek").value = cur.toFixed(1); $("tnow").textContent = mmss(cur); draw(); explain(); requestAnimationFrame(tick); }
+function seekTo(t) { cur = Math.max(0, Math.min(hd.T, t)); $("seek").value = cur.toFixed(1); $("tnow").textContent = mmss(cur); loopPh = null; if (playing) startAt(cur); draw(); explain(); }
+function playPh(i) { const p = hd.ph[i]; if (!p) return; loopPh = p; cur = p.t0 - 0.05; startAt(cur); }
+
+/* ---- events ---- */
+function choose(h, keepHash) {
+  if (playing) stop();
+  H = h; load(h); cur = 0; showN = 30; loopPh = null;
+  renderMap(); renderHead(); renderPh(); draw(); explain();
+  $("seek").value = 0; $("tnow").textContent = "0:00";
+  if (!keepHash) history.replaceState(null, "", "#" + SLUG[h]);
+  try { localStorage.setItem("living-lfo-study-h", String(h)); } catch (e) {}
+}
+$("map").addEventListener("click", (e) => { const b = e.target.closest(".hb"); if (b) choose(+b.dataset.h); });
+$("play").addEventListener("click", () => { if (playing) { loopPh = null; stop(); } else startAt(cur >= hd.T - 0.5 ? 0 : cur); });
+$("seek").addEventListener("input", (e) => seekTo(+e.target.value));
+$("rate").addEventListener("change", (e) => { rate = +e.target.value; if (playing) startAt(songNow()); });
+$("loop").addEventListener("click", (e) => { loop = !loop; e.currentTarget.classList.toggle("on", loop); e.currentTarget.setAttribute("aria-pressed", loop); });
+const phAt = () => { let k = -1; hd.ph.forEach((p, i) => { if (p.t0 <= cur + 0.06) k = i; }); return k; };
+$("back").addEventListener("click", () => { const k = phAt(); const p = hd.ph[cur - (hd.ph[k] || {t0: 0}).t0 > 1 ? k : k - 1]; if (p) playing ? playPh(p.i) : seekTo(p.t0 - 0.05); });
+$("fwd").addEventListener("click", () => { const p = hd.ph[phAt() + 1]; if (p) playing ? playPh(p.i) : seekTo(p.t0 - 0.05); });
+$("parts").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (!b) return; const p = b.dataset.p; on[p] = !on[p]; b.classList.toggle("on", on[p]); b.setAttribute("aria-pressed", on[p]); draw(); });
+$("ph").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const i = +b.closest("li").dataset.i, p = hd.ph[i], id = `${H}:${i}`;
+  if (b.dataset.a === "play") { if (playing && loopPh === p) { loopPh = null; stop(); } else playPh(i); return; }
+  if (flags[id]) delete flags[id];
+  else { const x = phText(p), c = p.notes[0].ch; flags[id] = {harbor: hd.d.name, key: `${nn(c.key, c.key)} ${c.mode}`, at: mmss(p.t0), notes: x.notes, chords: x.chords, ends: x.ends, note: ""}; }
+  saveFlags(); renderPh(); renderFlags(); renderMap();
+  const inp = $(`n-${H}-${i}`); if (inp) inp.focus();
+});
+$("ph").addEventListener("input", (e) => { const i = e.target.dataset.i; if (i === undefined) return; const f = flags[`${H}:${i}`]; if (f) { f.note = e.target.value; saveFlags(); renderFlags(); } });
+$("more").addEventListener("click", () => { showN += 30; renderPh(); });
+$("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("flags").textContent); $("msg").textContent = "Copied. Paste it to me in the chat."; } catch (e) { $("msg").textContent = "Copying was refused here: select the text in the box and copy it."; } });
+$("clear").addEventListener("click", () => { if ($("clear").dataset.sure) { flags = {}; saveFlags(); renderPh(); renderFlags(); renderMap(); $("msg").textContent = "All flags cleared."; delete $("clear").dataset.sure; $("clear").textContent = "Clear all"; } else { $("clear").dataset.sure = 1; $("clear").textContent = "Clear all: sure?"; } });
+addEventListener("hashchange", () => { const h = SLUG.indexOf(location.hash.slice(1)); if (h >= 0 && h !== H) choose(h, true); });
+addEventListener("claude:export", (e) => e.detail.setRows("#ph", hd.ph.map((p) => { const x = phText(p); return {Time: mmss(p.t0), Notes: x.notes, Chords: x.chords, Ends: x.ends, Flag: (flags[`${H}:${p.i}`] || {}).note || ""}; })));
+
+let h0 = SLUG.indexOf(location.hash.slice(1));
+if (h0 < 0) { try { h0 = +(localStorage.getItem("living-lfo-study-h") ?? 4); } catch (e) { h0 = 4; } }
+size(); choose(h0 >= 0 && h0 < 16 ? h0 : 4, h0 >= 0 && location.hash.length > 1);
+renderFlags();
+window.claude?.hot?.snapshot?.(() => ({h: H, flags}));
+}
+</script>
+</body>
+</html>

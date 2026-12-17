@@ -28,6 +28,11 @@
 
 #define LS_SR 48000
 
+/* For host tools (ll_render -study): called as each note starts, with its kind (0 lead, 1 the
+ * arp's low voice, 2 bass, 3 comping), MIDI note, length (s), level and main timbre. Null in
+ * the page. */
+extern void (*ls_note_hook)(int kind, float midi, float length, float amp, int timbre);
+
 /* The sound table's columns. Levels and mixes are 0..1 unless noted. */
 enum ls_param {
 	S_PAD_SINE, S_PAD_TRI, S_PAD_SAW, S_PAD_SQR,  /* the drone's waves                      */

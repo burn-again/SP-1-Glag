@@ -212,6 +212,109 @@ static void start(const patch *p)
 	}
 }
 
+/* -study: every note each harbor plays, as JSON, for the melody study page (study.html): the
+ * notes to a scratch file (study_nf), the chords to the output (study_fp), joined at the end */
+static FILE *study_fp, *study_nf;
+static const ll_event *study_ev;
+static float study_t, study_grid, study_now;
+static int study_n, study_cn;
+static void study_chord(float t)
+{
+	/* [time, key (MIDI), the mode's name, its pitch classes as bits, the chord's seven from its
+	 * root: root, 9th, 3rd, 11th, 5th, 13th, 7th (pitch classes), 1 if it has its seventh] */
+	int mask = 0;
+	for (int k = 0; k < 7; k++)
+		mask |= 1 << ((E.out.key + ll_scale_step(E.out.family, E.out.scale, k)) % 12);
+	fprintf(study_fp, "%s[%.3f,%d,\"%s\",%d", study_cn++ ? "," : "", (double)t, E.out.key,
+		MODE3[E.out.family][E.out.scale], mask);
+	for (int k = 0; k < 7; k++)
+		fprintf(study_fp, ",%d", ll_midi(&E, E.out.chord + k) % 12);
+	/* (and whether the chord has its seventh: Glag's chords say; the scale's always do) */
+	fprintf(study_fp, ",%d]", E.out.gchord ? (E.out.chord_n >= 4 || (E.out.chord_col & (1u << 11))) : 1);
+}
+static void study_note(int kind, float midi, float len, float amp, int timbre)
+{
+	const ll_event *ev = study_ev;
+	if (!study_nf)
+		return;
+	const float t = ev ? study_t : study_now;
+	char part;
+	int v = 0;
+	if (kind == 3 && !(ev && ev->type == LL_EV_NOTE && (ev->flags & LL_EVF_ANSWER)))
+		return;                                 /* (the comping's chords: not a line) */
+	if (ev && ev->type == LL_EV_NOTE) {
+		if (ev->flags & LL_EVF_ANSWER)
+			part = 'a';
+		else if (ev->flags & LL_EVF_MELODY)
+			part = 'm';
+		else {
+			part = kind == 2 ? 'b' : 'r';
+			v = ev->voice & 3;
+		}
+	} else if (kind == 2)
+		part = 'b';
+	else
+		part = ev && ev->type == LL_EV_STEP ? 'f' : 'x';
+	fprintf(study_nf, "%s[%.3f,%.3f,%.2f,%.2f,\"%c\",%d,%d", study_n++ ? "," : "", (double)t, (double)len,
+		(double)midi, (double)amp, part, v, timbre);
+	if (part == 'm') {
+		/* the writer's part (1 motif, 2 again, 3 answer), its long tone's role (0 third, 1 seventh,
+		 * 2 fifth, 3 colour), the motif's steps into it, held (a phrase's last), an ornament */
+		fprintf(study_nf, ",%d,%d,\"", E.m_part, E.m_role);
+		for (int k = 0; k < E.m_mn && k < 8; k++)
+			fprintf(study_nf, "%s%d", k ? " " : "", E.m_moff[k]);
+		fprintf(study_nf, "\",%d,%d", (ev->flags & LL_EVF_PHRASE) != 0, (ev->flags & LL_EVF_ORN) != 0);
+	}
+	fputc(']', study_nf);
+}
+static int render_tick(float *L, float *R, const float f[4]);
+static int study(float secs, float ts, unsigned seed, const char *path)
+{
+	FILE *out = fopen(path, "w");
+	if (!out)
+		return 1;
+	ls_note_hook = study_note;
+	fprintf(out, "[");
+	for (int h = 0; h < 16; h++) {
+		patch q;
+		patch_default(&q);
+		q.seed = seed;
+		q.time_scale = ts;
+		for (int i = 0; i < 4; i++)
+			q.f[i] = (float)((h >> (3 - i)) & 1);
+		start(&q);
+		study_n = study_cn = 0;
+		study_grid = 0.0f;
+		float L[TICK], R[TICK];
+		study_fp = study_nf = NULL;
+		render_tick(L, R, q.f);                   /* (the key and the scale once latched) */
+		fprintf(out, "%s\n{\"h\":%d,\"name\":\"%s\",\"melody\":%.2f,\"chords\":[", h ? "," : "", h,
+			LL_HARBOR_NAME[h], (double)LL_HARBOR_MELODY[h]);
+		study_fp = out;
+		study_chord(0.0f);
+		study_nf = tmpfile();
+		if (!study_nf)
+			return 1;
+		for (int t = 1; t < (int)(secs * 100.0f); t++) {
+			study_now = (float)t * 0.01f;
+			render_tick(L, R, q.f);
+		}
+		fprintf(out, "],\"grid\":%.4f,\"bar\":%d,\"prog\":\"%s\",\"notes\":[", (double)study_grid,
+			E.out.bar_len, E.out.prog >= 0 ? LL_PROG_NAME[E.out.prog] : "");
+		rewind(study_nf);
+		int c;
+		while ((c = fgetc(study_nf)) != EOF)
+			fputc(c, out);
+		fclose(study_nf);
+		study_nf = NULL;
+		study_fp = NULL;
+		fprintf(out, "]}");
+	}
+	fprintf(out, "\n]\n");
+	fclose(out);
+	ls_note_hook = NULL;
+	return 0;
+}
 static int n_end, n_home, show_arp;
 static int n_mel, n_ans, show_mel, show_glog, n_arp[4], s_arp[4], x_arp[4];
 static int render_tick(float *L, float *R, const float f[4])
@@ -229,7 +332,14 @@ static int render_tick(float *L, float *R, const float f[4])
 			pos = at;
 		}
 		ls_clock(((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz);
+		study_ev = &ev[i];
+		study_t = ((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz;
+		if (study_fp && ev[i].type == LL_EV_CHORD)
+			study_chord(study_t);
+		if (study_fp && ev[i].type == LL_EV_STEP && ev[i].gap > 0.0f)
+			study_grid = ev[i].gap;
 		ls_event(&ev[i]);
+		study_ev = NULL;
 		n_mel += ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_MELODY) && !(ev[i].flags & LL_EVF_ANSWER);
 		if (show_mel && ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_MELODY)) {
 			static const char *const NN[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
@@ -386,6 +496,8 @@ int main(int argc, char **argv)
 			tsto_at = (float)atof(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "-ts") && i + 1 < argc) p.time_scale = (float)atof(argv[++i]);
+		else if (!strcmp(argv[i], "-study") && i + 1 < argc)
+			return study(secs, p.time_scale, p.seed, argv[++i]);
 	}
 	stats s;
 	for (int pass = 0; harbors && pass < harbors; pass++) {

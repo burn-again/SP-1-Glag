@@ -489,6 +489,7 @@ typedef struct {
 	float gbuf[48], ghb[11];
 } slot;
 static int pulse_n;                    /* v12b: the next note a pulse: no slow-time swell */
+void (*ls_note_hook)(int kind, float midi, float length, float amp, int timbre);
 static int force_t = -1;              /* v11: the next note on one timbre alone (a part's own voice) */
 static int gv_echo_next;              /* v12: the next note is a shimmer's echo */
 #include "ll_gv.h"
@@ -1417,6 +1418,13 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 			s->gbuf[k] = 0.0f;
 		s->env = 1.0f;
 		s->sq = 0;
+	}
+	if (ls_note_hook) {                              /* (the study tool's: every note as it starts) */
+		int t = 0;
+		for (int k = 1; k < NT; k++)
+			if (s->w[k] > s->w[t])
+				t = k;
+		ls_note_hook(kind, midi, length, s->amp, t);
 	}
 	return i;
 }
@@ -2556,7 +2564,7 @@ static void step(const ll_event *ev)
 		const float act = clampf((0.22f + 0.6f * o->arc) * (o->harmony == 1 || o->harmony == 9 ? 0.8f :
 			o->harmony == 12 ? 0.5f : 1.0f), 0.0f, 1.0f);   /* (v9: lamplight sparest) */
 		const int fresh_b = nb_seen != o->chord_count, fresh_c = nc_seen != o->chord_count;
-		if (snd[S_BS_LVL] > 0.01f && o->harmony != 4 && !(hushed && s8b != 0) && (s8b == 0 || s8b == 4)) {
+		if (snd[S_BS_LVL] > 0.01f && !(hushed && s8b != 0) && (s8b == 0 || s8b == 4)) {
 			int play = 0, deg = 0;
 			float len = 7.2f;
 			if (s8b == 0)
@@ -2639,6 +2647,9 @@ static void step(const ll_event *ev)
 			continue;                              /* (the dropout bar) */
 		if ((noir && (lane == L_BASS || lane == L_COMP)) || (o->harmony == 5 && lane == L_BASS))
 			continue;                              /* (v8: the noir's upright and Rhodes above) */
+		if (o->harmony == 4 && lane == L_BASS)
+			continue;                              /* (v13: umbrella's ground is nyman()'s; the
+			                                        * brushes' walk played under it, every beat) */
 		if (hushed && noir && !(lane == L_BRUSH && stp == 0) && !(lane == L_BRUSH && stp == 8))
 			continue;                              /* (v8: the held breath: the brush's circle alone) */
 		if (hushed && dub && ((stp & 7) != 0 || (lane != L_KICK && lane != L_BASS && lane != L_SNARE)))
