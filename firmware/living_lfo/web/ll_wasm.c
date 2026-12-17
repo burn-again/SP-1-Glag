@@ -471,7 +471,7 @@ EXPORT float *lw_state(void)
 	st[143] = (float)o->chord_col;
 	st[144] = (float)o->prog;
 	st[145] = (float)o->section;
-	st[146] = (float)o->glue;
+	st[146] = (float)o->wglue;
 	st[147] = (float)o->kshift;
 	st[148] = (float)o->lift;
 	st[149] = o->sec_pos;
@@ -503,6 +503,8 @@ EXPORT float *lw_state(void)
 	/* v8: Geiger's tier, full bloom's dusk */
 	st[182] = (float)o->tier;
 	st[183] = o->dusk;
+	st[184] = (float)o->wglue;
+	st[185] = (float)o->wglue_to;
 	return st;
 }
 

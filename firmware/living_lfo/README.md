@@ -37,15 +37,49 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v8**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v9**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
-voices, crackles on the beat, full bloom's worlds) is commit `7ea3dcb`, and v7 (the noir at
-Glag's pace, no pops on transitions) is commit `0b90bd5`. All seven pages are still published on
-their own for comparison.
+voices, crackles on the beat, full bloom's worlds) is commit `7ea3dcb`, v7 (the noir at
+Glag's pace, no pops on transitions) is commit `0b90bd5`, and v8 (the noir that waits, Geiger's
+tiers, dripping's dub) is commit `41674d9`. All eight pages are still published on their own for
+comparison.
 
-**What v8 changes:**
+**What v9 changes:**
+
+- **Geiger's own kit.** v8's tiers brought back a rim two octaves over the chord (the woodblock
+  and cowbell) and pitched toms. In Geiger's kit (`S_GKIT`) the rim lane is now a ratchet (2-4
+  clicks of crushed noise a 32nd or a triplet 16th apart, each louder, into the beat) and the
+  tom lane a zap (noise through a band falling from about 4.5 kHz to 180 Hz in a tenth of a
+  second). No note in either. A ratchet runs into each new tier.
+- **Off-world's twinkles** are a rare passing question: three or four soft notes of the chord
+  (sine and a little vibes) from G4 to A5, rising to the ninth, the sixth or the fourth and left
+  there, with their own envelope (25 ms in, a second's fall) instead of the slow time's swell and
+  sustain, which made v8's a drone. 9-20 s of quiet after each; in two minutes at ÷4, two.
+- **Wind** changes chord twice for each breath of its gust, at every time: the gust's phase
+  follows the chord clock, the chords move on the step (12 s at ×1, 4 s at ×4, 48 s at ÷4), and
+  each pass of the progression the key steps a major third (E, G#, C). Within a breath the gust
+  is a cosine bent by its second and third and a parabola's arches.
+- **Tide**'s filter rides tangled waves (`S_SWEEP_X`: 19 s, 7.3 s bent by 41 s, an 11.3 s
+  parabola, a glided sample-and-hold for the sets), the engine's sine turned down.
+- **Embers** has darker progressions: i(maj7), bVI#11, iv9, V7b9, and the Neapolitan
+  (i9, bII maj7#11, V7b9, i(maj7), bVI9); lift and the bossa are gone from its list.
+- **Lamplight** plays about half as much: slower, longer rests (fog's manner, fewer
+  ornaments), the upright and vibes at half Glag's activity, the brushes barely there. In 120 s:
+  groove 427 → 220 hits, comping notes 120 → 78, melody 45 → 31.
+- **Fog**'s ride bell is an octave down (`S_RIDE_OCT`); **monolith**'s cymbals are noise, no
+  ring (`S_RIDE_NOISE`).
+- **Submerged**'s upper arp voices (MIDI 86-99 on a sine: the pennywhistle) fold down below G4
+  (`S_LD_TOP`).
+- **Sequencer**'s lead is rounder (glow with some saw), and as time slows it becomes Glag's glow.
+- **Full bloom** crosses between its worlds over three bars of glue: the first thins (hats, the
+  kick's offbeats, the comping), the second keeps the downbeat under a cymbal wash, the third
+  ends in a fill; the tempo glides across them. Its fills, and every harbor's, come from a pool
+  after Glag's kit (`kit_fill`): toms down or up the chord, triplets, call and answer, snare and
+  toms, one low tom left ringing, ghost rolls, hats slowing; under brushes only the soft ones.
+
+**What v8 added:**
 
 - **The noir waits.** Embers, umbrella, fog and lamplight now phrase the way Glag's `ph_new_b`
   does: a motif of one or two notes, a breath inside the phrase (`mel_split`), then a rest of
@@ -570,6 +604,39 @@ quiet ones fit without shedding. Monolith's 71.5 is notes still ringing while th
 down. The sequencer sheds its comping at its busiest; to keep it there, the sequencer's drone
 should go on the device (its engine `body`, 0.45 now). The engine with the melody writer is
 about 1 % of the device's processor (`host/run_tests.sh`, the cycle count).
+
+### v9, measured
+
+`ll_render -harbors -t 60`. The sequencer's groove count rises because the rounder lead costs
+less and the governor no longer sheds its comping.
+
+```
+                    peak  rms dB  clip  NaN groove/s  core %   voices  mel/s  ans/s load (before)  time x1
+0000 room tone     0.180   -32.5     0    0      0.0    0.97   0.0/0    0.00   0.00  57.5 ( 57.5) 
+0001 embers        0.731   -17.7     0    0      1.9    3.11   6.2/10   0.17   0.05  60.0 ( 60.0) 
+0010 wind          0.275   -29.4     0    0      0.0    1.35   0.0/0    0.00   0.00  51.5 ( 51.5) 
+0011 Geiger        0.590   -19.5     0    0      9.2    1.46   0.9/4    0.00   0.00  68.0 ( 68.2) shed shapers
+0100 umbrella      0.805   -17.1     0    0      2.9    2.10   6.4/10   0.23   0.05  58.0 ( 58.0) 
+0101 dripping      0.944   -14.2     0    0      3.2    1.76   3.6/9    0.00   0.00  58.7 ( 58.7) 
+0110 glass         0.756   -16.0     0    0      0.0    1.74   6.0/8    0.00   0.00  50.3 ( 50.3) 
+0111 aurora        0.843   -17.5     0    0      0.0    1.68   6.6/8    0.00   0.00  59.0 ( 59.0) 
+1000 monolith      0.579   -14.8     0    0      0.5    3.85   7.6/10   0.00   0.00  71.5 ( 71.5) shed 2 voices
+1001 fog           0.749   -16.4     0    0      2.2    3.39   6.2/9    0.22   0.00  63.0 ( 63.0) 
+1010 tide          0.412   -20.1     0    0      0.0    1.42   0.0/0    0.00   0.00  49.5 ( 49.5) 
+1011 off-world     0.739   -13.8     0    0      0.1    2.25   4.8/7    0.15   0.05  68.0 ( 72.0) shed wind,shapers
+1100 lamplight     0.707   -17.2     0    0      1.8    2.43   6.2/9    0.30   0.05  57.5 ( 57.5) 
+1101 submerged     0.704   -16.6     0    0      1.2    2.72   6.6/9    0.00   0.00  67.8 ( 73.3) shed hats,shapers
+1110 sequencer     0.944   -15.6     0    0     18.8    2.28   6.8/9    1.40   0.00  68.0 ( 73.1) shed drone
+1111 full bloom    0.944   -17.0     0    0     14.2    2.26   6.6/11   1.18   0.05  68.0 ( 74.1) shed drone
+0000 open water    0.749   -19.0     0    0      3.1    2.14   7.6/11   0.27   0.05  71.0 ( 85.2) shed drone,hats,shapers,lead2
+```
+
+Clicks (the v8 detector): none at tide ×1 and ÷8, off-world ÷4 and ÷8 (its twinkles),
+submerged, fog ÷4, lamplight, wind ×4, full bloom at ÷2.83 (through its glue), or across the move
+to submerged. The sequencer at ÷8 shows two in its first half second. Monolith's bass shows ten at
+32-34 s, as in v8: its driven saw's corners on a loud note. Geiger at ×8 shows 67 in 30 s (v8: 25):
+one-sample steps from its XOR crush on the louder kit (its crunch by design; ×1 and ×2.83 match
+v8's count).
 
 ### v8, measured
 

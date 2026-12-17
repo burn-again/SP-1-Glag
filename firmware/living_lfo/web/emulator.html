@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Living LFO v8</title>
-<meta name="claude:search" content="Living LFO v8: a playable browser emulator of a generative instrument for a four-fader SP-1, with sixteen harbors at the fader corners. v8 gives the noir harbors Glag's pauses: the lead rests whole bars and breathes inside its phrases, the upright plays the root once a bar, the Rhodes or vibes strike when the chord moves, and the band holds its breath for a bar. Dripping is a dub with echo glues that slide between the steppers, one drop, dub space and the throw. Geiger gets a new polymetric groove and pattern at each step of time past x1. Room tone has a distant hammer in threes and a slow hum melody when fast. Submerged is rebuilt as two players phasing in the Hungarian minor. Full bloom thins and borrows Aeolian chords on its way down to the noir. Records what plays and saves the chords, melody, bass and drums as a MIDI file. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, a device load meter and a scrolling piano roll.">
+<title>Living LFO v9</title>
+<meta name="claude:search" content="Living LFO v9: a playable browser emulator of a generative instrument for a four-fader SP-1, with sixteen harbors at the fader corners. v9 gives Geiger its own unpitched kit (ratchets and zaps in place of the toms and woodblock), makes the off-world twinkles rare short questions, puts wind's chords on its gust (two chords to a breath, at every time) in a key that steps by major thirds, gives tide a filter on tangled waves, embers darker chords, lamplight more space, softens the cymbals of fog and monolith, folds submerged's whistling upper notes down, turns the slow sequencer's lead into Glag's glow, and glues full bloom's worlds together over three bars with fills after Glag's kit. Records what plays and saves the chords, melody, bass and drums as a MIDI file. A dark sea-coloured page with a pale device panel, a 4x4 harbor map, a device load meter and a scrolling piano roll.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -154,8 +154,8 @@ code{font-size:14px;overflow-wrap:anywhere}
 <header class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>Living LFO <small>v8</small></h1>
-      <p>Four faders steer four coupled modulators; each of the sixteen fader corners is a harbor with its own sound, key and scale. v8 gives the noir harbors (embers, umbrella, fog, lamplight) Glag's pauses: the lead rests one to four bars between phrases, breathes inside them and often leaves its answer unsaid or unresolved; the upright plays the root once a bar, the Rhodes (lamplight: vibes in broken chords) strikes when the chord moves, and now and then the band holds its breath for a bar. Dripping is a dub: every four bars its echo slides to the steppers, one drop, dub space or the throw, the bass changes riff and drops out before the next, and some bars stop dead under the echo; at ÷8 it keeps the ÷4 pace. Each step of time past ×1 gives Geiger a new polymetric groove and pattern, changing on the bar. Room tone has a man hammering in a distant room, in threes, and at ×8 its hum finds a slow melody. Wind's chords move and glide, and its swell follows tangled cosines and parabolas. Glass's vibes sit two octaves lower, darker, with a long dotted echo. Aurora is an octave lower, in sparse phrases. Monolith's bass walks down a line. Tide at ÷8 keeps the raw oscillators under the filter. Off-world at ÷8 twinkles a few unresolved notes high above. Submerged is rebuilt: two players phasing in the Hungarian minor, a dub's one drop, no hats. The sequencer at ÷8 weaves slowly and repeats beats at half speed or backwards. Full bloom thins out and borrows Aeolian chords on its way down to the noir.</p>
+      <h1>Living LFO <small>v9</small></h1>
+      <p>Four faders steer four coupled modulators; each of the sixteen fader corners is a harbor with its own sound, key and scale. v9: Geiger has its own kit, no pitched toms or woodblock: ratchets (a burst of crushed clicks into the beat) and zaps (noise falling through a band), and a ratchet into each new groove past ×1. Off-world's twinkles are rare: three or four soft notes now and then, an octave over the middle, asking the chord a question and leaving it there. Wind changes chord twice for every swell of its gust, at every time, and every pass of its progression its key steps a major third. Tide's filter follows tangled waves, not one sine. Embers has darker chords (the minor with its major seventh, the Neapolitan). Lamplight plays half as much, slower. Fog's ride bell is an octave down; monolith's cymbals are noise, no ring. Submerged's high whistling notes fold down below G4. The sequencer's lead is rounder and turns into Glag's glow as time slows. Full bloom crosses between its worlds over three bars (thinning, a wash, one of Glag's fills), its tempo gliding across them, and its fills come from a pool after Glag's kit.</p>
     </div>
     <div class="go">
       <button id="start" type="button">Start sound</button>
@@ -175,7 +175,7 @@ code{font-size:14px;overflow-wrap:anywhere}
     <div id="pcmsg" role="status"></div>
     <details class="ld">
       <summary>Load a code</summary>
-      <textarea id="paste" aria-label="Paste a patch code" placeholder="LL8 seed=… f=…"></textarea>
+      <textarea id="paste" aria-label="Paste a patch code" placeholder="LL9 seed=… f=…"></textarea>
       <div class="pcr" style="margin-top:8px"><button class="btn" id="load" type="button">Load</button><span class="note">Loading starts again from the seed, at the harbor, harmony and motion the code was copied at, with its scenes. v4 (LL4) codes load without the melody writer; v3 (LL3) and v2 (LL2) codes also without the grid, phrases and Glag's chords. LL5 codes load as they were. All of them play with v6's sounds.</span></div>
     </details>
   </div>
@@ -340,7 +340,7 @@ code{font-size:14px;overflow-wrap:anywhere}
 {
 const WASM_B64 = "@@WASM@@";
 const NAMES = ["room tone","embers","wind","Geiger","umbrella","dripping","glass","aurora","monolith","fog","tide","off-world","lamplight","submerged","sequencer","full bloom"];
-const STYLE = ["hum in a big room, a distant hammer","Bohren's doom jazz: the sax, long rests","wind gusting, slow chords","glitch kit; past ×1 new grooves","noir ballad: cello, pauses, unresolved","dub: riffs, echo glues, stops","low vibes, long dotted echo","glow and triangle, very low, sparse","doom drone, the bass walking down","Velvet Doom: the sax low, glacial","sweeping pad, thick when slow","brass swells, sax; twinkles when slow","Chet's trumpet, Badalamenti's vibes","Hungarian murk: phasing, dub","disco, city pop; strange when slow","city pop; dusk, then noir at 70 BPM"];
+const STYLE = ["hum in a big room, a distant hammer","Bohren's doom jazz: the sax, long rests","wind: two chords to each gust, the key by thirds","glitch kit: ratchets, zaps; new grooves past ×1","noir ballad: cello, pauses, unresolved","dub: riffs, echo glues, stops","low vibes, long dotted echo","glow and triangle, very low, sparse","doom drone, the bass walking down","Velvet Doom: the sax low, glacial","pad on tangled sweeps, thick when slow","brass swells, sax; a rare question when slow","Chet's trumpet, Badalamenti's vibes","Hungarian murk: phasing, dub","disco, city pop; strange when slow","city pop; dusk, three bars of glue, noir"];
 /* LL_HARBOR_PROG, as degrees of each harbor's mode */
 const PROG = [[0],[0,3,0,4],[0,1,5,1,3,1],[0,1],[0,3],[0,3],[0,4,1,0],[0,6,3,0],[0,1,3,1,0,5,6,1],[0,5,3,4],[0,3],[0,1],[0,0,3,4],[0,5,6,0],[3,4,2,5],[3,2,5,1,4,0]];
 const PN = ["Body level","Detune voices","Arp chance","Steps a second","Filter morph","Resonance","Reverb","Crackle","Wind noise","Sweep","Decay ÷ gap","Swing","Chord every (s)"];
@@ -389,12 +389,12 @@ const K_SPREAD = ["brief","round","lead","chords"], K_HARM = ["fixed","scale","k
 const keyIndex = (w) => { w = String(w || ""); for (const L of [K_KEY2, K_KEYF]) { const i = L.findIndex((k) => k.toLowerCase() === w.toLowerCase()); if (i >= 0) return i; } return -1; };
 /* the sound table's columns (ll_synth.h), grouped: first, last, title, what moves them */
 const rng = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const GROUPS = [[[...rng(0, 9), 76], "Drone", "F1 Body sets its level; these set what it is, and how much thicker it gets as time slows."],
-  [[...rng(10, 16), 56, 57, 65, 66, 67, ...rng(17, 21), 61, 81, 84, 85], "Lead and melody", "The melody and the arp's upper voices (F2 Notes sets how many notes): the glow and other waves, Rhodes, vibes, bell, and Glag's sax, trumpet and cello, a koto, their character (the trumpet's Harmon mute, the sax's breath, the cello's rosin, the vibes' motor), and Glag's Chebyshev exciter; the hum's melody when fast, the twinkles when slow, the phasing pair."],
+const GROUPS = [[[...rng(0, 9), 76, 90], "Drone", "F1 Body sets its level; these set what it is, and how much thicker it gets as time slows."],
+  [[...rng(10, 16), 56, 57, 65, 66, 67, ...rng(17, 21), 61, 89, 81, 84, 85], "Lead and melody", "The melody and the arp's upper voices (F2 Notes sets how many notes): the glow and other waves, Rhodes, vibes, bell, and Glag's sax, trumpet and cello, a koto, their character (the trumpet's Harmon mute, the sax's breath, the cello's rosin, the vibes' motor), and Glag's Chebyshev exciter; the hum's melody when fast, the twinkles when slow, the phasing pair."],
   [[...rng(22, 26), 27, 28, 62, 29, 68, 75], "Bass and comping", "The arp's low voice and the groove's bass line, with Glag's fuzz; the comping, a Rhodes or vibes, which also plays the melody's answers (or a soft low voice answers)."],
-  [[30, ...rng(31, 38), 58, 59, ...rng(39, 44), 74, 63, 60, 69, 70, 71, 72, 73, 82], "Groove and crackle", "The drums' level, the grooves' weights and the kit, with Glag's XOR crush; the crackle: how much stays vinyl, how much falls on the beat as ghosts (in the groove's gaps, or a Euclidean rhythm), a room that comes and goes, trap hats, or none; the distant hammer."],
+  [[30, ...rng(31, 38), 58, 59, ...rng(39, 44), 74, 63, 60, 69, 70, 71, 72, 73, 82, 86, 87, 88], "Groove and crackle", "The drums' level, the grooves' weights and the kit, with Glag's XOR crush; the crackle: how much stays vinyl, how much falls on the beat as ghosts (in the groove's gaps, or a Euclidean rhythm), a room that comes and goes, trap hats, or none; the distant hammer."],
   [[...rng(45, 55), 64, 79, 83, 80, 77, 78], "Space, tape and time", "F4 Space sets the reverb's level; these set the rest, Glag's glue compressor on the mix, the wind's low-pass and gusts, dub throws of the bass into the echo, and what the time rocker does at its ends: the weave when slow, the stutter when fast."]];
-const SRANGE = { 70: [0, 16, "pulses"], 6: [-12, 12, "oct"], 7: [0, 3, "s"], 17: [-36, 12, "oct"], 18: [0, 0.3, "s"], 20: [0, 12, "c"], 27: [-12, 12, "oct"], 39: [-8, 6, "st"], 46: [1, 8, "steps"], 51: [0, 1, "pre"], 55: [-2, 1, "cut"] };
+const SRANGE = { 87: [-2, 1, "oct"], 89: [0, 96, "MIDI"], 70: [0, 16, "pulses"], 6: [-12, 12, "oct"], 7: [0, 3, "s"], 17: [-36, 12, "oct"], 18: [0, 0.3, "s"], 20: [0, 12, "c"], 27: [-12, 12, "oct"], 39: [-8, 6, "st"], 46: [1, 8, "steps"], 51: [0, 1, "pre"], 55: [-2, 1, "cut"] };
 /* the grooves' columns in the sound table, and their names */
 const PATS = [[31, "four"], [32, "city"], [33, "jazz"], [34, "doom"], [35, "break"], [36, "dub"], [37, "glitch"], [38, "heart"], [58, "brushes"], [59, "city D"]];
 /* LL_PROG_NAME, LL_GLUE_NAME (living_lfo.c) and the song form's sections */
@@ -405,7 +405,8 @@ const PROG_NAME = ["lift: i, ♭VII7", "rain: IV, I, the long turn home", "pines
   "blueprint: I, III7, vi, II, ii, V", "pre-chorus: ii, iii, IV, Vsus", "pre-chorus: iii, VI7, ii, V7", "pre-chorus: IV, ♯iv°, V", "bridge: ♭VI, ♭VII, iii, VI7",
   "lesnoto: i, iv, V7", "lesnoto bridge: III, VII, i, V7",
   "minor: i11, iv9, ♭VII13, ♭III9", "minor chorus: ♭VI9, ♭VII9, v, i", "minor pre-chorus: iiø, V7♭9", "minor ballad: i9, ♭VI9, iv9, V7♭9",
-  "its chorus: ♭III9, ♭VI♯11, iiø, V7♭9", "Dorian bridge: ♭VI♯11, ♭VII9, i9", "minor bossa", "lament: i, ♭VI, ♭VII, i, iv, V7♭9"];
+  "its chorus: ♭III9, ♭VI♯11, iiø, V7♭9", "Dorian bridge: ♭VI♯11, ♭VII9, i9", "minor bossa", "lament: i, ♭VI, ♭VII, i, iv, V7♭9",
+  "embers: i(maj7), ♭VI♯11, iv9, V7♭9", "Neapolitan: i9, ♭II♯11, V7♭9, i(maj7), ♭VI9"];
 /* v5: the melody writer's parts (ll_out.mel_part) and the device's layers (ls_load) */
 const MEL_PART = ["breathing", "the motif", "the motif again", "its answer", "the reply below"];
 const LAYER = ["space", "drone", "lead", "bass", "comping", "kit", "hats", "wind", "shapers", "glue", "second timbre", "two voices"];
@@ -425,7 +426,7 @@ const scOk = (a) => Array.isArray(a) && a.length === 26 && a.every((x) => typeof
 let vol = 0.7, seed = (Math.random() * 4294967295) >>> 0, tsc = 1;
 try {
   /* (v4's settings come along the first time; its codes had no melody, v5's start with it on) */
-  const s = JSON.parse(localStorage.getItem("living-lfo-8") || localStorage.getItem("living-lfo-7") || localStorage.getItem("living-lfo-6") || localStorage.getItem("living-lfo-5") || localStorage.getItem("living-lfo-4") || "null");
+  const s = JSON.parse(localStorage.getItem("living-lfo-9") || localStorage.getItem("living-lfo-8") || localStorage.getItem("living-lfo-7") || localStorage.getItem("living-lfo-6") || localStorage.getItem("living-lfo-5") || localStorage.getItem("living-lfo-4") || "null");
   if (s) {
     if (Array.isArray(s.F) && s.F.length === 4) F = s.F.map((v) => q3(+v || 0));
     for (const k in cfg) if (s.cfg && typeof s.cfg[k] === "number") cfg[k] = s.cfg[k];
@@ -437,10 +438,10 @@ try {
 } catch (e) {}
 let saved = [];
 /* v3's saved patches come along the first time: their codes load here */
-try { const s = JSON.parse(localStorage.getItem("living-lfo-8-saved") || localStorage.getItem("living-lfo-7-saved") || localStorage.getItem("living-lfo-6-saved") || localStorage.getItem("living-lfo-5-saved") || localStorage.getItem("living-lfo-4-saved") || localStorage.getItem("living-lfo-3-saved") || "[]"); if (Array.isArray(s)) saved = s.filter((x) => x && typeof x.code === "string"); } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem("living-lfo-9-saved") || localStorage.getItem("living-lfo-8-saved") || localStorage.getItem("living-lfo-7-saved") || localStorage.getItem("living-lfo-6-saved") || localStorage.getItem("living-lfo-5-saved") || localStorage.getItem("living-lfo-4-saved") || localStorage.getItem("living-lfo-3-saved") || "[]"); if (Array.isArray(s)) saved = s.filter((x) => x && typeof x.code === "string"); } catch (e) {}
 let saveT = 0;
-const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("living-lfo-8", JSON.stringify({ F, cfg, vol, seed, tsc, sc: SC })); } catch (e) {} }, 300); };
-const saveList = () => { try { localStorage.setItem("living-lfo-8-saved", JSON.stringify(saved)); } catch (e) {} };
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem("living-lfo-9", JSON.stringify({ F, cfg, vol, seed, tsc, sc: SC })); } catch (e) {} }, 300); };
+const saveList = () => { try { localStorage.setItem("living-lfo-9-saved", JSON.stringify(saved)); } catch (e) {} };
 
 /* ---- the engine and the sound: one driver, run in an AudioWorklet where the browser
  * allows it, else on the page; before Start, the same engine runs silently on the page ---- */
@@ -484,7 +485,7 @@ class LLCore {
   }
   snap() {
     const w = this.w, b = w.memory.buffer, n = w.lw_log_n(), g = w.lw_glog_n();
-    const st = new Float32Array(b, w.lw_state(), 184).slice();
+    const st = new Float32Array(b, w.lw_state(), 186).slice();
     const ch = new Float32Array(b, w.lw_chl(), w.lw_chl_n() * 8).slice();
     w.lw_chl_clear();
     const sc = new Float32Array(104);
@@ -575,7 +576,7 @@ function patchCode() {
   const g = (i, d) => S ? S[i] : d;
   const h = Math.max(0, g(98, 0) | 0), fam = g(101, cfg.fam) | 0, mode = (g(77, cfg.mode) | 0) % nModes(fam);
   const key = S ? (S[76] | 0) % 12 : cfg.key;
-  return `LL8 seed=${hex8(seed)} f=${F.map(fstr).join(",")} harbor=${h} key=${K_KEY[key]} mode=${K_MODE3[fam][mode]} ` +
+  return `LL9 seed=${hex8(seed)} f=${F.map(fstr).join(",")} harbor=${h} key=${K_KEY[key]} mode=${K_MODE3[fam][mode]} ` +
     `src=${K_SRC[g(64, cfg.src) | 0]} shape=${K_SHAPE[g(106, cfg.shape) | 0]} gap=${K_GAP[g(107, cfg.gap) | 0]} ` +
     `spread=${K_SPREAD[Math.max(0, g(104, cfg.spread) | 0)]}@${Math.round(g(105, cfg.thr) * 100)} loop=${g(108, 8) | 0} rolls=${g(112, 0) | 0} ` +
     `lock=${onoff(g(102, 0) > 0.5)} harmony=${K_HARM[cfg.harm]} latch=${cfg.latch} roll=${onoff(cfg.roll)} shapes=${onoff(cfg.shapes)} ` +
@@ -593,7 +594,7 @@ function scParse(w) {
   return [1, ...v.slice(0, 14), ...v.slice(14, 18).map((x) => clamp(x / 1000, 0, 1)), clamp(v[18], 0.125, 8), clamp(v[19] / 100, 0.4, 0.95), Math.max(0, v[20]), v[21] & 15, v[22] ? 1 : 0, 0, 0];
 }
 function parseCode(text) {
-  const m = /LL([2345678])/.exec(text), ver = m ? +m[1] : 8, v3 = ver >= 3;
+  const m = /LL([23456789])/.exec(text), ver = m ? +m[1] : 9, v3 = ver >= 3;
   const body = (m ? text.slice(m.index + 3) : text).split(/\n/)[0];
   const kv = {};
   for (const w of body.trim().split(/\s+/)) { const i = w.indexOf("="); if (i > 0) kv[w.slice(0, i).toLowerCase()] = w.slice(i + 1); }
@@ -803,11 +804,11 @@ const GM_DRUM = [36, 38, 39, 42, 46, 51, 37, 45, 40];   /* kick, snare (brush ta
 const PARTS = [["chords", "Chords"], ["melody", "Melody"], ["answers", "Answers"], ["bass", "Bass"], ["arp", "Arp"], ["comp", "Comping"], ["drums", "Drums"]];
 let MID = { len: 16, parts: { chords: 1, melody: 1, answers: 1, bass: 1, arp: 0, comp: 0, drums: 0 } };
 try {
-  const s = JSON.parse(localStorage.getItem("living-lfo-8-midi") || localStorage.getItem("living-lfo-7-midi") || localStorage.getItem("living-lfo-6-midi") || localStorage.getItem("living-lfo-5-midi") || "null");
+  const s = JSON.parse(localStorage.getItem("living-lfo-9-midi") || localStorage.getItem("living-lfo-8-midi") || localStorage.getItem("living-lfo-7-midi") || localStorage.getItem("living-lfo-6-midi") || localStorage.getItem("living-lfo-5-midi") || "null");
   if (s && typeof s.len === "number") MID.len = s.len;
   if (s && s.parts) for (const [k] of PARTS) if (typeof s.parts[k] === "number") MID.parts[k] = s.parts[k];
 } catch (e) {}
-const saveMid = () => { try { localStorage.setItem("living-lfo-8-midi", JSON.stringify(MID)); } catch (e) {} };
+const saveMid = () => { try { localStorage.setItem("living-lfo-9-midi", JSON.stringify(MID)); } catch (e) {} };
 
 /* Standard MIDI, format 1, 480 a quarter: a beat is two grid steps in eighths, four in sixteenths */
 const vlq = (n) => { n = Math.max(0, Math.round(n)); const b = [n & 127]; while ((n >>= 7) > 0) b.unshift((n & 127) | 128); return b; };
@@ -837,7 +838,7 @@ function midiTake(nBars, parts) {
   };
   const sd = REC.sd || [], s = REC.st || [], h = s[99] >= 0 ? s[99] | 0 : s[78] | 0;
   /* the conductor: the tempo of each beat (a change of 1% or more), 4/4, the chords as markers */
-  const cond = [[0, 0, meta(3, `Living LFO v8: ${NAMES[h]}`)], [0, 0, [0xff, 0x58, 4, 4, 2, 24, 8]]];
+  const cond = [[0, 0, meta(3, `Living LFO v9: ${NAMES[h]}`)], [0, 0, [0xff, 0x58, 4, 4, 2, 24, 8]]];
   let lastUs = 0;
   for (let k = 0; k < nb; k++) {
     const us = Math.round((beats[k + 1] - beats[k]) * 1e6);
@@ -892,7 +893,7 @@ function midiTake(nBars, parts) {
   const chart = chartOf(tk).map((n) => n.join(" / "));
   const rows = [];
   for (let i = 0; i < chart.length; i += 4) rows.push("| " + chart.slice(i, i + 4).map((c) => c.padEnd(14)).join(" | ") + " |");
-  const txt = [`Living LFO v8: ${NAMES[h]}, ${KEYS[key]} ${modeName(fam, mode)}, about ${Math.round(bpm)} BPM, ${bars} bars of 4/4`,
+  const txt = [`Living LFO v9: ${NAMES[h]}, ${KEYS[key]} ${modeName(fam, mode)}, about ${Math.round(bpm)} BPM, ${bars} bars of 4/4`,
     `Tracks: ${PARTS.filter(([k]) => parts[k] && counts[k]).map(([, n]) => n.toLowerCase()).join(", ") || "none"}; drums on channel 10 (brush sweeps as 40, brush taps as 38)`, "",
     ...rows, "", "The patch code of what plays now (it starts again from the seed):", patchCode(), ""].join("\n");
   return { mid: bytes, txt, bars, bpm, counts, chart, base: `living-lfo-${NAMES[h].replace(/[^a-z0-9]+/gi, "-")}-${hex8(seed)}-${bars}-bars` };
@@ -1410,7 +1411,8 @@ function drawPanel() {
   else $("str").textContent = `free; attack ${ms(S[114])}` + (S[55] > 0.5 ? (running ? "" : ", silent preview") : ", stopped");
   /* the groove: its grooves' weights, and the grid as a tempo */
   const rate = S[180] > 0 ? S[180] : S[25], sixteenths = S[153] === 16, bpm = `${Math.round(rate * (sixteenths ? 15 : 30))} BPM in ${sixteenths ? "16ths" : "8ths"}` +
-    (S[182] > 0 ? `, tier ${S[182]} of 6` : "") + (S[183] > 0.05 ? `, dusk ${Math.round(S[183] * 100)}%` : "");
+    (S[182] > 0 ? `, tier ${S[182]} of 6` : "") + (S[183] > 0.05 ? `, dusk ${Math.round(S[183] * 100)}%` : "") +
+    (S[184] > 0 ? `, glue bar ${4 - S[184]} of 3 into ${["city pop", "the noir", "the bright"][S[185]]}` : "");
   if (SD) {
     const pw = PATS.map(([k, n]) => [n, Math.max(0, SD[k] || 0)]).filter((x) => x[1] > 0.02).sort((a, b) => b[1] - a[1]);
     const sum = pw.reduce((a, x) => a + x[1], 0);

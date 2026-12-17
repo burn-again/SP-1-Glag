@@ -278,7 +278,7 @@ const float LL_HARBOR[16][LL_NP] = {
 	/*         body  detune arp   rate   morph res   verb  crk   noise sweep decay swing chord */
 	/* 0000 */ {0.16f, 1.0f, 0.00f, 1.00f, 0.05f, 0.05f, 0.70f, 0.06f, 0.06f, 0.00f, 1.00f, 0.00f, 60.0f},
 	/* 0001 */ {0.25f, 2.0f, 0.15f, 1.40f, 0.15f, 0.15f, 0.80f, 0.45f, 0.05f, 0.00f, 2.00f, 0.30f, 8.0f},
-	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 18.0f},
+	/* 0010 */ {0.04f, 1.0f, 0.00f, 0.50f, 0.50f, 0.60f, 0.35f, 0.00f, 0.75f, 0.35f, 1.00f, 0.00f, 12.0f},
 	/* 0011 */ {0.00f, 1.0f, 0.25f, 8.00f, 0.75f, 0.40f, 0.75f, 0.85f, 0.00f, 0.10f, 0.15f, 0.00f, 16.0f},
 	/* 0100 */ {0.00f, 2.0f, 0.30f, 2.10f, 0.35f, 0.20f, 0.55f, 0.00f, 0.00f, 0.00f, 1.50f, 0.06f, 8.0f},
 	/* 0101 */ {0.00f, 1.0f, 0.35f, 2.00f, 0.40f, 0.35f, 0.55f, 0.05f, 0.00f, 0.05f, 0.25f, 0.10f, 8.0f},
@@ -286,9 +286,9 @@ const float LL_HARBOR[16][LL_NP] = {
 	/* 0111 */ {0.00f, 1.0f, 0.22f, 2.00f, 0.60f, 0.30f, 0.95f, 0.05f, 0.04f, 0.20f, 2.00f, 0.00f, 20.0f},
 	/* 1000 */ {0.95f, 6.0f, 0.00f, 1.00f, 0.05f, 0.30f, 0.40f, 0.00f, 0.03f, 0.05f, 4.00f, 0.00f, 16.0f},
 	/* 1001 */ {0.45f, 3.0f, 0.35f, 1.50f, 0.25f, 0.20f, 0.80f, 0.04f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
-	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.50f, 3.00f, 0.00f, 20.0f},
+	/* 1010 */ {0.80f, 4.0f, 0.00f, 1.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.20f, 3.00f, 0.00f, 20.0f},
 	/* 1011 */ {0.75f, 7.0f, 0.00f, 1.00f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f, 0.00f, 16.0f},
-	/* 1100 */ {0.00f, 2.0f, 0.30f, 2.20f, 0.30f, 0.25f, 0.50f, 0.05f, 0.00f, 0.05f, 2.00f, 0.30f, 8.0f},
+	/* 1100 */ {0.00f, 2.0f, 0.30f, 1.60f, 0.30f, 0.25f, 0.50f, 0.05f, 0.00f, 0.05f, 2.00f, 0.30f, 8.0f},
 	/* 1101 */ {0.60f, 3.0f, 0.12f, 2.00f, 0.10f, 0.35f, 0.70f, 0.03f, 0.04f, 0.10f, 2.00f, 0.08f, 12.0f},
 	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.15f, 2.14f},
 	/* 1111 */ {0.75f, 3.0f, 0.55f, 6.67f, 0.50f, 0.30f, 0.60f, 0.00f, 0.00f, 0.05f, 1.20f, 0.06f, 2.4f},
@@ -407,6 +407,11 @@ static const gstep GP_BOSSA[] = {{0, MI6, G9, 2}, {5, MN7, G9, 2}, {10, DM7, G9 
 	{8, MJ7, GS11, 2}, {2, HDM, 0, 1}, {7, DM7, GB9, 1}, {0, MMJ, G9, 2}};
 static const gstep GP_LAMENT[] = {{0, MIN, 0, 2}, {8, MAJ, 0, 2}, {10, MAJ, 0, 2}, {0, MIN, 0, 2}, {5, MIN, 0, 2},
 	{7, DM7, GB9, 2}};
+/* v9: embers' darker chords (Bohren's): the minor with its major seventh, bVI with the sharp
+ * eleventh, iv9, V7b9; and the Neapolitan: i9, bII maj7#11, V7b9, i(maj7), bVI maj9 */
+static const gstep GP_EMBERS[] = {{0, MMJ, G9, 4}, {8, MJ7, G9 | GS11, 4}, {5, MN7, G9, 4}, {7, DM7, GB9, 4}};
+static const gstep GP_NEAP[] = {{0, MN7, G9, 4}, {1, MJ7, GS11, 2}, {7, DM7, GB9, 2}, {0, MMJ, G9, 4},
+	{8, MJ7, G9, 4}};
 #define GP(a) {a, (uint8_t)(sizeof a / sizeof a[0])}
 static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
 	GP(GP_LIFT), GP(GP_RAIN), GP(GP_PINES), GP(GP_DOOM), GP(GP_CLICHE), GP(GP_WALL), GP(GP_BALLAD),
@@ -415,7 +420,7 @@ static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
 	GP(GP_SOPH), GP(GP_TRAVEL), GP(GP_WIST), GP(GP_INTER), GP(GP_JTTOX), GP(GP_RECIPE),
 	GP(GP_PRE1), GP(GP_PRE2), GP(GP_PRE3), GP(GP_BR1), GP(GP_LESNOTO), GP(GP_LESBR),
 	GP(GP_MINV), GP(GP_MINC), GP(GP_MINP), GP(GP_MINB), GP(GP_MINC2), GP(GP_DORB), GP(GP_BOSSA),
-	GP(GP_LAMENT),
+	GP(GP_LAMENT), GP(GP_EMBERS), GP(GP_NEAP),
 };
 const char *const LL_PROG_NAME[LL_NPROG] = {
 	"lift: i, bVII7", "rain: IV, I, the long turn home", "pines: I, vi, IV, V",
@@ -432,6 +437,7 @@ const char *const LL_PROG_NAME[LL_NPROG] = {
 	"minor: i11, iv9, bVII13, bIII9", "minor chorus: bVI9, bVII9, v, i", "minor pre-chorus: ii half-dim, V7b9",
 	"minor ballad: i9, bVI9, iv9, V7b9", "its chorus: bIII9, bVI#11, ii half-dim, V7b9",
 	"Dorian bridge: bVI#11, bVII9, i9", "minor bossa", "lament: i, bVI, bVII, i, iv, V7b9",
+	"embers: i(maj7), bVI#11, iv9, V7b9", "Neapolitan: i9, bII#11, V7b9, i(maj7), bVI9",
 };
 const char *const LL_GLUE_NAME[LL_NGLUE] = {
 	"the drums alone", "the bass alone", "stop time", "kime", "ritardando", "wash",
@@ -443,8 +449,8 @@ const char *const LL_GLUE_NAME[LL_NGLUE] = {
  * and full bloom city pop. A hit picks one (full bloom two: a verse and a chorus, in a song
  * form). */
 const int8_t LL_HARBOR_GPROG[16][7] = {
-	{-1}, {LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_CLICHE2, LL_PROG_LIFT, LL_PROG_MINB, LL_PROG_BOSSA,
-	LL_PROG_MINV}, {-1}, {-1},
+	{-1}, {LL_PROG_EMBERS, LL_PROG_NEAP, LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_MINB, LL_PROG_LAMENT,
+	-1}, {-1}, {-1},
 	{LL_PROG_BALLAD, LL_PROG_DIMBALLAD, LL_PROG_LETTER, LL_PROG_TURN, LL_PROG_WALKDOWN, -1},
 	{-1}, {-1}, {-1},
 	{-1}, {LL_PROG_CLICHE2, LL_PROG_DOOM, LL_PROG_WALL, LL_PROG_CLICHE, LL_PROG_LAMENT, LL_PROG_MINC, -1},
@@ -702,6 +708,7 @@ void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
 	e->out.every = 1;
 	e->out.tf = 1.0f;
 	e->out.world = 0;
+	e->out.wglue = 0;
 	e->out.mutate = 1.0f;
 	e->rng_roll = seed ^ 0x8F1BBCDCu;
 	if (!e->rng_roll)
@@ -1492,7 +1499,8 @@ static void arp_grid(ll_engine *e, float frac, float sw, float g0)
 			o->sec_pos = 0.0f;
 			o->sec_last = 0;
 		}
-	} else if (e->cfg.harbor_modes && e->chord_due && (e->chord_now || (e->step_n & 7u) == 0u)) {
+	} else if (e->cfg.harbor_modes && e->chord_due && (e->chord_now || (e->step_n & 7u) == 0u ||
+		o->harmony == 2)) {   /* (v9: wind's chords on the step: they follow the time) */
 		/* with harbor_modes a chord move waits for the bar, eight steps; a new harmony's
 		 * first chord comes on the next step */
 		const int8_t *pg = LL_HARBOR_PROG[o->harmony < 0 ? 0 : o->harmony];
@@ -1503,6 +1511,10 @@ static void arp_grid(ll_engine *e, float frac, float sw, float g0)
 		if (!e->chord_now && len > 1 && runi(&e->rng_main) < o->wg)   /* open water: any */
 			pick = pg[xs32(&e->rng_main) % (uint32_t)len];
 		e->prog_i = (e->prog_i + 1) % len;
+		/* v9, wind: each pass of its progression the key steps a major third (E, G#, C, E):
+		 * the chromatic mediants, close and strange, the mode kept */
+		if (o->harmony == 2 && e->prog_i == 0 && !e->chord_now)
+			o->key = ll_key_midi((o->key + 4) % 12);
 		e->chord_due = 0;
 		e->chord_now = 0;
 		e->chord_left = o->p[LP_CHORD];
@@ -1761,7 +1773,7 @@ static const manner MANNER[16] = {
 	[9] = {85, 50, 70, 0, 4, 70, 80, 25, 46, 63},
 	[4] = {65, 30, 60, 0, 0, 50, 25, 15, 48, 67},   /* (v6: umbrella's cello, Umbrella Season's; v8: more room) */
 	[11] = {60, 25, 85, 0, 0, 75, 40, 20, 50, 70},  /* (v6: the low voice answers more) */
-	[12] = {65, 30, 65, 0, 20, 55, 50, 20, 53, 69},   /* (v8: Chet's and Badalamenti's space) */
+	[12] = {85, 45, 75, 0, 10, 60, 60, 20, 53, 69},   /* (v8: Chet's and Badalamenti's space; v9: more) */
 	[14] = {45, 10, 45, 0, 0, 35, 0, 15, 55, 74},
 	[15] = {45, 10, 45, 1, 0, 40, 0, 15, 55, 74},
 };
@@ -2629,7 +2641,26 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		/* v7: the crossing waits for a bar's line; into the noir as Glag's shift goes: the
 		 * tempo halfway there at once (0.70 of the song's, the eighths near 70 bpm), the
 		 * rest gliding */
-		if (w != o->world && (!fb || e->step_n % 16u == 0u)) {
+		/* v9: full bloom glues its worlds together over three bars (thinning, a wash, a
+		 * fill), the tempo gliding across them; a change of mind on the way calls it off */
+		int go = w != o->world && !fb;
+		if (!fb)
+			o->wglue = 0;
+		if (fb) {
+			const uint32_t bl = (uint32_t)hbar(o, 15);
+			const int line = e->step_n % bl == 0u && e->step_n != e->glue_seen;
+			if (w == o->world || (o->wglue > 0 && w != o->wglue_to))
+				o->wglue = 0;
+			else if (line) {
+				e->glue_seen = e->step_n;
+				if (o->wglue == 0) {
+					o->wglue = 3;
+					o->wglue_to = w;
+				} else if (--o->wglue == 0)
+					go = 1;
+			}
+		}
+		if (go) {
 			const int into = w == 1;
 			o->world = w;
 			if (fb && !o->locked)
@@ -2655,8 +2686,12 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		o->tier_next = e->g_tier;
 		if (o->harmony != 3)
 			o->tier = 0;
-		const float tft = fb && o->world == 1 ? 0.70f :
+		float tft = fb && o->world == 1 ? 0.70f :
 			fb ? fexp2(o->tpos * (o->tpos < 0.0f ? 0.12f : 0.08f)) : 1.0f;
+		if (fb && o->wglue > 0) {                      /* (v9: across the glue, toward the next) */
+			const float to = o->wglue_to == 1 ? 0.70f : fexp2(o->tpos * (o->tpos < 0.0f ? 0.12f : 0.08f));
+			tft += (to - tft) * (float)(4 - o->wglue) * 0.25f;
+		}
 		o->tf += (tft - o->tf) * dt * (1.0f / 6.0f);
 	}
 

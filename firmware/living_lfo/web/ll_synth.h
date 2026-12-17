@@ -110,6 +110,12 @@ enum ls_param {
 	S_GUST,          /* the wind's swell on tangled cosines and parabolas; the chords glide    */
 	S_TWINKLE,       /* slower times: a few high unresolved notes after the theme              */
 	S_PHASE,         /* two players on one figure drifting apart (Reich), in the murk          */
+	/* v9 */
+	S_GKIT,          /* Geiger's own kit: the rim a ratchet, the tom a zap (no pitch)          */
+	S_RIDE_OCT,      /* the ride's bell, octaves (fog: one down)                               */
+	S_RIDE_NOISE,    /* the cymbals' metal taken out for noise (monolith)                      */
+	S_LD_TOP,        /* the arp's upper notes folded down below this MIDI note (0 off)         */
+	S_SWEEP_X,       /* the drone's filter on tangled waves, not the modulator's sine (tide)  */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];

@@ -284,6 +284,9 @@ typedef struct {
 	int tier;               /* v8, Geiger: the faster time's level, 0 (x1) .. 6 (x8), taken
 	                         * up on a bar's line                                          */
 	int tier_next;          /* v8: the level asked for (the bar before it comes)           */
+	int wglue;              /* v9, full bloom: bars of glue left before the world changes
+	                         * (3, 2, 1; 0 none): thinning, a wash, a fill                */
+	int wglue_to;           /* v9: the world it is gluing into                            */
 	float dusk;             /* v8, full bloom: 0 .. 1 from /2 toward the noir's crossing:
 	                         * the band thins, the chords borrow from Aeolian              */
 	int kshift;             /* semitones the song form has lifted the key (last chorus)   */
@@ -382,7 +385,8 @@ typedef struct {
 	 * the responder; the arc's clock */
 	int m_part, m_wait, m_k, m_n, m_tone, m_role, m_last, m_hn, m_late;
 	int m_split, m_gap;     /* v8: the breath inside a phrase: before note m_split, m_gap steps */
-	int g_tier;             /* v8: Geiger's tier asked for, waiting for the bar             */
+	int g_tier;
+	uint32_t glue_seen;     /* v9: the step the glue last counted a bar on               */             /* v8: Geiger's tier asked for, waiting for the bar             */
 	uint8_t m_rhy[8], m_mrhy[8], m_mn, m_have;
 	int8_t m_off[8], m_moff[8];
 	int16_t m_hist[4];
@@ -460,7 +464,8 @@ enum { LL_PROG_LIFT, LL_PROG_RAIN, LL_PROG_PINES, LL_PROG_DOOM, LL_PROG_CLICHE, 
 	LL_PROG_DIMBALLAD, LL_PROG_WALKDOWN, LL_PROG_SOPH, LL_PROG_TRAVEL, LL_PROG_WIST,
 	LL_PROG_INTER, LL_PROG_JTTOX, LL_PROG_RECIPE, LL_PROG_PRE1, LL_PROG_PRE2, LL_PROG_PRE3,
 	LL_PROG_BR1, LL_PROG_LESNOTO, LL_PROG_LESBR, LL_PROG_MINV, LL_PROG_MINC, LL_PROG_MINP,
-	LL_PROG_MINB, LL_PROG_MINC2, LL_PROG_DORB, LL_PROG_BOSSA, LL_PROG_LAMENT, LL_NPROG };
+	LL_PROG_MINB, LL_PROG_MINC2, LL_PROG_DORB, LL_PROG_BOSSA, LL_PROG_LAMENT,
+	LL_PROG_EMBERS, LL_PROG_NEAP, LL_NPROG };
 /* Glag's glue between a song's sections (World II and city pop): the drums alone, the bass
  * alone, stop time (the band on the downbeat, the lead playing through), kime (the band hitting
  * a figure), a ritardando (v5: no harbor draws it), a wash (the drums out, the echo and reverb

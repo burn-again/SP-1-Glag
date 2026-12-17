@@ -234,6 +234,9 @@ static int render_tick(float *L, float *R, const float f[4])
 				NN[ev[i].note % 12], ev[i].note / 12 - 1, ev[i].length, ev[i].vel, E.out.mel_part, E.out.arc,
 				E.out.chord_root, ev[i].flags & LL_EVF_ORN ? " orn" : "", ev[i].flags & LL_EVF_PHRASE ? " held" : "");
 		}
+		if (show_mel && ev[i].type == LL_EV_CHORD)
+			printf("%7.2f chord degree %d key %d\n", ((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz,
+				ev[i].degree, E.out.key);
 		n_ans += ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_ANSWER) != 0;
 		if (ev[i].type == LL_EV_NOTE && !(ev[i].flags & LL_EVF_MELODY))
 			{ n_arp[ev[i].voice & 3]++; s_arp[ev[i].voice & 3] += ev[i].note; if (ev[i].note > x_arp[ev[i].voice & 3]) x_arp[ev[i].voice & 3] = ev[i].note; }
