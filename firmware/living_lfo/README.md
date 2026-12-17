@@ -84,8 +84,9 @@ Nothing here was listened to by ear.
 - **Notes, probed** (the render's notes against the engine's chord):
   - Umbrella stays in its key (E♭ here). The harpsichord plays each chord's own tones,
     including Glag's chromatic III chord (G, B, D).
-  - The slow sequencer's phasing (the sequencer code at ÷8): v12b played G and D, never B,
-    over a G major chord, and C, F and B♭ over a C minor; v13 plays each chord's triad.
+  - The slow sequencer's phasing (the sequencer code at ÷8): over a G major chord v12b played
+    G, D and C, never B; over a C minor, C, D, F and G, never E♭. v13 plays each chord's triad
+    (G, B, D; C, E♭, G).
 - **Clicks** (the click rule of v12b: a spike 3× over anything within 20 ms), every harbor at
   seven speeds and twelve open-water spots at three, 60 s each (148 runs):
   - All runs: v12b 837 → v13 686.
