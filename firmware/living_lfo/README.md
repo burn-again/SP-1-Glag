@@ -153,6 +153,46 @@ and full bloom were kept as they are.
   locked a pulse apart moves on to the next section (a lock was 6–14 s whatever the chords
   did), the music box's tails of the last chord let go, and the weave's loop is let go.
 
+### v14, measured
+
+All renders at seed 1 or the sweep's codes, compared with v13 (`02bbb8b`) built from git.
+Nothing was listened to by ear.
+
+- **The study, round by round** (×1, four rounds of four minutes per harbor):
+
+  | Harbor | v13 | v14 home | v14 rounds 2–4 |
+  |---|---|---|---|
+  | embers, melody notes/min; up:down | 10.6; 3:12 | 10.7; 6:9 | 7.4–9.4; about 4:7 |
+  | fog | 13.1; 8:13 | 12.5; 8:10 | 10.5–12.0; up as often as down |
+  | lamplight | 16.4; 20:15 | 12.6; 7:12 | 9.2–11.8 |
+  | umbrella | 15.8; 14:19 | 17.7 | 11.5–14.3 |
+  | dripping, arp notes/min; rests over 4 s | 71; 8 | 50; 13 | 44–51; 15–16 |
+  | glass | 155; 3 | 104; 14 | 40–87; 14–23 |
+  | aurora | 78; 9 | 57; 16 | 27–165; 16–17 |
+  | monolith | 25; 27 | 22; 19 | 8–20; 16–17 |
+  | sequencer (kept) | 67.1 | 67.1, the same notes | 65–71 |
+
+  Phrases ending on the root, all four rounds: embers 4 of 25, umbrella 8 of 42, fog 6 of
+  27, lamplight 2 of 32 (v13's home rounds: 0 of 6, 2 of 9, 1 of 6, 0 of 7); the chance of
+  coming home is scaled down by each lead's unresolvedness, so lamplight stays the most open.
+  Aurora's boldest-but-one round drew another gap generator and plays 165 notes a minute:
+  that is what a bold round is for, and it goes home after.
+- **Clicks, levels** (measured before the last change, the home chance scaled by
+  unresolvedness, which moves no level; the 148-run sweep, 60 s each, every corner and open water at seven
+  times): 684 clicks against v13's 686; no clip (peak 0.943, v13 0.943). Glass 13 against
+  33. Embers is 1.1–1.7 dB louder at every time and fog and umbrella move ±2 dB: their
+  homes deal a busier or sparser manner and a register (held plain, umbrella measures
+  v13's level to the tenth of a dB). 2.5–5 kHz is the same or darker in all eight.
+- **The rounds' changes** (ten minutes at ×8, about seven rounds, every corner; and 1000 s
+  at ×1, five rounds, in embers, umbrella, glass, fog, lamplight and the sequencer): no
+  clicks gather at a round's change (the few within half a second of one are what chance
+  gives in the harbors that click often anyway: room tone, glass). Ten minutes at ×8: 682
+  clicks against v13's 704.
+- **Tests**: test 8 (visits and deals) checks the arc starting again on arrival, the rounds'
+  boldness (0.35, 0.7, 1, home), the key home again, a new home after eight arcs, a short
+  leave carrying on and a long one dealing again, the arc's length at ×8 and ÷8, the kept
+  harbors' plain home, and the same seed dealing the same.
+
 ### v13, measured
 
 Nothing here was listened to by ear.

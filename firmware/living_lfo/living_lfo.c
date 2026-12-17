@@ -2319,7 +2319,8 @@ static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc,
 	/* v14: the review's: about one answer in five (as dealt) home, to the root itself */
 	const int hh = mel_harbor(&e->out);
 	const int work = LL_WORK(hh) && !city && hh == e->v_h && e->d.home_p >= 0.0f;
-	const float homep = work ? e->d.home_p : 0.2f * (1.0f - 0.75f * un);
+	/* (the unresolved leads less: umbrella about 0.7 of it, lamplight 0.6, embers and fog 0.8) */
+	const float homep = work ? e->d.home_p * (1.0f - 0.5f * un) : 0.2f * (1.0f - 0.75f * un);
 	if (home_hook || q < homep) {                     /* down, to the root or the fifth */
 		uint16_t home = work ? pcbit(S->root) : S->home;
 		e->m_home = work;
