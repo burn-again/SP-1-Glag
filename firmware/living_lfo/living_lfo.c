@@ -300,22 +300,22 @@ const float LL_HARBOR[16][LL_NP] = {
  * Vangelis's Lydian I and II; monolith doom in Phrygian dominant (I, bII, I, vii).
  *   0000 room tone   D  Dorian              1000 monolith      C#  Phrygian dominant
  *   0001 embers      C  harmonic minor      1001 fog           Bb  Aeolian
- *   0010 wind        E  Lydian augmented    1010 tide          Eb  yo (pentatonic)
+ *   0010 wind        E  Lydian (v11)        1010 tide          Eb  yo (pentatonic)
  *   0011 Geiger      F# altered             1011 off-world     B   Lydian
  *   0100 umbrella    Eb Ionian (v6)         1100 lamplight     G   harmonic minor
  *   0101 dripping    A  minor pentatonic    1101 submerged     E   Hungarian minor
  *   0110 glass       F  hirajoshi (v6)      1110 sequencer     Eb  Ionian
  *   0111 aurora      Ab Mixolydian b6       1111 full bloom    Db  Ionian                  */
 const uint8_t LL_HARBOR_FAMILY[16] = {
-	LL_FAM_MAJOR, LL_FAM_HARMONIC, LL_FAM_MELODIC, LL_FAM_MELODIC,
+	LL_FAM_MAJOR, LL_FAM_HARMONIC, LL_FAM_MAJOR, LL_FAM_MELODIC,
 	LL_FAM_MAJOR, LL_FAM_PENT, LL_FAM_JAPAN, LL_FAM_MELODIC,
 	LL_FAM_HARMONIC, LL_FAM_MAJOR, LL_FAM_PENT, LL_FAM_MAJOR,
 	LL_FAM_HARMONIC, LL_FAM_DOUBLE, LL_FAM_MAJOR, LL_FAM_MAJOR,
 };
-const uint8_t LL_HARBOR_MODE[16] = {1, 0, 2, 6, 0, 4, 0, 4, 4, 5, 3, 3, 0, 3, 0, 0};
+const uint8_t LL_HARBOR_MODE[16] = {1, 0, 3, 6, 0, 4, 0, 4, 4, 5, 3, 3, 0, 3, 0, 0};
 const uint8_t LL_HARBOR_KEY[16] = {2, 0, 4, 6, 3, 9, 5, 8, 1, 10, 3, 11, 7, 4, 3, 1};
 const int8_t LL_HARBOR_PROG[16][8] = {
-	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, 5, 1, 3, 1, -1}, {0, 1, -1},
+	{0, -1}, {0, 3, 0, 4, -1}, {0, 1, 5, 1, 2, 1, -1}, {0, 1, -1},
 	{0, 3, -1}, {0, 3, -1}, {0, 4, 1, 0, -1}, {0, 6, 3, 0, -1},
 	{0, 1, 3, 1, 0, 5, 6, 1}, {0, 5, 3, 4, -1}, {0, 3, -1}, {0, 1, -1},
 	{0, 0, 3, 4, -1}, {0, 5, 6, 0, -1}, {3, 4, 2, 5, -1}, {3, 2, 5, 1, 4, 0, -1},
@@ -412,6 +412,12 @@ static const gstep GP_LAMENT[] = {{0, MIN, 0, 2}, {8, MAJ, 0, 2}, {10, MAJ, 0, 2
 static const gstep GP_EMBERS[] = {{0, MMJ, G9, 4}, {8, MJ7, G9 | GS11, 4}, {5, MN7, G9, 4}, {7, DM7, GB9, 4}};
 static const gstep GP_NEAP[] = {{0, MN7, G9, 4}, {1, MJ7, GS11, 2}, {7, DM7, GB9, 2}, {0, MMJ, G9, 4},
 	{8, MJ7, G9, 4}};
+/* v11: umbrella's wistful city pop: IVmaj9 to the borrowed iv6 (the minor iv, the sigh), iii,
+ * vi, ii; and IVmaj7, V/vi (III7b9), vi9, the turn through bVII9 to Isus */
+static const gstep GP_UMBR[] = {{5, MJ7, G9 | G13, 2}, {5, MI6, G9, 2}, {4, MN7, G11, 2}, {9, MN7, G9, 1},
+	{2, MN7, G9, 1}};
+static const gstep GP_UMBR2[] = {{5, MJ7, G9, 2}, {4, DM7, GB9, 2}, {9, MN7, G9, 2}, {10, DM7, G9 | G13, 1},
+	{0, SUS, G9, 1}};
 #define GP(a) {a, (uint8_t)(sizeof a / sizeof a[0])}
 static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
 	GP(GP_LIFT), GP(GP_RAIN), GP(GP_PINES), GP(GP_DOOM), GP(GP_CLICHE), GP(GP_WALL), GP(GP_BALLAD),
@@ -420,7 +426,7 @@ static const struct { const gstep *s; uint8_t n; } GPROG[LL_NPROG] = {
 	GP(GP_SOPH), GP(GP_TRAVEL), GP(GP_WIST), GP(GP_INTER), GP(GP_JTTOX), GP(GP_RECIPE),
 	GP(GP_PRE1), GP(GP_PRE2), GP(GP_PRE3), GP(GP_BR1), GP(GP_LESNOTO), GP(GP_LESBR),
 	GP(GP_MINV), GP(GP_MINC), GP(GP_MINP), GP(GP_MINB), GP(GP_MINC2), GP(GP_DORB), GP(GP_BOSSA),
-	GP(GP_LAMENT), GP(GP_EMBERS), GP(GP_NEAP),
+	GP(GP_LAMENT), GP(GP_EMBERS), GP(GP_NEAP), GP(GP_UMBR), GP(GP_UMBR2),
 };
 const char *const LL_PROG_NAME[LL_NPROG] = {
 	"lift: i, bVII7", "rain: IV, I, the long turn home", "pines: I, vi, IV, V",
@@ -438,6 +444,7 @@ const char *const LL_PROG_NAME[LL_NPROG] = {
 	"minor ballad: i9, bVI9, iv9, V7b9", "its chorus: bIII9, bVI#11, ii half-dim, V7b9",
 	"Dorian bridge: bVI#11, bVII9, i9", "minor bossa", "lament: i, bVI, bVII, i, iv, V7b9",
 	"embers: i(maj7), bVI#11, iv9, V7b9", "Neapolitan: i9, bII#11, V7b9, i(maj7), bVI9",
+	"umbrella: IV9, iv6, iii, vi, ii", "umbrella: IV, III7, vi9, bVII9, Isus",
 };
 const char *const LL_GLUE_NAME[LL_NGLUE] = {
 	"the drums alone", "the bass alone", "stop time", "kime", "ritardando", "wash",
@@ -451,7 +458,7 @@ const char *const LL_GLUE_NAME[LL_NGLUE] = {
 const int8_t LL_HARBOR_GPROG[16][7] = {
 	{-1}, {LL_PROG_EMBERS, LL_PROG_NEAP, LL_PROG_DOOM, LL_PROG_CLICHE, LL_PROG_MINB, LL_PROG_LAMENT,
 	-1}, {-1}, {-1},
-	{LL_PROG_BALLAD, LL_PROG_DIMBALLAD, LL_PROG_LETTER, LL_PROG_TURN, LL_PROG_WALKDOWN, -1},
+	{LL_PROG_UMBR, LL_PROG_UMBR2, LL_PROG_WIST, LL_PROG_LETTER, LL_PROG_PINES, -1},
 	{-1}, {-1}, {-1},
 	{-1}, {LL_PROG_CLICHE2, LL_PROG_DOOM, LL_PROG_WALL, LL_PROG_CLICHE, LL_PROG_LAMENT, LL_PROG_MINC, -1},
 	{-1},
@@ -1320,6 +1327,7 @@ static void apply_harmony(ll_engine *e)
 		}
 		o->harmony = h;
 		e->prog_i = 0;
+		e->jp_step = 0;
 		e->chord_due = 1;
 		e->chord_now = 1;
 		e->gact = c->gchords && LL_HARBOR_GPROG[h][0] >= 0;
@@ -1536,10 +1544,19 @@ static void arp_grid(ll_engine *e, float frac, float sw, float g0)
 		if (!e->chord_now && len > 1 && runi(&e->rng_main) < o->wg)   /* open water: any */
 			pick = pg[xs32(&e->rng_main) % (uint32_t)len];
 		e->prog_i = (e->prog_i + 1) % len;
-		/* v9, wind: each pass of its progression the key steps a major third (E, G#, C, E):
-		 * the chromatic mediants, close and strange, the mode kept */
+		/* v11, wind: each pass of its progression Lydian and Ionian take turns (only the
+		 * fourth moves: v9's key a major third up each pass was discordant) */
 		if (o->harmony == 2 && e->prog_i == 0 && !e->chord_now)
-			o->key = ll_key_midi((o->key + 4) % 12);
+			o->scale = o->scale == 3 ? 0 : 3;
+		/* v11, glass: F throughout, the scale moving a note or two each pass: hirajoshi,
+		 * in (its rotation: four notes shared with insen), insen, in, hirajoshi. Root and
+		 * fifth stay; hirajoshi's sad E-flat and A-flat colours give way to insen's stark
+		 * suspension one step at a time */
+		if (o->harmony == 6 && e->prog_i == 0 && !e->chord_now) {
+			static const uint8_t JP_PATH[4] = {0, 1, 2, 1};
+			e->jp_step = (e->jp_step + 1) & 3;
+			o->scale = JP_PATH[e->jp_step];
+		}
 		e->chord_due = 0;
 		e->chord_now = 0;
 		e->chord_left = o->p[LP_CHORD];
@@ -2672,8 +2689,8 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		/* v10: embers, dripping, fog and submerged glue their changes of pace the same way:
 		 * the arp's and groove's every-nth step held for three bars (thinning, a wash, a fill)
 		 * before the new one comes in */
-		const int gl = c->time_shapes && (o->harmony == 1 || o->harmony == 5 || o->harmony == 9 ||
-			o->harmony == 13);
+		const int gl = c->time_shapes && (o->harmony == 1 || o->harmony == 3 || o->harmony == 5 ||
+			o->harmony == 9 || o->harmony == 13 || o->harmony == 14);   /* (v11: Geiger, the sequencer) */
 		if (!fb && !gl) {
 			o->wglue = 0;
 			e->ev_held = 0;

@@ -116,6 +116,14 @@ enum ls_param {
 	S_RIDE_NOISE,    /* the cymbals' metal taken out for noise (monolith)                      */
 	S_LD_TOP,        /* the arp's upper notes folded down below this MIDI note (0 off)         */
 	S_SWEEP_X,       /* the drone's filter on tangled waves, not the modulator's sine (tide)  */
+	/* v11: Glag's voices, ported */
+	S_LD_MBOX,       /* Glag's music box: a sine and two partials (2.76x, 5.4x) dying faster    */
+	S_LD_BREATH,     /* Glag's breath: noise through a narrow band at the note, a sine under it */
+	S_LD_FLUTE,      /* Glag's flute: a sine fed back on itself, breathier on the attack        */
+	S_LD_RIBBON,     /* Glag's ribbon: a muted brass, two saws through a 24 dB low-pass         */
+	S_LD_SHIMMER,    /* Glag's shimmer: FM, its modulator buzzing on its own feedback           */
+	S_CP_ORGAN,      /* the comping on Glag's organ: four drawbars, a slow Leslie               */
+	S_BS_FUNK,       /* Glag's funk bass: saw and square through an envelope filter's quack     */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];

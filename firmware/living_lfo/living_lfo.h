@@ -388,6 +388,7 @@ typedef struct {
 	int g_tier;             /* v8: Geiger's tier asked for, waiting for the bar             */
 	uint32_t glue_seen;     /* v9: the step the glue last counted a bar on               */
 	int ev_held, ev_harm;   /* v10: the every-nth step held through a glue, and for whom */
+	int jp_step;            /* v11: glass's place on its path between the scales         */
 	int m8_last[LL_NV];     /* v10: monolith's voices' last notes                       */
 	uint8_t m_rhy[8], m_mrhy[8], m_mn, m_have;
 	int8_t m_off[8], m_moff[8];
@@ -467,7 +468,7 @@ enum { LL_PROG_LIFT, LL_PROG_RAIN, LL_PROG_PINES, LL_PROG_DOOM, LL_PROG_CLICHE, 
 	LL_PROG_INTER, LL_PROG_JTTOX, LL_PROG_RECIPE, LL_PROG_PRE1, LL_PROG_PRE2, LL_PROG_PRE3,
 	LL_PROG_BR1, LL_PROG_LESNOTO, LL_PROG_LESBR, LL_PROG_MINV, LL_PROG_MINC, LL_PROG_MINP,
 	LL_PROG_MINB, LL_PROG_MINC2, LL_PROG_DORB, LL_PROG_BOSSA, LL_PROG_LAMENT,
-	LL_PROG_EMBERS, LL_PROG_NEAP, LL_NPROG };
+	LL_PROG_EMBERS, LL_PROG_NEAP, LL_PROG_UMBR, LL_PROG_UMBR2, LL_NPROG };
 /* Glag's glue between a song's sections (World II and city pop): the drums alone, the bass
  * alone, stop time (the band on the downbeat, the lead playing through), kime (the band hitting
  * a figure), a ritardando (v5: no harbor draws it), a wash (the drums out, the echo and reverb
