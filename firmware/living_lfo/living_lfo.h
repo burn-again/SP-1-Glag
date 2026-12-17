@@ -385,8 +385,10 @@ typedef struct {
 	 * the responder; the arc's clock */
 	int m_part, m_wait, m_k, m_n, m_tone, m_role, m_last, m_hn, m_late;
 	int m_split, m_gap;     /* v8: the breath inside a phrase: before note m_split, m_gap steps */
-	int g_tier;
-	uint32_t glue_seen;     /* v9: the step the glue last counted a bar on               */             /* v8: Geiger's tier asked for, waiting for the bar             */
+	int g_tier;             /* v8: Geiger's tier asked for, waiting for the bar             */
+	uint32_t glue_seen;     /* v9: the step the glue last counted a bar on               */
+	int ev_held, ev_harm;   /* v10: the every-nth step held through a glue, and for whom */
+	int m8_last[LL_NV];     /* v10: monolith's voices' last notes                       */
 	uint8_t m_rhy[8], m_mrhy[8], m_mn, m_have;
 	int8_t m_off[8], m_moff[8];
 	int16_t m_hist[4];

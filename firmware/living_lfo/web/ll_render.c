@@ -209,6 +209,7 @@ static void start(const patch *p)
 	}
 }
 
+static int n_end, n_home, show_arp;
 static int n_mel, n_ans, show_mel, show_glog, n_arp[4], s_arp[4], x_arp[4];
 static int render_tick(float *L, float *R, const float f[4])
 {
@@ -234,9 +235,17 @@ static int render_tick(float *L, float *R, const float f[4])
 				NN[ev[i].note % 12], ev[i].note / 12 - 1, ev[i].length, ev[i].vel, E.out.mel_part, E.out.arc,
 				E.out.chord_root, ev[i].flags & LL_EVF_ORN ? " orn" : "", ev[i].flags & LL_EVF_PHRASE ? " held" : "");
 		}
+		if (show_arp && ev[i].type == LL_EV_NOTE && !(ev[i].flags & LL_EVF_MELODY))
+			printf("%7.2f arp v%d %d%s\n", ((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz, ev[i].voice & 3,
+				ev[i].note, ev[i].flags & LL_EVF_RATCHET ? " r" : "");
 		if (show_mel && ev[i].type == LL_EV_CHORD)
 			printf("%7.2f chord degree %d key %d\n", ((float)ev[i].tick + ev[i].frac) / E.cfg.tick_hz,
 				ev[i].degree, E.out.key);
+		if (ev[i].type == LL_EV_NOTE && (ev[i].voice & 3) && !(ev[i].flags & (LL_EVF_MELODY | LL_EVF_RATCHET)) &&
+			((ev[i].flags & LL_EVF_PHRASE) || ev[i].gap > 0.6f)) {
+			n_end++;                           /* v10: lines' last notes, and how many land home */
+			n_home += ev[i].note % 12 == ll_midi(&E, E.out.chord) % 12;
+		}
 		n_ans += ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_ANSWER) != 0;
 		if (ev[i].type == LL_EV_NOTE && !(ev[i].flags & LL_EVF_MELODY))
 			{ n_arp[ev[i].voice & 3]++; s_arp[ev[i].voice & 3] += ev[i].note; if (ev[i].note > x_arp[ev[i].voice & 3]) x_arp[ev[i].voice & 3] = ev[i].note; }
@@ -276,6 +285,8 @@ typedef struct { double peak, sum, n, clip, nan, notes, hits; 	double voices, lo
 } stats;
 
 static float to_f[4], to_at = -1.0f;            /* -to: the faders move there at -at seconds */
+static float tsto = 0.0f, tsto_at = -1.0f;
+static int glue_was;      /* v10, -tsto: the time rocker moves at a time */
 static void run(const patch *p, float secs, FILE *wav, stats *s)
 {
 	start(p);
@@ -284,6 +295,15 @@ static void run(const patch *p, float secs, FILE *wav, stats *s)
 	const int ticks = (int)(secs * 100.0f);
 	float L[TICK], R[TICK];
 	for (int t = 0; t < ticks; t++) {
+		if (tsto_at >= 0.0f && t == (int)(tsto_at * 100.0f)) {
+			E.out.time_scale = tsto;
+			if (show_glog)
+				printf("%7.2f time x%.3f\n", (double)tsto_at, (double)tsto);
+		}
+		if (show_glog == 2 && E.out.wglue != glue_was) {
+			glue_was = E.out.wglue;
+			printf("%7.2f glue %d to %d (every %d)\n", (double)t * 0.01, E.out.wglue, E.out.wglue_to, E.out.every);
+		}
 		render_tick(L, R, to_at >= 0.0f && (float)t >= to_at * 100.0f ? to_f : p->f);
 		s->hits += ls_log_n();
 		if (show_glog) {
@@ -292,7 +312,7 @@ static void run(const patch *p, float secs, FILE *wav, stats *s)
 			const float *g = ls_log();
 			for (int k = 0; k < ls_log_n(); k++)
 				if (g[5 * k + 1] < 9.0f || show_glog > 1)
-					printf("%7.2f bar %3d %-6s %.2f\n", g[5 * k], (int)(E.step_n / 8u), LN[(int)g[5 * k + 1]], g[5 * k + 3]);
+					printf("%7.2f bar %3d %-6s %.2f  m %.0f\n", g[5 * k], (int)(E.step_n / 8u), LN[(int)g[5 * k + 1]], g[5 * k + 3], g[5 * k + 2]);
 		}
 		ls_log_clear();
 		const int v = ls_voices(-1);
@@ -348,6 +368,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-v3")) p.cfg.grid_lock = p.cfg.phrasing = p.cfg.gchords = 0;
 		else if (!strcmp(argv[i], "-harbors")) harbors = 1;
 		else if (!strcmp(argv[i], "-mel")) show_mel = 1;
+		else if (!strcmp(argv[i], "-arps")) show_arp = 1;
 		else if (!strcmp(argv[i], "-glog")) show_glog = 1;
 		else if (!strcmp(argv[i], "-glog2")) show_glog = 2;
 		else if (!strcmp(argv[i], "-load")) show_load = 1;
@@ -356,6 +377,10 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "-to") && i + 2 < argc) {
 			sscanf(argv[++i], "%f,%f,%f,%f", &to_f[0], &to_f[1], &to_f[2], &to_f[3]);
 			to_at = (float)atof(argv[++i]);
+		}
+		else if (!strcmp(argv[i], "-tsto") && i + 2 < argc) {
+			tsto = (float)atof(argv[++i]);
+			tsto_at = (float)atof(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "-ts") && i + 1 < argc) p.time_scale = (float)atof(argv[++i]);
 	}
@@ -393,12 +418,18 @@ int main(int argc, char **argv)
 	FILE *wav = out ? fopen(out, "wb") : NULL;
 	if (wav)
 		wav_header(wav, (unsigned)(secs * 100.0f) * TICK);
+	const clock_t c0 = clock();
 	run(&p, secs, wav, &s);
+	const double core = 100.0 * (double)(clock() - c0) / CLOCKS_PER_SEC / secs;
 	if (wav)
 		fclose(wav);
+	if (show_load)                              /* v10: the load, and the synth's cost here */
+		printf("load %.1f points at most (%.1f asked) %s; %.2f %% of a core here%s\n", s.load, s.loadb,
+			shed_names(s.shed), core, wav ? " (with the file)" : "");
 	printf("peak %.3f  rms %.1f dB  clipped %.0f  NaN %.0f  groove hits %.0f\n", s.peak,
 		20.0 * log10(sqrt(s.sum / (s.n > 0 ? s.n : 1)) + 1e-12), s.clip, s.nan, s.hits);
 	printf("arp notes by voice %d %d %d %d  melody %d  answers %d\n", n_arp[0], n_arp[1], n_arp[2], n_arp[3], n_mel, n_ans);
+	printf("line endings (a phrase's last, or before a long gap) %d, on the chord's root %d\n", n_end, n_home);
 	for (int v = 0; v < 4; v++)
 		if (n_arp[v])
 			printf("  voice %d: mean MIDI %.1f, top %d (before the synth's octave)\n", v, (double)s_arp[v] / n_arp[v], x_arp[v]);

@@ -37,16 +37,37 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v9**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v10**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
 voices, crackles on the beat, full bloom's worlds) is commit `7ea3dcb`, v7 (the noir at
-Glag's pace, no pops on transitions) is commit `0b90bd5`, and v8 (the noir that waits, Geiger's
-tiers, dripping's dub) is commit `41674d9`. All eight pages are still published on their own for
-comparison.
+Glag's pace, no pops on transitions) is commit `0b90bd5`, v8 (the noir that waits, Geiger's
+tiers, dripping's dub) is commit `41674d9`, and v9 (Geiger's own kit, wind on its chords, full
+bloom's glue) is commit `2ef9fa6`. All nine pages are still published on their own for comparison.
 
-**What v9 changes:**
+**What v10 changes:**
+
+- **Glue for the changes of pace.** Embers, dripping, fog and submerged change pace when the
+  time rocker thins their arp and groove to every 2nd, 4th or 8th step. That change now waits
+  three bars, as full bloom's crossing does: a bar thinning (hats, ride, the kick's offbeats,
+  comping, snare and brush at half), a bar of the downbeat alone under a wash, and a third that
+  ends in a fill from the pool. The wash is the brush's slow circle and a soft ride under
+  brushes (embers, fog), the snare thrown into the echo in the dub (dripping, submerged). A
+  change of mind on the way starts the count again. The page shows "glue bar n of 3".
+- **Lines left open in glass, aurora and tide.** A note that ends a phrase or rings into a gap
+  of more than 0.6 s is never the chord's root: it lifts to the ninth, falls to the seventh or
+  reaches the sixth. Glass now plays in phrases (it had no line endings to leave open). Over
+  180 s: glass 9 of 59 endings on the root before, 0 of 67 now; aurora 4 of 30, now 0 of 40.
+  Tide has no arp, so two in three of its chords hang on the fourth or the second in place of
+  the third, the ninth on top.
+- **Monolith's voices never repeat.** Its top two voices kept coming back to the same notes
+  across chords (86, 89, 90). A voice within a semitone of its last note now moves a third
+  toward the middle. Over 240 s: 9 of 46 arp notes repeated before, 0 of 46 now. Its bass
+  walk (v8) had one repeat in four minutes.
+- **CPU checks** (below, "v10, CPU").
+
+**What v9 added:**
 
 - **Geiger's own kit.** v8's tiers brought back a rim two octaves over the chord (the woodblock
   and cowbell) and pitched toms. In Geiger's kit (`S_GKIT`) the rim lane is now a ratchet (2-4
@@ -604,6 +625,34 @@ quiet ones fit without shedding. Monolith's 71.5 is notes still ringing while th
 down. The sequencer sheds its comping at its busiest; to keep it there, the sequencer's drone
 should go on the device (its engine `body`, 0.45 now). The engine with the melody writer is
 about 1 % of the device's processor (`host/run_tests.sh`, the cycle count).
+
+### v10, CPU
+
+**The engine on a Cortex-M4F** (`host/run_tests.sh`, Unicorn running the ARM build at the M4F's
+cycle costs; 3000 ticks a scenario after 500 of warm-up). New scenarios for v8-v10:
+
+```
+                              avg cyc  worst cyc   worst us  CPU @100 Hz
+v8: Geiger x8, tiers             6931       9820      153.4       1.083%   (x1.4: 1.516%)
+v9: full bloom to /2.83, glue    6566      18594      290.5       1.026%   (x1.4: 1.436%)
+v10: embers to /2.83, glue       6355      13451      210.2       0.993%   (x1.4: 1.390%)
+v9: wind x4, key moves           6580       8186      127.9       1.028%   (x1.4: 1.439%)
+v10: monolith, no repeats        6578       9625      150.4       1.028%   (x1.4: 1.439%)
+v10: glass, open phrases         6639       9647      150.7       1.037%   (x1.4: 1.452%)
+```
+
+The older scenarios are unchanged (0.95-1.44 %, worst tick 358 us in v4's scene fades). The
+engine stays at 1-1.5 % of the device at 100 Hz, about 2 % at the device's 1.4x.
+
+**The sound, in Glag's points** (`ll_render -times -t 40` and `-load` runs, the governor on):
+at ÷8, ×1 and ×8 every harbor holds at 49.5-71.5 points after the governor (asking at most 85.4
+in open water). Monolith at ×1 is the highest single harbor at 71.5 (it sheds two voices).
+Through the glue moments: full bloom 68.0 (74.1 asked), embers 60.0, dripping 64.0, submerged
+67.9 (73.4 asked), fog 63.0. Geiger at ×8 64.5. Glag holds itself to 68, about 88 % of the
+device. The ratchet and zap cost what the rim and tom did (one filter a sample); the glue and
+the fills add no voices, only hits on the kit's existing ones. The page's synth itself takes
+1-4 % of one core of this computer. These points are the model's estimate by analogy with
+Glag's voices: the synth has not run on the nRF52840.
 
 ### v9, measured
 

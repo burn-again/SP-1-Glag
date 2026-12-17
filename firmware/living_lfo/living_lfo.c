@@ -493,7 +493,7 @@ static const hform HF_BLOOM = {FORM_BLOOM, 10, LL_PROG_BR1, 1, "HWUKFSD"};
 static const hform *form_of(int h) { return h == 15 ? &HF_BLOOM : 0; }
 /* How much each harbor's arp plays in phrases (cfg.phrasing): embers and fog as Glag's noir
  * leads, off-world's tenor, the ballads' singing leads a little */
-const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.85f,
+const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.85f,   /* (v10: glass in phrases) */
 	0.4f, 0.85f, 0.0f, 0.6f, 0.35f, 0.3f, 0.0f, 0.3f};
 
 const char *const LL_HARBOR_NAME[16] = {
@@ -1405,9 +1405,34 @@ void ll_lock(ll_engine *e, int on)
 /* An arp tick at this tick's fraction frac. g0 is the grid's gap, gap the one just chosen. */
 /* One note for voice v at scale degree d, with its dyad (dy scale steps up, 0 none) and nrat
  * ratchets after it. */
+#ifndef LL_NO_UNRES10
+#define LL_NO_UNRES10 0
+#endif
 static void emit(ll_engine *e, int v, int d, int dy, float vel, uint16_t flags, float frac,
 	float t0, float len, float gap, int nrat, float value)
 {
+	/* v10: glass, aurora and tide leave their lines open as the noir does: a note that ends a
+	 * phrase or rings into a long gap is never the chord's root; it lifts to the ninth, falls
+	 * to the seventh or reaches the sixth */
+	{
+		const int h = e->out.harmony;
+		if (!LL_NO_UNRES10 && v != 0 && (h == 6 || h == 7 || h == 10) && ((flags & LL_EVF_PHRASE) || gap > 0.6f)) {
+			const int home = midi_of(e, e->out.chord) % 12;
+			static const int8_t TRY[3][3] = {{1, -1, 5}, {-1, 5, 1}, {5, 1, -1}};
+			const int8_t *t = TRY[xs32(&e->rng_main) % 3u];
+			for (int k = 0; k < 3 && midi_of(e, d) % 12 == home; k++)
+				if (midi_of(e, d + t[k]) % 12 != home)
+					d += t[k];
+		}
+	}
+	/* v10: monolith's voices never land where they last were (Glag's walk never repeats):
+	 * within a semitone of its last note a voice moves a third, toward the middle */
+	if (e->out.harmony == 8 && v < LL_NV && !(flags & LL_EVF_RATCHET)) {
+		const int m0 = midi_of(e, d), last = e->m8_last[v];
+		if (last > 0 && m0 - last <= 1 && last - m0 <= 1)
+			d += m0 > 60 + 6 * v ? -2 : 2;
+		e->m8_last[v] = midi_of(e, d);
+	}
 	ll_event ev;
 	ev_clear(&ev);
 	ev.type = LL_EV_NOTE;
@@ -2644,8 +2669,37 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		/* v9: full bloom glues its worlds together over three bars (thinning, a wash, a
 		 * fill), the tempo gliding across them; a change of mind on the way calls it off */
 		int go = w != o->world && !fb;
-		if (!fb)
+		/* v10: embers, dripping, fog and submerged glue their changes of pace the same way:
+		 * the arp's and groove's every-nth step held for three bars (thinning, a wash, a fill)
+		 * before the new one comes in */
+		const int gl = c->time_shapes && (o->harmony == 1 || o->harmony == 5 || o->harmony == 9 ||
+			o->harmony == 13);
+		if (!fb && !gl) {
 			o->wglue = 0;
+			e->ev_held = 0;
+		}
+		if (gl) {
+			const int want = o->every;
+			if (e->ev_held == 0 || e->ev_harm != o->harmony) {
+				e->ev_held = want;
+				e->ev_harm = o->harmony;
+				o->wglue = 0;
+			}
+			if (want == e->ev_held)
+				o->wglue = 0;
+			else {
+				const uint32_t bl = 8u * (uint32_t)(e->ev_held < 2 ? e->ev_held : 2);
+				if (e->step_n % bl == 0u && e->step_n != e->glue_seen) {
+					e->glue_seen = e->step_n;
+					if (o->wglue == 0 || o->wglue_to != 10 + want) {
+						o->wglue = 3;
+						o->wglue_to = 10 + want;
+					} else if (--o->wglue == 0)
+						e->ev_held = want;
+				}
+			}
+			o->every = e->ev_held;
+		}
 		if (fb) {
 			const uint32_t bl = (uint32_t)hbar(o, 15);
 			const int line = e->step_n % bl == 0u && e->step_n != e->glue_seen;

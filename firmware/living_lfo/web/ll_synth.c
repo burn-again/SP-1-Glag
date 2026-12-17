@@ -1022,8 +1022,12 @@ void ls_governor(int on) { gov_on = on; }
 static void pad_targets(void)
 {
 	const float oct = 12.0f * (float)roundi(snd[S_PAD_OCT] * (1.0f / 12.0f));
+	/* v10: tide never settles: its chords hang on the fourth or the second in place of the
+	 * third, two in three of them, the ninth on top */
+	const int sus = eng && eng->out.harmony == 10 ? (int)(h01((uint32_t)(pad_cc + 1.0f), 978u) * 2.999f) : 2;
 	for (int t = 0; t < PADT; t++) {
-		pad_ft[t] = mtof((float)ll_midi(eng, pad_chord + PAD_DEG[t]) + oct);
+		const int dg = t == 2 ? (sus == 0 ? 3 : sus == 1 ? 1 : 2) : PAD_DEG[t];
+		pad_ft[t] = mtof((float)ll_midi(eng, pad_chord + dg) + oct);
 		if (pad_f[t] == 0.0f)
 			pad_f[t] = pad_ft[t];
 	}
@@ -2022,12 +2026,25 @@ static void step(const ll_event *ev)
 			st_from += STN;
 		st_fi = st_rate < 0.0f ? (float)(len - 2) : 0.0f;
 	}
-	if (o->harmony == 15 && o->wglue > 0 && o->wglue < 3 && snd[S_DR_LVL] > 0.01f) {
-		if (pos == 0) {                            /* (v9: the glue's wash, a cymbal swelling away) */
-			drum_hit(L_OHAT, 0.45f);
-			dr[L_OHAT].dec = decay(1.6f);
-			drum_hit(L_RIDE, 0.5f);
-			glog(L_OHAT, 0.0f, 0.45f, 0.0f);
+	if (o->wglue > 0 && o->wglue < 3 && snd[S_DR_LVL] > 0.01f) {
+		if (pos == 0) {
+			/* (v9: the glue's wash, a cymbal swelling away; v10: under brushes the brush's
+			 * slow circle and a soft ride; in the dub the snare thrown into the echo) */
+			if (snd[S_BRUSH] >= 0.5f) {
+				dr[L_BRUSH].len = 4.0f * grid * SR;
+				drum_hit(L_BRUSH, 0.7f);
+				drum_hit(L_RIDE, 0.3f);
+				glog(L_BRUSH, 0.0f, 0.7f, 0.0f);
+			} else if (o->harmony == 5 || o->harmony == 13) {
+				dub_ks = 1.6f;
+				drum_hit(L_SNARE, 0.75f);
+				glog(L_SNARE, 0.0f, 0.75f, 0.0f);
+			} else {
+				drum_hit(L_OHAT, 0.45f);
+				dr[L_OHAT].dec = decay(1.6f);
+				drum_hit(L_RIDE, 0.5f);
+				glog(L_OHAT, 0.0f, 0.45f, 0.0f);
+			}
 		}
 		if (o->wglue == 1 && pos >= bar - 4) {     /* (and its fill, into the next world) */
 			fill(4 + pos - (bar - 4), ev->degree);
@@ -2162,11 +2179,11 @@ static void step(const ll_event *ev)
 		/* v9: full bloom's glue between its worlds: the first bar thins (hats, the kick's
 		 * offbeats, the comping), then only the downbeat's kick, bass and chord, the rest a
 		 * wash; the third bar's last beat a fill */
-		if (o->harmony == 15 && o->wglue > 0) {
+		if (o->wglue > 0) {                        /* (v10: and the others' changes of pace) */
 			if (o->wglue == 3) {
-				if (lane == L_HAT || lane == L_OHAT || (lane == L_KICK && (stp & 7)))
+				if (lane == L_HAT || lane == L_OHAT || lane == L_RIDE || (lane == L_KICK && (stp & 7)))
 					P *= 0.3f;
-				else if (lane == L_COMP || lane == L_SNARE)
+				else if (lane == L_COMP || lane == L_SNARE || lane == L_BRUSH)
 					P *= 0.5f;
 			} else if (pos != 0 || !(lane == L_KICK || lane == L_BASS || lane == L_COMP))
 				P = 0.0f;

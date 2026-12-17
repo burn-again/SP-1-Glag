@@ -23,7 +23,9 @@ ELF = sys.argv[1]
 TOOL = sys.argv[2] if len(sys.argv) > 2 else "arm-none-eabi-"
 SCN = ["one voice (F2 up)", "unison (1111)", "open water", "open water, zeta + fold",
        "v5: full bloom, song, hook", "v5: lamplight, melody", "v4: scene fades",
-       "v5: embers, melody"]
+       "v5: embers, melody", "v8: Geiger x8, tiers", "v9: full bloom to /2.83, glue",
+       "v10: embers to /2.83, glue", "v9: wind x4, key moves", "v10: monolith, no repeats",
+       "v10: glass, open phrases"]
 TICK_HZ = 100.0
 CPU_HZ = 64e6
 

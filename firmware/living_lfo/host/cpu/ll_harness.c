@@ -26,7 +26,7 @@ void *memmove(void *d, const void *s, size_t n)
 	return d;
 }
 
-#define NSCN 8
+#define NSCN 14
 static const float SCN[NSCN][LL_NV] = {
 	{0.3f, 1.0f, 0.3f, 0.3f},      /* 0: one voice (F2 up)       */
 	{1.0f, 1.0f, 1.0f, 1.0f},      /* 1: unison (1111)           */
@@ -36,6 +36,12 @@ static const float SCN[NSCN][LL_NV] = {
 	{1.0f, 1.0f, 0.0f, 0.0f},      /* 5: lamplight, v5: the trumpet's line, ornaments  */
 	{0.5f, 0.5f, 0.5f, 0.5f},      /* 6: open water, v4, fading to a scene and back   */
 	{0.0f, 0.0f, 0.0f, 1.0f},      /* 7: embers, v5: the sax's phrases, the answers   */
+	{0.0f, 0.0f, 1.0f, 1.0f},      /* 8: v8, Geiger at x8: its top tier, polymeters   */
+	{1.0f, 1.0f, 1.0f, 1.0f},      /* 9: v9, full bloom x1 -> /2.83: dusk, the glue    */
+	{0.0f, 0.0f, 0.0f, 1.0f},      /* 10: v10, embers x1 -> /2.83: the pace's glue     */
+	{0.0f, 0.0f, 1.0f, 0.0f},      /* 11: v9, wind at x4: chords on the step, the key  */
+	{1.0f, 0.0f, 0.0f, 0.0f},      /* 12: v10, monolith: its voices never repeat      */
+	{0.0f, 1.0f, 1.0f, 0.0f},      /* 13: v10, glass: phrases left open               */
 };
 
 int main(void)
@@ -57,6 +63,10 @@ int main(void)
 			c.melody = 1;
 		}
 		ll_init(&e, &c, 1234);
+		if (s == 8)
+			e.out.time_scale = 8.0f;
+		if (s == 11)
+			e.out.time_scale = 4.0f;
 		if (s == 3)
 			ll_source_set(&e, LL_SRC_ZETA);
 		mark = 0x100u + (uint32_t)s;
@@ -69,6 +79,8 @@ int main(void)
 				ll_scene_save(&e, 0);
 			if (s == 6 && t >= 500 && (t - 500) % 900 == 0)
 				ll_scene_go(&e, 0);      /* there, back, there, ... */
+			if ((s == 9 || s == 10) && t == 1800)
+				e.out.time_scale = s == 9 ? 0.3f : 0.354f;   /* (past the latch: slowing, the glue) */
 			if (t >= 500)
 				mark = 1;
 			const int n = ll_tick(&e, ev, LL_MAX_EVENTS);
