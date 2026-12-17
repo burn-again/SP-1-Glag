@@ -652,6 +652,99 @@ static void test7(void)
 	CHECK(off.n == 0 && off.ans == 0, "melody off: no melody notes (%d)", off.n);
 }
 
+/* ----------------------------------------------------------------------------------------- */
+/* 8. v14: the visit: a deal on arrival, the arc again, bolder rounds, home, a new home */
+static void page_cfg(ll_engine *e, unsigned seed)
+{
+	ll_config c;
+	ll_config_default(&c);
+	c.harbor_modes = 2;
+	c.latch_s = 16.0f;
+	c.roll = 1;
+	c.time_shapes = 1;
+	c.grid_lock = 1;
+	c.phrasing = 1;
+	c.gchords = 1;
+	c.melody = 1;
+	ll_init(e, &c, seed);
+}
+static void test8(void)
+{
+	printf("\n8. v14: visits and deals\n");
+	static const float embers[LL_NV] = {0, 0, 0, 1}, umb[LL_NV] = {0, 1, 0, 0},
+		mid[LL_NV] = {0.5f, 0.5f, 0.5f, 0.5f}, geiger[LL_NV] = {0, 0, 1, 1};
+	page_cfg(&A, 7);
+	hold(&A, embers, 100.0f);
+	CHECK(A.out.latched == 1 && A.out.arc_pos > 0.35f, "embers after 100 s: latched, %.0f%% through the arc",
+		(double)(100.0f * A.out.arc_pos));
+	hold(&A, umb, 20.0f);
+	CHECK(A.out.latched == 4 && A.out.arc_pos < 25.0f / 240.0f && A.out.arc_loop == 0,
+		"arriving at umbrella starts the arc again (%.1f s in, round %d)", (double)(240.0f * A.out.arc_pos),
+		A.out.arc_loop);
+	const int key0 = A.out.key, ga0 = A.gprog_a, src0 = A.src_type;
+	const uint32_t rolls0 = A.out.rolls;
+	float adv[9];
+	int keys[9], ok_rounds = 1;
+	for (int r = 0; r < 9; r++) {
+		while (A.out.arc_loop == r % 8 && !(r == 8 && A.out.arc_loop == 0 && A.out.rolls != rolls0))
+			step(&A, umb);
+		hold(&A, umb, 1.0f);
+		adv[r] = A.out.adventure;
+		keys[r] = A.out.key;
+		if (r < 7 && A.out.arc_loop != r + 1)
+			ok_rounds = 0;
+	}
+	CHECK(ok_rounds && adv[0] > 0.3f && adv[0] < 0.4f && adv[1] > 0.6f && adv[2] > 0.99f && adv[3] == 0.0f,
+		"rounds 2-5 (four minutes each): bolder %.2f, %.2f, %.2f, then home %.2f", (double)adv[0],
+		(double)adv[1], (double)adv[2], (double)adv[3]);
+	CHECK(keys[3] == key0 && keys[7] != -1, "home again: the key back where it was (%d; boldest %d)", keys[3], keys[2]);
+	CHECK(A.out.rolls == rolls0 + 1 && A.out.arc_loop == 0,
+		"after two rounds home (eight arcs) a new home is dealt: rolls %u -> %u", (unsigned)rolls0,
+		(unsigned)A.out.rolls);
+	(void)ga0;
+	(void)src0;
+	/* a short leave carries on; a long one deals again */
+	page_cfg(&A, 9);
+	hold(&A, embers, 60.0f);
+	const float p0 = A.out.arc_pos;
+	hold(&A, mid, 10.0f);
+	hold(&A, embers, 20.0f);
+	CHECK(A.out.arc_pos > p0 && A.out.rolls == 1, "away 10 s and back: the arc carries on (%.0f%% -> %.0f%%), no roll",
+		(double)(100.0f * p0), (double)(100.0f * A.out.arc_pos));
+	hold(&A, mid, 60.0f);
+	hold(&A, embers, 20.0f);
+	CHECK(A.out.arc_pos < 25.0f / 240.0f && A.out.rolls == 2, "away a minute and back: a new visit (%.1f s in, rolls %u)",
+		(double)(240.0f * A.out.arc_pos), (unsigned)A.out.rolls);
+	/* the arc by the time */
+	ll_time_set(&A, 8.0f);
+	hold(&A, embers, 1.0f);
+	const float s8 = A.out.arc_s;
+	ll_time_set(&A, 0.125f);
+	hold(&A, embers, 1.0f);
+	CHECK(s8 > 84.0f && s8 < 86.0f && A.out.arc_s > 670.0f && A.out.arc_s < 690.0f,
+		"the arc at x8 %.0f s, at /8 %.0f s (the square root of the time)", (double)s8, (double)A.out.arc_s);
+	/* the harbors kept as they were: a plain home */
+	page_cfg(&A, 7);
+	hold(&A, geiger, 30.0f);
+	CHECK(A.d.mret == 0.0f && A.d.reg == 0 && A.d.arc == 0 && A.d.arp_arc == 0.0f,
+		"Geiger (kept as it was): its home deal changes nothing of its own");
+	page_cfg(&A, 7);
+	hold(&A, embers, 30.0f);
+	CHECK(A.d.mret > 0.2f && A.d.home_p > 0.1f, "embers (the review's): its home deal %.2f motif back, %.2f home",
+		(double)A.d.mret, (double)A.d.home_p);
+	/* the same seed deals the same */
+	page_cfg(&A, 11);
+	page_cfg(&B, 11);
+	int same = 1;
+	for (int t = 0; t < (int)(1000.0f * hz()); t++) {
+		step(&A, umb);
+		step(&B, umb);
+		if (A.out.adventure != B.out.adventure || A.out.key != B.out.key || A.out.arc_shape != B.out.arc_shape)
+			same = 0;
+	}
+	CHECK(same && A.out.arc_loop >= 4, "the same seed deals the same rounds (%d rounds)", A.out.arc_loop);
+}
+
 int main(int argc, char **argv)
 {
 	const int only = argc > 1 ? atoi(argv[1]) : 0;
@@ -663,6 +756,7 @@ int main(int argc, char **argv)
 	if (!only || only == 5) test5();
 	if (!only || only == 6) test6();
 	if (!only || only == 7) test7();
+	if (!only || only == 8) test8();
 	printf("\n%s: %d failed\n", failures ? "FAILED" : "all passed", failures);
 	return failures ? 1 : 0;
 }

@@ -216,7 +216,7 @@ static void start(const patch *p)
  * notes to a scratch file (study_nf), the chords to the output (study_fp), joined at the end */
 static FILE *study_fp, *study_nf;
 static const ll_event *study_ev;
-static float study_t, study_grid, study_now;
+static float study_t, study_grid, study_now, study_t0;   /* (v14: t0, the round's start) */
 static int study_n, study_cn;
 static void study_chord(float t)
 {
@@ -225,7 +225,7 @@ static void study_chord(float t)
 	int mask = 0;
 	for (int k = 0; k < 7; k++)
 		mask |= 1 << ((E.out.key + ll_scale_step(E.out.family, E.out.scale, k)) % 12);
-	fprintf(study_fp, "%s[%.3f,%d,\"%s\",%d", study_cn++ ? "," : "", (double)t, E.out.key,
+	fprintf(study_fp, "%s[%.3f,%d,\"%s\",%d", study_cn++ ? "," : "", (double)(t - study_t0), E.out.key,
 		MODE3[E.out.family][E.out.scale], mask);
 	for (int k = 0; k < 7; k++)
 		fprintf(study_fp, ",%d", ll_midi(&E, E.out.chord + k) % 12);
@@ -237,7 +237,7 @@ static void study_note(int kind, float midi, float len, float amp, int timbre)
 	const ll_event *ev = study_ev;
 	if (!study_nf)
 		return;
-	const float t = ev ? study_t : study_now;
+	const float t = (ev ? study_t : study_now) - study_t0;
 	char part;
 	int v = 0;
 	if (kind == 3 && !(ev && ev->type == LL_EV_NOTE && (ev->flags & LL_EVF_ANSWER)))
@@ -268,8 +268,11 @@ static void study_note(int kind, float midi, float len, float amp, int timbre)
 	fputc(']', study_nf);
 }
 static int render_tick(float *L, float *R, const float f[4]);
+/* v14: each harbor's visit, round by round (home, bolder, boldest, home again): an entry
+ * each, its times from the round's start */
 static int study(float secs, float ts, unsigned seed, const char *path)
 {
+	(void)secs;
 	FILE *out = fopen(path, "w");
 	if (!out)
 		return 1;
@@ -283,32 +286,40 @@ static int study(float secs, float ts, unsigned seed, const char *path)
 		for (int i = 0; i < 4; i++)
 			q.f[i] = (float)((h >> (3 - i)) & 1);
 		start(&q);
-		study_n = study_cn = 0;
-		study_grid = 0.0f;
 		float L[TICK], R[TICK];
 		study_fp = study_nf = NULL;
+		study_t0 = 0.0f;
 		render_tick(L, R, q.f);                   /* (the key and the scale once latched) */
-		fprintf(out, "%s\n{\"h\":%d,\"name\":\"%s\",\"melody\":%.2f,\"chords\":[", h ? "," : "", h,
-			LL_HARBOR_NAME[h], (double)LL_HARBOR_MELODY[h]);
-		study_fp = out;
-		study_chord(0.0f);
-		study_nf = tmpfile();
-		if (!study_nf)
-			return 1;
-		for (int t = 1; t < (int)(secs * 100.0f); t++) {
-			study_now = (float)t * 0.01f;
-			render_tick(L, R, q.f);
+		int t = 1;
+		for (int round = 0; round < 4; round++) {
+			study_n = study_cn = 0;
+			study_grid = 0.0f;
+			study_t0 = round ? (float)t * 0.01f : 0.0f;
+			fprintf(out, "%s\n{\"h\":%d,\"name\":\"%s\",\"melody\":%.2f,\"round\":%d,\"adv\":%.2f,"
+				"\"arc\":%d,\"kmove\":%d,\"arc_s\":%.1f,\"chords\":[", h || round ? "," : "", h,
+				LL_HARBOR_NAME[h], (double)LL_HARBOR_MELODY[h], round, (double)E.out.adventure,
+				E.out.arc_shape, E.out.kmove, (double)E.out.arc_s);
+			study_fp = out;
+			study_chord(study_t0);
+			study_nf = tmpfile();
+			if (!study_nf)
+				return 1;
+			const int t_end = t + (int)(3000.0f * 100.0f);
+			for (; t < t_end && E.out.arc_loop == round; t++) {
+				study_now = (float)t * 0.01f;
+				render_tick(L, R, q.f);
+			}
+			fprintf(out, "],\"grid\":%.4f,\"bar\":%d,\"prog\":\"%s\",\"notes\":[", (double)study_grid,
+				E.out.bar_len, E.out.prog >= 0 ? LL_PROG_NAME[E.out.prog] : "");
+			rewind(study_nf);
+			int c;
+			while ((c = fgetc(study_nf)) != EOF)
+				fputc(c, out);
+			fclose(study_nf);
+			study_nf = NULL;
+			study_fp = NULL;
+			fprintf(out, "]}");
 		}
-		fprintf(out, "],\"grid\":%.4f,\"bar\":%d,\"prog\":\"%s\",\"notes\":[", (double)study_grid,
-			E.out.bar_len, E.out.prog >= 0 ? LL_PROG_NAME[E.out.prog] : "");
-		rewind(study_nf);
-		int c;
-		while ((c = fgetc(study_nf)) != EOF)
-			fputc(c, out);
-		fclose(study_nf);
-		study_nf = NULL;
-		study_fp = NULL;
-		fprintf(out, "]}");
 	}
 	fprintf(out, "\n]\n");
 	fclose(out);

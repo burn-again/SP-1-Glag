@@ -303,6 +303,16 @@ typedef struct {
 	float arc;              /* the piece's arc, 0 sparest .. 1 fullest (Glag's C: over
 	                         * four minutes, the lead's modulator in it): the phrases'
 	                         * fullness, the breaths, the answers, the brushes            */
+	/* v14: the visit (each arrival at a harbor deals its home; the arc starts again; each
+	 * time round it deals bolder, then home again; two rounds home, a new home) */
+	float arc_pos;          /* where in the arc, 0..1                                     */
+	float arc_p;            /* the arc's own intensity there, 0.15..1 (o->arc less its floor
+	                         * and the lead's modulator)                                  */
+	int arc_loop;           /* times round the arc this visit, 0..7                       */
+	float adventure;        /* how far this time round strays from home, 0 (home) .. 1    */
+	int arc_shape;          /* 0 Glag's C (two peaks), 1 a slow build, 2 an early peak    */
+	int kmove;              /* semitones the key has moved from home this time round      */
+	float arc_s;            /* the arc's length now, seconds (240 at x1, by the time)     */
 	/* scenes (ll_scene_*) */
 	int scene_at;           /* the scene sounding, 0..3; -1 the faders                    */
 	int scene_to;           /* a morph's target, 0..3 or -1 (the faders); -2 no morph     */
@@ -338,6 +348,18 @@ typedef struct {
 	ll_pstep pat[LL_PAT_MAX];
 	uint32_t pat_pos;
 } ll_scene;
+
+/* v14: what an arrival deals (the home) and each time round the arc changes (bolder) */
+typedef struct {
+	uint8_t arc, src, mshape, gap, spread, pat_len;
+	int8_t reg, kmove;      /* the lead's register, semitones; the key's move              */
+	float sthr;             /* the spread's threshold                                      */
+	float mret;             /* a phrase opens on the visit's motif, varied (0..1)          */
+	float home_p;           /* an answer comes home to the root                            */
+	float space_k, sparse_k;   /* the manner's space and sparseness, scaled              */
+	float arp_arc;          /* the arp's phrases and rests follow the arc (0..1)          */
+	int ga, gb;             /* the progressions                                            */
+} ll_deal;
 
 typedef struct {
 	ll_config cfg;
@@ -395,6 +417,13 @@ typedef struct {
 	int16_t m_hist[4];
 	uint8_t m_hrhy[4];
 	float m_lag, m_arc_t;
+	/* v14: the visit: its harbor, its homes dealt, how long the faders have been away from
+	 * it; the home's deal and this time round's */
+	int v_h, v_loop, deal_due, v_key;
+	int m_home;             /* the answer going home: its last note the root itself     */
+	uint32_t v_n;
+	float away_t;
+	ll_deal d_home, d;
 	/* cfg.gchords: the progressions (verse and chorus for a song form), where in them */
 	uint32_t seed;
 	int gact, gprog_a, gprog_b, gstep, form_i, gpass;

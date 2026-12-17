@@ -500,8 +500,19 @@ static const hform HF_BLOOM = {FORM_BLOOM, 10, LL_PROG_BR1, 1, "HWUKFSD"};
 static const hform *form_of(int h) { return h == 15 ? &HF_BLOOM : 0; }
 /* How much each harbor's arp plays in phrases (cfg.phrasing): embers and fog as Glag's noir
  * leads, off-world's tenor, the ballads' singing leads a little */
-const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.85f,   /* (v10: glass in phrases) */
+const float LL_HARBOR_PHRASE[16] = {0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.35f, 0.5f, 0.85f,   /* (v14: dripping) */   /* (v10: glass in phrases) */
 	0.4f, 0.85f, 0.0f, 0.6f, 0.35f, 0.3f, 0.0f, 0.3f};
+
+/* v14: the harbors the melody review's lessons are for (0001 0100 0101 0110 0111 1000 1001
+ * 1100); the others stay as they were at home and only stray in the bolder times round */
+#define LL_WORK_MASK ((1u << 1) | (1u << 4) | (1u << 5) | (1u << 6) | (1u << 7) | (1u << 8) | \
+	(1u << 9) | (1u << 12))
+#define LL_WORK(h) ((h) >= 0 && (h) < 16 && ((LL_WORK_MASK >> (h)) & 1u))
+/* a deal that changes nothing (the harbors as they were) */
+static const ll_deal D_PLAIN = {.arc = 0, .reg = 0, .kmove = 0, .sthr = 0.6f, .mret = 0.0f,
+	.home_p = -1.0f, .space_k = 1.0f, .sparse_k = 1.0f, .arp_arc = 0.0f, .ga = -1, .gb = -1};
+/* how bold each time round the arc is: home, then bolder, boldest, home again */
+static const float ADV[4] = {0.0f, 0.35f, 0.7f, 1.0f};
 
 const char *const LL_HARBOR_NAME[16] = {
 	"room tone", "embers", "wind", "Geiger", "umbrella", "dripping", "glass", "aurora",
@@ -713,6 +724,9 @@ void ll_init(ll_engine *e, const ll_config *cfg, uint32_t seed)
 	}
 	e->out.pat_len = 8;
 	e->out.every = 1;
+	e->v_h = -1;
+	e->d_home = e->d = D_PLAIN;
+	e->out.arc_s = 240.0f;
 	e->out.tf = 1.0f;
 	e->out.world = 0;
 	e->out.wglue = 0;
@@ -1288,12 +1302,19 @@ static const int8_t FB_WORLD[2][7] = {
 	{LL_PROG_MINB, LL_PROG_CLICHE2, LL_PROG_LAMENT, LL_PROG_MINV, LL_PROG_BOSSA, LL_PROG_DOOM, -1},
 	{LL_PROG_COAST, LL_PROG_PINES, LL_PROG_ROYAL, LL_PROG_INTER, LL_PROG_SOPH, -1},
 };
-static void gprog_pick(ll_engine *e, int h)
+static int gprog_list(const ll_engine *e, int h, const int8_t **Lp)
 {
 	const int8_t *L = h == 15 && e->out.world ? FB_WORLD[e->out.world - 1] : LL_HARBOR_GPROG[h];
 	int n = 0;
 	while (n < 7 && L[n] >= 0)
 		n++;
+	*Lp = L;
+	return n;
+}
+static void gprog_pick(ll_engine *e, int h)
+{
+	const int8_t *L;
+	const int n = gprog_list(e, h, &L);
 	uint32_t x = e->seed ^ (e->out.rolls * 0x9E3779B9u) ^ ((uint32_t)h * 0x85EBCA6Bu);
 	x ^= x >> 15;
 	x *= 0x2C1B3C6Du;
@@ -1351,12 +1372,180 @@ static void apply_harmony(ll_engine *e)
 	e->harm_due = 0;
 }
 
+
+/* ============================================================================================
+ * v14: the visit. Arriving at a harbor deals its home: what the roll drew (the source, the
+ * shape, the gaps, the spread, the loop, the progressions) and, where the review's lessons
+ * are, the arc's shape, the lead's register, how often a phrase opens on the visit's motif,
+ * how often an answer comes home, the manner's space. The arc (four minutes at x1, longer at
+ * slower times, shorter at faster) starts again. Each time round deals bolder: some of it
+ * drawn afresh, the more the bolder (0.35, 0.7, 1: other progressions, another source, the
+ * lead higher or lower, at the boldest the key a fourth or a fifth away), then home again
+ * exactly. After two rounds home a new home is dealt (a roll, the harmony again). Leaving
+ * for less than half a minute (scaled as the arc) and coming back carries on where it was.
+ * The deals come from the seed, the rolls, the harbor and the round, so a patch plays them
+ * again; nothing here draws from the roll's own generator.
+ * ========================================================================================== */
+static uint32_t deal_seed(const ll_engine *e, uint32_t round)
+{
+	uint32_t x = e->seed ^ (e->out.rolls * 0x9E3779B9u) ^ ((uint32_t)(e->v_h + 1) * 0x85EBCA6Bu) ^
+		(e->v_n * 0xC2B2AE35u) ^ ((round + 1u) * 0x27D4EB2Fu);
+	x ^= x >> 16;
+	x *= 0x7FEB352Du;
+	x ^= x >> 15;
+	x *= 0x846CA68Bu;
+	x ^= x >> 16;
+	return x ? x : 1u;
+}
+/* the arc's rate: the square root of the time (x8: 85 s; /8: 11.3 min) */
+static float arc_rate(const ll_engine *e)
+{
+	return fsqrt(clampf(e->out.time_scale, 0.125f, 8.0f));
+}
+static void deal_apply(ll_engine *e, const ll_deal *d)
+{
+	ll_out *o = &e->out;
+	e->d = *d;
+	e->src_type = d->src;
+	e->cfg.shape = d->mshape;
+	e->cfg.gapgen = d->gap;
+	if (d->spread < LL_NSPREAD)
+		ll_spread_set(e, d->spread, d->sthr);
+	if (d->pat_len)
+		o->pat_len = d->pat_len;
+	if (e->gact && d->ga >= 0) {
+		e->gprog_a = d->ga;
+		e->gprog_b = d->gb;
+	}
+	const int k = d->kmove ? ll_key_midi((((e->v_key + d->kmove) % 12) + 12) % 12) : e->v_key;
+	if (k != o->key) {
+		o->key = k;
+		if (e->gact)
+			gchord_build(e);
+	}
+	o->kmove = d->kmove;
+	o->arc_shape = d->arc;
+}
+static void deal_home(ll_engine *e)
+{
+	ll_out *o = &e->out;
+	ll_deal *d = &e->d_home;
+	*d = D_PLAIN;
+	d->src = (uint8_t)e->src_type;
+	d->mshape = (uint8_t)e->cfg.shape;
+	d->gap = (uint8_t)e->cfg.gapgen;
+	d->spread = (uint8_t)(o->spread < 0 ? 255 : o->spread);
+	d->sthr = e->cfg.spread_threshold;
+	d->pat_len = (uint8_t)o->pat_len;
+	d->ga = e->gact ? e->gprog_a : -1;
+	d->gb = e->gact ? e->gprog_b : -1;
+	e->v_key = o->key;
+	if (LL_WORK(e->v_h)) {
+		uint32_t r = deal_seed(e, 0u);
+		const float u = runi(&r);
+		d->arc = (uint8_t)(u < 0.5f ? 0 : u < 0.75f ? 1 : 2);
+		d->mret = 0.25f + 0.35f * runi(&r);
+		d->home_p = 0.12f + 0.13f * runi(&r);
+		d->space_k = 0.85f + 0.35f * runi(&r);
+		d->sparse_k = 0.85f + 0.35f * runi(&r);
+		d->reg = (int8_t)((int)(xs32(&r) % 5u) - 2);
+		d->arp_arc = e->v_h >= 5 && e->v_h <= 8 ? 1.0f : 0.0f;
+	}
+	deal_apply(e, d);
+}
+/* this time round: home, or home with some of it drawn afresh, the more the bolder */
+static void deal_round(ll_engine *e)
+{
+	ll_out *o = &e->out;
+	const float a = ADV[e->v_loop & 3];
+	ll_deal d = e->d_home;
+	if (a > 0.0f) {
+		uint32_t r = deal_seed(e, (uint32_t)e->v_loop);
+		if (runi(&r) < 0.6f * a)
+			d.src = (uint8_t)other(&r, d.src, LL_NSRC);
+		if (runi(&r) < 0.6f * a)
+			d.mshape = (uint8_t)other(&r, d.mshape, LL_NSHAPE);
+		if (runi(&r) < 0.6f * a)
+			d.gap = (uint8_t)other(&r, d.gap, LL_NGAP);
+		if (runi(&r) < 0.5f * a) {
+			d.spread = (uint8_t)other(&r, d.spread < LL_NSPREAD ? d.spread : -1, LL_NSPREAD);
+			d.sthr = 0.4f + 0.45f * runi(&r);
+		}
+		if (runi(&r) < 0.5f * a)
+			d.pat_len = PAT_LEN[xs32(&r) % 7u];
+		if (e->gact && runi(&r) < 0.6f * a) {      /* other progressions of the harbor's */
+			const int8_t *L;
+			const int n = gprog_list(e, e->v_h < 0 ? 0 : e->v_h, &L);
+			if (n > 1) {
+				const int i = (int)(xs32(&r) % (uint32_t)n);
+				d.ga = L[i];
+				d.gb = L[(i + 1 + (int)(xs32(&r) % (uint32_t)(n - 1))) % n];
+			}
+		}
+		if (runi(&r) < 0.7f * a)
+			d.arc = (uint8_t)other(&r, d.arc, 3);
+		if (runi(&r) < a) {                          /* the lead higher or lower */
+			const int st = 2 + (int)(3.0f * a * runi(&r));
+			d.reg = (int8_t)(d.reg + ((xs32(&r) & 1u) ? st : -st));
+		}
+		const float km = a >= 0.99f ? 0.6f : a >= 0.69f ? 0.25f : 0.0f;
+		if (runi(&r) < km) {                         /* the key away, a fourth, a fifth, a tone */
+			static const int8_t KM[4] = {5, 7, 2, -2};
+			d.kmove = KM[xs32(&r) & 3u];
+		}
+		d.space_k *= 1.0f + 0.6f * a * (runi(&r) - 0.5f);
+		d.sparse_k *= 1.0f + 0.6f * a * (runi(&r) - 0.5f);
+		if (LL_WORK(e->v_h))
+			d.mret = clampf(d.mret + 0.3f * a * runi(&r), 0.0f, 0.8f);
+	}
+	deal_apply(e, &d);
+	o->adventure = a;
+}
+/* the arc came round again */
+static void arc_round(ll_engine *e)
+{
+	if (e->v_h < 0)
+		return;                                      /* (no visit: the arc only goes round) */
+	e->v_loop++;
+	if (e->v_loop >= 8) {                            /* two rounds home: a new home */
+		e->v_loop = 0;
+		e->v_n++;
+		if (e->cfg.roll)
+			roll(e);
+		e->deal_due = 1;
+		if (!e->out.locked && e->cfg.harbor_modes)
+			e->harm_due = 1;
+		e->out.adventure = 0.0f;
+		return;
+	}
+	deal_round(e);
+}
+/* a new visit (or none: back within half a minute, carry on) */
+static int visit(ll_engine *e, int h)
+{
+	const int back = h == e->v_h && e->away_t < 30.0f / arc_rate(e);
+	e->away_t = 0.0f;
+	if (back)
+		return 0;
+	e->v_h = h;
+	e->v_n = 0;
+	e->v_loop = 0;
+	e->m_arc_t = 0.0f;
+	e->deal_due = 1;
+	e->out.adventure = 0.0f;
+	return 1;
+}
+
 static void latch(ll_engine *e, int h)
 {
 	ll_out *o = &e->out;
 	o->latched = h;
 	e->latch_left = e->cfg.latch_s;
 	e->away = 0;
+	if (!visit(e, h)) {                              /* (v14: back soon: as it was) */
+		latch_event(e);
+		return;
+	}
 	if (e->cfg.roll)
 		roll(e);
 	if (!o->locked)
@@ -1372,6 +1561,8 @@ void ll_latch_to(ll_engine *e, int h, int key, int family, int mode)
 	o->latched = h;
 	e->latch_left = e->cfg.latch_s;
 	e->away = 0;
+	e->away_t = 1e9f;
+	(void)visit(e, h);
 	apply_harmony(e);
 	o->key = key;
 	o->family = family < 0 || family >= LL_NFAM ? 0 : family;
@@ -1647,16 +1838,23 @@ static void arp_notes(ll_engine *e, float frac, float sw, float g0, float gap)
 	 * and then a bar or two); a little behind the beat, leaning into the last note */
 	float hold = 1.0f, lean = 1.0f, late = 0.0f;
 	const int phr = e->cfg.phrasing && o->phrase > 0.01f;
+	const float aa = o->harbor == e->v_h ? e->d.arp_arc : 0.0f;   /* (v14) */
 	if (phr) {
 		const float ph = o->phrase;
+		/* v14: where the deal asks (dripping, glass, aurora, monolith), the review's arc: at
+		 * its bottom short phrases and long rests, near its top fuller ones and hardly a rest */
 		if (!e->ph_in && e->ph_left <= 0 && ((e->step_n - 1u) & 1u) == 0u) {
-			static const uint8_t NLEN[8] = {1, 1, 2, 2, 2, 3, 3, 4};
+			static const uint8_t NLEN[3][8] = {{1, 1, 2, 2, 2, 3, 3, 4}, {1, 1, 1, 2, 2, 2, 3, 2},
+				{3, 4, 4, 5, 3, 4, 5, 3}};
+			const int set = aa > 0.5f ? (o->arc_p < 0.35f ? 1 : o->arc_p > 0.62f ? 2 : 0) : 0;
 			e->ph_in = 1;
 			e->ph_k = 0;
-			e->ph_n = NLEN[xs32(&e->rng_main) & 7u];
+			e->ph_n = NLEN[set][xs32(&e->rng_main) & 7u];
 		}
 		if (!e->ph_in) {
-			if (runi(&e->rng_main) < ph)
+			/* (between phrases: hardly a note at the arc's bottom, a few at its top) */
+			const float hush = aa * (o->arc_p < 0.35f ? 1.0f : o->arc_p > 0.62f ? 0.4f : 0.7f);
+			if (runi(&e->rng_main) < ph + (1.0f - ph) * hush)
 				return;                              /* breathing */
 		} else {
 			if (pr < 0.9f)
@@ -1677,6 +1875,12 @@ static void arp_notes(ll_engine *e, float frac, float sw, float g0, float gap)
 		e->ph_in = 0;
 		e->ph_left = runi(&e->rng_main) < 0.3f * o->phrase ? 8 + (int)(xs32(&e->rng_main) % 9u) :
 			2 + (int)(xs32(&e->rng_main) % 5u);
+		if (aa > 0.5f) {                             /* v14: the rest by the arc, in bars */
+			const int b = hbar(o, o->harbor < 0 ? 0 : o->harbor);   /* (steps, as ph_left counts) */
+			e->ph_left = o->arc_p > 0.62f ? b / 2 + (int)(xs32(&e->rng_main) % (uint32_t)(b / 2 + 1)) :
+				o->arc_p < 0.35f ? (2 + (int)(xs32(&e->rng_main) % 3u)) * b :
+				(1 + (int)(xs32(&e->rng_main) % 2u)) * b;
+		}
 	}
 
 	int vs[LL_NV];
@@ -1839,7 +2043,10 @@ static const uint8_t R_HOOK[4] = {3, 3, 2, 8};
 static const uint8_t M_OFF[8] = {0, 0, 1, 2, 3, 4, 6, 7};
 /* the arc: Glag's C over 240 s */
 static const float ARC_X[7] = {0.0f, 35.0f, 75.0f, 110.0f, 150.0f, 195.0f, 240.0f};
-static const float ARC_Y[7] = {0.2f, 0.45f, 0.85f, 0.5f, 0.95f, 0.35f, 0.2f};
+/* (v14: and two more a deal can draw: a slow build to a late top, an early top and a long
+ * valley with a late swell) */
+static const float ARC_Y[3][7] = {{0.2f, 0.45f, 0.85f, 0.5f, 0.95f, 0.35f, 0.2f},
+	{0.15f, 0.25f, 0.4f, 0.55f, 0.75f, 0.95f, 0.2f}, {0.3f, 0.9f, 0.6f, 0.3f, 0.25f, 0.55f, 0.2f}};
 
 typedef struct { uint16_t set, chord, beauty, home, scale; uint16_t role[4]; int root; } msets;
 static int pc_has(uint16_t s, int m)
@@ -1999,13 +2206,21 @@ static void mel_motif(ll_engine *e, const manner *M, const msets *S, int city, f
 	/* the steps into it: a sigh (down), an arch (a leap up, then down), a turn, a rise */
 	const int m = e->m_n - 1;
 	const float sh = runi(&e->rng_main);
-	const int shape = sh < (city ? 0.3f : 0.4f) ? 0 : sh < (city ? 0.55f : 0.7f) ? 1 : sh < 0.85f ? 2 : 3;
+	int shape = sh < (city ? 0.3f : 0.4f) ? 0 : sh < (city ? 0.55f : 0.7f) ? 1 : sh < 0.85f ? 2 : 3;
+	/* v14: where the review's lessons are, Glag's B's five (glag doc 8.3): a question 25 %
+	 * (up each note, the last up two), an arch 25 % (a leap of three or four, then down), a
+	 * turn 15 %, the same note then a leap of three and down 20 %, a sigh 15 % */
+	if (LL_WORK(mel_harbor(&e->out)) && !city)
+		shape = sh < 0.25f ? 4 : sh < 0.5f ? 5 : sh < 0.65f ? 2 : sh < 0.85f ? 6 : 0;
 	for (int j = 0; j < m; j++) {
 		int off;
 		switch (shape) {
 		case 0: off = m - j; break;
 		case 1: off = j == 0 && m > 1 ? -2 : m - j; break;
 		case 2: off = ((m - j) & 1) ? 1 : -1; break;
+		case 4: off = j - m - 1; break;             /* question: below, rising, up two last */
+		case 5: off = j == 0 && m > 1 ? -1 : (m - j > 4 ? 4 : m - j); break;   /* arch */
+		case 6: off = m == 1 ? -3 : m == 2 ? -3 : j < 2 ? m - 5 : (m - 5) + 3 - (j - 2); break;
 		default: off = j - m; break;
 		}
 		e->m_off[j] = (int8_t)off;
@@ -2033,6 +2248,26 @@ static void mel_motif(ll_engine *e, const manner *M, const msets *S, int city, f
 		e->m_moff[k] = e->m_off[k];
 	}
 	e->m_have = 1;
+}
+/* v14: the visit's motif comes back to open a phrase, changed in one thing (Glag's
+ * ph_mutate: one length or one step), its long tone the same role on the chord now */
+static void mel_return(ll_engine *e, const manner *M, const msets *S)
+{
+	e->m_n = e->m_mn;
+	for (int k = 0; k < e->m_n; k++) {
+		e->m_rhy[k] = e->m_mrhy[k];
+		e->m_off[k] = e->m_moff[k];
+	}
+	e->m_tone = nearest_in(S->role[e->m_role], e->m_tone, M->lo + 3, M->hi - 2);
+	if (e->m_n < 2)
+		return;
+	const int k = (int)(xs32(&e->rng_main) % (uint32_t)(e->m_n - 1));
+	const int up = xs32(&e->rng_main) & 1u;
+	if (runi(&e->rng_main) < 0.5f) {
+		const int r = e->m_rhy[k] + (up ? 1 : -1);
+		e->m_rhy[k] = (uint8_t)(r < 1 ? 2 : r > 7 ? 6 : r);
+	} else
+		e->m_off[k] = (int8_t)(e->m_off[k] + (up ? 1 : -1));
 }
 /* the motif again, on the chord now: whole, cut short and held, a beat late, landing on another
  * colour, or a neighbour leaning in (Glag's B) */
@@ -2076,12 +2311,18 @@ static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc,
 	const int last = e->m_last > 0 ? e->m_last : e->m_tone;
 	const float un = UNRES[mel_harbor(&e->out) & 15];
 	const int home_hook = M->hook && e->out.gchord && e->out.chord_root == 0;
+	e->m_home = 0;
 	if (!home_hook && q >= 1.0f - none) {
 		e->m_n = 0;                                  /* "no answer: the space is the answer" */
 		return;
 	}
-	if (home_hook || q < 0.2f * (1.0f - 0.75f * un)) {   /* down, to the root or the fifth */
-		uint16_t home = S->home;
+	/* v14: the review's: about one answer in five (as dealt) home, to the root itself */
+	const int hh = mel_harbor(&e->out);
+	const int work = LL_WORK(hh) && !city && hh == e->v_h && e->d.home_p >= 0.0f;
+	const float homep = work ? e->d.home_p : 0.2f * (1.0f - 0.75f * un);
+	if (home_hook || q < homep) {                     /* down, to the root or the fifth */
+		uint16_t home = work ? pcbit(S->root) : S->home;
+		e->m_home = work;
 		if (home_hook)
 			home = pcbit(e->out.key);               /* the hook on the home chord: the tonic */
 		const int t = nearest_in(home, last - 3, M->lo, last - 1);
@@ -2094,7 +2335,7 @@ static void mel_answer(ll_engine *e, const msets *S, const manner *M, float arc,
 		e->m_off[0] = (int8_t)(three ? 2 : 1);
 		e->m_off[1] = (int8_t)(three ? 1 : 0);
 		e->m_off[2] = 0;
-	} else if (q < 0.5f) {                          /* up, to the third or a colour */
+	} else if (q < homep + 0.3f) {                  /* up, to the third or a colour */
 		const int t = nearest_in((uint16_t)(S->role[0] | S->role[3]), last + 3, last + 1, M->hi);
 		e->m_n = 2;
 		e->m_rhy[0] = 2;
@@ -2181,10 +2422,23 @@ static void mel_step(ll_engine *e, float frac, float g0)
 		return;
 	/* v6: full bloom's noir sings as embers' sax; its bright world higher, hooked, fuller */
 	static const manner M_BRIGHT = {35, 5, 35, 1, 0, 45, 0, 25, 60, 79};
-	const manner *M = h == 15 && o->world == 1 ? &MANNER[1] : h == 15 && o->world == 2 ? &M_BRIGHT :
+	const manner *M0 = h == 15 && o->world == 1 ? &MANNER[1] : h == 15 && o->world == 2 ? &M_BRIGHT :
 		&MANNER[h];
+	/* v14: the visit's deal: the lead's register, the manner's space and sparseness */
+	manner Mx = *M0;
+	if (h == e->v_h) {
+		const int lo = Mx.lo + e->d.reg, hi = Mx.hi + e->d.reg;
+		if (lo >= 36 && hi <= 86) {
+			Mx.lo = (int8_t)lo;
+			Mx.hi = (int8_t)hi;
+		}
+		Mx.space = (uint8_t)clampf((float)Mx.space * e->d.space_k, 0.0f, 95.0f);
+		Mx.sparse = (uint8_t)clampf((float)Mx.sparse * e->d.sparse_k, 0.0f, 95.0f);
+	}
+	const manner *M = &Mx;
 	const int bar = hbar(o, h);
 	const int city = bar == 16;
+	const int work = LL_WORK(h) && h == e->v_h && !city;
 	const int pos = (int)(((e->step_n - 1u) / (uint32_t)every) % (uint32_t)bar);
 	const float arc = o->arc;
 	const float gs = g0 * (float)every;              /* a melody step, seconds */
@@ -2208,7 +2462,10 @@ static void mel_step(ll_engine *e, float frac, float g0)
 		case 0:                                      /* after a breath: a motif, on its place in the bar */
 			e->m_part = 1;
 			e->m_hn = 0;
-			mel_motif(e, M, &S, city, arc, u);
+			if (work && e->m_have && runi(&e->rng_main) < e->d.mret)
+				mel_return(e, M, &S);
+			else
+				mel_motif(e, M, &S, city, arc, u);
 			if (!city)
 				mel_split(e, M, arc);
 			e->m_lag = M->lag * 0.001f * (0.25f + 0.75f * runi(&e->rng_main));
@@ -2305,7 +2562,7 @@ static void mel_step(ll_engine *e, float frac, float g0)
 	/* v8: the breath inside the phrase, before its note */
 	if (e->m_gap > 0 && e->m_k == e->m_split && e->m_k > 0) {
 		e->m_wait = e->m_gap;
-		e->m_gap = 0;
+		e->m_gap = -1;                               /* (v14: the note after it a little up) */
 		return;
 	}
 	/* the part's next note */
@@ -2314,7 +2571,9 @@ static void mel_step(ll_engine *e, float frac, float g0)
 	const int k = e->m_k;
 	const int last = k == e->m_n - 1;
 	int m;
-	if (last)
+	if (last && e->m_part == 3 && e->m_home)
+		m = nearest_in(pcbit(S.root), e->m_tone, M->lo, M->hi);   /* (v14: home, the root) */
+	else if (last)
 		m = nearest_in(e->m_part == 3 ? (!city && UNRES[h] > 0.3f ? S.beauty : (uint16_t)(S.home | S.beauty)) :
 			S.role[e->m_role], e->m_tone,
 			M->lo, M->hi);                           /* the long tone, on the chord now */
@@ -2330,6 +2589,12 @@ static void mel_step(ll_engine *e, float frac, float g0)
 	float vel = (0.6f + 0.15f * arc + (last ? 0.08f : 0.0f)) * (0.55f + 0.45f * clampf(o->melody, 0.0f, 1.0f));
 	if (k == 0 && e->m_part == 1)
 		vel *= 0.88f;                                /* after a breath: from soft */
+	if (work)                                        /* v14: Glag's B: rising through the part */
+		vel = (0.5f + 0.22f * (float)k / (float)(e->m_n > 1 ? e->m_n - 1 : 1) + 0.1f * arc +
+			(last ? 0.08f : 0.0f) + (e->m_gap < 0 ? 0.05f : 0.0f)) *
+			(0.6f + 0.4f * clampf(o->melody, 0.0f, 1.0f)) * 0.98f;
+	if (e->m_gap < 0)
+		e->m_gap = 0;
 	float t0 = e->m_lag + (((e->step_n - 1u) & 1u) ? sw_amt : 0.0f);
 	/* the lesnoto's ornaments: a grace from above crushed into a long tone, a mordent on a
 	 * short one */
@@ -2899,6 +3164,9 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 		} else if (c->latch_s <= 0.0f && c->harbor_modes && o->harbor != o->latched && !scene_hold(e)) {
 			latch(e, o->harbor);
 		}
+		/* v14: how long the faders have been away from the visit's harbor */
+		if (e->v_h >= 0 && o->wt[e->v_h] < LL_LATCH_OFF)
+			e->away_t += dt;                         /* (back to 0 when it latches again) */
 		/* phrases: how much the harbors here ask for them */
 		float ph = 0.0f;
 		if (c->phrasing)
@@ -2915,17 +3183,32 @@ int ll_tick(ll_engine *e, ll_event *evs, int max)
 			for (int h = 0; h < 16; h++)
 				mw += o->wt[h] * LL_HARBOR_MELODY[h];
 		o->melody = mw;
+		/* v14: the arc at the square root of the time; round again, the next deal */
+		if (e->deal_due && !e->harm_due) {
+			e->deal_due = 0;
+			deal_home(e);
+			e->out.adventure = 0.0f;
+		}
 		if (o->playing)
-			e->m_arc_t += dt;
-		const float at = e->m_arc_t - 240.0f * (float)(int)(e->m_arc_t * (1.0f / 240.0f));
+			e->m_arc_t += dt * fsqrt(ts);
+		if (e->m_arc_t >= 240.0f) {
+			e->m_arc_t -= 240.0f;
+			arc_round(e);
+		}
+		o->arc_pos = e->m_arc_t * (1.0f / 240.0f);
+		o->arc_loop = e->v_loop;
+		o->arc_s = 240.0f / fsqrt(ts);
+		const float at = e->m_arc_t;
+		const float *AY = ARC_Y[e->d.arc < 3 ? e->d.arc : 0];
 		int ak = 1;
 		while (ak < 6 && at > ARC_X[ak])
 			ak++;
 		const float ax = smoothstep((at - ARC_X[ak - 1]) / (ARC_X[ak] - ARC_X[ak - 1]));
-		const float ap = ARC_Y[ak - 1] + (ARC_Y[ak] - ARC_Y[ak - 1]) * ax;
+		const float ap = AY[ak - 1] + (AY[ak] - AY[ak - 1]) * ax;
 		const int mh = mel_harbor(o);
 		const float fl = mh >= 0 ? MANNER[mh].floor * 0.01f : 0.2f;
 		o->arc = fl + (1.0f - fl) * (0.8f * ap + 0.2f * (0.5f + 0.5f * o->lfo[1]));
+		o->arc_p = ap;
 		o->latch_left = e->latch_left;
 		if (e->harm_due && !o->playing)
 			apply_harmony(e);                        /* stopped: no step to wait for */

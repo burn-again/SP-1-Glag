@@ -505,6 +505,14 @@ EXPORT float *lw_state(void)
 	st[183] = o->dusk;
 	st[184] = (float)o->wglue;
 	st[185] = (float)o->wglue_to;
+	/* v14: the visit: where in the arc, the round, how far it strays, the arc's length, the
+	 * key's move, the arc's shape */
+	st[186] = o->arc_pos;
+	st[187] = (float)o->arc_loop;
+	st[188] = o->adventure;
+	st[189] = o->arc_s;
+	st[190] = (float)o->kmove;
+	st[191] = (float)o->arc_shape;
 	return st;
 }
 

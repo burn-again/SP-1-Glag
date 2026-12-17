@@ -129,6 +129,8 @@ enum ls_param {
 	S_LD_SHIMMER,    /* Glag's shimmer: FM, its modulator buzzing on its own feedback           */
 	S_CP_ORGAN,      /* the comping on Glag's organ: four drawbars, a slow Leslie               */
 	S_BS_FUNK,       /* Glag's funk bass: saw and square through an envelope filter's quack     */
+	/* v14 */
+	S_LD_LATE,       /* the lead's vibrato only late in long notes (Glag's), none on short ones */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];

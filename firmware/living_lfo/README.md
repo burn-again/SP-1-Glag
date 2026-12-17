@@ -24,11 +24,11 @@ It can go into a Glag build as it is. The device stages below assume that.
 | `living_lfo.h`, `living_lfo.c` | The engine. All tunable constants are in the config block at the top of `living_lfo.c` and are copied into an `ll_config` at `ll_init()`, so tests can change any of them. |
 | `ll_zeta_table.h` | ζ(1/2 + it) for t = 0..200 in steps of 0.05 (4001 int16 Re/Im pairs, 16 KB of flash), plus the 79 zeros below t = 200. Generated. |
 | `tools/gen_zeta.py` | Regenerates the table with mpmath (`pip install mpmath`; about 10 s; deterministic). |
-| `host/ll_test.c` | The brief's checklist, tests 1–6. Exits 1 on any failure. `ll_test N` runs one test. |
+| `host/ll_test.c` | The brief's checklist, tests 1–6, then the melody writer (7) and the visits and deals (8, v14). Exits 1 on any failure. `ll_test N` runs one test. |
 | `host/ll_sim.c` | A command-line simulator that prints events and parameter lines, or writes a CSV. |
 | `host/cpu/` | Cycle count on a Cortex-M4F model (Unicorn + Capstone, Glag-style instruction weights): the engine (`ll_harness.c`) and, from v12b, the page's Glag voices (`gv_harness.c`). |
 | `host/run_tests.sh` | Builds everything, runs the checklist, shows a minute of open water, and runs the cycle count when it can. |
-| `web/` | The browser emulator: `ll_wasm.c` (glue), `ll_synth.c` (the page's synth and its per-harbor sound table), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer, from a patch code if given). |
+| `web/` | The browser emulator: `ll_wasm.c` (glue), `ll_synth.c` (the page's synth and its per-harbor sound table), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer, from a patch code if given). The melody study page: `study.html` and `build_study.sh` (from `ll_render -study`). |
 
 ## Hearing it: the browser emulator
 
@@ -37,7 +37,7 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v13**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v14**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
@@ -48,13 +48,14 @@ bloom's glue) is commit `2ef9fa6`, v10 (glue for every change of pace, open line
 monolith without repeats) is commit `2c700cd`, and v11 (eight of Glag's voices, umbrella as
 wistful city pop, turns every fourth bar) is commit `6b63064`, and v12 (Glag's voices as Glag
 runs them) is commit `9f2b5ab`, and v12b (the slow sequencer's clicks, Glag's sine table, kit
-rotation in Geiger and the sequencer) is commit `e1f4b00`. All thirteen pages are still
-published on their own for comparison.
+rotation in Geiger and the sequencer) is commit `e1f4b00`, and v13 (umbrella after Nyman, the slow sequencer's phasing on the
+chords) is commit `02bbb8b`. All fourteen pages are still up on their own for comparison.
 
 **The melody study page** (`web/study.html`, built by `web/build_study.sh` into
 `build/living-lfo-study.html`). It plays each harbor's melody and bass over its chords and
-labels every note. `ll_render -t 240 -study FILE` writes what it plays: four minutes a harbor
-at ×1, seed 1, the faders on the corner, every note as the synth starts it (through
+labels every note. `ll_render -t 240 -study FILE` writes what it plays: one visit a harbor at
+×1, seed 1, the faders on the corner, in four rounds of the arc (v14: home, a little bolder,
+bolder, boldest; an entry each, its times from the round's start), every note as the synth starts it (through
 `ls_note_hook`, null in the page), each tagged by where it came from:
 - the melody writer's notes, with its part (motif, motif again, answer), its long tone's role
   and the motif's steps;
@@ -63,7 +64,65 @@ at ×1, seed 1, the faders on the corner, every note as the synth starts it (thr
   the flute's answers, the twinkles);
 - every chord with the key, the mode and the scale.
 The page draws them on a roll, plays them with a small WebAudio band (chords as a soft pad),
-and lets you flag a phrase with a note and copy the flags.
+and lets you flag a phrase with a note and copy the flags. Since v14 a copied flag carries
+what the melody review (given with the v14 request) found missing: each note's name and
+octave, length in steps and loudness, the bass under the phrase, the comping's answers in
+the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
+
+**What v14 changes** (asked for after a review of the study page against Glag's noir and
+City Pop II engines, with notes on how those pieces work; both were given with the request):
+
+- **A visit is a piece.** Arriving at a harbor deals its home (`deal_home`, `living_lfo.c`):
+  what the roll already drew (the source, the modulator's shape, the gaps, the spread, the
+  loop, the progressions) plus, in the harbors the review's lessons are for (0001 embers,
+  0100 umbrella, 0101 dripping, 0110 glass, 0111 aurora, 1000 monolith, 1001 fog, 1100
+  lamplight), the arc's shape (Glag's two tops, a slow build to a late top, or an early top
+  and a late swell), the lead's register (±2 semitones), how often a phrase opens on the
+  visit's motif (25–60 %), how often an answer comes home (12–25 %) and the manner's space
+  and sparseness (×0.85–1.2). The other harbors' home is exactly what they were.
+- **The arc starts again on arrival** (it ran on one clock from power-on, so you arrived
+  anywhere in it) and **each time round strays further from home**: 0.35, 0.7, 1, then home
+  again exactly, then the same three, then a new home (a roll and the harmony again). A
+  bolder round draws some of the home afresh, more the bolder: another source, shape, gaps,
+  spread or loop, other progressions of the harbor's own, another arc shape, the lead two
+  to five semitones higher or lower, the manner's space ±30 %; at 0.7 a one-in-four chance,
+  at 1 a three-in-five chance, of the key a fourth, a fifth or a tone away. Every harbor
+  strays, the ones kept as they were too, but only in the bolder rounds. The deals come
+  from a hash of the seed, the rolls, the harbor and the round, never from the roll's own
+  generator, so a patch code plays them again.
+- **The arc follows the time rocker, by its square root.** It was four minutes of wall
+  clock at every time, so at ÷8 it held a handful of phrases and at ×8 a great many. Now
+  it is 240 s ÷ √time: ×8 85 s, ×2 2:50, ×1 4:00, ÷2 5:39, ÷8 11:19.
+- **Leaving and coming back.** Away from the visit's harbor for less than 30 s (scaled as
+  the arc) and back: the same visit carries on, no roll, no new harmony. Longer: a new
+  visit.
+- **The melody review's lessons, in embers, umbrella, fog and lamplight** (the four noir
+  melody harbors; off-world, the sequencer and full bloom are kept):
+  - Glag's phrasing B shapes (the notes' section 8.3): a question 25 % (rising,
+    the last up two), an arch 25 % (a leap of three or four, then down), a turn 15 %, the
+    same note then a leap of three and down 20 %, a sigh 15 %. Before, they fell about two
+    to one (embers 12 down to 3 up).
+  - The visit's motif comes back to open a phrase, changed in one thing (Glag's
+    `ph_mutate`: one length or one step).
+  - An answer comes home to the root itself as dealt, about one in five (was 2–17 %, and
+    to the root or the fifth).
+  - Loudness rises through each part: 0.5 + 0.22 k/n, +0.08 on the last, +0.05 after a
+    breath.
+  - The horns' constant 3–5 cent vibrato is gone; only Glag's own late vibrato remains
+    (from half the note or 0.9 s, growing over 1.5 s), and other leads in these harbors
+    get theirs only on notes over 1.2 s, late (`S_LD_LATE`).
+- **Dripping, glass, aurora and monolith phrase by the arc** (the review's guidance for
+  process and drone pieces: real rests, nothing changing faster than the piece breathes).
+  Near the arc's bottom their arp plays phrases of one to three notes with one to three
+  bars between them, and hardly a note between phrases; in the middle the old phrases and
+  half a bar to a bar of rest; near the top phrases of three to six with a step or two
+  between. Dripping now plays in phrases (it played every step).
+- **The page** shows the visit (its round, how far it strays, the key's move, where in the
+  arc and how long the arc is) beside the melody's part.
+
+What the review asked for and v14 does not do: harmony colours in the sequencer (G7♭9,
+turnarounds), the city-to-noir crossing inside it, and a melodic city bass. The sequencer
+and full bloom were kept as they are.
 
 **What v13 changes** (asked for after v12b, which is kept):
 

@@ -167,7 +167,7 @@ const float LS_SOUND[16][S_N] = {
 	/* 0001 embers: Glag's doom jazz (Velvet Doom, Rain Window): a tenor sax singing in phrases,
 	 * the Rhodes comping and answering it (v5), the double bass walking to each chord, Glag's
 	 * brushes, a small room, vinyl */
-	[1] = {[S_PAD_SINE] = 0.5f, [S_PAD_TRI] = 0.5f, [S_PAD_SUB] = 0.15f, [S_PAD_EXT] = 0.6f,
+	[1] = {[S_LD_LATE] = 1.0f, [S_PAD_SINE] = 0.5f, [S_PAD_TRI] = 0.5f, [S_PAD_SUB] = 0.15f, [S_PAD_EXT] = 0.6f,
 	       [S_PAD_SWELL] = 1.2f, [S_PAD_TREM] = 0.2f, [S_PAD_CHORUS] = 0.25f,
 	       [S_LD_SAX] = 1.0f, [S_LD_OCT] = -12.0f, [S_LD_ATT] = 0.02f,
 	       [S_LD_PLUCK] = 0.15f, [S_LD_VIB] = 4.0f, [S_LD_LVL] = 0.85f,
@@ -206,7 +206,7 @@ const float LS_SOUND[16][S_N] = {
 	 * Glag's harpsichord running through the chords, a ground bass in eighths (a low string,
 	 * root and octave, leaning on the fifth) in place of the funk bass, the city groove out,
 	 * only the brushes' breath left under it (see nyman()) */
-	[4] = {[S_PAD_SINE] = 0.6f, [S_PAD_TRI] = 0.4f, [S_PAD_EXT] = 1.0f, [S_PAD_SWELL] = 1.0f,
+	[4] = {[S_LD_LATE] = 1.0f, [S_PAD_SINE] = 0.6f, [S_PAD_TRI] = 0.4f, [S_PAD_EXT] = 1.0f, [S_PAD_SWELL] = 1.0f,
 	       [S_PAD_CHORUS] = 0.4f,
 	       [S_LD_SHIMMER] = 0.7f, [S_LD_FLUTE] = 0.3f, [S_LD_OCT] = -12.0f, [S_LD_VIB] = 3.0f,
 	       [S_LD_LVL] = 1.0f, [S_LD_CHR] = 0.25f, [S_LD_TOP] = 79.0f,
@@ -262,7 +262,7 @@ const float LS_SOUND[16][S_N] = {
 	/* 1001 fog: Glag's noir at its doom end (after Bohren): a kick a bar, the snare on 3, the
 	 * sax low with a shimmer of vibes, the Rhodes answering, double bass, brushes, a minor
 	 * ninth horn pad swelling on each chord, a long room */
-	[9] = {[S_PAD_TRI] = 0.45f, [S_PAD_SAW] = 0.35f, [S_PAD_SQR] = 0.2f, [S_PAD_SUB] = 0.2f,
+	[9] = {[S_LD_LATE] = 1.0f, [S_PAD_TRI] = 0.45f, [S_PAD_SAW] = 0.35f, [S_PAD_SQR] = 0.2f, [S_PAD_SUB] = 0.2f,
 	       [S_PAD_EXT] = 1.0f, [S_PAD_SWELL] = 1.5f, [S_PAD_TREM] = 0.15f, [S_PAD_CHORUS] = 0.35f,
 	       [S_LD_SAX] = 0.8f, [S_LD_VIBE] = 0.2f, [S_LD_OCT] = -24.0f, [S_LD_CHR] = 0.5f,
 	       [S_LD_ATT] = 0.012f, [S_LD_PLUCK] = 0.2f, [S_LD_VIB] = 3.0f, [S_LD_LVL] = 0.85f,
@@ -296,7 +296,7 @@ const float LS_SOUND[16][S_N] = {
 	/* 1100 lamplight (v5, where Lesnoto brass was: its melodies kept, its weight gone): a
 	 * trumpet, muted and close, sings the lesnoto's line, ornamented, over Glag's minor noir;
 	 * the double bass walks, Glag's brushes stir, the Rhodes answers; no drone, a small room */
-	[12] = {[S_LD_BRASS] = 0.8f, [S_LD_SINE] = 0.2f, [S_LD_OCT] = -12.0f, [S_LD_ATT] = 0.012f,
+	[12] = {[S_LD_LATE] = 1.0f, [S_LD_BRASS] = 0.8f, [S_LD_SINE] = 0.2f, [S_LD_OCT] = -12.0f, [S_LD_ATT] = 0.012f,
 	        [S_LD_PLUCK] = 0.15f, [S_LD_VIB] = 5.0f, [S_LD_LVL] = 0.8f,
 	        [S_BS_UPRIGHT] = 1.0f, [S_BS_LVL] = 0.8f, [S_CP_LVL] = 0.34f, [S_CP_VIBE] = 1.0f,
 	        [S_DR_LVL] = 0.5f, [S_PAT_BRUSH] = 1.0f,   /* (v8: Badalamenti's vibes, broken chords) */
@@ -389,7 +389,8 @@ static const char NAMES[] =
 	"snare mute\nanswer low\nthick\nweave\nstutter\nwind low-pass\ndub throws\n"
 	"hum melody\nhammer\ngust\ntwinkle\nphasing\n"
 	"Geiger kit\nride bell oct\ncymbal noise\nlead top\ntangled sweep\n"
-	"music box\nbreath\nflute\nribbon\nshimmer\ncomp organ\nfunk bass\n";
+	"music box\nbreath\nflute\nribbon\nshimmer\ncomp organ\nfunk bass\n"
+	"late vibrato\n";
 
 /* ============================================================================================
  * the grooves: 16 steps of the engine's grid (bit i is step i) for each lane
@@ -454,7 +455,7 @@ static const float T_GAIN[NT] = {1.0f, 1.1f, 0.62f, 0.45f, 0.9f, 0.9f, 0.8f, 0.8
 typedef struct {
 	int on, kind, wait, attn;
 	float w[NT];
-	float ph, pm, inc, vibd;
+	float ph, pm, inc, vibd, wait_vib;   /* (v14: wait_vib, samples before the late vibrato; <0 none) */
 	float env, att, dec, menv, mdec;
 	float sus, rel;                   /* sustain level after the decay; release, once gate ends */
 	int gate;                         /* samples of decay and sustain before the release */
@@ -1397,6 +1398,17 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		s->dec = decay(0.5f * length > vt ? 0.5f * length : vt);
 	}
 	s->vibd = kind == K_LEAD ? snd[S_LD_VIB] * (1.0f / 1731.2f) : 0.0f;   /* cents to ratio */
+	/* v14: where it asks (the noir leads), Glag's rule: the horns' own late vibrato only, the
+	 * other leads' a late one on long notes, none on short ones (glag doc 6.1, 14.2) */
+	s->wait_vib = -1.0f;
+	if (kind == K_LEAD && snd[S_LD_LATE] > 0.5f) {
+		if (s->horn || length < 1.2f)
+			s->vibd = 0.0f;
+		else {
+			s->vibd *= 0.7f;
+			s->wait_vib = (length * 0.5f > 0.9f ? length * 0.5f : 0.9f) * SR;
+		}
+	}
 	s->pluck = kind == K_LEAD ? snd[S_LD_PLUCK] + 0.3f * env_fast :
 		kind == K_ARPBASS ? 0.4f : 0.0f;
 	s->amp = vel;
@@ -4109,7 +4121,8 @@ void ls_render(float *L, float *R, int n)
 				inc *= 1.0f + s->hw * s->vdep * g * sinv(s->vph);
 			}
 			if (s->vibd != 0.0f)
-				inc *= 1.0f + s->vibd * vib;
+				inc *= 1.0f + s->vibd * vib * (s->wait_vib < 0.0f ? 1.0f :
+					clampf(((float)s->n - s->wait_vib) * (1.0f / (1.5f * SR)), 0.0f, 1.0f));
 			if (w[T_UPR] > 0.0f || s->scoop != 0.0f) {
 				/* the upright's pluck sharp (0.12 semitones by the velocity, 2^-18t); the horns
 				 * scooped up into the note (the sax 0.3 semitones, the trumpet 0.12, 2^-9t) */

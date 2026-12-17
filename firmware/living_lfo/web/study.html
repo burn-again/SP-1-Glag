@@ -104,7 +104,7 @@ input[type=text]::placeholder{color:#7f9c97}
   <div class="top">
     <div>
       <h1>Living LFO <small>melody study</small></h1>
-      <p>Each harbor's melody and bass over its chords, as the engine wrote them: four minutes per harbor at ×1, seed 1, the faders on the corner. Every note is labelled with what it does. Play a phrase, slow it down, flag the ones that don't work and copy the flags back to me.</p>
+      <p>Each harbor's melody and bass over its chords, as the engine wrote them: one visit per harbor at ×1, seed 1, the faders on the corner, four rounds of four minutes each. Round 1 is the home the arrival dealt; rounds 2 and 3 stray further from it; round 4 strays furthest. Home comes back in round 5, which isn't shown. Every note is labelled with what it does. Play a phrase, slow it down, flag the ones that don't work and copy the flags back to me.</p>
     </div>
     <div class="go">
       <button id="play" type="button">Play</button>
@@ -115,6 +115,7 @@ input[type=text]::placeholder{color:#7f9c97}
 
 <section class="band" style="padding-top:0"><div class="wrap">
   <div class="map" id="map" role="group" aria-label="Harbors"></div>
+  <div class="ctl" id="rounds" role="group" aria-label="Rounds of the visit"></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap head">
@@ -122,6 +123,7 @@ input[type=text]::placeholder{color:#7f9c97}
     <div class="where" id="hname">umbrella</div>
     <div class="kv" id="hkey"></div>
     <div class="prog" id="hprog"></div>
+    <div class="prog" id="hround"></div>
     <div class="scale" id="hscale" aria-label="The scale"></div>
   </div>
   <div class="how" id="how"></div>
@@ -161,7 +163,7 @@ input[type=text]::placeholder{color:#7f9c97}
 </div></section>
 
 <script>
-const DATA = @@DATA@@;
+const ALL = @@DATA@@;
 </script>
 <script>
 {
@@ -195,11 +197,25 @@ const HOW = [
   ["The melody writer with Shibuya's hook: the hook comes back as it was, and on the home chord it always goes home to the tonic; the song's sections (verse, pre-chorus, chorus, bridge) and Glag's glue between them.", "The city groove's bass: root and octave, walking a semitone into each chord due."],
 ];
 
+/* v14: each harbor's visit in rounds: home, bolder, boldest, home again */
+const ROUNDS = []; ALL.forEach((d) => { (ROUNDS[d.h] = ROUNDS[d.h] || [])[d.round || 0] = d; });
+let R = 0, DATA = ROUNDS.map((x) => x[0]);
+const RNAME = ["home", "a little bolder", "bolder", "boldest"];
+const ARCN = ["Glag's arc (two tops, the second higher)", "a slow build to a late top", "an early top, a long valley, a late swell"];
+/* what v14 changed, by harbor (appended to the line's description) */
+const V14 = {1: "v14: Glag's five shapes (a question, an arch, a turn, a repeat then a leap, a sigh); the visit's motif comes back to open a phrase, changed in one thing; about one answer in five comes home to the root; louder through each phrase; vibrato only late in long notes.",
+  4: "v14: Glag's five shapes, the motif coming back changed, an answer home now and then, louder through each phrase, vibrato only late in long notes.",
+  9: "v14: Glag's five shapes, the motif coming back changed, an answer home now and then, louder through each phrase, vibrato only late in long notes.",
+  12: "v14: Glag's five shapes, the motif coming back changed, an answer home now and then, louder through each phrase, the trumpet's vibrato only late in long notes.",
+  5: "v14: now in phrases that follow the arc: near the bottom one to three notes and rests of bars; near the top longer phrases and almost no rest.",
+  6: "v14: the phrases follow the arc: short ones and rests of bars near the bottom, longer ones near the top.",
+  7: "v14: the phrases follow the arc: short ones and rests of bars near the bottom, longer ones near the top.",
+  8: "v14: the phrases follow the arc: short ones and rests of bars near the bottom, longer ones near the top."};
 const SLUG = DATA.map((h) => h.name.replace(/\s+/g, "-").toLowerCase());
 let H = 4, hd = null, rate = 1, loop = false, cur = 0, playing = false, showN = 30;
 const on = {m: true, a: true, r: true, f: true, x: true, b: true, c: true};
 let flags = {};
-try { flags = JSON.parse(localStorage.getItem("living-lfo-study-flags") || "{}") || {}; } catch (e) {}
+try { flags = JSON.parse(localStorage.getItem("living-lfo-study-flags-v14") || "{}") || {}; } catch (e) {}
 
 const nn = (m, key) => (SHARPKEYS.has(key % 12) ? SH : FL)[((Math.round(m) % 12) + 12) % 12];
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -242,6 +258,7 @@ function shape(off) {
   const o = off.trim() ? off.trim().split(/\s+/).map(Number) : [];
   const s = o.slice(0, -1);
   if (!s.length) return "one long tone";
+  if (s.length > 1 && s[0] === s[1] && s[0] < 0) return "the same note, then a leap up and down into it";
   if (s.length > 1 && s[0] < 0 && s.slice(1).every((x) => x > 0)) return "an arch: a leap up, then down into it";
   if (s.every((x) => x > 0)) return "a sigh: stepping down into it";
   if (s.every((x) => x < 0)) return "a rise: stepping up into it";
@@ -300,7 +317,10 @@ function renderHead() {
   $("hscale").innerHTML = sc.map((p, i) => `<span>${esc(nn(p, k))}<small>${i + 1}</small></span>`).join("");
   const lineName = line ? PART[line][0] : "none";
   const tb = line ? TIMBRE[(notes.find((n) => n.p === line) || {}).tb] || "" : "";
-  $("how").innerHTML = `<p><b>The line</b> (${esc(lineName)}${tb ? ", on the " + esc(tb) : ""}). ${esc(HOW[d.h][0])}</p><p><b>The bass.</b> ${esc(HOW[d.h][1])}</p>`;
+  $("how").innerHTML = `<p><b>The line</b> (${esc(lineName)}${tb ? ", on the " + esc(tb) : ""}). ${esc(HOW[d.h][0])}${V14[d.h] ? " " + esc(V14[d.h]) : ""}</p><p><b>The bass.</b> ${esc(HOW[d.h][1])}</p>`;
+  const km = d.kmove ? `, the key ${d.kmove > 0 ? "up" : "down"} ${Math.abs(d.kmove)} semitone${Math.abs(d.kmove) > 1 ? "s" : ""}` : "";
+  $("hround").textContent = `Round ${R + 1} of the visit: ${RNAME[R]}${d.adv ? ` (how far it strays: ${d.adv.toFixed(2)})` : ""}. The arc: ${ARCN[d.arc] || ARCN[0]}${km}. One step is ${(d.grid * 1000).toFixed(0)} ms; a bar is ${d.bar} steps (${(d.grid * d.bar).toFixed(2)} s).`;
+  $("rounds").innerHTML = ROUNDS[d.h].map((x, r) => `<button class="tog${r === R ? " on" : ""}" type="button" data-r="${r}" aria-pressed="${r === R}">Round ${r + 1}: ${esc(RNAME[r])}</button>`).join("");
   $("tend").textContent = mmss(hd.T);
   $("seek").max = hd.T.toFixed(1);
   const parts = ["m", "a", "x", "f", "r", "b"].filter((p) => notes.some((n) => n.p === p));
@@ -318,20 +338,38 @@ function renderPh() {
   const {ph, line} = hd;
   $("phh").textContent = line ? `Phrases of the ${PART[line][0]} (${ph.length})` : "No line in this harbor at ×1";
   $("ph").innerHTML = ph.slice(0, showN).map((p) => {
-    const x = phText(p), id = `${H}:${p.i}`, fl = flags[id];
+    const x = phText(p), id = `${H}:${R}:${p.i}`, fl = flags[id];
     const parts = line === "m" ? [...new Set(p.notes.map((n) => PARTN[n.part]).filter(Boolean))].join(", ") : "";
     return `<li data-i="${p.i}" class="${fl ? "fl" : ""}"><span class="t">${mmss(p.t0)}</span><div><div class="ns">${esc(x.notes)}</div><div class="en">over ${esc(x.chords)}; ends ${esc(x.ends)}${parts ? "; " + esc(parts) : ""}</div></div><div class="bt"><button class="tog" type="button" data-a="play" aria-label="Play this phrase">Play</button><button class="tog${fl ? " on" : ""}" type="button" data-a="flag" aria-pressed="${!!fl}">Flag</button></div>${fl ? `<input class="nt" type="text" id="n-${H}-${p.i}" data-i="${p.i}" maxlength="240" placeholder="What's wrong with it?" value="${esc(fl.note || "")}">` : ""}</li>`;
   }).join("");
   $("more").hidden = ph.length <= showN;
 }
 function renderFlags() {
-  const lines = Object.keys(flags).sort((a, b) => a.split(":")[0] - b.split(":")[0] || a.split(":")[1] - b.split(":")[1]).map((k) => {
+  const kk = (k) => k.split(":").map(Number);
+  const lines = Object.keys(flags).sort((a, b) => { const x = kk(a), y = kk(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; }).map((k) => {
     const f = flags[k];
-    return `${f.harbor} (${f.key}) at ${f.at}: ${f.notes} over ${f.chords}; ends ${f.ends}.${f.note ? " Note: " + f.note : ""}`;
+    return `${f.harbor}, round ${f.round} (${f.rname}), ${f.key}, at ${f.at}: ${f.notes} over ${f.chords}; ends ${f.ends}.${f.note ? " Note: " + f.note : ""}\n` +
+      `  notes (name+octave, length in steps, loudness 0-1): ${f.detail}\n` +
+      `  bass under it: ${f.bass || "none"}\n  comping's answers: ${f.answers || "none"}\n` +
+      `  time: ${f.tempo}; chords: ${f.chlen}`;
   });
-  $("flags").textContent = lines.length ? "Living LFO melody study (v13, seed 1, ×1)\n" + lines.join("\n") : "Nothing flagged yet.";
+  $("flags").textContent = lines.length ? "Living LFO melody study (v14, seed 1, ×1)\n" + lines.join("\n") : "Nothing flagged yet.";
 }
-function saveFlags() { try { localStorage.setItem("living-lfo-study-flags", JSON.stringify(flags)); } catch (e) {} }
+/* v14: what the review asked the export for: octaves, lengths, loudness, the bass and the
+ * answers under the phrase, the tempo and the chords' lengths in bars */
+function detailOf(p) {
+  const st = hd.d.grid, bar = st * hd.d.bar;
+  const nm = (x) => `${nn(x.m, x.ch.key)}${Math.floor(Math.round(x.m) / 12) - 1}`;
+  const steps = (d) => (d / st).toFixed(d / st < 10 ? 1 : 0);
+  const detail = p.notes.map((x) => `${nm(x)} ${steps(x.d)} ${x.v.toFixed(2)}`).join(", ");
+  const inWin = (q, t0, t1) => hd.notes.filter((n) => n.p === q && n.t >= t0 - 0.02 && n.t < t1);
+  const bass = inWin("b", p.t0, p.t1).map((x) => `${nm(x)} ${steps(x.d)}`).join(", ");
+  const answers = inWin("a", p.t0, p.t1 + 2 * bar).map((x) => `${nm(x)} at +${((x.t - p.t0) / bar).toFixed(1)} bars`).join(", ");
+  const chs = hd.chords.filter((c, i) => { const nx = hd.chords[i + 1]; return c.t < p.t1 && (!nx || nx.t > p.t0); });
+  const chlen = chs.map((c, i) => { const nx = hd.chords[hd.chords.indexOf(c) + 1]; return `${c.name} ${nx ? ((nx.t - c.t) / bar).toFixed(1) : "?"} bars`; }).join(", ");
+  return {detail, bass, answers, chlen, tempo: `a step ${(st * 1000).toFixed(0)} ms, ${hd.d.bar} steps a bar (${bar.toFixed(2)} s, about ${(240 / bar).toFixed(0)} bpm if a bar is four beats)`};
+}
+function saveFlags() { try { localStorage.setItem("living-lfo-study-flags-v14", JSON.stringify(flags)); } catch (e) {} }
 
 /* ---- the roll ---- */
 const cv = $("roll"), cx = cv.getContext("2d");
@@ -494,6 +532,7 @@ function choose(h, keepHash) {
   try { localStorage.setItem("living-lfo-study-h", String(h)); } catch (e) {}
 }
 $("map").addEventListener("click", (e) => { const b = e.target.closest(".hb"); if (b) choose(+b.dataset.h); });
+$("rounds").addEventListener("click", (e) => { const b = e.target.closest("[data-r]"); if (!b) return; R = +b.dataset.r; DATA = ROUNDS.map((x) => x[R] || x[0]); try { localStorage.setItem("living-lfo-study-r", String(R)); } catch (x) {} choose(H, true); });
 $("play").addEventListener("click", () => { if (playing) { loopPh = null; stop(); } else startAt(cur >= hd.T - 0.5 ? 0 : cur); });
 $("seek").addEventListener("input", (e) => seekTo(+e.target.value));
 $("rate").addEventListener("change", (e) => { rate = +e.target.value; if (playing) startAt(songNow()); });
@@ -504,25 +543,26 @@ $("fwd").addEventListener("click", () => { const p = hd.ph[phAt() + 1]; if (p) p
 $("parts").addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (!b) return; const p = b.dataset.p; on[p] = !on[p]; b.classList.toggle("on", on[p]); b.setAttribute("aria-pressed", on[p]); draw(); });
 $("ph").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-a]"); if (!b) return;
-  const i = +b.closest("li").dataset.i, p = hd.ph[i], id = `${H}:${i}`;
+  const i = +b.closest("li").dataset.i, p = hd.ph[i], id = `${H}:${R}:${i}`;
   if (b.dataset.a === "play") { if (playing && loopPh === p) { loopPh = null; stop(); } else playPh(i); return; }
   if (flags[id]) delete flags[id];
-  else { const x = phText(p), c = p.notes[0].ch; flags[id] = {harbor: hd.d.name, key: `${nn(c.key, c.key)} ${c.mode}`, at: mmss(p.t0), notes: x.notes, chords: x.chords, ends: x.ends, note: ""}; }
+  else { const x = phText(p), c = p.notes[0].ch; flags[id] = Object.assign({harbor: hd.d.name, round: R + 1, rname: RNAME[R], key: `${nn(c.key, c.key)} ${c.mode}`, at: mmss(p.t0), notes: x.notes, chords: x.chords, ends: x.ends, note: ""}, detailOf(p)); }
   saveFlags(); renderPh(); renderFlags(); renderMap();
   const inp = $(`n-${H}-${i}`); if (inp) inp.focus();
 });
-$("ph").addEventListener("input", (e) => { const i = e.target.dataset.i; if (i === undefined) return; const f = flags[`${H}:${i}`]; if (f) { f.note = e.target.value; saveFlags(); renderFlags(); } });
+$("ph").addEventListener("input", (e) => { const i = e.target.dataset.i; if (i === undefined) return; const f = flags[`${H}:${R}:${i}`]; if (f) { f.note = e.target.value; saveFlags(); renderFlags(); } });
 $("more").addEventListener("click", () => { showN += 30; renderPh(); });
 $("copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText($("flags").textContent); $("msg").textContent = "Copied. Paste it to me in the chat."; } catch (e) { $("msg").textContent = "Copying was refused here: select the text in the box and copy it."; } });
 $("clear").addEventListener("click", () => { if ($("clear").dataset.sure) { flags = {}; saveFlags(); renderPh(); renderFlags(); renderMap(); $("msg").textContent = "All flags cleared."; delete $("clear").dataset.sure; $("clear").textContent = "Clear all"; } else { $("clear").dataset.sure = 1; $("clear").textContent = "Clear all: sure?"; } });
 addEventListener("hashchange", () => { const h = SLUG.indexOf(location.hash.slice(1)); if (h >= 0 && h !== H) choose(h, true); });
-addEventListener("claude:export", (e) => e.detail.setRows("#ph", hd.ph.map((p) => { const x = phText(p); return {Time: mmss(p.t0), Notes: x.notes, Chords: x.chords, Ends: x.ends, Flag: (flags[`${H}:${p.i}`] || {}).note || ""}; })));
+addEventListener("claude:export", (e) => e.detail.setRows("#ph", hd.ph.map((p) => { const x = phText(p); return {Time: mmss(p.t0), Notes: x.notes, Chords: x.chords, Ends: x.ends, Round: R + 1, Flag: (flags[`${H}:${R}:${p.i}`] || {}).note || ""}; })));
 
+try { R = Math.max(0, Math.min(3, +(localStorage.getItem("living-lfo-study-r") || 0))); DATA = ROUNDS.map((x) => x[R] || x[0]); } catch (e) {}
 let h0 = SLUG.indexOf(location.hash.slice(1));
 if (h0 < 0) { try { h0 = +(localStorage.getItem("living-lfo-study-h") ?? 4); } catch (e) { h0 = 4; } }
 size(); choose(h0 >= 0 && h0 < 16 ? h0 : 4, h0 >= 0 && location.hash.length > 1);
 renderFlags();
-window.claude?.hot?.snapshot?.(() => ({h: H, flags}));
+window.claude?.hot?.snapshot?.(() => ({h: H, r: R, flags}));
 }
 </script>
 </body>
