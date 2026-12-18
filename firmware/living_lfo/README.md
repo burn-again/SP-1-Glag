@@ -77,6 +77,30 @@ what the melody review (given with the v14 request) found missing: each note's n
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
 
+**What v21 changes.** No harbor's sound changes unless you ask for it with the editor.
+- The piano roll's key names what plays each lane: for each part (the arp's four voices, the
+  melody, the answers, the bass, the comping, anything else), the instrument that started most
+  of its notes over the last few seconds, and a second one with its share when there is one
+  ("low voice: Rhodes 70% + vibes 30%"). It names each note's own voice. The pad and drone, the
+  drums, the layers stacked inside one note (submerged's pluck and koto) and Glag's own
+  instruments at 0001 are not named.
+- The part editor, under the key: click a lane in the key (or pick a part) and set its level
+  (−24 to +12 dB), its cutoff (a one-pole low-pass, 100 = open) and one envelope knob (left:
+  shorter attack, decay and release and less sustain; right: longer attack, decay and release). It
+  applies to the harbor latched now and plays at once, blended by the harbor weights as you move
+  between corners. Settings are kept in the browser. Each set part writes a line,
+  `LLPART harbor=1101 (submerged) part=melody (sine (the glow)) level=-6dB cutoff=open
+  envelope=unchanged`; copy them and send them to have the change made in the harbor's sound.
+  The envelope knob does not reach Glag's own instruments at 0001.
+- Memory cuts for the device (lean build only; the full build is sample-identical to v20):
+  the synth reads Glag's sine table instead of its own copy (16 KB); the synth's stutter is kept
+  at 24 kHz, each pair of samples averaged, its length unchanged (16 KB); 0001's stutter memory
+  is 85 ms (16 KB), which shortens a slice only when a pulse is longer than 0.65 s; the unused
+  reverb diffusers in the lean build are gone (4 KB); a device build (`LL_DEVICE`) drops the
+  page's groove log (5 KB); Glag's outer-album wave table can be summed at each read instead of
+  stored (`GL_NO_XP_RAM`, 16 KB, the same values; Lesnoto does not use it). Lean levels after the
+  cuts, all 16 harbors, 40 s at ×1, seed 1: every median within 0.1 dB of the lean build before.
+
 **What v20 changes.** T1-T4 hold four presets (wind in E, glass in F, tide in F# at ×4,
 monolith in D♭ phrygian dominant): a tap on an empty scene loads its preset, keeping the scenes
 saved; a 5 s hold still saves a scene over it.
@@ -108,16 +132,29 @@ its stutter is 16-bit and 0.17 s (was a second, 384 KB).
 - Levels, 40 s at ×1, seed 1, median dBFS, full → lean: most harbors within 1 dB; room tone
   −35.7 → −32.8, glass −29.0 → −26.5, tide −16.7 → −14.7, the sequencer −15.3 → −17.6, aurora
   −34.1 → −41.0 (quieter: not yet matched). The full build is sample-identical to v20.
-- RAM, desktop build: the synth 80 KB (was 1.1 MB), Glag 226 KB, 0001's stutter memory 34 KB:
-  about 340 KB, still over the SP-1's 256 KB. Glag's device build is 189 KB with Zephyr; the next
-  cuts are Glag's lab-only buffers (the reverse reverb's 32 KB, the demo tables), the synth's copy
-  of Glag's sine table (16 KB) and its log (5 KB), and one stutter memory for both (32 KB).
+- RAM: see the device section below (v21's cuts bring it to about 235 KB plus Zephyr).
 
 **The device: not built yet.** The SP-1 is an nRF52840 (64 MHz Cortex-M4F, 256 KB RAM, 892 KB
-for the app) running Zephyr; Wakes (MIT) and the tape looper (MIT) are working audio firmwares
-to start from. The page's synth needs about 1.1 MB of RAM (its echo 512 KB, a 384 KB buffer, the
-reverb 98 KB) and this Glag build about 350 KB, so both must be cut to fit before a device build
-can run.
+for the app) running Zephyr; Glag runs on it (its device build: about 189 KB of RAM with Zephyr,
+voices at 24 kHz). Wakes (MIT) and the tape looper (MIT) are working audio firmwares to compare.
+Measured with arm-none-eabi-gcc 13.2 (`-mcpu=cortex-m4 -mthumb -mfloat-abi=hard
+-mfpu=fpv4-sp-d16 -O2`), static RAM (bss + data) of the device configuration (Glag with
+`GL_DEMO_PIECES GL_NO_HAZE_RAM GL_NO_REVERSE_RAM GL_NO_XP_RAM`, the synth with `LL_LEAN
+LL_DEVICE`):
+
+| part | before v21 | v21 |
+|---|---|---|
+| Glag (with piece 185) | 194.2 KB | 177.8 KB |
+| the synth | 81.5 KB | 39.7 KB |
+| 0001's glue and stutter | 33.9 KB | 17.5 KB |
+| the control engine | 0 | 0 |
+| total | 309.6 KB | 235.0 KB |
+
+Glag's device build spends about 21 KB beyond its engine (Zephyr, the stacks, the audio
+buffers: 189 KB less its engine's 168 KB), which puts this at about 256 KB: at the limit, with no
+margin. Further cuts that would change the sound a little: the synth's stutter at 85 ms (8 KB);
+0001's stutter keeping its two sends as one (4 KB); fewer synth voices (848 bytes each, 16 now).
+The rest is Glag's own: its tape (64 KB), its voices (35 KB) and its reverb (32 KB).
 
 **What v19 changes.** Embers is gone. Harbor 0001 is Lesnoto Brass, played by Glag's own
 engine (`glag/`), not by the Living LFO engine: piece 185 on seed 4258188276, the Rhythms

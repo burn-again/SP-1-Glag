@@ -120,6 +120,8 @@ EXPORT void lw_source_cycle(int dir) { ll_source_cycle(&E, dir); src_sel = E.src
 EXPORT void lw_source(int s) { ll_source_set(&E, s); src_sel = E.src_type; }
 EXPORT void lw_play(int on) { play_sel = on ? 1 : 0; ll_play(&E, play_sel); }
 EXPORT void lw_volume(float v) { ls_volume(v); }
+EXPORT int lw_part_timbre(int p) { return ls_part_timbre(p); }
+EXPORT void lw_part_set(int h, int p, float db, float cut, float env) { ls_part_set(h, p, db, cut, env); }
 EXPORT void lw_hold(int on) { ll_hold(&E, on); }
 EXPORT void lw_reroll(void) { ll_reroll(&E); }
 EXPORT void lw_lock(int on) { ll_lock(&E, on); }

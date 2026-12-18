@@ -330,16 +330,24 @@ static void xg(int k, float to, float dur, float amp, float pan)
 	if (pan >= 0.0f)
 		d->q[k] = clampf(pan, 0.0f, 1.0f);
 }
+#ifndef GL_NO_XP_RAM
 static float XG_W[TBL];                /* (one turn of the tone: 1, 0.45, 0.22 of its first three harmonics) */
 static uint8_t xg_wok;
+#define XG_WV(q) XG_W[q]
+#else
+/* (GL_NO_XP_RAM: the tone summed at each read, three table reads for one, the same values) */
+#define XG_WV(q) (SIN[q] + 0.45f * SIN[(2u * (q)) & (TBL - 1u)] + 0.22f * SIN[(3u * (q)) & (TBL - 1u)])
+#endif
 static int xr_gliss(xp_dev *d, float *A, float *B)
 {
 	const float bs = (float)VSUB / VSR;
+#ifndef GL_NO_XP_RAM
 	if (!xg_wok) {
 		for (uint32_t j = 0; j < TBL; j++)
 			XG_W[j] = SIN[j] + 0.45f * SIN[(2u * j) & (TBL - 1u)] + 0.22f * SIN[(3u * j) & (TBL - 1u)];
 		xg_wok = 1;
 	}
+#endif
 	d->clk += bs;
 	xp_glide(d);
 	const float g0 = d->g;
@@ -364,7 +372,7 @@ static int xr_gliss(xp_dev *d, float *A, float *B)
 		const float a = d->a[k] * 0.07f, al = a * (1.0f - d->pa[k]), ar = a * d->pa[k];
 		uint32_t p = d->ph[k];
 		for (uint32_t i = 0; i < VSUB / 2; i++) {
-			const float v = XG_W[p >> TBL_SHIFT];
+			const float v = XG_WV(p >> TBL_SHIFT);
 			L[i] += v * al;
 			R[i] += v * ar;
 			p += in;

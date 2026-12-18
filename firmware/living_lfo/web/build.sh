@@ -35,8 +35,8 @@ python3 -c "
 import base64
 page = open('emulator.html').read()
 wasm = base64.b64encode(open('build/living_lfo_lean.wasm', 'rb').read()).decode()
-page = page.replace('<title>Living LFO v20</title>', '<title>Living LFO v20 lean</title>', 1)
-page = page.replace('<h1>Living LFO <small>v20</small></h1>', '<h1>Living LFO <small>v20 lean: the device build</small></h1>', 1)
+page = page.replace('<title>Living LFO v21</title>', '<title>Living LFO v21 lean</title>', 1)
+page = page.replace('<h1>Living LFO <small>v21</small></h1>', '<h1>Living LFO <small>v21 lean: the device build</small></h1>', 1)
 open('build/living-lfo-lean.html', 'w').write(page.replace('@@WASM@@', wasm))
 "
 echo "build/living-lfo-lean.html ($(wc -c < build/living-lfo-lean.html) bytes)"

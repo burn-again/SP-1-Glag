@@ -84,12 +84,19 @@ static inline float gv_noise(uint32_t *r)   /* glag_new.h:204 nb_noise */
 /* Glag's sine: a 4096-point table read by the phase's top bits, no interpolation
  * (glag_engine.c:20-24, SIN[ph >> TBL_SHIFT]); here the phase in turns, its floor's bin (v12b:
  * was the page's polynomial sine, half of every voice's cost on the M4F model) */
+#ifdef LL_LEAN
+/* (lean: Glag's own table, filled by gl_init before this; 16 KB saved) */
+const float *gl_sin_tab(void);
+static const float *GV_SIN;
+static void gv_init(void) { GV_SIN = gl_sin_tab(); }
+#else
 static float GV_SIN[4096];
 static void gv_init(void)
 {
 	for (int i = 0; i < 4096; i++)
 		GV_SIN[i] = ll_sin_turns((float)i * (1.0f / 4096.0f));
 }
+#endif
 static inline float gv_sin(float t)
 {
 	return GV_SIN[(int32_t)(t * 4096.0f + 1048576.0f) & 4095];   /* (t > -256 turns) */

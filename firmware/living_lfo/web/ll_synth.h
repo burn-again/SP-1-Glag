@@ -151,6 +151,12 @@ void ls_event(const ll_event *ev);
 /* Render n samples (any n): L and R are overwritten. */
 void ls_render(float *L, float *R, int n);
 void ls_volume(float v);            /* master, 0..1 */
+/* v21: the parts as the roll draws them (0-3 the arp's voices, 4 the melody, 5 its answer and the
+ * counter-lines, 6 the bass line, 7 the comping, 8 the others): what each last played (its top timbre |
+ * the second's << 5 (31 none) | the top's share % << 10; -1 nothing yet), and the part editor: per harbor, level dB, cutoff 0..1 (1 open), envelope
+ * -1 plucked .. +1 swelling */
+int ls_part_timbre(int part);
+void ls_part_set(int harbor, int part, float db, float cut, float env);
 /* Shift + T1-T4: mute a layer (smoothly). 0 the drone and wind, 1 the lead (the arp's upper
  * voices), 2 the bass (the arp's low voice and the bass line), 3 the groove (drums, comping). */
 void ls_mute(int layer, int on);

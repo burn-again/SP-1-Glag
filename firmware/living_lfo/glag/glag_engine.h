@@ -339,6 +339,7 @@ extern volatile uint8_t gl_chord_root;   /* pitch class of the current chord */
 extern volatile uint8_t gl_playing, gl_frozen;
 extern volatile float gl_speed;          /* 1 = normal, less while slowing */
 extern float gl_ext_tk;
+const float *gl_sin_tab(void);   /* the 4097-point sine table, filled by gl_init */
 extern void (*gl_ext_pre)(float *hl, float *hr, float *e, float *v, int n);   /* (Living LFO) */                  /* Living LFO: the clock's extra factor (1: as Glag) */
 extern volatile float gl_peak;           /* output peak, 0..1, decays */
 /* the scope: what is playing, for the emulator's track view (written only while gl_scope_on;

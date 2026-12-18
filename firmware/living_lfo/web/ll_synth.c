@@ -484,6 +484,8 @@ typedef struct {
 	                                     * length (samples), the loud long note's fade; the
 	                                     * vibrato's growth (samples) */
 	int shc;                          /* v15: its contour (SH_*), or -1                       */
+	int part, pmark;                  /* v21: its part on the roll (P_*); its instrument noted */
+	float plp;                        /* v21: the part editor's low-pass state                   */
 	int mvt;                          /* v20: fog's sax, the sample its long note moves on (0 none) */
 	float mvd;                        /* ... by this many semitones */
 	int ot;                           /* v15: its ornament (OR_*), or -1                      */
@@ -677,6 +679,24 @@ static float play_t, play_s;
 static float vol_t = 0.7f, vol_s = 0.7f;
 static float lg_w, lg_wt;                /* v19: harbor 0001's weight (Lesnoto Brass, ll_glag.c), glided */
 static uint32_t lg_away;                 /* ... and how long it has been silent, samples */
+/* v21: the parts as the roll draws them, what each last played, and the part editor's settings
+ * per harbor (level dB, cutoff 0..1 with 1 open, envelope -1 plucked .. +1 swelling), blended by
+ * the harbors' weights like the sound tables */
+enum { P_V0, P_V1, P_V2, P_V3, P_MEL, P_ANS, P_BASS, P_COMP, P_OTHER, PN };
+static int part_next = -1;
+static int32_t part_tm[PN] = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
+static float pe_set[16][PN][3];
+static float pe_g[PN] = {1, 1, 1, 1, 1, 1, 1, 1, 1}, pe_k[PN] = {1, 1, 1, 1, 1, 1, 1, 1, 1}, pe_e[PN];
+static int pe_any;
+void ls_part_set(int h, int part, float db, float cut, float env)
+{
+	if (h < 0 || h > 15 || part < 0 || part >= PN)
+		return;
+	pe_set[h][part][0] = clampf(db, -40.0f, 12.0f);
+	pe_set[h][part][1] = clampf(1.0f - cut, 0.0f, 1.0f);     /* (stored as how much closed: zero is no change) */
+	pe_set[h][part][2] = clampf(env, -1.0f, 1.0f);
+}
+int ls_part_timbre(int part) { return part >= 0 && part < PN ? part_tm[part] : -1; }
 #ifdef LL_LEAN
 static float ln_l[48], ln_r[48], ln_e[48], ln_v[48], ln_z[4];   /* (lean: a millisecond for Glag's mix) */
 static int ln_i, ln_playing = 1;
@@ -802,10 +822,18 @@ static float dens_g = 1.0f;           /* v15, aurora: the lead and arp lower the
 #ifdef LL_LEAN
 /* the lean build (for the SP-1: Glag's 189 KB leaves about 65 KB): the stutter's memory 16-bit
  * and 0.17 s (32 KB); its repeats clamped to it */
-#define STN 8192
-static int16_t st_buf[2][STN];
+#define STN 8192                      /* (its length in samples at 48 kHz; kept at 24 kHz, the pairs averaged: 16 KB) */
+static int16_t st_buf[2][STN / 2];
+static float st_hl, st_hr;
 static inline int16_t st_w(float x) { x *= 8192.0f; return (int16_t)(x > 32767.0f ? 32767.0f : x < -32767.0f ? -32767.0f : x); }
 #define ST_R(x) ((float)(x) * (1.0f / 8192.0f))
+static inline float st_rd(int c, float q)   /* (q in 48 kHz samples) */
+{
+	const float h = q * 0.5f;
+	const int i = (int)h, i2 = (i + 1) & (STN / 2 - 1);
+	const float a = ST_R(st_buf[c][i]);
+	return a + (h - (float)i) * (ST_R(st_buf[c][i2]) - a);
+}
 #else
 #define STN 48000                     /* v6: the stutter's memory (v12b: a second) */
 static float st_buf[2][STN];
@@ -936,8 +964,13 @@ static int pre_pos;
 static float pre_d;
 
 #define AP_N 4
+#ifdef LL_LEAN                          /* (lean: the reverb is Glag's; these never run) */
+static const int AP_LEN[AP_N] = {1, 1, 1, 1};
+static float ap_buf[4];
+#else
 static const int AP_LEN[AP_N] = {155, 117, 413, 302};
 static float ap_buf[155 + 117 + 413 + 302];
+#endif
 static int ap_pos[AP_N];
 static const int FDN_LEN[8] = {2203, 2459, 2687, 2953, 3191, 3449, 3709, 3967};
 static float fdn_buf[FDN_SUM];
@@ -955,7 +988,11 @@ static float stir_a, stir_want, stir_y, stir_ph;        /* Glag's brushes' stir 
 static float dcx[2], dcy[2], level, lim_env;
 
 /* ---- the groove log ---- */
+#ifdef LL_DEVICE                       /* (the device has no page to show the log to) */
+#define LOGN 1
+#else
 #define LOGN 256
+#endif
 static float logb[LOGN * 5];
 static int logn, glog_ok;
 static void glog(int lane, float note, float vel, float len)
@@ -1401,6 +1438,23 @@ void ls_control(const ll_engine *e)
 	/* v19: harbor 0001 is Lesnoto Brass, the Glag engine playing (ll_glag.c): its weight, the
 	 * time rocker (slower: its tempo; faster from x1.41: wilder), PLAY */
 	lg_wt = clampf(o->wt[1], 0.0f, 1.0f);
+	pe_any = 0;                              /* (v21: the part editor, by the harbors' weights) */
+	for (int p = 0; p < PN; p++) {
+		float db = 0.0f, cl = 0.0f, en = 0.0f;
+		for (int c = 0; c < 16; c++) {
+			const float w = o->wt[c];
+			if (w > 0.0f) {
+				db += w * pe_set[c][p][0];
+				cl += w * pe_set[c][p][1];
+				en += w * pe_set[c][p][2];
+			}
+		}
+		pe_g[p] = p2(db * (1.0f / 6.0206f));
+		const float fc = 150.0f * p2(7.0f * (1.0f - cl));
+		pe_k[p] = cl < 0.001f ? 1.0f : clampf(6.2831853f * fc / SR, 0.001f, 1.0f);
+		pe_e[p] = en;
+		pe_any |= db < -0.01f || db > 0.01f || cl > 0.001f;
+	}
 	lg_time(p2(clampf(o->tpos, -3.0f, 3.0f)));
 #ifdef LL_LEAN
 	ln_playing = o->playing;
@@ -1508,11 +1562,14 @@ static float ent_run(slot *s, float y)
 }
 
 static float bass_att_add;             /* v20: added to the next bass note's attack (s) */
+
 static int note_on(int kind, float midi, float vel, float length, float pan, int wait,
 	float bright)
 {
 	const int i = grab(kind);
 	slot *s = &sl[i];
+	const int part_was = part_next;
+	part_next = -1;
 	if (s->on && s->wait <= 0) {                     /* (v6: a steal: no step where it stopped) */
 		const int lead = s->kind == K_LEAD || s->kind == K_COMP;
 		if (ghost_add(s, lead))
@@ -1864,6 +1921,25 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 			s->gbuf[k] = 0.0f;
 		s->env = 1.0f;
 		s->sq = 0;
+	}
+	/* v21: its part, and the part editor's envelope: plucked (attack, decay and release shorter,
+	 * the sustain lower) or swelling (all longer), up to 5.7 times (Glag's voices keep theirs) */
+	s->part = part_was >= 0 ? part_was : kind == K_BASS ? P_BASS : kind == K_COMP ? P_COMP :
+		kind == K_ARPBASS ? P_V0 : P_OTHER;
+	s->pmark = 0;
+	s->plp = 0.0f;
+	{
+		const float e = pe_e[s->part];
+		if (e < -0.01f || e > 0.01f) {
+			const float f = p2(2.5f * e);
+			s->attn = (int)((float)s->attn * f) + 1;
+			s->att = 1.0f / (float)s->attn;
+			s->dec = 1.0f - (1.0f - s->dec) / f;
+			if (s->rel < 0.99999f)
+				s->rel = 1.0f - (1.0f - s->rel) / f;
+			if (e < 0.0f)
+				s->sus *= 1.0f + 0.7f * e;
+		}
 	}
 	if (ls_note_hook) {                              /* (the study tool's: every note as it starts) */
 		int t = 0;
@@ -3889,6 +3965,7 @@ void ls_event(const ll_event *ev)
 			/* v6: a soft low voice answering, a counterpoint: glow and triangle, an octave
 			 * down if it is not low already */
 			const float m = (float)ev->note - (ev->note > 47 ? 12.0f : 0.0f);
+			part_next = P_ANS;
 			const int i = note_on(K_COMP, m, ev->vel, ev->length * 1.5f, -0.25f, 0, 1.0f);
 			for (int t = 0; t < NT; t++)
 				sl[i].w[t] = 0.0f;
@@ -3902,6 +3979,7 @@ void ls_event(const ll_event *ev)
 		}
 		/* (v18, rule 7 on the answer in embers, fog, lamplight: on the chord it lands on) */
 		const float am = r18_noir() ? (float)ll_r7_fix(eng, ev->note) : (float)ev->note;
+		part_next = P_ANS;
 		const int i = note_on(K_COMP, am, ev->vel, ev->length, 0.3f, 0, 1.0f);
 		sl[i].amp = 0.85f * vel * (snd[S_CP_LVL] > 0.25f ? snd[S_CP_LVL] : 0.25f);
 		return;
@@ -4064,6 +4142,7 @@ void ls_event(const ll_event *ev)
 			fog_last_m = m + mvd;
 		}
 		r18_mel = r18m;
+		part_next = mel ? P_MEL : v;
 		const int i = note_on(kind, m, ev->vel, nlen,
 			mel ? -0.1f : V_PAN[v] + (d ? -0.2f * V_PAN[v] : 0.0f), late, mel ? 1.1f : V_BRIGHT[v]);
 		r18_mel = 0;
@@ -4981,6 +5060,24 @@ static void control(void)
 		slot *s = &sl[i];
 		if (!s->on)
 			continue;
+		if (!s->pmark) {                         /* (v21: what the part plays, for the roll's key) */
+			int t = 0, t2 = -1;
+			for (int k = 1; k < NT; k++)
+				if (s->w[k] > s->w[t])
+					t = k;
+			for (int k = 0; k < NT; k++)
+				if (k != t && s->w[k] > 0.05f && (t2 < 0 || s->w[k] > s->w[t2]))
+					t2 = k;
+			int a = t, b = 31, pc = 100;
+			if (s->gv >= 0 || s->horn)
+				a = s->gv >= 0 ? s->gv : s->horn;
+			else if (t2 >= 0) {
+				b = t2;
+				pc = (int)(100.0f * s->w[t] / (s->w[t] + s->w[t2]) + 0.5f);
+			}
+			part_tm[s->part] = (int32_t)(a | b << 5 | pc << 10);   /* (top timbre, the second (31 none), the top's share %) */
+			s->pmark = 1;
+		}
 		if (s->gv >= 0) {
 			/* v12: a Glag voice: its millisecond, as Glag makes it (ll_gv.h); no page filter */
 			if (s->wait > 0) {
@@ -5616,6 +5713,14 @@ void ls_render(float *L, float *R, int n)
 			else
 				y = svf_run(&s->fs, &s->fc, x, 1.0f, 0.0f, 0.0f);
 		gv_out:
+			if (pe_any) {                            /* (v21: the part editor's level and low-pass) */
+				const int pp = s->part;
+				if (pe_k[pp] < 0.999f) {
+					s->plp += pe_k[pp] * (y - s->plp);
+					y = s->plp;
+				}
+				y *= pe_g[pp];
+			}
 			/* Glag's waveshapers, each note its own (so no two notes intermodulate): the
 			 * Chebyshev exciter (the note brought to full scale by its own level, T2 the octave,
 			 * T3 the twelfth, the level put back) on the lead and the comping; the fuzz (a
@@ -5735,8 +5840,18 @@ void ls_render(float *L, float *R, int n)
 
 		/* v6: the stutter: the lead's and comping's last eighth or sixteenth, again and again
 		 * for a step or two, each pass faded in and out over 2 ms */
+#ifdef LL_LEAN
+		if (st_pos & 1) {
+			st_buf[0][st_pos >> 1] = st_w(0.5f * (st_hl + stl));
+			st_buf[1][st_pos >> 1] = st_w(0.5f * (st_hr + str));
+		} else {
+			st_hl = stl;
+			st_hr = str;
+		}
+#else
 		st_buf[0][st_pos] = st_w(stl);
 		st_buf[1][st_pos] = st_w(str);
+#endif
 		if (st_left > 0 || st_g > 1e-4f) {
 			st_g += ((st_left > 0 ? 1.0f : 0.0f) - st_g) * 0.01f;
 			const int ip = (int)st_fi;
@@ -5747,8 +5862,14 @@ void ls_render(float *L, float *R, int n)
 			const float fr = st_fi - (float)ip;
 			const int a = ip, e = st_len - ip;
 			const float wdw = a < 96 ? (float)a * (1.0f / 96.0f) : e < 96 ? (float)e * (1.0f / 96.0f) : 1.0f;
+#ifdef LL_LEAN
+			(void)j2;
+			l += st_g * (wdw * st_rd(0, (float)j + fr) - stl);
+			r += st_g * (wdw * st_rd(1, (float)j + fr) - str);
+#else
 			l += st_g * (wdw * (ST_R(st_buf[0][j]) + fr * (ST_R(st_buf[0][j2]) - ST_R(st_buf[0][j]))) - stl);
 			r += st_g * (wdw * (ST_R(st_buf[1][j]) + fr * (ST_R(st_buf[1][j2]) - ST_R(st_buf[1][j]))) - str);
+#endif
 			st_fi += st_rate;
 			if (st_fi >= (float)(st_len - 1))
 				st_fi = 0.0f;

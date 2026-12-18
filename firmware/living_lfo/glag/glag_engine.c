@@ -22,6 +22,7 @@
 static float SIN[TBL + 1];
 
 static inline float sin_u(uint32_t ph) { return SIN[ph >> TBL_SHIFT]; }   /* full turn = 2^32 */
+const float *gl_sin_tab(void) { return SIN; }   /* (the Living LFO's lean build reads this table, not its own) */
 
 /* 2^x, |x| < 60. Round-to-nearest split, 5th-order series on [-0.5, 0.5]: exact at 0, so
  * coefficients just below 1 come out right (a decay must not stop or grow). */

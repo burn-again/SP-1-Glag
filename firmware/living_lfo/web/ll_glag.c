@@ -18,7 +18,11 @@
 #include "ll_glag.h"
 #include "../glag/glag_engine.h"
 
+#ifdef LL_LEAN
+#define LG_RING 2048u                        /* (lean: 85 ms, 16 KB; a slice is an eighth of a pulse at most, so only pulses past 0.65 s are clamped) */
+#else
 #define LG_RING 4096u                        /* the stutter's memory, 0.17 s at 24 kHz (a power of 2) */
+#endif
 #define LG_XF 48                             /* its crossfades, 2 ms at 24 kHz */
 
 static gl_patch base, now;
