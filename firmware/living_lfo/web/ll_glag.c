@@ -8,12 +8,18 @@
  * control down to its 20 BPM, the clock past it); multiplied, from x1.41, the play murks, more at
  * every step to x8: more echo and reverb, a low-pass closing and wandering, distortion (dirty
  * tails, then overdrive, then fuzz, XOR crush in bursts at the top), the echo thrown and held,
- * the tape head repeating, and beat repeats of the last fraction of a pulse. */
+ * the tape head repeating, and beat repeats of the last fraction of a pulse.
+ *
+ * v20: no distortion below x2.83 (the Chebyshev on the tails crackled like vinyl), no head
+ * repeats or XOR crush, and the beat repeats moved to the start of the chain: they take the dry
+ * instruments and the echo and reverb sends inside the engine (gl_ext_pre, 24 kHz), before the
+ * distortion, the filter and the effects, with 2 ms crossfades at every splice. */
 #include <string.h>
 #include "ll_glag.h"
 #include "../glag/glag_engine.h"
 
-#define LG_RING 32768u                       /* the beat repeat's memory, 0.68 s (a power of 2) */
+#define LG_RING 4096u                        /* the stutter's memory, 0.17 s at 24 kHz (a power of 2) */
+#define LG_XF 48                             /* its crossfades, 2 ms at 24 kHz */
 
 static gl_patch base, now;
 static int16_t pcm[2 * 48];
@@ -21,17 +27,18 @@ static float fq[2 * 48];
 static int fq_n, fq_i;
 static double gain, gain_t;                  /* 10^((-24 - -23.5) / 20), in double as render.js */
 static float t_aim = 1.0f, t_cur = 1.0f, trim = 1.0f;
-static int cheb_ok = 1;             /* the Chebyshev on the tails only on the way up from x1 */
 static float k_wild, lfo;
 static uint32_t rng = 0x9e3779b9u, blocks, rounds, posted_at;
 static int last_cyc, last_pul, pulse_len = 9750, since_pulse;
 static int looping, playing = 1;
 static int hold_left, head_left, xor_left;   /* pulses left of an echo throw, a head repeat, crush */
 static int dist_now = -1;                    /* the distortion: type * 64 + amount * 4 + where */
-static float ring[2][LG_RING];
+static int16_t ring[4][LG_RING];             /* dry left, dry right, echo send, reverb send */
+static float ring_g = 4096.0f;               /* (int16 at 1/8 full scale: headroom for the sum) */
 static uint32_t rw;
-static int st_left, st_len, st_pos, st_from;  /* a beat repeat: samples left, its slice, where */
+static int st_left, st_len, st_pos, st_from, st_in;   /* a stutter: samples left, its slice, where, its way in */
 
+static void pre(float *hl, float *hr, float *e, float *v, int n);
 static float rnd(void)
 {
 	rng ^= rng << 13;
@@ -100,8 +107,8 @@ void lg_start(void)
 	gl_world(GW_SONG, 0.0f);
 	gl_ext_tk = 1.0f;
 	gl_dist(0, 0, 0);
+	gl_ext_pre = pre;
 	dist_now = 0;
-	cheb_ok = 1;
 	fq_n = fq_i = 0;
 	gain = 0.0;
 	gain_t = 0.94406087628592338;
@@ -116,6 +123,7 @@ void lg_start(void)
 	looping = 0;
 	rw = 0;
 	memset(ring, 0, sizeof ring);
+	st_left = st_in = 0;
 }
 
 void lg_play(int on)
@@ -173,21 +181,11 @@ static void steer(void)
 		posted_at = blocks;
 	}
 	int type = 0, amt = 0, post = 0;
-	cheb_ok = k <= 0.0f ? 1 : k >= 0.34f ? 0 : cheb_ok;
 	if (k > 0.0f) {
 		amt = 1 + (int)(k * 3.99f);
-		if (xor_left > 0) {
-			type = GD_XOR;                   /* a cycle crushed, everything */
-			amt = 3;
-			post = 1;
-		} else if (k < 0.34f && cheb_ok) {
-			type = GD_CHEBYSHEV;             /* the tails dirty, the instruments clean */
-			post = 2;
-		} else if (k < 0.34f) {
-			type = GD_OVERDRIVE;             /* (coming down from wild: the Chebyshev on a full
-			                                    reverb bursts to -7.6 dBFS, so the instruments instead) */
-			amt = 1;
-		} else
+		if (k < 0.34f)
+			amt = 0;                         /* (v20: x1.41 and x2 clean; the Chebyshev crackled) */
+		else
 			type = k < 0.67f ? GD_OVERDRIVE : GD_FUZZ;   /* on the instruments, into the echo */
 	}
 	const int dist = type * 64 + amt * 4 + post;
@@ -220,28 +218,68 @@ static void on_pulse(int cyc_new)
 			gl_perform(GF_HOLD_ECHO, 1.0f);
 			hold_left = rnd() < 0.5f ? 3 : 7;
 		}
-		if (!head_left && k > 0.55f && rnd() < 0.3f * k) {          /* the tape head repeating */
-			gl_perform(GF_HEAD, 1.0f);
-			head_left = 2 + (int)(rnd() * 5.0f);
-		}
-		if (!xor_left && k > 0.9f && rnd() < 0.25f)
-			xor_left = 7;                                             /* a cycle crushed */
 	}
-	/* a beat repeat: the last half, quarter or eighth of a pulse, two to six times */
+	/* a stutter: the last quarter or eighth of a pulse (a sixteenth of the pulse at the top), two
+	 * to six times, taken before the effects (24 kHz) */
 	if (!st_left && k > 0.35f && rnd() < 0.05f * (k - 0.35f) / 0.65f + 0.01f * k) {
-		static const int DIV[3] = {2, 4, 8};
-		int L = pulse_len / DIV[(int)(rnd() * 2.999f)];
-		if (L < 480)
-			L = 480;
-		if (L > (int)LG_RING / 2)
-			L = (int)LG_RING / 2;
+		static const int DIV[3] = {4, 8, 16};
+		int L = pulse_len / 2 / DIV[(int)(rnd() * (k > 0.8f ? 2.999f : 1.999f))];
+		if (L < 4 * LG_XF)
+			L = 4 * LG_XF;
+		if (L > (int)LG_RING - 2 * LG_XF)
+			L = (int)LG_RING - 2 * LG_XF;
 		int reps = 2 + (int)(rnd() * 4.999f);
-		if (L * reps > 24000)
-			reps = 24000 / L > 1 ? 24000 / L : 2;
+		if (L * reps > 12000)
+			reps = 12000 / L > 1 ? 12000 / L : 2;
 		st_len = L;
 		st_pos = 0;
+		st_in = 0;
 		st_left = L * reps;
 		st_from = (int)((rw - (uint32_t)L) & (LG_RING - 1u));
+	}
+}
+
+static int16_t to16(float x)
+{
+	x *= ring_g;
+	return (int16_t)(x > 32767.0f ? 32767.0f : x < -32767.0f ? -32767.0f : x);
+}
+/* the stutter, inside the engine before the distortion and the effects: the dry pair and the two
+ * sends kept 0.17 s; while it plays, the slice loops, each turn crossfaded into the next over its
+ * last 2 ms, the way in and out crossfaded with the live play over 2 ms. Nothing is written while
+ * it plays (the slice stays whole). */
+static void pre(float *hl, float *hr, float *e, float *v, int n)
+{
+	float *x[4] = {hl, hr, e, v};
+	const float ig = 1.0f / ring_g;
+	for (int i = 0; i < n; i++) {
+		if (st_left <= 0) {
+			const uint32_t w = rw & (LG_RING - 1u);
+			for (int c = 0; c < 4; c++)
+				ring[c][w] = to16(x[c][i]);
+			rw++;
+			continue;
+		}
+		const int L = st_len, p = st_pos;
+		const int j = (st_from + p) & (int)(LG_RING - 1u);
+		float g1 = 1.0f, g2 = 0.0f;
+		int j2 = j;
+		if (p >= L - LG_XF) {                /* the turn's end into the slice's start */
+			g2 = (float)(p - (L - LG_XF)) * (1.0f / LG_XF);
+			g1 = 1.0f - g2;
+			j2 = (st_from + p - (L - LG_XF)) & (int)(LG_RING - 1u);
+		}
+		const float fi = st_in < LG_XF ? (float)st_in * (1.0f / LG_XF) : 1.0f;
+		const float fo = st_left < LG_XF ? (float)st_left * (1.0f / LG_XF) : 1.0f;
+		const float m = fi * fo;
+		for (int c = 0; c < 4; c++) {
+			const float s = ((float)ring[c][j] * g1 + (float)ring[c][j2] * g2) * ig;
+			x[c][i] = x[c][i] * (1.0f - m) + s * m;
+		}
+		st_in++;
+		st_pos = p + 1 >= L ? LG_XF : p + 1;
+		if (--st_left == 0)
+			rw = 0;                          /* (the memory starts afresh) */
 	}
 }
 
@@ -290,22 +328,6 @@ void lg_render(float *l, float *r, int n)
 		if (k_wild > 0.0f) {                 /* (the murk's level held: -7.5 dB at x8) */
 			a *= trim;
 			b *= trim;
-		}
-		ring[0][rw & (LG_RING - 1u)] = a;
-		ring[1][rw & (LG_RING - 1u)] = b;
-		rw++;
-		if (st_left > 0) {
-			/* the slice, 2 ms fades at its ends, into and out of the live play */
-			const int j = (st_from + st_pos) & (int)(LG_RING - 1u);
-			const int e = st_pos < st_len - st_pos ? st_pos : st_len - st_pos;
-			const float f = e < 96 ? (float)e / 96.0f : 1.0f;
-			const float fo = st_left < 96 ? (float)st_left / 96.0f : 1.0f;
-			const float x = f * fo;
-			a = a * (1.0f - fo) + ring[0][j] * x;
-			b = b * (1.0f - fo) + ring[1][j] * x;
-			if (++st_pos >= st_len)
-				st_pos = 0;
-			st_left--;
 		}
 		l[i] = a;
 		r[i] = b;

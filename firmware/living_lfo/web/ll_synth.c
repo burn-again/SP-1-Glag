@@ -275,12 +275,17 @@ const float LS_SOUND[16][S_N] = {
 	/* 1010 tide: a sweeping ensemble pad over a sub */
 	/* (v16, asked: thicker across the board: a square under the saws, more of the chord's
 	 * colours, wider, the cutoff higher; the lead a triangle with a saw in it) */
-	[10] = {[S_PAD_TRI] = 0.35f, [S_PAD_SAW] = 0.6f, [S_PAD_SQR] = 0.2f, [S_PAD_SUB] = 0.4f, [S_PAD_EXT] = 0.85f,
-	        [S_PAD_CHORUS] = 0.75f, [S_CUT] = 0.7f,
-	        [S_LD_TRI] = 0.65f, [S_LD_SAW] = 0.35f, [S_LD_OCT] = -12.0f, [S_LD_LVL] = 0.7f,
-	        [S_BS_SINE] = 1.0f,
-	        [S_DLY_MIX] = 0.15f, [S_DLY_STEPS] = 8.0f, [S_DLY_FB] = 0.45f, [S_DLY_TONE] = 0.4f,
-	        [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 0.6f, [S_VERB_PRE] = 0.2f, [S_SWEEP_X] = 1.0f, [S_THICK] = 1.0f},
+	/* (v20, asked: thick like off-world, its own character: the saws fuller over a stronger
+	 * sub, slow swells, the cutoff down from 0.7 to 0.1 (v16's brightness read as thin), a held
+	 * low bass under the chords, a bigger room and more echo, a touch of the exciter; the
+	 * tangled filter waves and the saw chord underneath stay its own) */
+	[10] = {[S_PAD_TRI] = 0.35f, [S_PAD_SAW] = 0.95f, [S_PAD_SQR] = 0.25f, [S_PAD_SUB] = 0.65f, [S_PAD_EXT] = 0.85f,
+	        [S_PAD_SWELL] = 1.5f, [S_PAD_CHORUS] = 0.85f, [S_CUT] = 0.1f,
+	        [S_LD_TRI] = 0.65f, [S_LD_SAW] = 0.35f, [S_LD_OCT] = -12.0f, [S_LD_LVL] = 0.7f, [S_LD_CHR] = 0.35f,
+	        [S_BS_SINE] = 0.7f, [S_BS_TRI] = 0.3f, [S_BS_OCT] = -12.0f, [S_BS_LVL] = 0.34f, [S_PAT_DOOM] = 1.0f,
+	        [S_DLY_MIX] = 0.26f, [S_DLY_STEPS] = 8.0f, [S_DLY_FB] = 0.5f, [S_DLY_TONE] = 0.4f,
+	        [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 0.9f, [S_VERB_PRE] = 0.35f, [S_SWEEP_X] = 1.0f, [S_THICK] = 1.0f,
+	        [S_CHEB] = 0.1f, [S_GLUE] = 0.2f},
 	/* 1011 off-world: saw brass swelling on each chord, a tenor sax over it, wide chorus, a
 	 * huge room */
 	[11] = {[S_PAD_SAW] = 1.0f, [S_PAD_SUB] = 0.4f, [S_PAD_EXT] = 0.5f, [S_PAD_SWELL] = 2.5f,
@@ -466,6 +471,7 @@ typedef struct {
 	float tone, amp, gl, gr, f0, pluck, bright;
 	float breath;                     /* the sax's breath, low-passed noise                  */
 	float cdc;                        /* the exciter's octave term's mean, taken out         */
+	float fzv;                        /* v20: a soft saturation in place of the fuzz, this note's drive (0 off) */
 	int n;                            /* samples since it began (the sax's late vibrato)      */
 	/* v6, Glag's horns and cello: the breath's or bow's two poles, the Harmon's or body's band,
 	 * the brightness (once a ms), the late vibrato */
@@ -478,6 +484,8 @@ typedef struct {
 	                                     * length (samples), the loud long note's fade; the
 	                                     * vibrato's growth (samples) */
 	int shc;                          /* v15: its contour (SH_*), or -1                       */
+	int mvt;                          /* v20: fog's sax, the sample its long note moves on (0 none) */
+	float mvd;                        /* ... by this many semitones */
 	int ot;                           /* v15: its ornament (OR_*), or -1                      */
 	float ol, onu, ond, osp, otr;     /* the note's length (s), the neighbours above and below
 	                                   * (semitones), a turn's or mordent's note (s), a trill's span */
@@ -775,6 +783,8 @@ static uint32_t gl_at[4];
 static float info[16];
 static int subpos;
 static float grid = 0.25f;            /* the grid's period, seconds (from the last step) */
+static int bar_steps = 16;            /* v20: steps in a bar, as the groove last had it */
+static float fog_last_m = -1.0f;      /* v20: fog's sax, its last note (the line's direction) */
 static int since_step;                /* samples since the last step */
 static float ck_met[6];               /* the crackle hats' own metal */
 static uint32_t cur_st;               /* v6: the grid's step now */
@@ -1463,6 +1473,7 @@ static float ent_run(slot *s, float y)
 	return s->ez * s->eg;
 }
 
+static float bass_att_add;             /* v20: added to the next bass note's attack (s) */
 static int note_on(int kind, float midi, float vel, float length, float pan, int wait,
 	float bright)
 {
@@ -1651,6 +1662,9 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		att = snd[S_LD_ATT];
 	if (eng && eng->out.harmony == 8 && env_slow > 0.0f)
 		att += (kind == K_BASS ? 0.35f : 0.25f) * env_slow;   /* (v11: monolith slower: every attack smooth) */
+	if (kind == K_BASS)
+		att += bass_att_add;                     /* (v20: dripping's bass, each hit its own attack) */
+	s->fzv = 0.0f;
 	/* the time rocker's envelope, on the arp and (half as far) the comping: slower, a swell,
 	 * a sustain and a long release; faster, a click of an attack and a shorter note */
 	s->sus = 0.0f;
@@ -1772,6 +1786,8 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 	}
 	/* v15: the ornament, on the page's own voices (Glag's keep their own pitch) */
 	s->ot = -1;
+	s->mvt = 0;
+	s->mvd = 0.0f;
 	s->opo = 0.0f;
 	s->orr = 1.0f;
 	s->oa = 1.0f;
@@ -2479,9 +2495,10 @@ static void flute_echo(int n, int gap_steps)
 	fe_cool = 9000;
 	for (int k = 0; k < n && k < mel_hn && k < 6; k++) {
 		float m = (float)mel_hist[(mel_hn - 1 - k + 60) % 6];
-		while (m < 72.0f)
+		/* (v20, asked: an octave lower, C4 to D5: up at C5 to D6 it was ear-splitting) */
+		while (m < 60.0f)
 			m += 12.0f;
-		while (m > 86.0f)
+		while (m > 74.0f)
 			m -= 12.0f;
 		eq_add(T_FLUTE, m, (0.2f - 0.04f * (float)k) * snd[S_LD_LVL], 1.6f * grid,
 			k & 1 ? 0.5f : -0.5f, (int)((float)(gap_steps * (k + 1) + k) * grid * 1000.0f));
@@ -3201,6 +3218,7 @@ static void step(const ll_event *ev)
 	}
 	/* the phrase (four bars): a dropout bar drawn at its start */
 	const int bar16 = bar == 16 ? 16 : 8;
+	bar_steps = bar16;
 	const int pb = (int)((st / (uint32_t)bar16) & 3u);
 	/* v8: Glag's noir (embers, umbrella, fog, lamplight, full bloom's noir) and the dub */
 	const int noir = o->harmony == 1 || o->harmony == 9 || o->harmony == 12 ||   /* (v11: umbrella city pop) */
@@ -3329,7 +3347,9 @@ static void step(const ll_event *ev)
 			while (gap < 8 && DUB_RIFF[rf][(stp + gap) & 15] == R_)
 				gap++;
 			const float len = ((float)gap * 0.9f) * (1.0f + env_slow) * (float)every;
-			const float vel = ((stp & 7) == 0 ? 0.95f : 0.75f) * (0.9f + 0.2f * h01(st, 87u));
+			/* (v20, asked: softer and not the same every hit: the level, the attack, the
+			 * brightness and the saturation each drawn per note) */
+			const float vel = ((stp & 7) == 0 ? 0.8f : 0.62f) * (0.75f + 0.4f * h01(st, 87u));
 			float m = (float)ll_midi(eng, ev->degree + d - 7) + voice_shift(0);
 			/* (v16, asked, after Jah Shaka: the bass low, the sub, never up in the high
 			 * registers: folded into E1 to G2) */
@@ -3343,7 +3363,10 @@ static void step(const ll_event *ev)
 			if (m - 12.0f >= 24.0f)
 				m -= 12.0f;
 			damp(bass_slot, bass_age);
-			bass_slot = note_on(K_BASS, m, vel, len * grid, 0.0f, 0, 1.0f);
+			bass_att_add = 0.008f + 0.05f * h01(st, 88u);
+			bass_slot = note_on(K_BASS, m, vel, len * grid, 0.0f, 0, 0.45f + 0.45f * h01(st, 89u));
+			bass_att_add = 0.0f;
+			sl[bass_slot].fzv = 0.15f + 0.45f * h01(st, 90u);
 			sl[bass_slot].amp *= 0.8f * snd[S_BS_LVL];
 			if (snd[S_DUB_THROW] > 0.01f && h01(st, 99u) < ((stp & 7) ? 0.4f : 0.12f) *
 				(dub_mode >= 2 ? 1.5f : 1.0f) * snd[S_DUB_THROW])
@@ -3987,10 +4010,39 @@ void ls_event(const ll_event *ev)
 		}
 		const int late = mel && !d && orn_next == OR_LATE ?     /* (v15: an entrance 60-130 ms late) */
 			(int)((0.06f + 0.07f * h01((uint32_t)mel_hn, 553u)) * SR) : 0;
+		/* v20 (asked, fog's sax): no note held a bar or more on one pitch. Longer than three
+		 * quarters of a bar, it is cut to a bar and a half at most and moves a scale step at its
+		 * middle (a whole or a half tone), on in the line's direction: up if it came up, down
+		 * if it came down */
+		float nlen = ev->length, mvd = 0.0f;
+		const int fogm = hm == 9 && mel && !d && kind == K_LEAD;
+		if (fogm) {
+			const float bar_s = (float)bar_steps * grid;
+			if (nlen > 1.5f * bar_s)
+				nlen = 1.5f * bar_s;
+			if (nlen >= 0.75f * bar_s) {
+				const int dir = fog_last_m < 0.0f || m == fog_last_m ? (h01((uint32_t)mel_hn, 611u) < 0.5f ? 1 : -1) :
+					m > fog_last_m ? 1 : -1;
+				mvd = (float)ll_midi(eng, deg_near(m) + dir) - m;
+				if (mvd * (float)dir < 1.0f || mvd * (float)dir > 2.0f)
+					mvd = (float)dir * (h01((uint32_t)mel_hn, 612u) < 0.5f ? 1.0f : 2.0f);
+			}
+			fog_last_m = m + mvd;
+		}
 		r18_mel = r18m;
-		const int i = note_on(kind, m, ev->vel, ev->length,
+		const int i = note_on(kind, m, ev->vel, nlen,
 			mel ? -0.1f : V_PAN[v] + (d ? -0.2f * V_PAN[v] : 0.0f), late, mel ? 1.1f : V_BRIGHT[v]);
 		r18_mel = 0;
+		if (fogm) {
+			/* (v20, asked: a sax's envelope, not an organ's: it blooms, then sinks toward 65 %
+			 * over the note, breathing; a long note's move re-tongued with a small dip) */
+			sl[i].sus = 0.65f;
+			sl[i].dec = decay(clampf(0.6f * nlen, 0.4f, 2.5f));
+			if (mvd != 0.0f) {
+				sl[i].mvt = (int)(0.5f * nlen * SR) + late;
+				sl[i].mvd = mvd;
+			}
+		}
 		sl[i].amp = 0.8f * vel * snd[S_LD_LVL] * (d ? 0.65f : 1.0f) * (mel ? 1.1f : 1.0f) *
 			(ev->flags & LL_EVF_UNISON ? 0.45f : 1.0f) * (kind == K_ARPBASS ? 0.9f : 1.0f);
 		if (hm == 5 && !drip_turn)                 /* (v11: dripping's melody before its arp) */
@@ -4910,6 +4962,15 @@ static void control(void)
 			}
 			continue;
 		}
+		if (s->ot < 0 && s->mvt > 0) {
+			/* (v20: fog's sax, its long note moving a step at its middle: slurred over ~15 ms,
+			 * re-tongued with a dip of 30 % over 40 ms) */
+			const int dn = s->n - s->mvt;
+			s->opo += ((dn >= 0 ? s->mvd : 0.0f) - s->opo) * 0.07f;
+			s->orr = p2(s->opo * (1.0f / 12.0f));
+			const float u = dn < -960 || dn > 960 ? 1.0f : 1.0f - 0.3f * (1.0f - (float)(dn < 0 ? -dn : dn) * (1.0f / 960.0f));
+			s->oa = u;
+		}
 		if (s->ot >= 0) {                          /* (v15: the ornament, this millisecond) */
 			float po, a, b, vd;
 			orn_eval(s, (float)s->n * (1.0f / SR), &po, &a, &b, &vd);
@@ -5413,6 +5474,11 @@ void ls_render(float *L, float *R, int n)
 					s->cdc += 0.002f * (t2 - s->cdc);
 					y += 1.3f * a * (0.5f * (t2 - s->cdc) + 0.75f * u * (4.0f * u * u - 3.0f));
 				}
+			} else if (s->fzv > 0.0f) {
+				/* v20 (asked: dripping's bass softer, less square, not the same every hit): a
+				 * soft saturation, rounded, its drive drawn per note */
+				const float d = 1.0f + 4.0f * s->fzv, z = y * d;
+				y += s->fzv * (1.15f * z / (d * (1.0f + (z < 0.0f ? -z : z))) - y);   /* (unity for small notes) */
 			} else {
 				const float f = snd[S_FUZZ];
 				if (f > 0.01f) {

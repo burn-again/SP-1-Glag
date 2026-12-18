@@ -253,6 +253,9 @@ volatile uint8_t gl_playing = 1, gl_frozen;
 volatile float gl_speed = 1.0f;
 /* Living LFO (harbor 0001): the clock slowed past the Tempo control's 20 BPM, 1 as Glag runs */
 float gl_ext_tk = 1.0f;
+/* (Living LFO: a hook on the dry instruments and the echo and reverb sends, 24 kHz, each 1 ms,
+ * before the distortion and the effects: the page's stutters go in here) */
+void (*gl_ext_pre)(float *hl, float *hr, float *e, float *v, int n) = 0;
 volatile float gl_peak;
 
 /* one oscillator voice: 2-op FM (or 1-op with feedback, or two carriers for the bass) */
@@ -5819,6 +5822,8 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			vd_s[0] = d1;
 			vd_s[1] = d2;
 		}
+		if (gl_ext_pre)                              /* (Living LFO) */
+			gl_ext_pre(HL, HR, E, V, (int)VSUB);
 		/* distortion before the effects: the dry mix and what goes into them, at 24 kHz. The
 		 * middle of the image is distorted and the sides left clean: half the work, and
 		 * instruments panned wide keep their spread. */

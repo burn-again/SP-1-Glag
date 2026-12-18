@@ -338,7 +338,8 @@ extern volatile float gl_beat;           /* 0..1 phase of the current beat */
 extern volatile uint8_t gl_chord_root;   /* pitch class of the current chord */
 extern volatile uint8_t gl_playing, gl_frozen;
 extern volatile float gl_speed;          /* 1 = normal, less while slowing */
-extern float gl_ext_tk;                  /* Living LFO: the clock's extra factor (1: as Glag) */
+extern float gl_ext_tk;
+extern void (*gl_ext_pre)(float *hl, float *hr, float *e, float *v, int n);   /* (Living LFO) */                  /* Living LFO: the clock's extra factor (1: as Glag) */
 extern volatile float gl_peak;           /* output peak, 0..1, decays */
 /* the scope: what is playing, for the emulator's track view (written only while gl_scope_on;
  * reads nothing back, so it can't change the sound). The layout is read by offset in the page. */
