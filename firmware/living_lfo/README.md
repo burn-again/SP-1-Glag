@@ -77,6 +77,31 @@ what the melody review (given with the v14 request) found missing: each note's n
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
 
+**What v20 changes.** T1-T4 hold four presets (wind in E, glass in F, tide in F# at ×4,
+monolith in D♭ phrygian dominant): a tap on an empty scene loads its preset, keeping the scenes
+saved; a 5 s hold still saves a scene over it.
+- Lesnoto Brass (0001): no distortion at ×1.41 and ×2 (the Chebyshev on the tails crackled like
+  vinyl); no head repeats or XOR crush. The stutters moved to the start of the chain: a hook in
+  Glag's engine (`gl_ext_pre`, 24 kHz, every 1 ms) repeats the dry instruments and their echo and
+  reverb sends, before the distortion, the filter and the effects, with 2 ms crossfades at the way
+  in, at every turn and at the way out. Not tested or measured, as asked.
+- Dripping (0101): the bass softer and rounder, a soft saturation in place of the fuzz; each
+  hit's level, attack (8 to 58 ms), brightness and drive drawn afresh.
+- Lamplight (1100): the flute an octave lower, C4 to D5.
+- Fog (1001): the sax blooms and sinks toward 65 % over a note; no note longer than a bar and a
+  half; a note of three quarters of a bar or more moves a scale step (a whole or a half tone) at
+  its middle, up if the line came up, down if it came down, re-tongued with a small dip.
+- Tide (1010): thicker, after off-world: fuller saws over a stronger sub, slow swells, the
+  cutoff darker, a held low bass, a bigger room, more echo, a touch of the exciter. At ×1 its
+  median went from −20.9 to −16.7 dBFS (off-world −12.9); dripping from −14.7 to −18.0.
+- The score sheet is no longer built.
+
+**The device: not built yet.** The SP-1 is an nRF52840 (64 MHz Cortex-M4F, 256 KB RAM, 892 KB
+for the app) running Zephyr; Wakes (MIT) and the tape looper (MIT) are working audio firmwares
+to start from. The page's synth needs about 1.1 MB of RAM (its echo 512 KB, a 384 KB buffer, the
+reverb 98 KB) and this Glag build about 350 KB, so both must be cut to fit before a device build
+can run.
+
 **What v19 changes.** Embers is gone. Harbor 0001 is Lesnoto Brass, played by Glag's own
 engine (`glag/`), not by the Living LFO engine: piece 185 on seed 4258188276, the Rhythms
 version (7/8 as 3+2+2, G harmonic minor, 75 BPM), set up exactly as the remake kit's
