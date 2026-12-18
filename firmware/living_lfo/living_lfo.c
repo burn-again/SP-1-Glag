@@ -287,7 +287,7 @@ const float LL_HARBOR[16][LL_NP] = {
 	/* 1000 */ {0.95f, 6.0f, 0.00f, 1.00f, 0.05f, 0.30f, 0.40f, 0.00f, 0.03f, 0.05f, 4.00f, 0.00f, 16.0f},
 	/* 1001 */ {0.45f, 3.0f, 0.35f, 1.50f, 0.25f, 0.20f, 0.80f, 0.04f, 0.08f, 0.10f, 3.00f, 0.32f, 8.0f},
 	/* 1010 */ {0.95f, 4.0f, 0.00f, 4.00f, 0.50f, 0.45f, 0.50f, 0.00f, 0.10f, 0.20f, 3.00f, 0.00f, 20.0f},
-	/* 1011 */ {0.75f, 7.0f, 0.00f, 1.00f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f, 0.00f, 16.0f},
+	/* 1011 */ {0.95f, 7.0f, 0.00f, 1.00f, 0.80f, 0.40f, 0.95f, 0.05f, 0.05f, 0.30f, 4.00f, 0.00f, 16.0f},
 	/* 1100 */ {0.00f, 2.0f, 0.30f, 1.60f, 0.30f, 0.25f, 0.50f, 0.05f, 0.00f, 0.05f, 2.00f, 0.30f, 8.0f},
 	/* 1101 */ {0.60f, 3.0f, 0.12f, 2.00f, 0.10f, 0.35f, 0.70f, 0.03f, 0.04f, 0.10f, 2.00f, 0.08f, 12.0f},
 	/* 1110 */ {0.45f, 2.0f, 0.85f, 7.47f, 0.70f, 0.35f, 0.15f, 0.00f, 0.00f, 0.00f, 0.45f, 0.15f, 2.14f},
@@ -1163,6 +1163,21 @@ static int tension(const ll_engine *e, int r, int lo, int hi, int col, int c1, i
 /* the progression of section sec at place fi of form F */
 static int sec_prog(const ll_engine *e, const hform *F, int sec, int fi)
 {
+	if ((sec == SEC_PRE || sec == SEC_BRIDGE) && e->out.harmony == 15 && e->out.world == 1) {
+		/* v17 (asked: full bloom's noir, doom jazz, no happy notes): its pre-chorus and bridge
+		 * were the city's (IV, #iv dim, V; ii, iii, IV, Vsus; bVI, bVII, iii, VI7): now noir's
+		 * own, never the verse's or the chorus's */
+		static const int8_t NPRE[3] = {LL_PROG_DOOM, LL_PROG_LAMENT, LL_PROG_CLICHE2};
+		static const int8_t NBRI[3] = {LL_PROG_MINB, LL_PROG_EMBERS, LL_PROG_NEAP};
+		const int8_t *L = sec == SEC_PRE ? NPRE : NBRI;
+		const uint32_t k0 = (e->seed >> 3) + (uint32_t)fi + e->out.rolls;
+		for (uint32_t k = 0; k < 3; k++) {
+			const int p = L[(k0 + k) % 3u];
+			if (p != e->gprog_a && p != e->gprog_b)
+				return p;
+		}
+		return L[k0 % 3u];
+	}
 	if (sec == SEC_PRE)
 		return LL_PROG_PRE1 + (int)(((e->seed >> 3) + (uint32_t)fi + e->out.rolls) % 3u);
 	if (sec == SEC_BRIDGE)

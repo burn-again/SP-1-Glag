@@ -37,7 +37,7 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v16**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v17**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
@@ -51,7 +51,8 @@ runs them) is commit `9f2b5ab`, and v12b (the slow sequencer's clicks, Glag's si
 rotation in Geiger and the sequencer) is commit `e1f4b00`, and v13 (umbrella after Nyman, the slow sequencer's phasing on the
 chords) is commit `02bbb8b`, and v14 (each visit a piece, the melody review's lessons) is commit
 `ccee88b`, and v15 (the ornament lane, the Berlin School, the dubbier dripping) is commit
-`25e8775`. All sixteen pages are still up on their own for comparison.
+`25e8775`, and v16 (softer endings, rain, three Berlin voices, steppers, tide in F# minor) is commit
+`4bbe717`. All seventeen pages are still up on their own for comparison.
 
 **The melody study page** (`web/study.html`, built by `web/build_study.sh` into
 `build/living-lfo-study.html`). It plays each harbor's melody and bass over its chords and
@@ -70,6 +71,44 @@ and lets you flag a phrase with a note and copy the flags. Since v14 a copied fl
 what the melody review (given with the v14 request) found missing: each note's name and
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
+
+**What v17 changes** (asked for after listening to v16):
+
+- **Dripping (0101)**: the siren 80 % quieter.
+- **Wind (0010)**: no droplets (not asked for in v16; taken out). Past ×1 its top low-pass closes
+  gradually: by ×8 its cutoff is 40 % lower and all of the sound goes through it (above 8 kHz,
+  −28 dB of the whole at ×1, −39 dB at ×8), its level held.
+- **Umbrella (0100)**: its own filter sweeps on everything, a low-pass over 19 s (down two
+  octaves and back) and a notch coming and going over 31 s (1–4 kHz moves about 7 dB), and more
+  echo (mix 0.48, feedback 0.6). About 1 dB louder.
+- **Off-world (1011), the dropouts**: its bass, held a bar, rang down 12 dB by the next and stood
+  15 dB over everything else, so all of it seemed to fall away each bar (an 8 s sawtooth in the
+  level); and when the bass rested a phrase, the drone under it was 15 dB down. The bass is now
+  held at 0.85 through its note and quieter, the drone fuller: the bar's swing is gone and a
+  rest dips about 5 dB, not 12. Its clicks at slow times went with it (0 at every time).
+- **Tide (1010)**: a saw chord an octave under the drone's root, fifth and third, low-passed (two
+  poles near 500 Hz), gliding with the drone: 2 dB louder at every time, 120–500 Hz up 3–7 dB.
+- **Full bloom (1111), noir**: found writing the score sheet: its pre-chorus and bridge were the
+  city's progressions (IV, #iv dim, V; ii, iii, IV, Vsus; bVI, bVII, iii, VI7), bright chords in
+  the noir. They are now noir's own (doom, the lament, the line cliché; minor blues, embers, the
+  Neapolitan), never the verse's or chorus's.
+- **The score sheet** (`host/score_sheet.py`, from `ll_render -score FILE`): six-minute runs of
+  embers, lamplight, fog, dripping, monolith, aurora, submerged, the sequencer, full bloom and
+  umbrella (×1 seeds 1 and 2, ÷4, ×4; full bloom also ÷2 and a second ÷4), written as labelled
+  eight-bar excerpts per variation, each note as beat.sixteenth, name, MIDI number and length,
+  every part a row, then the progressions heard and the figures that come back.
+- **Glass (0110), checked (asked)**: v16 against v15 plays the same notes, note for note, in the
+  engine and the synth (seeds 1, 2, 3, 5, 9, 13, ×1 ÷4 ×4 ×8; 12 minutes at seed 1); its levels
+  within 0.2 dB below 4 kHz. The high vibes (voice 4, MIDI 85–101) come with some visits'
+  deals and not others (seeds 1 and 4 have them, 3 never), as in v15; v16's endings change
+  plays about 10 % more of them after the first four minutes.
+
+### v17, measured
+
+Against v16 (`4bbe717`). Nothing was listened to by ear. The changed harbors over the sweep's
+seven times: no new clicks (off-world 17 to 0); wind, dripping and full bloom's levels within
+0.2 dB; umbrella +0.4 to +1.2 dB (÷8 −0.8), tide +1.9 to +2.7, off-world +0.8 to +1.2. Tests
+all pass.
 
 **What v16 changes** (asked for after listening to v15, with a piano roll):
 

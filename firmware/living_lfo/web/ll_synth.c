@@ -210,7 +210,7 @@ const float LS_SOUND[16][S_N] = {
 	       [S_LD_SAW] = 0.45f, [S_LD_SINE] = 0.35f, [S_LD_TRI] = 0.2f, [S_LD_OCT] = -24.0f,
 	       [S_LD_ATT] = 0.08f, [S_LD_VIB] = 6.0f, [S_LD_LVL] = 0.8f, [S_LD_CHR] = 0.3f, [S_LD_TOP] = 67.0f,
 	       [S_BS_SINE] = 0.6f, [S_BS_SAW] = 0.4f, [S_BS_LVL] = 0.4f,
-	       [S_DLY_MIX] = 0.35f, [S_DLY_STEPS] = 3.0f, [S_DLY_FB] = 0.5f, [S_DLY_TONE] = 0.3f,
+	       [S_DLY_MIX] = 0.48f, [S_DLY_STEPS] = 3.0f, [S_DLY_FB] = 0.6f, [S_DLY_TONE] = 0.25f,   /* (v17: more echo, asked) */
 	       [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 0.75f, [S_VERB_PRE] = 0.2f, [S_WOW] = 0.12f,
 	       [S_CUT] = -0.3f, [S_CRK_OFF] = 1.0f, [S_GLUE] = 0.2f},
 	/* 0101 dripping: dub; a one drop, a skank, a sub bass, long ping-pong */
@@ -287,10 +287,10 @@ const float LS_SOUND[16][S_N] = {
 	        [S_LD_SINE] = 0.35f, [S_LD_SAW] = 0.3f, [S_LD_SAX] = 0.35f, [S_LD_OCT] = -12.0f,
 	        [S_LD_ATT] = 0.2f, [S_LD_VIB] = 5.0f, [S_LD_LVL] = 0.7f,
 	        [S_BS_SINE] = 0.6f, [S_BS_TRI] = 0.4f, [S_BS_OCT] = -12.0f,   /* (v7: low, warm, heard: */
-	        [S_BS_LVL] = 0.85f, [S_PAT_DOOM] = 1.0f,   /* the root held through each bar, no drums) */
+	        [S_BS_LVL] = 0.38f, [S_PAT_DOOM] = 1.0f,   /* the root held through each bar, no drums; v17 quieter, held) */
 	        [S_DLY_MIX] = 0.3f, [S_DLY_STEPS] = 4.0f, [S_DLY_FB] = 0.55f, [S_DLY_TONE] = 0.4f,
 	        [S_DLY_PP] = 1.0f, [S_VERB_SIZE] = 1.0f, [S_VERB_PRE] = 0.5f, [S_WOW] = 0.05f,
-	        [S_CUT] = -1.5f, [S_CHEB] = 0.15f, [S_LD_CHR] = 0.4f,
+	        [S_CUT] = -0.8f, [S_CHEB] = 0.15f, [S_LD_CHR] = 0.4f,   /* (v17: the drone fuller, under the bass's rests) */
 	        [S_CRK_OFF] = 1.0f, [S_ANS_BASS] = 1.0f, [S_GLUE] = 0.2f, [S_TWINKLE] = 1.0f},
 	/* 1100 lamplight (v5, where Lesnoto brass was: its melodies kept, its weight gone): a
 	 * trumpet, muted and close, sings the lesnoto's line, ornamented, over Glag's minor noir;
@@ -815,6 +815,7 @@ static const float PAD_PAN[PADV] = {0.0f, -0.55f, 0.55f, 0.85f, -0.85f};
 static int pad_chord, pad_have;
 static float pad_cc = -1.0f;          /* the chord count last swelled for */
 static float pad_ft[PADT], pad_f[PADT], sub_f;
+static float tsub_ph[3], tsub_lp[2], tsub_w;   /* v17: tide's saw chord underneath */
 static float pad_ph[PADT][PADV], sub_ph;
 static float pad_inc[PADT][PADV], pad_wl[PADT][PADV], pad_wr[PADT][PADV], sub_inc, sub_g;
 static float pad_w[4];                /* sine, triangle, saw, square */
@@ -826,12 +827,9 @@ static float pad_as;                  /* v7: the drone's level, smoothed by the 
 static float thk_l, thk_r;            /* v8: the oscillators past the filter (tide's thick), one pole */
 static float gate = 1.0f, swell = 1.0f, trem_ph, trem_inc, trem_d, pad_mk = 0.12f;
 
-/* v16: wind's rain (the level's flutter, droplets on the chord) and its top's low-pass */
-#define NDROP 4
-typedef struct { float ph, inc, env, dec, a, pan; } droplet;
-static droplet drop[NDROP];
+/* v16: wind's rain (the level's flutter) and its top's low-pass (v17: no droplets, asked) */
 static float rn_g = 1.0f, rn_t = 1.0f, tlp_l[2], tlp_r[2];
-static int rn_hold, drop_wait, drop_k;
+static int rn_hold;
 /* wind */
 static svf_c wind_c;
 static svf_s wind_sl, wind_sr;
@@ -839,6 +837,7 @@ static float wind_pk[2][3], wind_m;      /* v5: pink as time slows (Kellet's thr
 
 /* the morph: three gains (high-pass with a little make-up), cutoff tracking, a global shift */
 static float key_track = 1.0f, g_lp, g_bp, g_hp, cutmul = 1.0f, fc_base;
+static float um_ph, um_ph2;           /* v17: umbrella's own filter sweeps (low-pass, notch) */
 static float vib_ph;
 
 /* ---- drums ---- */
@@ -997,12 +996,11 @@ void ls_init(uint32_t seed)
 	ZERO(pad_sl);
 	ZERO(pad_sr);
 	ZERO(wind_sl);
-	ZERO(drop);
 	ZERO(gh);
 	ZERO(tlp_l);
 	ZERO(tlp_r);
 	rn_g = rn_t = 1.0f;
-	rn_hold = drop_wait = drop_k = 0;
+	rn_hold = 0;
 	ZERO(wind_sr);
 	ZERO(wind_pk);
 	sn_env = sn_t = sn_len = sn_ph = 0.0f;
@@ -1597,6 +1595,16 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		const float hr = decay((s->horn == T_CELLO ? 0.9f : 0.45f) * 0.6f + 0.25f * clampf(length, 0.0f, 2.0f));
 		if (s->rel > 0.99999f || hr > s->rel)
 			s->rel = hr;
+	}
+	if (kind == K_BASS && eng && eng->out.wt[11] > 0.5f) {
+		/* v17 (asked: off-world's sound dropping out): its bass, held a bar, rang down 12 dB
+		 * by the next and stood 15 dB over the rest, so all of it seemed to fall away each
+		 * bar; now held at 0.85 through the note, let go over half a second */
+		s->sus = 0.85f;
+		const int g = (int)(clampf(length, 0.05f, 12.0f) * SR);
+		if (g < s->gate)
+			s->gate = g;
+		s->rel = decay(0.5f);
 	}
 	s->attn = (int)(att * SR);
 	if (s->attn < 1)
@@ -4331,6 +4339,23 @@ static void control(void)
 		g_bp += w * (b - g_bp);
 		g_hp += w * (c - g_hp);
 	}
+	if (eng && eng->out.wt[4] > 0.01f) {
+		/* v17 (asked: umbrella, more low-pass and notch sweeps): two slow sweeps of their own,
+		 * the low-pass's cutoff over 19 s (down two octaves and back), and over 31 s a notch
+		 * (the low and the high, the middle out) coming in and going */
+		um_ph += 1.0f / (19.0f * 1000.0f);
+		um_ph2 += 1.0f / (31.0f * 1000.0f);
+		um_ph -= (float)(int)um_ph;
+		um_ph2 -= (float)(int)um_ph2;
+		const float w = clampf(eng->out.wt[4], 0.0f, 1.0f);
+		const float tri = um_ph < 0.5f ? 2.0f * um_ph : 2.0f - 2.0f * um_ph;
+		const float nt = 0.75f * clampf(sinv(um_ph2) * 1.4f, 0.0f, 1.0f);
+		const float a = 1.0f - 0.2f * nt, b = 0.0f, c = 0.8f * nt;
+		g_lp += w * (a - g_lp);
+		g_bp += w * (b - g_bp);
+		g_hp += w * (c - g_hp);
+		fc_base *= p2(w * (-2.0f * tri * tri + 0.3f));
+	}
 	g_hp *= 1.8f;
 	key_track = p2(-0.5f + 2.5f * morph);
 
@@ -4411,6 +4436,9 @@ static void control(void)
 	trem_inc = clampf(0.5f * cur[LP_ARP_RATE], 0.6f, 6.0f) * (1.0f / SR);
 	trem_d = clampf(snd[S_PAD_TREM], 0.0f, 1.0f);
 	pad_mk = 0.12f * (1.0f + 2.5f * g_bp + 0.8f * g_hp);  /* band- and high-pass lose the body */
+	tsub_w = eng ? clampf(eng->out.wt[10], 0.0f, 1.0f) : 0.0f;
+	if (eng)                                       /* (v17: off-world's drone up, carrying the bass's rests) */
+		pad_mk *= 1.0f + 1.2f * clampf(eng->out.wt[11], 0.0f, 1.0f);
 
 	/* wind: band-passed noise, its centre on the morph (the sweep moves it); v5: as time slows
 	 * it mellows, pinker, its band down by up to 2.5 octaves and opening into a low-pass */
@@ -4614,6 +4642,23 @@ void ls_render(float *L, float *R, int n)
 			cr += drr * ch;
 			send += 0.5f * (dl + drr);
 			dsend += 0.3f * snd[S_CRK_FORM] * (dl + drr);   /* (v7: room tone's hum echoes) */
+			/* v17 (asked: tide thin): a saw chord an octave under the drone's root, fifth and
+			 * third, low-passed (two poles near 500 Hz), running underneath, its gliding the
+			 * drone's */
+			if (tsub_w > 0.01f) {
+				float y = 0.0f;
+				for (int k = 0; k < 3; k++) {
+					tsub_ph[k] += 0.5f * pad_f[k] * (1.0f / SR) * (k == 1 ? 1.0007f : k == 2 ? 0.9994f : 1.0f);
+					tsub_ph[k] -= (float)(int)tsub_ph[k];
+					y += 2.0f * tsub_ph[k] - 1.0f;
+				}
+				tsub_lp[0] += (y - tsub_lp[0]) * 0.065f;
+				tsub_lp[1] += (tsub_lp[0] - tsub_lp[1]) * 0.065f;
+				const float z = tsub_lp[1] * a * tsub_w * 0.13f;
+				l += z;
+				r += z;
+				send += 0.2f * z;
+			}
 		}
 
 		/* wind */
@@ -4644,8 +4689,9 @@ void ls_render(float *L, float *R, int n)
 		}
 
 		/* v16: wind's rain as time speeds up (x4 and faster): the drone and wind flutter, held
-		 * a few tens of milliseconds at a time, and droplets ping high on the chord, short and
-		 * falling a little; then the top of it all low-passed (asked) */
+		 * a few tens of milliseconds at a time; then the top of it all low-passed (asked). v17
+		 * (asked): no droplets; and past x1 the low-pass closes gradually, by x8 its cutoff 40 %
+		 * lower and all of it through */
 		{
 			const float rn = clampf(snd[S_RAIN], 0.0f, 1.0f) * clampf((env_fast - 0.55f) * 3.0f, 0.0f, 1.0f) * play_s;
 			if (rn > 0.001f) {
@@ -4658,47 +4704,18 @@ void ls_render(float *L, float *R, int n)
 				const float g = 1.0f - rn * (1.0f - rn_g);
 				l *= g;
 				r *= g;
-				if (--drop_wait <= 0) {
-					const float u = 0.5f + 0.5f * noise(), u2 = 0.5f + 0.5f * noise();
-					drop_wait = (int)(SR * (0.05f + 0.35f * u * u) / (0.4f + 0.6f * rn));
-					if (pad_ft[0] > 0.0f) {
-						const int t = (int)(u2 * 2.999f);
-						const float f = pad_ft[t == 1 ? 2 : t == 2 ? 1 : 0] * (u2 < 0.5f ? 4.0f : 8.0f);
-						droplet *d = &drop[drop_k++ % NDROP];
-						d->ph = 0.0f;
-						d->inc = clampf(f, 200.0f, 5000.0f) * (1.0f / SR);
-						d->env = 1.0f;
-						d->dec = decay(0.018f + 0.03f * u2);
-						d->a = 0.035f * rn * (0.35f + 0.65f * u) * mg4[0] * gust_g;
-						d->pan = 0.9f * noise();
-					}
-				}
-			}
-			for (int k = 0; k < NDROP; k++) {
-				droplet *d = &drop[k];
-				if (d->env < 1e-4f)
-					continue;
-				d->ph += d->inc;
-				if (d->ph >= 1.0f)
-					d->ph -= 1.0f;
-				d->inc *= 0.99999f;
-				const float a = d->env < 0.97f ? 1.0f : (1.0f - d->env) * 33.0f;   /* (a 0.6 ms rise) */
-				const float y = sinv(d->ph) * d->env * a * d->a;
-				d->env *= d->dec;
-				l += y * (0.5f - 0.5f * d->pan);
-				r += y * (0.5f + 0.5f * d->pan);
-				send += 0.7f * y;
 			}
 			const float tl = clampf(snd[S_TOP_LP], 0.0f, 1.0f);
 			if (tl > 0.01f) {
-				const float c = 0.37f;                     /* (two poles, about 3.5 kHz) */
+				const float c = 0.37f * (1.0f - 0.4f * env_fast);   /* (two poles, about 3.5 kHz; v17: lower past x1) */
+				const float bl = 0.7f + 0.3f * env_fast;
 				tlp_l[0] += (l - tlp_l[0]) * c;
 				tlp_l[1] += (tlp_l[0] - tlp_l[1]) * c;
 				tlp_r[0] += (r - tlp_r[0]) * c;
 				tlp_r[1] += (tlp_r[0] - tlp_r[1]) * c;
-				const float mk = 1.0f + 0.35f * tl;        /* (what it takes away, back in level) */
-				l = mk * (l + 0.7f * tl * (tlp_l[1] - l));
-				r = mk * (r + 0.7f * tl * (tlp_r[1] - r));
+				const float mk = 1.0f + (0.35f + 0.25f * env_fast) * tl;   /* (what it takes away, back in level) */
+				l = mk * (l + bl * tl * (tlp_l[1] - l));
+				r = mk * (r + bl * tl * (tlp_r[1] - r));
 			}
 		}
 
@@ -4715,7 +4732,7 @@ void ls_render(float *L, float *R, int n)
 			sn_ph += f * (1.0f / SR);
 			if (sn_ph >= 1.0f)
 				sn_ph -= 1.0f;
-			const float y = (sinv(sn_ph) + 0.2f * sinv(2.0f * sn_ph)) * sn_env * 0.035f * mg4[0] * play_s;
+			const float y = (sinv(sn_ph) + 0.2f * sinv(2.0f * sn_ph)) * sn_env * 0.007f * mg4[0] * play_s;   /* (v17: 80 % quieter, asked) */
 			l += 0.6f * y;
 			r += 0.4f * y;
 			dsend += 1.2f * y;

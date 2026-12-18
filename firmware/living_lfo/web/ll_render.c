@@ -271,6 +271,60 @@ static void study_note(int kind, float midi, float len, float amp, int timbre)
 	fputc(']', study_nf);
 }
 static int render_tick(float *L, float *R, const float f[4]);
+/* v17 -score FILE: for the score sheet (tools/score.py), one JSON object a line: each chord
+ * ("c": its tones as MIDI, the key, the mode, where the arc and the song are), each bar's start
+ * ("b"), and every note the synth starts ("n": its part as the study tags it, the comping's
+ * chord notes "c" too) */
+static FILE *score_fp;
+static float score_bp = 2.0f;
+static int score_due;
+static void score_where(void)
+{
+	fprintf(score_fp, ",\"sec\":%d,\"world\":%d,\"round\":%d,\"glue\":%d,\"key\":%d,\"mode\":\"%s\",\"prog\":\"%s\"",
+		E.out.section, E.out.world, E.out.arc_loop, E.out.glue, E.out.key, MODE3[E.out.family][E.out.scale],
+		E.out.prog >= 0 ? LL_PROG_NAME[E.out.prog] : "");
+	fprintf(score_fp, ",\"harm\":%d,\"gch\":%d,\"root\":%d,\"iv\":[%d,%d,%d,%d],\"cn\":%d,\"col\":%d", E.out.harmony, E.out.gchord,
+		E.out.chord_root, E.out.chord_iv[0], E.out.chord_iv[1], E.out.chord_iv[2], E.out.chord_iv[3], E.out.chord_n, E.out.chord_col);
+}
+static void score_chord(float t)
+{
+	fprintf(score_fp, "{\"k\":\"c\",\"t\":%.3f,\"tones\":[", (double)t);
+	for (int k = 0; k < 7; k++)
+		fprintf(score_fp, "%s%d", k ? "," : "", ll_midi(&E, E.out.chord + k));
+	fprintf(score_fp, "],\"sev\":%d", E.out.gchord ? (E.out.chord_n >= 4 || (E.out.chord_col & (1u << 11))) : 1);
+	score_where();
+	fprintf(score_fp, "}\n");
+}
+static void score_note(int kind, float midi, float len, float amp, int timbre)
+{
+	(void)timbre;
+	const ll_event *ev = study_ev;
+	char part;
+	int v = 0;
+	if (ev && ev->type == LL_EV_NOTE) {
+		if (ev->flags & LL_EVF_ANSWER)
+			part = 'a';
+		else if (ev->flags & LL_EVF_MELODY)
+			part = 'm';
+		else if (kind == 3)
+			part = 'c';
+		else {
+			part = kind == 2 ? 'b' : 'r';
+			v = ev->voice & 3;
+		}
+	} else if (kind == 2)
+		part = 'b';
+	else if (kind == 3)
+		part = 'c';
+	else
+		part = ev && ev->type == LL_EV_STEP ? 'f' : 'x';
+	fprintf(score_fp, "{\"k\":\"n\",\"t\":%.3f,\"len\":%.3f,\"m\":%.2f,\"a\":%.3f,\"p\":\"%c\",\"v\":%d,\"kind\":%d",
+		(double)(ev ? study_t : study_now), (double)len, (double)midi, (double)amp, part, v, kind);
+	if (part == 'm')
+		fprintf(score_fp, ",\"mp\":%d,\"orn\":%d", E.m_part, (ev->flags & LL_EVF_ORN) != 0);
+	score_where();
+	fprintf(score_fp, "}\n");
+}
 /* v14: each harbor's visit, round by round (home, bolder, boldest, home again): an entry
  * each, its times from the round's start */
 static int study(float secs, float ts, unsigned seed, const char *path)
@@ -352,6 +406,21 @@ static int render_tick(float *L, float *R, const float f[4])
 			study_chord(study_t);
 		if (study_fp && ev[i].type == LL_EV_STEP && ev[i].gap > 0.0f)
 			study_grid = ev[i].gap;
+		if (score_fp && ev[i].type == LL_EV_CHORD)
+			score_chord(study_t);
+		if (score_fp && ev[i].type == LL_EV_STEP) {
+			/* (the engine's bar_pos already reads the next step's place: the bar starts on the
+			 * step after it wraps) */
+			if (score_due) {
+				score_due = 0;
+				fprintf(score_fp, "{\"k\":\"b\",\"t\":%.3f,\"bar_len\":%d", (double)study_t, E.out.bar_len);
+				score_where();
+				fprintf(score_fp, "}\n");
+			}
+			if (E.out.bar_pos < score_bp)
+				score_due = 1;
+			score_bp = E.out.bar_pos;
+		}
 		ls_event(&ev[i]);
 		study_ev = NULL;
 		n_mel += ev[i].type == LL_EV_NOTE && (ev[i].flags & LL_EVF_MELODY) && !(ev[i].flags & LL_EVF_ANSWER);
@@ -431,6 +500,7 @@ static void run(const patch *p, float secs, FILE *wav, stats *s)
 			glue_was = E.out.wglue;
 			printf("%7.2f glue %d to %d (every %d)\n", (double)t * 0.01, E.out.wglue, E.out.wglue_to, E.out.every);
 		}
+		study_now = (float)t * 0.01f;
 		render_tick(L, R, to_at >= 0.0f && (float)t >= to_at * 100.0f ? to_f : p->f);
 		s->hits += ls_log_n();
 		if (show_glog) {
@@ -511,6 +581,12 @@ int main(int argc, char **argv)
 			tsto_at = (float)atof(argv[++i]);
 		}
 		else if (!strcmp(argv[i], "-ts") && i + 1 < argc) p.time_scale = (float)atof(argv[++i]);
+		else if (!strcmp(argv[i], "-score") && i + 1 < argc) {
+			score_fp = fopen(argv[++i], "w");
+			if (!score_fp)
+				return 1;
+			ls_note_hook = score_note;
+		}
 		else if (!strcmp(argv[i], "-study") && i + 1 < argc)
 			return study(secs, p.time_scale, p.seed, argv[++i]);
 	}
@@ -553,6 +629,8 @@ int main(int argc, char **argv)
 	const double core = 100.0 * (double)(clock() - c0) / CLOCKS_PER_SEC / secs;
 	if (wav)
 		fclose(wav);
+	if (score_fp)
+		fclose(score_fp);
 	if (show_load)                              /* v10: the load, and the synth's cost here */
 		printf("load %.1f points at most (%.1f asked) %s; %.2f %% of a core here%s\n", s.load, s.loadb,
 			shed_names(s.shed), core, wav ? " (with the file)" : "");
