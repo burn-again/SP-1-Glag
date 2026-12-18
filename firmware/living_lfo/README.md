@@ -147,8 +147,13 @@ LL_DEVICE`):
 | Glag (with piece 185) | 194.2 KB | 177.8 KB |
 | the synth | 81.5 KB | 39.7 KB |
 | 0001's glue and stutter | 33.9 KB | 17.5 KB |
-| the control engine | 0 | 0 |
+| the control engine | 0 | 0 (its state, 6.9 KB, is the caller's: see below) |
 | total | 309.6 KB | 235.0 KB |
+
+v21b: these were the objects alone. Linked, with the engine's state and audio buffers, the image
+measures 242.0 KB plus 3.1 KB of stack, about 4 KB over the chip with Zephyr; and the CPU, now
+measured, is 3.5 to 11 times the SP-1. Every piece's RAM and CPU, and the cuts in order:
+[DEVICE_BUDGET.md](DEVICE_BUDGET.md).
 
 Glag's device build spends about 21 KB beyond its engine (Zephyr, the stacks, the audio
 buffers: 189 KB less its engine's 168 KB), which puts this at about 256 KB: at the limit, with no
