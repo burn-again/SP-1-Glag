@@ -32,7 +32,15 @@ static uint32_t rng = 0x9e3779b9u, blocks, rounds, posted_at;
 static int last_cyc, last_pul, pulse_len = 9750, since_pulse;
 static int looping, playing = 1;
 static int hold_left, head_left, xor_left;   /* pulses left of an echo throw, a head repeat, crush */
-static int dist_now = -1;                    /* the distortion: type * 64 + amount * 4 + where */
+static int dist_now = -1;
+/* the lean build (LL_LEAN): every harbor plays through Glag's space. wgt is harbor 0001's weight:
+ * its instruments' level, and how much of its patch, wildness and stutter hold; away from it the
+ * harbor's own echo and reverb amounts, tempo and echo length (lg_space) */
+static float wgt = 1.0f, sp_d = 0.3f, sp_r = 0.5f, sp_bpm = 75.0f;
+static int sp_echo = -1;
+void (*lg_feed)(float *hl, float *hr, float *e, float *v, int n) = 0;
+void lg_weight(float w) { wgt = w < 0.0f ? 0.0f : w > 1.0f ? 1.0f : w; gl_inst_fade(wgt); }
+void lg_space(float d, float r, float bpm, int echo) { sp_d = d; sp_r = r; sp_bpm = bpm; sp_echo = echo; }                    /* the distortion: type * 64 + amount * 4 + where */
 static int16_t ring[4][LG_RING];             /* dry left, dry right, echo send, reverb send */
 static float ring_g = 4096.0f;               /* (int16 at 1/8 full scale: headroom for the sum) */
 static uint32_t rw;
@@ -160,8 +168,19 @@ static void steer(void)
 	trim = p2db(-7.5f * k_wild * sqrtf_(k_wild));
 	lfo += 0.00006f;                         /* (the low-pass's wander, 17 s round) */
 	lfo -= lfo >= 1.0f ? 1.0f : 0.0f;
+	k_wild *= wgt;                           /* (lean: the wildness is 0001's alone) */
+	trim = p2db(-7.5f * k_wild * sqrtf_(k_wild));
 	gl_patch p = base;
-	if (t_cur < 0.999f) {
+	if (wgt < 0.999f) {                      /* (lean: the harbor's own space, blended) */
+		p.g[GP_DELAY] = base.g[GP_DELAY] * wgt + sp_d * (1.0f - wgt);
+		p.g[GP_REVERB] = base.g[GP_REVERB] * wgt + sp_r * (1.0f - wgt);
+		if (wgt < 0.5f) {
+			p.g[GP_TEMPO] = clamp01((sp_bpm - 20.0f) * 0.01f);
+			if (sp_echo >= 0)
+				p.space[GL_SP_ECHO] = (uint8_t)sp_echo;
+		}
+	}
+	if (t_cur < 0.999f && wgt >= 0.5f) {
 		const float bpm = gl_tempo_bpm(base.g[GP_TEMPO]) * t_cur;
 		p.g[GP_TEMPO] = clamp01((bpm - 20.0f) * 0.01f);
 		gl_ext_tk = bpm / gl_tempo_bpm(p.g[GP_TEMPO]);
@@ -170,8 +189,8 @@ static void steer(void)
 	const float k = k_wild;
 	if (k > 0.0f) {
 		const float w = lfo < 0.5f ? 4.0f * lfo * (1.0f - lfo) * 2.0f - 1.0f : 1.0f - 8.0f * (lfo - 0.5f) * (1.0f - lfo);
-		p.g[GP_DELAY] = clamp01(base.g[GP_DELAY] + (0.85f - base.g[GP_DELAY]) * k);
-		p.g[GP_REVERB] = clamp01(base.g[GP_REVERB] + (0.9f - base.g[GP_REVERB]) * k);
+		p.g[GP_DELAY] = clamp01(p.g[GP_DELAY] + (0.85f - p.g[GP_DELAY]) * k);
+		p.g[GP_REVERB] = clamp01(p.g[GP_REVERB] + (0.9f - p.g[GP_REVERB]) * k);
 		p.g[GP_FILTER] = clamp01(0.45f - 0.33f * k + 0.07f * k * w);   /* (under 0.47 the low-pass) */
 	}
 	/* posted when it changed, at most every 10 ms (the Tempo control: any change) */
@@ -252,6 +271,8 @@ static void pre(float *hl, float *hr, float *e, float *v, int n)
 {
 	float *x[4] = {hl, hr, e, v};
 	const float ig = 1.0f / ring_g;
+	if (lg_feed)                             /* (lean: the other harbors in, before the stutter) */
+		lg_feed(hl, hr, e, v, n);
 	for (int i = 0; i < n; i++) {
 		if (st_left <= 0) {
 			const uint32_t w = rw & (LG_RING - 1u);

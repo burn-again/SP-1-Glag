@@ -20,4 +20,8 @@ void lg_play(int on);
 void lg_render(float *l, float *r, int n);
 /* where the play is: 0 cycles, 1 the pulse in the cycle, 2 times round, 3 the tempo in BPM */
 float lg_info(int k);
+/* the lean build: the other harbors through Glag's space */
+extern void (*lg_feed)(float *hl, float *hr, float *e, float *v, int n);
+void lg_weight(float w);
+void lg_space(float dly, float rev, float bpm, int echo);
 #endif

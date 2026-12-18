@@ -677,6 +677,11 @@ static float play_t, play_s;
 static float vol_t = 0.7f, vol_s = 0.7f;
 static float lg_w, lg_wt;                /* v19: harbor 0001's weight (Lesnoto Brass, ll_glag.c), glided */
 static uint32_t lg_away;                 /* ... and how long it has been silent, samples */
+#ifdef LL_LEAN
+static float ln_l[48], ln_r[48], ln_e[48], ln_v[48], ln_z[4];   /* (lean: a millisecond for Glag's mix) */
+static int ln_i, ln_playing = 1;
+static void lean_feed(float *hl, float *hr, float *e, float *v, int n);
+#endif
 static float env_slow, env_fast;      /* the time rocker, 0..1 either side of x1 (time_shapes) */
 static float mute_t[4] = {1, 1, 1, 1}, mute_g[4] = {1, 1, 1, 1};
 static int drop_st;                   /* 0 in, 1 out, 2 waiting for the fill, 3 filling */
@@ -794,8 +799,19 @@ static float env_slow_t, env_fast_t;  /* v6: the time rocker's targets (glided o
 static float wv_t[4] = {1, 1, 1, 1}, wv_g[4] = {1, 1, 1, 1}, wv_ph[4], mg4[4] = {1, 1, 1, 1};
 static float dens_g = 1.0f;           /* v15, aurora: the lead and arp lower the more of them sound
                                        * at once (asked: distorting when many notes play) */
+#ifdef LL_LEAN
+/* the lean build (for the SP-1: Glag's 189 KB leaves about 65 KB): the stutter's memory 16-bit
+ * and 0.17 s (32 KB); its repeats clamped to it */
+#define STN 8192
+static int16_t st_buf[2][STN];
+static inline int16_t st_w(float x) { x *= 8192.0f; return (int16_t)(x > 32767.0f ? 32767.0f : x < -32767.0f ? -32767.0f : x); }
+#define ST_R(x) ((float)(x) * (1.0f / 8192.0f))
+#else
 #define STN 48000                     /* v6: the stutter's memory (v12b: a second) */
 static float st_buf[2][STN];
+#define st_w(x) (x)
+#define ST_R(x) (x)
+#endif
 static int st_pos, st_len, st_left, st_from, st_i;
 static float st_g, st_fi, st_rate = 1.0f;     /* (v8: the read's place and rate: half speed, backwards) */
 static float dcl_l, dcl_r;            /* v6: a stolen note's last sample, let go over 3 ms */
@@ -894,17 +910,27 @@ static const float DR_PAN[NDRUM] = {0.0f, -0.1f, 0.05f, 0.35f, 0.35f, -0.35f, 0.
 static float dr_gl[NDRUM], dr_gr[NDRUM];
 
 /* ---- effects ---- */
+#ifdef LL_LEAN                          /* (lean: the chorus, echo, reverb and wow are Glag's) */
+#define CHO_N 2
+#define DLY_N 2
+#define PRE_N 2
+#define WOW_N 2
+#define FDN_SUM 8
+#else
 #define CHO_N 2048
+#define DLY_N 65536                     /* 1.36 s */
+#define PRE_N 8192
+#define WOW_N 1024
+#define FDN_SUM (2203 + 2459 + 2687 + 2953 + 3191 + 3449 + 3709 + 3967)
+#endif
 static float cho_buf[2][CHO_N];
 static int cho_pos;
 static float cho_ph;
 
-#define DLY_N 65536                     /* 1.36 s */
 static float dly_buf[2][DLY_N];
 static int dly_pos;
 static float dly_s = 0.3f * SR, dly_t = 0.3f * SR, dly_lp[2], dly_hp[2], dly_a;
 
-#define PRE_N 8192
 static float pre_buf[PRE_N];
 static int pre_pos;
 static float pre_d;
@@ -914,11 +940,10 @@ static const int AP_LEN[AP_N] = {155, 117, 413, 302};
 static float ap_buf[155 + 117 + 413 + 302];
 static int ap_pos[AP_N];
 static const int FDN_LEN[8] = {2203, 2459, 2687, 2953, 3191, 3449, 3709, 3967};
-static float fdn_buf[2203 + 2459 + 2687 + 2953 + 3191 + 3449 + 3709 + 3967];
+static float fdn_buf[FDN_SUM];
 static int fdn_pos[8];
 static float fdn_lp[8], fdn_g[8], fdn_damp, wet_g, dry_g;
 
-#define WOW_N 1024
 static float wow_buf[2][WOW_N];
 static int wow_pos;
 static float wow_ph, flut_ph;
@@ -1020,6 +1045,11 @@ void ls_init(uint32_t seed)
 	lg_w = lg_wt = 0.0f;
 	lg_away = 0;
 	lg_start();                          /* (v19: Lesnoto Brass from its first sample) */
+#ifdef LL_LEAN
+	lg_feed = lean_feed;
+	ln_i = 0;
+	ln_z[0] = ln_z[1] = ln_z[2] = ln_z[3] = 0.0f;
+#endif
 	lv_s = lv_lp[0] = lv_lp[1] = 0.0f;
 	lv_l = -80.0f;
 	lv_g = lv_gt = lv_a = lv_mk = 1.0f;
@@ -1372,7 +1402,11 @@ void ls_control(const ll_engine *e)
 	 * time rocker (slower: its tempo; faster from x1.41: wilder), PLAY */
 	lg_wt = clampf(o->wt[1], 0.0f, 1.0f);
 	lg_time(p2(clampf(o->tpos, -3.0f, 3.0f)));
+#ifdef LL_LEAN
+	ln_playing = o->playing;
+#else
 	lg_play(o->playing);
+#endif
 	/* v6: full bloom's worlds, crossing over about two seconds */
 	fb_nw += ((o->world == 1 ? 1.0f : 0.0f) - fb_nw) * (first ? 1.0f : 0.005f);
 	fb_bw += ((o->world == 2 ? 1.0f : 0.0f) - fb_bw) * (first ? 1.0f : 0.005f);
@@ -5070,6 +5104,18 @@ static void control(void)
 	wet_g = 0.9f * clampf(verb + arr_wet + 0.35f * snd[S_CRK_FORM] * crk_fu, 0.0f, 1.0f);
 	dry_g = 1.0f - 0.45f * verb;
 	pre_d = clampf(snd[S_VERB_PRE], 0.0f, 1.0f) * 0.15f * SR;
+#ifdef LL_LEAN
+	{	/* lean: the harbor's echo and reverb as Glag's amounts, its tempo and the echo's length
+		 * in Glag's divisions (a dotted quarter, a half, -, -, -, an eighth, a dotted eighth, a
+		 * quarter), the echo's steps read in sixteenths */
+		const float m = clampf(snd[S_DLY_MIX] + arr_dly, 0.0f, 1.0f);
+		const float fb = clampf(snd[S_DLY_FB] + 0.15f * env_slow + arr_fb + dub_fb, 0.0f, 0.85f);
+		const float st = dt / (grid > 0.01f ? grid : 0.25f);
+		const int ei = st < 2.5f ? 5 : st < 3.5f ? 6 : st < 5.0f ? 7 : st < 7.0f ? 0 : 1;
+		lg_space(clampf(0.15f + 0.9f * m + 0.4f * (fb - 0.5f), 0.0f, 1.0f),
+			clampf(0.15f + 0.8f * wet_g, 0.0f, 1.0f), 15.0f / (grid > 0.01f ? grid : 0.25f), ei);
+	}
+#endif
 }
 
 static inline float rd_frac(const float *b, int n, int pos, float d)
@@ -5085,7 +5131,114 @@ static inline float rd_frac(const float *b, int n, int pos, float d)
 	return b[i] + f * (b[j] - b[i]);
 }
 
+/* the drive, the lo-fi, the leveler and the glue (v20: one function, for the lean build too) */
+static void post_dry(float *pl, float *pr)
+{
+	float l = *pl, r = *pr;
+/* drive */
+	{
+		const float dv = clampf(snd[S_DRIVE], 0.0f, 1.0f);
+		if (dv > 0.005f) {                         /* Glag's overdrive: soft saturation */
+			const float g = 1.0f + 10.0f * dv, k = 1.0f / (0.75f + 0.3f * g), mx = clampf(3.0f * dv, 0.0f, 1.0f);
+			const float vl = l * g, vr = r * g;
+			l += mx * (vl / (1.0f + absf(vl)) * k - l);
+			r += mx * (vr / (1.0f + absf(vr)) * k - r);
+		}
+	}
+	/* lo-fi: fewer samples, fewer bits, darker */
+	{
+		const float lf = clampf(snd[S_LOFI], 0.0f, 1.0f);
+		if (lf > 0.005f) {
+			lofi_ph += 1.0f / (1.0f + 5.0f * lf);
+			if (lofi_ph >= 1.0f) {
+				lofi_ph -= 1.0f;
+				const float q = p2(14.0f - 9.0f * lf);
+				lofi_hold[0] = (float)roundi(l * q) / q;
+				lofi_hold[1] = (float)roundi(r * q) / q;
+			}
+			const float a = 1.0f - 0.85f * lf;
+			lofi_lp[0] += a * (lofi_hold[0] - lofi_lp[0]);
+			lofi_lp[1] += a * (lofi_hold[1] - lofi_lp[1]);
+			l += lf * (lofi_lp[0] - l);
+			r += lf * (lofi_lp[1] - r);
+		}
+	}
+	/* v18 (asked: umbrella and monolith "super loud when they come in"): the entrance
+	 * leveler, parts coming in over the last few seconds' level pulled down in 10 ms and
+	 * let back over 1.5 s, darker while it is; unity everywhere else */
+	{
+		const float e = l * l + r * r;
+		lv_s += (e - lv_s) * (1.0f / (0.1f * SR));
+		lv_g += (lv_gt - lv_g) * (lv_gt < lv_g ? 1.0f / (0.01f * SR) : 1.0f / (1.5f * SR));
+		if (lv_g < 0.9999f || lv_a < 0.9999f) {
+			lv_lp[0] += lv_a * (l - lv_lp[0]);
+			lv_lp[1] += lv_a * (r - lv_lp[1]);
+			l = lv_lp[0] * lv_g;
+			r = lv_lp[1] * lv_g;
+		} else {
+			lv_lp[0] = l;
+			lv_lp[1] = r;
+		}
+		l *= lv_mk;
+		r *= lv_mk;
+	}
+	/* Glag's glue: both sides' peak, caught in 10 ms and let go over 250 ms; its gain is
+	 * control()'s, gliding across the millisecond */
+	{
+		const float a = absf(l) > absf(r) ? absf(l) : absf(r);
+		glue_env = a > glue_env ? glue_env + 0.00208f * (a - glue_env) : glue_env * 0.999917f;
+		glue_g += (glue_gt - glue_g) * 0.02f;
+		l *= glue_g;
+		r *= glue_g;
+	}
+	*pl = l;
+	*pr = r;
+}
+
+#ifdef LL_LEAN
+/* the lean build: each millisecond Glag asks for it (lg_feed, inside its render, 24 kHz): the
+ * synth's 48 samples, then each of the dry pair, the echo send and the reverb send through a
+ * [1 2 1]/4 low-pass (zero at 24 kHz) and every other sample into Glag's mix */
+#define lean_post post_dry
+#define LN_G 1.0f                          /* (the synth's level in Glag's mix) */
+static void ls_core(float *L, float *R, int n);
+static void lean_feed(float *hl, float *hr, float *e, float *v, int n)
+{
+	ln_i = 0;
+	ls_core(0, 0, SUB);
+	const float gs = sinv(0.25f + 0.25f * lg_w) * LN_G;
+	float *in[4] = {ln_l, ln_r, ln_e, ln_v}, *out[4] = {hl, hr, e, v};
+	for (int c = 0; c < 4; c++) {
+		float z = ln_z[c];
+		for (int k = 0; k < n && 2 * k + 1 < SUB; k++) {
+			const float x0 = in[c][2 * k], x1 = in[c][2 * k + 1];
+			out[c][k] += gs * (0.25f * z + 0.5f * x0 + 0.25f * x1);
+			z = x1;
+		}
+		ln_z[c] = z;
+	}
+}
+
 void ls_render(float *L, float *R, int n)
+{
+	for (int i = 0; i < n; i++)
+		lg_w += (lg_wt - lg_w) * 0.0005f;
+	lg_weight(lg_w);
+	lg_play(ln_playing && (lg_wt > 0.0f || lg_w > 0.01f));   /* (away: Glag's notes rest, its space rings) */
+	lg_render(L, R, n);
+	const float g = vol_s * (1.0f / 0.7f);
+	for (int i = 0; i < n; i++) {
+		L[i] *= g;
+		R[i] *= g;
+	}
+}
+static void post_dry(float *pl, float *pr);
+#endif
+#ifdef LL_LEAN
+static void ls_core(float *L, float *R, int n)
+#else
+void ls_render(float *L, float *R, int n)
+#endif
 {
 	smp_clk += (uint32_t)n;
 	for (int i = 0; i < n; i++) {
@@ -5582,8 +5735,8 @@ void ls_render(float *L, float *R, int n)
 
 		/* v6: the stutter: the lead's and comping's last eighth or sixteenth, again and again
 		 * for a step or two, each pass faded in and out over 2 ms */
-		st_buf[0][st_pos] = stl;
-		st_buf[1][st_pos] = str;
+		st_buf[0][st_pos] = st_w(stl);
+		st_buf[1][st_pos] = st_w(str);
 		if (st_left > 0 || st_g > 1e-4f) {
 			st_g += ((st_left > 0 ? 1.0f : 0.0f) - st_g) * 0.01f;
 			const int ip = (int)st_fi;
@@ -5594,8 +5747,8 @@ void ls_render(float *L, float *R, int n)
 			const float fr = st_fi - (float)ip;
 			const int a = ip, e = st_len - ip;
 			const float wdw = a < 96 ? (float)a * (1.0f / 96.0f) : e < 96 ? (float)e * (1.0f / 96.0f) : 1.0f;
-			l += st_g * (wdw * (st_buf[0][j] + fr * (st_buf[0][j2] - st_buf[0][j])) - stl);
-			r += st_g * (wdw * (st_buf[1][j] + fr * (st_buf[1][j2] - st_buf[1][j])) - str);
+			l += st_g * (wdw * (ST_R(st_buf[0][j]) + fr * (ST_R(st_buf[0][j2]) - ST_R(st_buf[0][j]))) - stl);
+			r += st_g * (wdw * (ST_R(st_buf[1][j]) + fr * (ST_R(st_buf[1][j2]) - ST_R(st_buf[1][j]))) - str);
 			st_fi += st_rate;
 			if (st_fi >= (float)(st_len - 1))
 				st_fi = 0.0f;
@@ -5612,6 +5765,20 @@ void ls_render(float *L, float *R, int n)
 		r += dcl_r;
 		dcl_l *= 0.993f;
 		dcl_r *= 0.993f;
+#ifdef LL_LEAN
+		/* lean: no chorus of its own (its share dry, a little to the reverb); the drive, the
+		 * lo-fi, the leveler and the glue on the dry; then into Glag's mix (lean_feed) */
+		l += cl;
+		r += cr;
+		send += 0.3f * (cl + cr);
+		lean_post(&l, &r);
+		ln_l[ln_i] = l;
+		ln_r[ln_i] = r;
+		ln_e[ln_i] = dsend * (0.6f + 0.4f * clampf(snd[S_DLY_FB], 0.0f, 1.0f));
+		ln_v[ln_i] = send * (0.2f + 0.5f * clampf(snd[S_VERB_SIZE], 0.0f, 1.0f));   /* (the bigger the room, the more in) */
+		ln_i++;
+		continue;
+#endif
 
 		/* chorus: two taps swaying 4..12 ms, a quarter cycle apart */
 		cho_buf[0][cho_pos] = cl;
@@ -5722,62 +5889,7 @@ void ls_render(float *L, float *R, int n)
 		}
 		wow_pos = wow_pos + 1 == WOW_N ? 0 : wow_pos + 1;
 
-		/* drive */
-		{
-			const float dv = clampf(snd[S_DRIVE], 0.0f, 1.0f);
-			if (dv > 0.005f) {                         /* Glag's overdrive: soft saturation */
-				const float g = 1.0f + 10.0f * dv, k = 1.0f / (0.75f + 0.3f * g), mx = clampf(3.0f * dv, 0.0f, 1.0f);
-				const float vl = l * g, vr = r * g;
-				l += mx * (vl / (1.0f + absf(vl)) * k - l);
-				r += mx * (vr / (1.0f + absf(vr)) * k - r);
-			}
-		}
-		/* lo-fi: fewer samples, fewer bits, darker */
-		{
-			const float lf = clampf(snd[S_LOFI], 0.0f, 1.0f);
-			if (lf > 0.005f) {
-				lofi_ph += 1.0f / (1.0f + 5.0f * lf);
-				if (lofi_ph >= 1.0f) {
-					lofi_ph -= 1.0f;
-					const float q = p2(14.0f - 9.0f * lf);
-					lofi_hold[0] = (float)roundi(l * q) / q;
-					lofi_hold[1] = (float)roundi(r * q) / q;
-				}
-				const float a = 1.0f - 0.85f * lf;
-				lofi_lp[0] += a * (lofi_hold[0] - lofi_lp[0]);
-				lofi_lp[1] += a * (lofi_hold[1] - lofi_lp[1]);
-				l += lf * (lofi_lp[0] - l);
-				r += lf * (lofi_lp[1] - r);
-			}
-		}
-		/* v18 (asked: umbrella and monolith "super loud when they come in"): the entrance
-		 * leveler, parts coming in over the last few seconds' level pulled down in 10 ms and
-		 * let back over 1.5 s, darker while it is; unity everywhere else */
-		{
-			const float e = l * l + r * r;
-			lv_s += (e - lv_s) * (1.0f / (0.1f * SR));
-			lv_g += (lv_gt - lv_g) * (lv_gt < lv_g ? 1.0f / (0.01f * SR) : 1.0f / (1.5f * SR));
-			if (lv_g < 0.9999f || lv_a < 0.9999f) {
-				lv_lp[0] += lv_a * (l - lv_lp[0]);
-				lv_lp[1] += lv_a * (r - lv_lp[1]);
-				l = lv_lp[0] * lv_g;
-				r = lv_lp[1] * lv_g;
-			} else {
-				lv_lp[0] = l;
-				lv_lp[1] = r;
-			}
-			l *= lv_mk;
-			r *= lv_mk;
-		}
-		/* Glag's glue: both sides' peak, caught in 10 ms and let go over 250 ms; its gain is
-		 * control()'s, gliding across the millisecond */
-		{
-			const float a = absf(l) > absf(r) ? absf(l) : absf(r);
-			glue_env = a > glue_env ? glue_env + 0.00208f * (a - glue_env) : glue_env * 0.999917f;
-			glue_g += (glue_gt - glue_g) * 0.02f;
-			l *= glue_g;
-			r *= glue_g;
-		}
+		post_dry(&l, &r);
 
 		/* out: DC blocked, the volume, a peak limiter (instant, 140 ms back) under the soft
 		 * clip, so only a peak the limiter cannot catch in one sample reaches it */

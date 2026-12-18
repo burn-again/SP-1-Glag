@@ -96,6 +96,23 @@ saved; a 5 s hold still saves a scene over it.
   median went from −20.9 to −16.7 dBFS (off-world −12.9); dripping from −14.7 to −18.0.
 - The score sheet is no longer built.
 
+**The lean build** (`LL_LEAN`, `build/living-lfo-lean.html`, `build/ll_render_lean`): the device's
+shape, on a page to judge by ear before anything is flashed. Every harbor plays through Glag's
+own echo, reverb, compressor and soft clip, as Glag's device build does: each millisecond, inside
+Glag's render (the `gl_ext_pre` hook, before its distortion and effects), the synth's 48 samples
+go through a [1 2 1]/4 low-pass and every other one into Glag's 24 kHz dry pair and its echo and
+reverb sends. Each harbor sets Glag's echo and reverb amounts, its tempo (so the echo locks to the
+harbor's beat) and the echo's length in Glag's divisions. Away from 0001, Glag's notes rest and its
+room rings on. The synth's own echo (512 KB), reverb (98 KB), pre-delay, chorus and wow are gone;
+its stutter is 16-bit and 0.17 s (was a second, 384 KB).
+- Levels, 40 s at ×1, seed 1, median dBFS, full → lean: most harbors within 1 dB; room tone
+  −35.7 → −32.8, glass −29.0 → −26.5, tide −16.7 → −14.7, the sequencer −15.3 → −17.6, aurora
+  −34.1 → −41.0 (quieter: not yet matched). The full build is sample-identical to v20.
+- RAM, desktop build: the synth 80 KB (was 1.1 MB), Glag 226 KB, 0001's stutter memory 34 KB:
+  about 340 KB, still over the SP-1's 256 KB. Glag's device build is 189 KB with Zephyr; the next
+  cuts are Glag's lab-only buffers (the reverse reverb's 32 KB, the demo tables), the synth's copy
+  of Glag's sine table (16 KB) and its log (5 KB), and one stutter memory for both (32 KB).
+
 **The device: not built yet.** The SP-1 is an nRF52840 (64 MHz Cortex-M4F, 256 KB RAM, 892 KB
 for the app) running Zephyr; Wakes (MIT) and the tape looper (MIT) are working audio firmwares
 to start from. The page's synth needs about 1.1 MB of RAM (its echo 512 KB, a 384 KB buffer, the
