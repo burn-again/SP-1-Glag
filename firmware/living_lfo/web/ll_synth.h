@@ -133,6 +133,10 @@ enum ls_param {
 	S_LD_LATE,       /* the lead's vibrato only late in long notes (Glag's), none on short ones */
 	S_LD_SHAPE,      /* v15: the horn's shaped envelopes (Glag's 7): each note's contour by how it
 	                  * arrives, held no longer than a breath, the vibrato on hard notes or the tail */
+	/* v16 */
+	S_RAIN,          /* the drone and wind sputter like rain as time speeds up (x4 and faster):
+	                  * the level flutters, droplets ping high on the chord */
+	S_TOP_LP,        /* a low-pass over the drone and wind's top (about the top third, from 2 kHz) */
 	S_N
 };
 extern const float LS_SOUND[16][S_N];

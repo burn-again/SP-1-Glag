@@ -103,7 +103,7 @@ input[type=text]::placeholder{color:#7f9c97}
 <header class="band"><div class="wrap">
   <div class="top">
     <div>
-      <h1>Living LFO <small>melody study, v15</small></h1>
+      <h1>Living LFO <small>melody study, v16</small></h1>
       <p>Each harbor's melody and bass over its chords, as the engine wrote them: one visit per harbor at ×1, seed 1, the faders on the corner, four rounds of four minutes each. Round 1 is the home the arrival dealt; rounds 2 and 3 stray further from it; round 4 strays furthest. Home comes back in round 5, which isn't shown. Every note is labelled with what it does. Play a phrase, slow it down, flag the ones that don't work and copy the flags back to me.</p>
     </div>
     <div class="go">
@@ -208,6 +208,14 @@ const V15 = {1: "v15: the sax an octave lower, darker, each note shaped and held
   4: "v15: rebuilt as the Berlin School, in E minor, at 96 bpm: i, bVI, bVII, i and its kin, four bars a chord.",
   5: "v15: 74 bpm.",
   6: "v15: a ribbon two octaves under the line plays back its last notes now and then, as they were or upside down (heard on the emulator page)."};
+/* v16: what changed since */
+const V16 = {4: "v16: three Berlin School voices, loops of 5, 7 and 16 notes, their divisions rotating every four bars, each filter sweeping from halfway through its cycle.",
+  5: "v16: the bass kept low (MIDI 28 to 43), steppers kicks, a siren now and then (heard on the emulator page).",
+  6: "v16: the ribbon holds its notes one to three times as long, a mordent now and then, no echo.",
+  10: "v16: F# minor on v, iv, VI, III/3, v/3, iv, i, III, in eighths (90 BPM at ×8).",
+  11: "v16: a music box at ×1's pace every 6 to 14 s.",
+  12: "v16: noir again: G Aeolian, doom jazz progressions, the Rhodes.",
+  15: "v16: chill breaks at ÷2 and slower, the chorus an octave down now and then, the pad as centerpiece, plain v12 passes; noir lines end unresolved half the time."};
 const V14 = {1: "v14: Glag's five shapes (a question, an arch, a turn, a repeat then a leap, a sigh); the visit's motif comes back to open a phrase, changed in one thing; about one answer in five comes home to the root; louder through each phrase; vibrato only late in long notes.",
   4: "v14: Glag's five shapes, the motif coming back changed, an answer home now and then, louder through each phrase, vibrato only late in long notes.",
   9: "v14: Glag's five shapes, the motif coming back changed, an answer home now and then, louder through each phrase, vibrato only late in long notes.",
@@ -220,7 +228,7 @@ const SLUG = DATA.map((h) => h.name.replace(/\s+/g, "-").toLowerCase());
 let H = 4, hd = null, rate = 1, loop = false, cur = 0, playing = false, showN = 30;
 const on = {m: true, a: true, r: true, f: true, x: true, b: true, c: true};
 let flags = {};
-try { flags = JSON.parse(localStorage.getItem("living-lfo-study-flags-v15") || "{}") || {}; } catch (e) {}
+try { flags = JSON.parse(localStorage.getItem("living-lfo-study-flags-v16") || "{}") || {}; } catch (e) {}
 
 const nn = (m, key) => (SHARPKEYS.has(key % 12) ? SH : FL)[((Math.round(m) % 12) + 12) % 12];
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
@@ -322,7 +330,7 @@ function renderHead() {
   $("hscale").innerHTML = sc.map((p, i) => `<span>${esc(nn(p, k))}<small>${i + 1}</small></span>`).join("");
   const lineName = line ? PART[line][0] : "none";
   const tb = line ? TIMBRE[(notes.find((n) => n.p === line) || {}).tb] || "" : "";
-  $("how").innerHTML = `<p><b>The line</b> (${esc(lineName)}${tb ? ", on the " + esc(tb) : ""}). ${esc(HOW[d.h][0])}${V14[d.h] ? " " + esc(V14[d.h]) : ""}${V15[d.h] ? " " + esc(V15[d.h]) : ""}</p><p><b>The bass.</b> ${esc(HOW[d.h][1])}</p>`;
+  $("how").innerHTML = `<p><b>The line</b> (${esc(lineName)}${tb ? ", on the " + esc(tb) : ""}). ${esc(HOW[d.h][0])}${V14[d.h] ? " " + esc(V14[d.h]) : ""}${V15[d.h] ? " " + esc(V15[d.h]) : ""}${V16[d.h] ? " " + esc(V16[d.h]) : ""}</p><p><b>The bass.</b> ${esc(HOW[d.h][1])}</p>`;
   const km = d.kmove ? `, the key ${d.kmove > 0 ? "up" : "down"} ${Math.abs(d.kmove)} semitone${Math.abs(d.kmove) > 1 ? "s" : ""}` : "";
   $("hround").textContent = `Round ${R + 1} of the visit: ${RNAME[R]}${d.adv ? ` (how far it strays: ${d.adv.toFixed(2)})` : ""}. The arc: ${ARCN[d.arc] || ARCN[0]}${km}. One step is ${(d.grid * 1000).toFixed(0)} ms; a bar is ${d.bar} steps (${(d.grid * d.bar).toFixed(2)} s).`;
   $("rounds").innerHTML = ROUNDS[d.h].map((x, r) => `<button class="tog${r === R ? " on" : ""}" type="button" data-r="${r}" aria-pressed="${r === R}">Round ${r + 1}: ${esc(RNAME[r])}</button>`).join("");
@@ -358,7 +366,7 @@ function renderFlags() {
       `  bass under it: ${f.bass || "none"}\n  comping's answers: ${f.answers || "none"}\n` +
       `  time: ${f.tempo}; chords: ${f.chlen}`;
   });
-  $("flags").textContent = lines.length ? "Living LFO melody study (v15, seed 1, ×1)\n" + lines.join("\n") : "Nothing flagged yet.";
+  $("flags").textContent = lines.length ? "Living LFO melody study (v16, seed 1, ×1)\n" + lines.join("\n") : "Nothing flagged yet.";
 }
 /* v14: what the review asked the export for: octaves, lengths, loudness, the bass and the
  * answers under the phrase, the tempo and the chords' lengths in bars */
@@ -374,7 +382,7 @@ function detailOf(p) {
   const chlen = chs.map((c, i) => { const nx = hd.chords[hd.chords.indexOf(c) + 1]; return `${c.name} ${nx ? ((nx.t - c.t) / bar).toFixed(1) : "?"} bars`; }).join(", ");
   return {detail, bass, answers, chlen, tempo: `a step ${(st * 1000).toFixed(0)} ms, ${hd.d.bar} steps a bar (${bar.toFixed(2)} s, about ${(240 / bar).toFixed(0)} bpm if a bar is four beats)`};
 }
-function saveFlags() { try { localStorage.setItem("living-lfo-study-flags-v15", JSON.stringify(flags)); } catch (e) {} }
+function saveFlags() { try { localStorage.setItem("living-lfo-study-flags-v16", JSON.stringify(flags)); } catch (e) {} }
 
 /* ---- the roll ---- */
 const cv = $("roll"), cx = cv.getContext("2d");

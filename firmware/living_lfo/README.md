@@ -37,7 +37,7 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v15**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v16**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
@@ -50,7 +50,8 @@ wistful city pop, turns every fourth bar) is commit `6b63064`, and v12 (Glag's v
 runs them) is commit `9f2b5ab`, and v12b (the slow sequencer's clicks, Glag's sine table, kit
 rotation in Geiger and the sequencer) is commit `e1f4b00`, and v13 (umbrella after Nyman, the slow sequencer's phasing on the
 chords) is commit `02bbb8b`, and v14 (each visit a piece, the melody review's lessons) is commit
-`ccee88b`. All fifteen pages are still up on their own for comparison.
+`ccee88b`, and v15 (the ornament lane, the Berlin School, the dubbier dripping) is commit
+`25e8775`. All sixteen pages are still up on their own for comparison.
 
 **The melody study page** (`web/study.html`, built by `web/build_study.sh` into
 `build/living-lfo-study.html`). It plays each harbor's melody and bass over its chords and
@@ -69,6 +70,68 @@ and lets you flag a phrase with a note and copy the flags. Since v14 a copied fl
 what the melody review (given with the v14 request) found missing: each note's name and
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
+
+**What v16 changes** (asked for after listening to v15, with a piano roll):
+
+- **Endings.** The arc's last round ends at 0.45, not at the bottom, and the next starts from
+  there; when the song form wraps, its verse comes in at its middle, so a piece no longer
+  stops and seems to start again.
+- **Wind (0010).** Its swell is gentler (at ×8 9 dB, not 14), rising at most 0.1 % a
+  millisecond. A two-pole low-pass at about 3.5 kHz, 70 % blended, shades its top 30 %. Its
+  sine becomes triangle, saw and a chorus, and at ×4 and above it sputters like rain: a
+  flutter between three levels held 20–90 ms, and droplets (short sines at the chord's tones
+  two or three octaves up, 18–48 ms).
+- **Umbrella (0100), Berlin School.** Three voices, loops of 5, 7 and 16 notes, changing
+  chords together. Their divisions (1, 2, 3 steps) rotate between them every four bars; each
+  voice's filter sweeps from halfway through its cycle (1, 2 or 4 bars) into the next;
+  accents on a 3-3-2 grid make the groove.
+- **Dripping (0101), after Jah Shaka.** The bass folded into MIDI 28–43 (30–60 Hz up 7 dB,
+  120–250 Hz down 8 dB); in the steppers sections a felt kick on every beat (no click); now
+  and then a siren whooping into the echo at a phrase's start.
+- **Glass (0110).** The ribbon has no echo; it holds the notes it copies one, two or three
+  times as long and in four of ten plays a mordent on one.
+- **Aurora (0111), submerged (1101): the bass pops.** Most were a voice stolen while it rang
+  low: the stolen note now rings out through a 10 ms resonator at its pitch (else the
+  declicker), each phasing player damps its own last note, lead notes under MIDI 50 are
+  softer in these two, and the soft clip is linear to 0.75 and gentler above it (the cubic
+  bent low notes). Submerged at ÷4: 550 steals, 501 loud, became 269, nearly all rung out.
+- **Monolith (1000)** cymbal 70 % quieter, four hits in ten a brush as quiet. **Fog (1001)**:
+  a 5.3 Hz tremolo at 20 %, a darker noise, four in ten hit again on the next eighth.
+- **Tide (1010) and off-world (1011)** filter through low-pass, band-pass, notch and low-pass,
+  the low-pass never under half open. **Tide** is in F# minor on the given progression
+  (v, iv, VI, III/3, v/3, iv, i, III, in eighths: a pass is 21.5 s at ×8, about 90 BPM), and
+  thicker: 60–500 Hz up 4–12 dB at every time (its whole level is 2–4 dB down, because v15's
+  30 Hz sub and its top are less). **Off-world** has a music box: six to eight notes over G4
+  at ×1's pace (360 ms apart) whatever the time, every 6–14 s.
+- **Lamplight (1100)** follows the noir guidelines: G Aeolian, doom jazz progressions (doom,
+  lift, the line cliché, the lament, minor blues, Lesnoto), the Rhodes in place of the vibes,
+  slower attack, more reverb, darker (1–4 kHz down 2 dB at the same level).
+- **The sequencer (1110), slower:** three Reich figures, the figure changing at most every two
+  bars at ÷8; locks shorter.
+- **Full bloom (1111).** At ÷2 and slower, after a chorus or a bridge, a coin decides whether
+  the glue is a chill break of three bars (drums, bass, a wash or the vamp alone). In about a
+  third of the city choruses the high line drops an octave for four or eight bars. In about a
+  fifth of verses and bridges the thick gliding pad is the centerpiece for three bars (up
+  7 dB and open, the lead and comping back). About one form pass in four plays as v12 did,
+  unornamented (no ornaments, no drop, no centerpiece). The noir world deals doom jazz
+  progressions with its own manner, and its lines end unresolved half the time.
+
+### v16, measured
+
+All against v15 (`25e8775`) built from git. Nothing was listened to by ear.
+
+- **Clicks, levels** (the 148-run sweep, 60 s each): 687 clicks against v15's 680; peak 0.911
+  (v15 0.944). Off-world at ÷8–÷2 and ×8 has 2–7 where v15 had none: steps of about −46 dBFS
+  when the music box comes in, its own square-wave voice from Glag. Dripping's steppers kick
+  first came in with Glag's click on top (13 a minute); it is now felt, and dripping has none.
+  Glass at ×8 7 against 5, monolith and submerged one more at some times.
+- **Levels**: within 1.5 dB of v15 except wind at ×4–×8 (−2 to −3 dB, its swell and top
+  shaded), umbrella (+1.7 dB), aurora (−2 to −2.4 dB at ÷8, ÷4, ×4), tide (above), lamplight
+  at ÷4 (−2.5 dB).
+- **Full bloom's new parts** (15 minutes, seed 1): the octave drop, the centerpiece and the
+  v12 pass come in at ×1, ÷2 and ×2 alike; the chill break 5 times at ÷2, twice at ÷4, never
+  at ×1 (as meant).
+- **Tests**: all pass.
 
 **What v15 changes** (asked for after listening to v14, with "The Nocturnal Ornamentation Field
 Guide" given with the request):

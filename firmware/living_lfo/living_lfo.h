@@ -430,6 +430,7 @@ typedef struct {
 	float gsteps_left;
 	/* the glue drawn between sections: the last, those used this pass */
 	int glue_last;
+	int glue_ext;        /* v16: full bloom's glue three bars, a chill break after a busy section */
 	uint32_t glue_used;
 	/* scenes: the four, where a morph started, the faders' own state while away */
 	ll_scene scene[LL_NSCENE], orig, home;
@@ -498,7 +499,7 @@ enum { LL_PROG_LIFT, LL_PROG_RAIN, LL_PROG_PINES, LL_PROG_DOOM, LL_PROG_CLICHE, 
 	LL_PROG_BR1, LL_PROG_LESNOTO, LL_PROG_LESBR, LL_PROG_MINV, LL_PROG_MINC, LL_PROG_MINP,
 	LL_PROG_MINB, LL_PROG_MINC2, LL_PROG_DORB, LL_PROG_BOSSA, LL_PROG_LAMENT,
 	LL_PROG_EMBERS, LL_PROG_NEAP, LL_PROG_UMBR, LL_PROG_UMBR2,
-	LL_PROG_BERLIN, LL_PROG_BERLIN2, LL_PROG_BERLIN3, LL_NPROG };
+	LL_PROG_BERLIN, LL_PROG_BERLIN2, LL_PROG_BERLIN3, LL_PROG_TIDE, LL_NPROG };
 /* Glag's glue between a song's sections (World II and city pop): the drums alone, the bass
  * alone, stop time (the band on the downbeat, the lead playing through), kime (the band hitting
  * a figure), a ritardando (v5: no harbor draws it), a wash (the drums out, the echo and reverb
