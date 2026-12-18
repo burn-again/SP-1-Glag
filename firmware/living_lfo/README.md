@@ -29,7 +29,8 @@ It can go into a Glag build as it is. The device stages below assume that.
 | `host/cpu/` | Cycle count on a Cortex-M4F model (Unicorn + Capstone, Glag-style instruction weights): the engine (`ll_harness.c`) and, from v12b, the page's Glag voices (`gv_harness.c`). |
 | `host/score_checks.py` | v18: the score review's eleven checks on `ll_render -score` runs (`python3 host/score_checks.py runs/*.ndjson`); the score sheet shows them for the five reviewed harbors. |
 | `host/run_tests.sh` | Builds everything, runs the checklist, shows a minute of open water, and runs the cycle count when it can. |
-| `web/` | The browser emulator: `ll_wasm.c` (glue), `ll_synth.c` (the page's synth and its per-harbor sound table), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer, from a patch code if given). The melody study page: `study.html` and `build_study.sh` (from `ll_render -study`). |
+| `glag/` | Glag's engine, vendored from the Lesnoto Brass remake kit (MIT, its `LICENSE`), for harbor 0001. One change: `gl_ext_tk`, a factor on its clock, so the page can slow the tempo below Glag's 20 BPM floor without changing pitch. |
+| `web/` | The browser emulator: `ll_glag.c` (harbor 0001: the Glag engine's loop, tempo and wildness), `ll_wasm.c` (glue), `ll_synth.c` (the page's synth and its per-harbor sound table), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer, from a patch code if given). The melody study page: `study.html` and `build_study.sh` (from `ll_render -study`). |
 
 ## Hearing it: the browser emulator
 
@@ -54,7 +55,9 @@ chords) is commit `02bbb8b`, and v14 (each visit a piece, the melody review's le
 `ccee88b`, and v15 (the ornament lane, the Berlin School, the dubbier dripping) is commit
 `25e8775`, and v16 (softer endings, rain, three Berlin voices, steppers, tide in F# minor) is commit
 `4bbe717`, and v17 (dripping's siren quieter, wind without droplets, umbrella's sweeps, the score
-sheet) is commit `ad9b92b`. All eighteen pages are still up on their own for comparison.
+sheet) is commit `ad9b92b`, and v18 (the score review's rules for embers, fog, lamplight, monolith and
+submerged; glass capped; dripping an octave down) is commit `03407ff`. All nineteen pages are still up
+on their own for comparison.
 
 **The melody study page** (`web/study.html`, built by `web/build_study.sh` into
 `build/living-lfo-study.html`). It plays each harbor's melody and bass over its chords and
@@ -73,6 +76,29 @@ and lets you flag a phrase with a note and copy the flags. Since v14 a copied fl
 what the melody review (given with the v14 request) found missing: each note's name and
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
+
+**What v19 changes.** Embers is gone. Harbor 0001 is Lesnoto Brass, played by Glag's own
+engine (`glag/`), not by the Living LFO engine: piece 185 on seed 4258188276, the Rhythms
+version (7/8 as 3+2+2, G harmonic minor, 75 BPM), set up exactly as the remake kit's
+`render.js` does (the same calls, volume 0.8, the 0.5 dB gain faded in over 0.05 s). The kit's
+own render (`sh build.sh`, then `node tools/render.js glag_lab.wasm rhythms 4258188276
+out.wav`) came out at 181.9 s, peak −11.3 dBFS, RMS −25.9 dB. After the piece's 128 cycles
+(179.4 s; the kit's 2.5 s fade is not used) it starts again from the same seed with the echo
+and reverb still ringing, so the loop has no seam and plays the same notes again.
+- ÷2 to ÷8 slow its tempo (37.5 BPM at ÷2, 9.4 at ÷8), through Glag's tempo control and,
+  below its 20 BPM floor, a factor on its clock: the pitch does not drop.
+- From ×1.41 up it grows wild, more so toward ×8 (log2 of the time over 3): the echo and
+  reverb grow, a low-pass closes (wandering over 17 s), echo throws are held for 3 or 7
+  pulses, the last half, quarter or eighth of a pulse is repeated 2 to 6 times, the head
+  repeats, and at ×8 a cycle is now and then bit-crushed. Distortion: Chebyshev on the tails
+  first, then overdrive, then fuzz on the instruments; coming back down from wild, overdrive
+  in place of the Chebyshev (on a full reverb it burst to −7.6 dBFS). The level is trimmed back
+  by up to 7.5 dB so it stays near ×1's.
+- Faders blend it with the other harbors' sound as before; away from 0001 for over 30 s, it
+  starts again from the top on return. The table blend leaves embers' sound out, so the open
+  water near 0001 sounds different from v18.
+- The piano roll and the MIDI file still show the Living LFO engine's notes at 0001, not
+  Glag's.
 
 **What v18 changes** (asked for with the score review, `living-lfo-score-review.md`). Its
 rules, fixes and checks went only to the harbors named for them: embers (0001), fog (1001),
@@ -127,6 +153,24 @@ And from the same message, not the review:
   softer and open over a third of a second. Umbrella's lead notes under D3 are 3 dB an octave
   softer, as aurora's and submerged's are (most of its melody is there: 76 of 87 notes at
   ×1), and umbrella has +1.7 dB of make-up gain.
+
+### v19, measured
+
+Against v18 (`03407ff`). Nothing was listened to by ear.
+- The page's Glag build (WebAssembly) against the kit's WAV: 0 differing samples over 176.9 s.
+  The native build differs by at most 2 LSB (float rounding).
+- The loop: 179.40 s a round; level continuous across the seam, its largest second difference
+  0.029 against 0.024 elsewhere; round two plays the same 1820 notes at the same sample times.
+- Harbor 0001 at ×1 through the page's synth: median −27.0 dBFS (0.4 s windows), p95 −23.7, peak
+  −11.3 (v18's embers: median −24.8, peak −1.8). ×8: median −26.9, peaks under −12, its 3 to 8 kHz
+  share 15 dB below ×1's. ÷4: median −28.3. No NaN at any time.
+- Time changes mid-play (×1↔×8, ×1↔÷8, ×8→×2, ×4→×1.41, ×1.41→×4): the largest second difference
+  in the ten seconds round the change is within 20 % of the steady sound's on the wilder side
+  (the fuzz's edges are the largest, 0.10 to 0.12 at ×8); peaks −11.4 dBFS or lower, except ×2 itself, whose dirty tails
+  reach −8.7.
+- The other fifteen harbors at ÷4, ×1 and ×4: sample-identical to v18. Open water near 0001
+  differs (the blend), elsewhere unchanged.
+- Tests: all passed, 0 failed. Both pages load without errors.
 
 ### v18, measured
 

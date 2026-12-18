@@ -12,6 +12,7 @@
  * hits fall where is a hash of the step's number, so a seed plays the same every time.
  */
 #include "ll_synth.h"
+#include "ll_glag.h"
 
 #define SR ((float)LS_SR)
 #define SUB 48              /* control sub-block: 1 ms */
@@ -666,6 +667,8 @@ static float pend_v[16], lazy_ph;
 static float ride_nlp, ride_trem;   /* v16: fog's ride, its noise darker, its tremolo */
 static float play_t, play_s;
 static float vol_t = 0.7f, vol_s = 0.7f;
+static float lg_w, lg_wt;                /* v19: harbor 0001's weight (Lesnoto Brass, ll_glag.c), glided */
+static uint32_t lg_away;                 /* ... and how long it has been silent, samples */
 static float env_slow, env_fast;      /* the time rocker, 0..1 either side of x1 (time_shapes) */
 static float mute_t[4] = {1, 1, 1, 1}, mute_g[4] = {1, 1, 1, 1};
 static int drop_st;                   /* 0 in, 1 out, 2 waiting for the fill, 3 filling */
@@ -1004,6 +1007,9 @@ void ls_init(uint32_t seed)
 	r18_mel = 0;
 	r18_dlast = r18_doff = 99;
 	en_e = en_s = en_l = 0.0f;
+	lg_w = lg_wt = 0.0f;
+	lg_away = 0;
+	lg_start();                          /* (v19: Lesnoto Brass from its first sample) */
 	lv_s = lv_lp[0] = lv_lp[1] = 0.0f;
 	lv_l = -80.0f;
 	lv_g = lv_gt = lv_a = lv_mk = 1.0f;
@@ -1352,15 +1358,21 @@ void ls_control(const ll_engine *e)
 		env_fast += (env_fast_t - env_fast) * (first ? 1.0f : 0.01f);
 	}
 	play_t = o->playing ? 1.0f : 0.0f;
+	/* v19: harbor 0001 is Lesnoto Brass, the Glag engine playing (ll_glag.c): its weight, the
+	 * time rocker (slower: its tempo; faster from x1.41: wilder), PLAY */
+	lg_wt = clampf(o->wt[1], 0.0f, 1.0f);
+	lg_time(p2(clampf(o->tpos, -3.0f, 3.0f)));
+	lg_play(o->playing);
 	/* v6: full bloom's worlds, crossing over about two seconds */
 	fb_nw += ((o->world == 1 ? 1.0f : 0.0f) - fb_nw) * (first ? 1.0f : 0.005f);
 	fb_bw += ((o->world == 2 ? 1.0f : 0.0f) - fb_bw) * (first ? 1.0f : 0.005f);
 	for (int k = 0; k < S_N; k++) {
 		float v = 0.0f;
 		for (int c = 0; c < 16; c++)
-			v += o->wt[c] * (c == 15 ? LS_SOUND[15][k] + fb_nw * (FB_NOIR[k] - LS_SOUND[15][k]) +
+			if (c != 1)                      /* (v19: 0001 is the Glag engine's, ls_render) */
+				v += o->wt[c] * (c == 15 ? LS_SOUND[15][k] + fb_nw * (FB_NOIR[k] - LS_SOUND[15][k]) +
 				fb_bw * (FB_BRIGHT[k] - LS_SOUND[15][k]) : LS_SOUND[c][k]);
-		snd_t[k] = v;
+		snd_t[k] = o->wt[1] < 0.999f ? v / (1.0f - o->wt[1]) : v;   /* (the others' sound, whole) */
 	}
 	{
 		/* v9: the sequencer slower: its lead becomes Glag's glow, round and low, not bright */
@@ -5731,7 +5743,23 @@ void ls_render(float *L, float *R, int n)
 			const float av = absf(o2[c]);
 			level = av > level ? av : level * 0.99995f;
 		}
-		L[i] = o2[0];
-		R[i] = o2[1];
+		/* v19: harbor 0001, the Glag engine's Lesnoto Brass, crossfaded in by its weight (equal
+		 * power, over 40 ms), at the page's volume; held where it was while away, from the top
+		 * after half a minute away */
+		lg_w += (lg_wt - lg_w) * 0.0005f;
+		if (lg_w > 1e-4f || lg_wt > 0.0f) {
+			if (lg_away > (uint32_t)(30.0f * SR))
+				lg_start();
+			lg_away = 0;
+			float ga, gb;
+			lg_render(&ga, &gb, 1);
+			const float gs = sinv(0.25f + 0.25f * lg_w), gg = sinv(0.25f * lg_w) * vol_s * (1.0f / 0.7f);
+			L[i] = o2[0] * gs + ga * gg;
+			R[i] = o2[1] * gs + gb * gg;
+		} else {
+			lg_away++;
+			L[i] = o2[0];
+			R[i] = o2[1];
+		}
 	}
 }
