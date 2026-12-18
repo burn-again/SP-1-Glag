@@ -6,11 +6,19 @@ ll_synth.c's ls_core (update SEC when the loop moves)."""
 import json, sys, re, collections, glob, os
 D = sys.argv[1]
 # ls_core's sections, by the line of their header comment
-SEC = [(5337, "synth loop: per-sample bookkeeping (mutes, weave)"), (5355, "synth: drone / pad (oscillators, 2 SVF, tide saw sub)"),
-       (5431, "synth: wind (noise, filters)"), (5458, "synth: rain flutter"), (5489, "synth: siren"),
-       (5509, "synth: hammer"), (5523, "synth: crackles and hats"), (5578, "synth: notes (voices)"),
-       (5841, "synth: stutter (lead+comp)"), (5883, "synth: kit"), (5890, "synth: lean hand-off (drive, lo-fi, leveler, glue)"),
-       (6064, "?")]
+HDR = [("static void ls_core(", "synth loop: per-sample bookkeeping (mutes, weave)"), ("\t\t/* drone */", "synth: drone / pad (oscillators, 2 SVF, tide saw sub)"),
+       ("\t\t/* wind */", "synth: wind (noise, filters)"), ("\t\t/* v16: wind's rain", "synth: rain flutter"), ("\t\t/* v16: dripping's siren", "synth: siren"),
+       ("\t\t/* v8: the hammer", "synth: hammer"), ("\t\t/* crackles, and the hats", "synth: crackles and hats"), ("\t\t/* notes */", "synth: notes (voices)"),
+       ("\t\t/* v6: the stutter", "synth: stutter (lead+comp)"), ("\t\t/* the kit */", "synth: kit"), ("\t\t/* lean: no chorus", "synth: lean hand-off (drive, lo-fi, leveler, glue)"),
+       ("\t\t/* chorus: two taps", "?")]
+SRC = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../web/ll_synth.c")).read().split("\n")
+SEC = []
+for key, name in HDR:      # (each header's line, read from the source: ls_core's sections where they are now)
+    for i, line in enumerate(SRC):
+        if line.startswith(key):
+            SEC.append((i + 1, name))
+            break
+SEC.sort()
 
 
 def sec_of(line):

@@ -29,7 +29,7 @@ static gl_patch base, now;
 static int16_t pcm[2 * 48];
 static float fq[2 * 48];
 static int fq_n, fq_i;
-static double gain, gain_t;                  /* 10^((-24 - -23.5) / 20), in double as render.js */
+static float gain, gain_t;                   /* 10^((-24 - -23.5) / 20) (v22: in float; render.js used double, 7 times the cost here) */
 static float t_aim = 1.0f, t_cur = 1.0f, trim = 1.0f;
 static float k_wild, lfo;
 static uint32_t rng = 0x9e3779b9u, blocks, rounds, posted_at;
@@ -42,8 +42,25 @@ static int dist_now = -1;
  * harbor's own echo and reverb amounts, tempo and echo length (lg_space) */
 static float wgt = 1.0f, sp_d = 0.3f, sp_r = 0.5f, sp_bpm = 75.0f;
 static int sp_echo = -1;
+/* v22, the device's shape: away from 0001 the harbor's notes are played by Glag's own voices,
+ * its four channels under MIDI with the harbor's patch (lg_away_patch); 0001's piece rests */
+static int away_on, midi_mode;
+static gl_patch away;
+void lg_away_patch(const void *hp)
+{
+	away_on = hp != 0;
+	if (hp)
+		away = *(const gl_patch *)hp;
+}
+int lg_midi_mode(void) { return midi_mode; }
+void lg_midi(int ch, int note, int vel) { gl_midi_note(ch, note, vel); }
 void (*lg_feed)(float *hl, float *hr, float *e, float *v, int n) = 0;
-void lg_weight(float w) { wgt = w < 0.0f ? 0.0f : w > 1.0f ? 1.0f : w; gl_inst_fade(wgt); }
+void lg_weight(float w)
+{
+	wgt = w < 0.0f ? 0.0f : w > 1.0f ? 1.0f : w;
+	/* (v22: with Glag's voices away, 0001's own fade out to halfway, then the harbor's at full) */
+	gl_inst_fade(!away_on ? wgt : wgt >= 0.5f ? 2.0f * (wgt - 0.5f) : 1.0f);
+}
 void lg_space(float d, float r, float bpm, int echo) { sp_d = d; sp_r = r; sp_bpm = bpm; sp_echo = echo; }                    /* the distortion: type * 64 + amount * 4 + where */
 static int16_t ring[4][LG_RING];             /* dry left, dry right, echo send, reverb send */
 static float ring_g = 4096.0f;               /* (int16 at 1/8 full scale: headroom for the sum) */
@@ -122,8 +139,8 @@ void lg_start(void)
 	gl_ext_pre = pre;
 	dist_now = 0;
 	fq_n = fq_i = 0;
-	gain = 0.0;
-	gain_t = 0.94406087628592338;
+	gain = 0.0f;
+	gain_t = 0.94406087f;
 	t_cur = t_aim;
 	k_wild = lfo = 0.0f;
 	blocks = rounds = posted_at = 0;
@@ -182,6 +199,18 @@ static void steer(void)
 			p.g[GP_TEMPO] = clamp01((sp_bpm - 20.0f) * 0.01f);
 			if (sp_echo >= 0)
 				p.space[GL_SP_ECHO] = (uint8_t)sp_echo;
+		}
+	}
+	{
+		const int mm = away_on && wgt < 0.5f;
+		if (mm) {                            /* (the harbor's voices and channels; the space as above) */
+			memcpy(p.voice, away.voice, sizeof p.voice);
+			memcpy(p.ch, away.ch, sizeof p.ch);
+			memcpy(p.chx, away.chx, sizeof p.chx);
+		}
+		if (mm != midi_mode) {
+			midi_mode = mm;
+			gl_midi_keep(mm ? 0xF : 0);
 		}
 	}
 	if (t_cur < 0.999f && wgt >= 0.5f) {
@@ -277,6 +306,8 @@ static void pre(float *hl, float *hr, float *e, float *v, int n)
 	const float ig = 1.0f / ring_g;
 	if (lg_feed)                             /* (lean: the other harbors in, before the stutter) */
 		lg_feed(hl, hr, e, v, n);
+	if (midi_mode && st_left <= 0)           /* (v22: away from 0001 no stutter: the ring not kept) */
+		return;
 	for (int i = 0; i < n; i++) {
 		if (st_left <= 0) {
 			const uint32_t w = rw & (LG_RING - 1u);
@@ -340,7 +371,7 @@ static void block(void)
 
 void lg_render(float *l, float *r, int n)
 {
-	const double gs = 0.94406087628592338 / (0.05 * 48000.0);
+	const float gs = 0.94406087f / (0.05f * 48000.0f);
 	for (int i = 0; i < n; i++) {
 		if (fq_i >= fq_n)
 			block();
@@ -348,8 +379,8 @@ void lg_render(float *l, float *r, int n)
 		fq_i++;
 		if (gain != gain_t)
 			gain = gain < gain_t ? (gain + gs < gain_t ? gain + gs : gain_t) : gain_t;
-		a = (float)((double)a * gain);       /* (as render.js: in double, then to float) */
-		b = (float)((double)b * gain);
+		a *= gain;
+		b *= gain;
 		if (k_wild > 0.0f) {                 /* (the murk's level held: -7.5 dB at x8) */
 			a *= trim;
 			b *= trim;

@@ -24,4 +24,8 @@ float lg_info(int k);
 extern void (*lg_feed)(float *hl, float *hr, float *e, float *v, int n);
 void lg_weight(float w);
 void lg_space(float dly, float rev, float bpm, int echo);
+/* v22: away from 0001, the harbor's notes on Glag's voices (a gl_patch *, or 0 for none) */
+void lg_away_patch(const void *hp);
+int lg_midi_mode(void);
+void lg_midi(int ch, int note, int vel);
 #endif

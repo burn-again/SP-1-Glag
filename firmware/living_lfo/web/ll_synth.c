@@ -14,8 +14,13 @@
 #include "ll_synth.h"
 #include "ll_glag.h"
 
+#ifdef LL_LEAN                /* (v22, lean: the synth's textures at 24 kHz, Glag's rate, straight into its mix) */
+#define SR 24000.0f
+#define SUB 24
+#else
 #define SR ((float)LS_SR)
 #define SUB 48              /* control sub-block: 1 ms */
+#endif
 #define NSLOT 16            /* notes at once (v5: 28; each kind capped, see grab()) */
 #define NCRK 16             /* crackles (v6: and the trap's rolls) */
 #define PADT 5              /* drone chord tones: root, fifth, third, seventh, ninth */
@@ -700,6 +705,7 @@ int ls_part_timbre(int part) { return part >= 0 && part < PN ? part_tm[part] : -
 #ifdef LL_LEAN
 static float ln_l[48], ln_r[48], ln_e[48], ln_v[48], ln_z[4];   /* (lean: a millisecond for Glag's mix) */
 static int ln_i, ln_playing = 1;
+static void lgv_reset(void);
 static void lean_feed(float *hl, float *hr, float *e, float *v, int n);
 #endif
 static float env_slow, env_fast;      /* the time rocker, 0..1 either side of x1 (time_shapes) */
@@ -928,6 +934,7 @@ typedef struct {
 	svf_s fs;
 } drum;
 static drum dr[NDRUM];
+static int dr_any = 1, ck_any = 1, sl_any = 1;      /* (v22: a drum or crackle sounding, or the stir: else their loops are skipped) */
 static int kick_soft;                /* v16: the next kick a felt one */
 static float met_ph[6];
 static const float MET_HZ[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f};
@@ -1084,6 +1091,7 @@ void ls_init(uint32_t seed)
 	lg_start();                          /* (v19: Lesnoto Brass from its first sample) */
 #ifdef LL_LEAN
 	lg_feed = lean_feed;
+	lgv_reset();
 	ln_i = 0;
 	ln_z[0] = ln_z[1] = ln_z[2] = ln_z[3] = 0.0f;
 #endif
@@ -1563,6 +1571,172 @@ static float ent_run(slot *s, float y)
 
 static float bass_att_add;             /* v20: added to the next bass note's attack (s) */
 
+#ifdef LL_LEAN
+#include "glag_engine.h"
+/* v22, the device's shape: away from 0001 the harbor's notes are played by Glag's own voices
+ * (24 kHz, in its four channels, as the SP-1 can afford), not the synth's. Each harbor a patch:
+ * channel 0 the bass, 1 the chords (the drone's chord held, the comping), 2 the lead (the melody
+ * and its answers), 3 a kit, or the arp's voices and the other lines. The synth keeps its noise
+ * and textures (wind, rain, crackles, the hammer, the siren). */
+typedef struct { uint8_t v[4], kit; } lgv_h;
+static const lgv_h LGV[16] = {
+	{{GV_BASS, GV_DRONE, GV_GLOW, GV_KALIMBA}, 0},      /* 0000 room tone */
+	{{GV_BASS, GV_PAD, GV_SAX, GV_LITEKIT}, 1},         /* 0001 (Lesnoto plays itself) */
+	{{GV_BASS, GV_SWELL, GV_FLUTE, GV_HARP}, 0},        /* 0010 wind */
+	{{GV_FUNK, GV_SEQ, GV_CHIP, GV_KIT}, 1},            /* 0011 Geiger */
+	{{GV_BASS, GV_STRINGS, GV_PROPHET, GV_SEQ}, 0},     /* 0100 umbrella: the Berlin School */
+	{{GV_BASS, GV_ORGAN, GV_FLUTE, GV_LITEKIT}, 1},     /* 0101 dripping: dub */
+	{{GV_BASS, GV_PAD, GV_VIBES, GV_RIBBON}, 0},        /* 0110 glass */
+	{{GV_BASS, GV_PAD, GV_GLOW, GV_RIBBON}, 0},         /* 0111 aurora */
+	{{GV_BASS, GV_STRINGS, GV_CELLO, GV_BRUSH}, 1},     /* 1000 monolith */
+	{{GV_UPRIGHT, GV_RHODES, GV_SAX, GV_BRUSH}, 1},     /* 1001 fog */
+	{{GV_BASS, GV_SUPER, GV_GLOW, GV_ARP}, 0},          /* 1010 tide */
+	{{GV_BASS, GV_DRONE, GV_MBOX, GV_KALIMBA}, 0},      /* 1011 off-world */
+	{{GV_UPRIGHT, GV_RHODES, GV_FLUTE, GV_BRUSH}, 1},   /* 1100 lamplight */
+	{{GV_BASS, GV_PAD, GV_GLOW, GV_KOTO}, 0},           /* 1101 submerged */
+	{{GV_BASS, GV_SEQ, GV_GLOW, GV_LITEKIT}, 1},        /* 1110 sequencer */
+	{{GV_FUNK, GV_RHODES, GV_PROPHET, GV_KIT}, 1},      /* 1111 full bloom */
+};
+typedef struct { int32_t t; uint8_t ch, note, vel; } lgv_ev;
+#define LGV_Q 128
+static lgv_ev lgv_q[LGV_Q];
+static int lgv_qn, lgv_hh = -1, lgv_was;
+static int8_t lgv_pad[3];
+static void lgv_add(int ch, int note, int vel, int32_t t)
+{
+	if (lgv_qn < LGV_Q) {
+		lgv_q[lgv_qn].t = t;
+		lgv_q[lgv_qn].ch = (uint8_t)ch;
+		lgv_q[lgv_qn].note = (uint8_t)note;
+		lgv_q[lgv_qn].vel = (uint8_t)vel;
+		lgv_qn++;
+	}
+}
+/* every note let go now, the ones waiting to start dropped */
+static void lgv_flush(void)
+{
+	for (int i = 0; i < lgv_qn; i++)
+		if (!lgv_q[i].vel)
+			lg_midi(lgv_q[i].ch, lgv_q[i].note, 0);
+	lgv_qn = 0;
+	for (int k = 0; k < 3; k++) {
+		if (lgv_pad[k] >= 0)
+			lg_midi(1, lgv_pad[k], 0);
+		lgv_pad[k] = -1;
+	}
+}
+static int lgv_ftom(float f)
+{
+	if (f < 8.0f)
+		return -1;
+	float o = 0.0f, x = f * (1.0f / 440.0f);
+	while (x >= 2.0f) { x *= 0.5f; o += 1.0f; }
+	while (x < 1.0f) { x *= 2.0f; o -= 1.0f; }
+	const float u = x - 1.0f;
+	const int m = (int)(69.0f + 12.0f * (o + u * (1.4426950f - u * (0.7213475f - u * 0.2787f))) + 0.5f);
+	return m < 12 ? 12 : m > 115 ? 115 : m;
+}
+static void lgv_patch(int h)
+{
+	static const float ECHO[4] = {0.12f, 0.22f, 0.35f, 0.25f}, VERB[4] = {0.2f, 0.45f, 0.4f, 0.35f},
+		PAN[4] = {0.5f, 0.38f, 0.6f, 0.5f}, LVL[4] = {0.75f, 0.6f, 0.72f, 0.6f};
+	static const gl_patch Z;
+	gl_patch p = Z;
+	for (int c = 0; c < 4; c++) {
+		p.voice[c] = LGV[h].v[c];
+		p.ch[c][CP_ACTIVITY] = 0.5f;
+		p.ch[c][CP_TONE] = 0.5f;
+		p.ch[c][CP_LENGTH] = 0.6f;
+		p.ch[c][CP_REGISTER] = 0.5f;
+		p.ch[c][CP_ECHO] = c == 3 && LGV[h].kit ? 0.1f : ECHO[c];
+		p.ch[c][CP_VERB] = c == 3 && LGV[h].kit ? 0.2f : VERB[c];
+		p.ch[c][CP_PAN] = PAN[c];
+		p.ch[c][CP_CHAR] = 0.5f;
+		p.ch[c][CP_LEVEL] = c == 3 && LGV[h].kit ? 0.7f : LVL[c];
+	}
+	lg_away_patch(&p);
+}
+/* a note for Glag: its channel by part, on after the wait, off after its length */
+static int lgv_note(int part, float midi, float vel, float length, int wait)
+{
+	const int kit = LGV[lgv_hh < 0 ? 0 : lgv_hh].kit;
+	const int ch = part == P_BASS ? 0 : part == P_COMP ? 1 : part == P_MEL || part == P_ANS ? 2 :
+		part == P_OTHER ? (kit ? 2 : 3) : (kit ? 1 : 3);
+	int m = (int)(midi + 0.5f);
+	m = m < 12 ? 12 : m > 115 ? 115 : m;
+	int v = (int)(vel * 127.0f);
+	v = v < 8 ? 8 : v > 127 ? 127 : v;
+	const int32_t t0 = (int32_t)(wait / SUB), len = (int32_t)(length * 1000.0f);
+	lgv_add(ch, m, v, t0);
+	lgv_add(ch, m, 0, t0 + (len < 40 ? 40 : len));
+	return 1;
+}
+static void lgv_drum(int d, float vel)
+{
+	static const uint8_t DN[NDRUM] = {36, 38, 39, 42, 46, 46, 37, 41, 38};
+	const int hh = lgv_hh < 0 ? 0 : lgv_hh;
+	if (!LGV[hh].kit)
+		return;
+	const int n = d == L_RIDE && LGV[hh].v[3] == GV_BRUSH ? 42 : DN[d];
+	int v = (int)(vel * 110.0f) + 10;
+	v = v > 127 ? 127 : v;
+	lgv_add(3, n, v, 0);
+	lgv_add(3, n, 0, 120);
+}
+static void lgv_reset(void)
+{
+	lgv_qn = 0;
+	lgv_hh = -1;
+	lgv_was = 0;
+	lgv_pad[0] = lgv_pad[1] = lgv_pad[2] = -1;
+}
+/* each millisecond: the harbor's patch, the waiting notes, the drone's chord held */
+static void lgv_ms(void)
+{
+	const int mm = lg_midi_mode();
+	if (!mm) {
+		if (lgv_was)
+			lgv_flush();
+		lgv_was = 0;
+	}
+	if (eng) {                               /* (the harbor weighing most, 0001 aside) */
+		int hh = 0;
+		float best = -1.0f;
+		for (int h = 0; h < 16; h++)
+			if (h != 1 && eng->out.wt[h] > best) {
+				best = eng->out.wt[h];
+				hh = h;
+			}
+		if (hh != lgv_hh) {
+			lgv_flush();
+			lgv_hh = hh;
+			lgv_patch(hh);
+		}
+	}
+	if (!mm)
+		return;
+	lgv_was = 1;
+	for (int i = 0; i < lgv_qn;) {
+		if (lgv_q[i].t-- <= 0) {
+			lg_midi(lgv_q[i].ch, lgv_q[i].note, lgv_q[i].vel);
+			lgv_q[i] = lgv_q[--lgv_qn];
+		} else
+			i++;
+	}
+	const float body = clampf(cur[LP_BODY], 0.0f, 1.0f) * play_s;
+	for (int k = 0; k < 3; k++) {
+		const int want = body > 0.03f ? lgv_ftom(pad_ft[k]) : -1;
+		if (want != lgv_pad[k]) {
+			if (lgv_pad[k] >= 0)
+				lg_midi(1, lgv_pad[k], 0);
+			if (want >= 0)
+				lg_midi(1, want, 20 + (int)(45.0f * body));
+			lgv_pad[k] = (int8_t)want;
+		}
+	}
+}
+#endif
+
 static int note_on(int kind, float midi, float vel, float length, float pan, int wait,
 	float bright)
 {
@@ -1592,6 +1766,7 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 		h01(age, 531u) < 0.14f * snd[S_DUB_THROW])
 		s->thr = 0.9f;                               /* (v15, dripping: a skank into the echo) */
 	s->on = 1;
+	sl_any = 1;
 	s->kind = kind;
 	s->age = age++;
 	s->wait = wait;
@@ -1941,6 +2116,12 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 				s->sus *= 1.0f + 0.7f * e;
 		}
 	}
+#ifdef LL_LEAN
+	if (lg_midi_mode())                              /* (v22: Glag plays it; near 0001, Lesnoto alone) */
+		lgv_note(s->part, midi, vel, length, wait);
+	s->on = 0;
+	return i;
+#endif
 	if (ls_note_hook) {                              /* (the study tool's: every note as it starts) */
 		int t = 0;
 		for (int k = 1; k < NT; k++)
@@ -2474,6 +2655,7 @@ static void crk_spawn(int wait, float amp, int hat, int ghost, float dec, float 
 			best = i;
 	crackle *c = &ck[best];
 	c->on = 1;
+	ck_any = 1;
 	c->hat = hat;
 	c->ghost = ghost;
 	c->wait = wait;
@@ -4174,6 +4356,12 @@ void ls_event(const ll_event *ev)
 /* ---- drums: Glag's Lite Kit, at 48 kHz, plus a ride and brushes ---- */
 static void drum_hit(int d, float vel)
 {
+#ifdef LL_LEAN
+	if (lg_midi_mode()) {                        /* (v22: Glag's kit, or none) */
+		lgv_drum(d, vel);
+		return;
+	}
+#endif
 	const int d0 = d;
 	d = rot_lane(d);
 	if (d != d0) {
@@ -4221,6 +4409,7 @@ static void drum_hit(int d, float vel)
 	k->soft = kick_soft && d == L_KICK;
 	kick_soft = 0;
 	k->on = 1;
+	dr_any = 1;
 	k->n = 0;
 	k->vel = vel;
 	k->env = 1.0f;
@@ -4601,6 +4790,9 @@ static void hammer_hit(void)
 /* ---- once a millisecond ---- */
 static void control(void)
 {
+#ifdef LL_LEAN
+	lgv_ms();
+#endif
 	/* v18: umbrella's, monolith's level, for their entrances (note_on, ent_run) */
 	{
 		const float e = en_e * (1000.0f / SR);
@@ -5301,19 +5493,15 @@ static void post_dry(float *pl, float *pr)
 static void ls_core(float *L, float *R, int n);
 static void lean_feed(float *hl, float *hr, float *e, float *v, int n)
 {
+	const float gs = sinv(0.25f + 0.25f * lg_w) * LN_G;
+	if (gs < 1e-4f)                        /* (v22: held silent at 0001: not rendered at all) */
+		return;
 	ln_i = 0;
 	ls_core(0, 0, SUB);
-	const float gs = sinv(0.25f + 0.25f * lg_w) * LN_G;
 	float *in[4] = {ln_l, ln_r, ln_e, ln_v}, *out[4] = {hl, hr, e, v};
-	for (int c = 0; c < 4; c++) {
-		float z = ln_z[c];
-		for (int k = 0; k < n && 2 * k + 1 < SUB; k++) {
-			const float x0 = in[c][2 * k], x1 = in[c][2 * k + 1];
-			out[c][k] += gs * (0.25f * z + 0.5f * x0 + 0.25f * x1);
-			z = x1;
-		}
-		ln_z[c] = z;
-	}
+	for (int c = 0; c < 4; c++)                /* (v22: already at 24 kHz) */
+		for (int k = 0; k < n && k < SUB; k++)
+			out[c][k] += gs * in[c][k];
 }
 
 void ls_render(float *L, float *R, int n)
@@ -5321,7 +5509,7 @@ void ls_render(float *L, float *R, int n)
 	for (int i = 0; i < n; i++)
 		lg_w += (lg_wt - lg_w) * 0.0005f;
 	lg_weight(lg_w);
-	lg_play(ln_playing && (lg_wt > 0.0f || lg_w > 0.01f));   /* (away: Glag's notes rest, its space rings) */
+	lg_play(ln_playing && (lg_wt > 0.0f || lg_w > 0.01f || lg_midi_mode()));   /* (away: Glag's notes rest, its space rings; v22: or its voices play the harbor) */
 	lg_render(L, R, n);
 	const float g = vol_s * (1.0f / 0.7f);
 	for (int i = 0; i < n; i++) {
@@ -5339,15 +5527,29 @@ void ls_render(float *L, float *R, int n)
 {
 	smp_clk += (uint32_t)n;
 	for (int i = 0; i < n; i++) {
-		if (subpos == 0)
+		if (subpos == 0) {
 			control();
+			/* (v22: the mutes and the weave glided once a millisecond, 48 samples' worth) */
+			for (int k = 0; k < 4; k++) {
+				mute_g[k] += (mute_t[k] - mute_g[k]) * 0.0015f * (float)SUB;    /* about 14 ms */
+				wv_g[k] += (wv_t[k] - wv_g[k]) * (float)SUB * (0.0009f - 0.00075f * env_slow * snd[S_WEAVE]);   /* (the weave: 25 ms; v8: slow, 150 ms swells) */
+				mg4[k] = mute_g[k] * wv_g[k] * (k == 1 || k == 2 ? dens_g : 1.0f);
+			}
+			int a = stir_a > 1e-5f || stir_want > 1e-5f;
+			for (int k = 0; k < NSLOT; k++)
+				a |= sl[k].on;
+			sl_any = a;
+			a = stir_a > 1e-5f || stir_want > 1e-5f;
+			for (int k = 0; k < NDRUM; k++)
+				a |= dr[k].on;
+			dr_any = a;
+			a = 0;
+			for (int k = 0; k < NCRK; k++)
+				a |= ck[k].on;
+			ck_any = a;
+		}
 		const int sp = subpos;                       /* (v12: the sample in this millisecond) */
 		subpos = subpos + 1 == SUB ? 0 : subpos + 1;
-		for (int k = 0; k < 4; k++) {
-			mute_g[k] += (mute_t[k] - mute_g[k]) * 0.0015f;    /* about 14 ms */
-			wv_g[k] += (wv_t[k] - wv_g[k]) * (0.0009f - 0.00075f * env_slow * snd[S_WEAVE]);   /* (the weave: 25 ms; v8: slow, 150 ms swells) */
-			mg4[k] = mute_g[k] * wv_g[k] * (k == 1 || k == 2 ? dens_g : 1.0f);
-		}
 		float stl = 0.0f, str = 0.0f;                          /* (the lead and comping, dry) */
 
 		float l = 0.0f, r = 0.0f, send = 0.0f, dsend = 0.0f, cl = 0.0f, cr = 0.0f;
@@ -5360,7 +5562,11 @@ void ls_render(float *L, float *R, int n)
 		trem_ph += trem_inc;
 		if (trem_ph >= 1.0f)
 			trem_ph -= 1.0f;
+#ifdef LL_LEAN
+		if (body > 0.0005f && !lg_midi_mode()) {   /* (v22: away from 0001 Glag holds the chord) */
+#else
 		if (body > 0.0005f) {
+#endif
 			float pl = 0.0f, pr = 0.0f;
 			for (int t = 0; t < PADT; t++)
 				for (int j = 0; j < PADV; j++) {
@@ -5522,7 +5728,7 @@ void ls_render(float *L, float *R, int n)
 		}
 		/* crackles, and the hats they became */
 		since_step++;
-		{
+		if (ck_any) {
 			int hats = 0;
 			for (int k = 0; k < NCRK; k++)
 				hats |= ck[k].on && ck[k].hat && ck[k].wait <= 0;
@@ -5581,6 +5787,7 @@ void ls_render(float *L, float *R, int n)
 			vib_ph -= 1.0f;
 		const float vib = sinv(vib_ph);
 		const float ch = clampf(snd[S_PAD_CHORUS], 0.0f, 1.0f);
+		if (sl_any)                                  /* (v22: none sounding, none looked at) */
 		for (int k = 0; k < NSLOT; k++) {
 			slot *s = &sl[k];
 			if (!s->on)
@@ -5881,7 +6088,8 @@ void ls_render(float *L, float *R, int n)
 		st_pos = st_pos + 1 == STN ? 0 : st_pos + 1;
 
 		/* the kit */
-		drums(&l, &r, &send, &dsend);
+		if (dr_any)
+			drums(&l, &r, &send, &dsend);
 		l += dcl_l;
 		r += dcl_r;
 		dcl_l *= 0.993f;
@@ -5892,7 +6100,8 @@ void ls_render(float *L, float *R, int n)
 		l += cl;
 		r += cr;
 		send += 0.3f * (cl + cr);
-		lean_post(&l, &r);
+		if (!lg_midi_mode())                 /* (v22: away from 0001, Glag's compressor alone on the textures) */
+			lean_post(&l, &r);
 		ln_l[ln_i] = l;
 		ln_r[ln_i] = r;
 		ln_e[ln_i] = dsend * (0.6f + 0.4f * clampf(snd[S_DLY_FB], 0.0f, 1.0f));

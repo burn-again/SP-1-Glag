@@ -77,6 +77,25 @@ what the melody review (given with the v14 request) found missing: each note's n
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
 
+**What v22 changes** (the lean build; the full page sounds as v21). Not listened to, not
+swept: built, four harbors rendered once for level, five measured for CPU.
+- Free cuts: the synth is not rendered at all while 0001 holds it silent; 0001's gain in float,
+  not double; the crackle, kit and note-slot loops skipped when nothing in them sounds (both
+  builds); the mutes and weave glided once a millisecond (both builds); away from 0001, 0001's
+  stutter ring is not written and the synth's drive, lo-fi, leveler and glue are skipped.
+- Glag's voices: away from 0001 every harbor's notes go to Glag's four channels by MIDI
+  (`gl_midi_note`, `gl_midi_keep`), each harbor its own patch (`LGV` in `ll_synth.c`): channel 0
+  the bass, 1 the chords (the drone's root, fifth and third held, and the comping), 2 the melody
+  and its answers, 3 a kit (Lite Kit, Brushes or the Kit) or the arp and other lines. Near 0001
+  (its weight over a half) Lesnoto plays alone; past it the harbor's patch and voices.
+- The lean synth runs at 24 kHz, Glag's rate, straight into its mix; it now plays only the
+  textures: wind, rain, crackles and hats, the hammer, the siren.
+- CPU on the model (% of 64 MHz; budget about 68): room tone 133, Geiger 162, umbrella 142,
+  fog 156, submerged 146, full bloom 149, before the last two skips (about 15 less); was 366 to 746.
+  What is left: Glag itself 50 to 60, the synth's millisecond control 16 (still steering voices it
+  no longer plays), its textures 10 to 30, the engine's control 5.
+- Levels at ×1 against v21 lean: room tone +15 dB, wind +11, umbrella +4, fog −11, full bloom −2.
+
 **What v21 changes.** No harbor's sound changes unless you ask for it with the editor.
 - The piano roll's key names what plays each lane: for each part (the arp's four voices, the
   melody, the answers, the bass, the comping, anything else), the instrument that started most
