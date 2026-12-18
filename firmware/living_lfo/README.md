@@ -27,6 +27,7 @@ It can go into a Glag build as it is. The device stages below assume that.
 | `host/ll_test.c` | The brief's checklist, tests 1–6, then the melody writer (7) and the visits and deals (8, v14). Exits 1 on any failure. `ll_test N` runs one test. |
 | `host/ll_sim.c` | A command-line simulator that prints events and parameter lines, or writes a CSV. |
 | `host/cpu/` | Cycle count on a Cortex-M4F model (Unicorn + Capstone, Glag-style instruction weights): the engine (`ll_harness.c`) and, from v12b, the page's Glag voices (`gv_harness.c`). |
+| `host/score_checks.py` | v18: the score review's eleven checks on `ll_render -score` runs (`python3 host/score_checks.py runs/*.ndjson`); the score sheet shows them for the five reviewed harbors. |
 | `host/run_tests.sh` | Builds everything, runs the checklist, shows a minute of open water, and runs the cycle count when it can. |
 | `web/` | The browser emulator: `ll_wasm.c` (glue), `ll_synth.c` (the page's synth and its per-harbor sound table), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer, from a patch code if given). The melody study page: `study.html` and `build_study.sh` (from `ll_render -study`). |
 
@@ -37,7 +38,7 @@ buttons, ••, PLAY, rocker and volume, the LEDs, a clickable map of the 16 ha
 parameter bars and a scrolling piano roll. Events start at their exact sample (tick + frac), as
 Glag's 1 ms sub-blocks would place them.
 
-This is **v17**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
+This is **v18**. v1 (one sketch sound for every harbor) is commit `4b9a3b8`, v2 (a sound per
 harbor) is commit `af5ff5b`, v3 (harbors that hold their key, the time envelope, T1–T4 roles)
 is commit `507afec`, v4 (scenes, the steady grid, Glag's chords, Lesnoto brass) is commit
 `1f71f06`, v5 (the melody writer, MIDI from the page) is commit `bca81e9`, v6 (Glag's
@@ -52,7 +53,8 @@ rotation in Geiger and the sequencer) is commit `e1f4b00`, and v13 (umbrella aft
 chords) is commit `02bbb8b`, and v14 (each visit a piece, the melody review's lessons) is commit
 `ccee88b`, and v15 (the ornament lane, the Berlin School, the dubbier dripping) is commit
 `25e8775`, and v16 (softer endings, rain, three Berlin voices, steppers, tide in F# minor) is commit
-`4bbe717`. All seventeen pages are still up on their own for comparison.
+`4bbe717`, and v17 (dripping's siren quieter, wind without droplets, umbrella's sweeps, the score
+sheet) is commit `ad9b92b`. All eighteen pages are still up on their own for comparison.
 
 **The melody study page** (`web/study.html`, built by `web/build_study.sh` into
 `build/living-lfo-study.html`). It plays each harbor's melody and bass over its chords and
@@ -71,6 +73,99 @@ and lets you flag a phrase with a note and copy the flags. Since v14 a copied fl
 what the melody review (given with the v14 request) found missing: each note's name and
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
+
+**What v18 changes** (asked for with the score review, `living-lfo-score-review.md`). Its
+rules, fixes and checks went only to the harbors named for them: embers (0001), fog (1001),
+lamplight (1100), monolith (1000) and submerged (1101). Not to umbrella, full bloom, the
+sequencer, dripping's review items or aurora, which wait for a say-so.
+- **One progression per section, whatever the seed** (rule 1): embers the Neapolitan (then
+  doom), fog the line cliché (then the minor C), lamplight Lesnoto (then the minor B). The
+  seed changes the performance, not the harmony; no key moves in any of the five.
+- **No plain major triads in the noir** (rule 2): a major triad becomes a major seventh with a
+  ninth; on the fifth, a dominant seventh with a flat ninth.
+- **The leads in their ranges and over the bass** (rule 3): the tenor sax (embers, fog) back
+  up in MIDI 46–65 (v15 had put embers' sax an octave down, and the page played fog's melody
+  12 under the engine's notes; both undone, the darker filter kept); the muted trumpet
+  (lamplight) 53–69. A phrase whose lowest note would come within 10 of the bass moves up an
+  octave whole. The answers keep 8 over the bass. The grace notes the review read as "two notes
+  at once" are 50 ms crushed notes before the main one: the lead was already one voice, and the
+  score sheet now shows them as grace notes.
+- **The bass, patient** (rules 4 and 6, embers, fog, lamplight): the root on a new chord 84 %
+  of the time (else the third or fifth); on beat three the fifth, a chord tone stepping toward
+  the next root, or the root; a note off the chord only on the last eighth before a change,
+  0.9 of an eighth long (a semitone below 60 %); a note on every change. The roots kept at or
+  under A2. Lamplight's "root and the major seventh below on beat three" cliché is gone; its
+  patterns hold for two bars.
+- **Rootless comping, by step** (rule 8): three of the chord's third, fifth (or sixth),
+  seventh and ninth, in 53–76, each chord voiced nearest to the last, never the same voicing
+  twice on one chord.
+- **The melody's long tones** (rule 9): after its first note no note of a phrase is shorter
+  than two eighths, a bar's breath between phrases at least, vibrato only on notes of three
+  beats or more.
+- **Notes a semitone over a chord tone** (check 8) step down to the chord tone in the noir's
+  arps, answers, the lamplight flute's echoes and submerged's counter-line; in monolith and
+  submerged only the long arp notes.
+- **Monolith** (1000): the root on every new chord; its line's flat sixth and fourth moved to
+  beat three, the downbeat a step up on the chord.
+- **Submerged** (1101): a root on every new chord, also in its slow turns.
+
+And from the same message, not the review:
+- **Glass (0110), the high vibes capped**: any arp note over E5 (76) folds down an octave; if
+  that lands on a note another voice struck in the last two steps, it takes the next chord
+  tone below. Top note 89–94 before, 75 now; the median note unchanged.
+- **Dripping (0101), an octave down and dubbier**: the bass C1 to A1 (MIDI 24–33, was 28–43),
+  its fuzz up (0.12 to 0.22); the flute and breath lines an octave down (not under C2); the
+  echo's high-pass riding between 120 and 550 Hz over 27 s; now and then (four in ten bars,
+  at the bar's last beat) the tape spun 1.5× or 0.67× for half a bar.
+- **Umbrella (0100) and monolith (1000), softer entrances**: an entrance leveler on these two
+  only. When the last 0.1 s comes in more than 4 dB over the last 8 s's level (in decibels),
+  0.7 of the excess comes off (9 dB at most) in 10 ms and goes back over 1.5 s, through a
+  low-pass that darkens from 16 kHz toward 2.5 kHz as it works. Their loudest notes come in
+  slower (up to 40 ms more attack) and darker: umbrella's sequencer by its filter's
+  brightness (the downbeat at the top of its sweep), a long bass or lead note by its length,
+  any note over 0.55 leant on. After a dropout (12 dB under the 6 s level) notes come in
+  softer and open over a third of a second. Umbrella's lead notes under D3 are 3 dB an octave
+  softer, as aurora's and submerged's are (most of its melody is there: 76 of 87 notes at
+  ×1), and umbrella has +1.7 dB of make-up gain.
+
+### v18, measured
+
+Against v17 (`ad9b92b`). Nothing was listened to by ear.
+
+The review's checks (`host/score_checks.py`, six-minute runs at ×1 seeds 1 and 2, ÷4, ×4):
+
+| Check | v17 | v18 |
+|---|---|---|
+| 1 same progressions, seeds 1 and 2 | embers, fog FAIL | all PASS |
+| 2 plain major triads (noir) | – | none |
+| 3 one key | – | one each |
+| 4 lead range | embers 35–55, fog 32–53 FAIL; lamplight to 72 | embers 47–65, fog 46–65, lamplight 53–69 |
+| 5 lead under bass + 10 | up to 19 a run | 0 |
+| 6 two notes at once in the lead | 0 (grace notes) | 0 |
+| 7 bass off the chord, long or not into a change | lamplight 86 of 86 | 0 (but one) |
+| 8 semitone over a chord tone, 4/16 or more | – | none (but one) |
+| 10 noir melody median, written | – | 4/16 at ×1 and ×4, 20–24/16 at ÷4 |
+| 11 changes with no bass | monolith 8 of 22 and 16 of 44, submerged ÷4 5 of 5 | 0 |
+| comping on the root (lamplight) | 63 of 63 | 0 |
+
+The one exception: monolith ÷4 seed 1's last bass note (the flat sixth on beat three, with
+the render's end before the next note). Bass root share at ×1 seed 1: lamplight 39 to 50 %
+(its top figure, root and major seventh below, 74 to 13 %), monolith 29 to 68 %, embers 64 to
+52 %, fog 93 to 71 %.
+
+Entrances (240 s, seed 1; short-term = 0.4 s level; a rise is over the 3 s before it, a
+section rise 1.5 s over the 10 s before):
+- umbrella ÷4: biggest rise 15.4 to 12.0 dB, biggest section rise 11.5 to 8.4, peak −14.5 to
+  −16.4 dBFS, median −25.5 to −26.4; ×1 peak −16.3 to −17.5, median −22.8 to −23.1;
+- monolith ×1: the biggest rise (a return after a dropout) 48.5 to 8.1 dB, p95 −13.2 to −14.1.
+
+Sweep (120 s, seed 1, ×1, ÷4, ×4, all sixteen harbors): room tone, wind, Geiger, aurora,
+tide, off-world, the sequencer and full bloom render the same as v17 (full bloom's noir
+untouched). No NaN, no new clicks. Changed levels (median): umbrella −0.6 to −1.5 dB (p95 −0.6 to −2.0),
+monolith −0.5 to −0.7 (p95 −1.0 to −1.2), dripping within 0.3, submerged within 0.1, glass
++0.3 to +1.0 (its folded notes sit where its bars ring fuller; ÷4 peak +1.9), embers −0.2 to
++1.1, fog −0.8 to +3.2 (×4: the sax an octave up and longer), lamplight −0.4 to +1.8 (÷4, a
+sparse run). Tests all pass.
 
 **What v17 changes** (asked for after listening to v16):
 

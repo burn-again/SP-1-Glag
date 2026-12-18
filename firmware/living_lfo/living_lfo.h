@@ -515,6 +515,7 @@ extern const float LL_HARBOR_MELODY[16];   /* v5: how much each harbor's lead si
 /* The MIDI note of a scale degree (0 = the key's root) in the engine's key and scale: for the
  * drone, which plays the chord (out.chord, a degree) itself. */
 int ll_midi(const ll_engine *e, int degree);
+int ll_r7_fix(const ll_engine *e, int m);   /* v18: the review's rule 7, a note off its chord tone */
 
 /* The harbor table, for tests and the README: row c is corner c, where c = F1<<3 | F2<<2 |
  * F3<<1 | F4 (so "1000", F1 up, is row 8). */

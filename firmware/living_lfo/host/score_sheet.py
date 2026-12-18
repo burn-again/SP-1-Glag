@@ -159,13 +159,23 @@ def pos16(n, bar):
     return max(0, min(15, int(f * 16 + 0.25)))
 
 
+GRACE = 0.06   # (s: a note this short is a grace note, struck 55 ms before the note it leads into)
+
+
 def tokens(notes, bar):
-    """Notes of one part in one bar: those starting together grouped (a chord)."""
+    """Notes of one part in one bar: those starting together grouped (a chord); a grace note on
+    its own, marked, before the note it leads into."""
     g = defaultdict(list)
+    gr = defaultdict(list)
     for n in notes:
-        g[pos16(n, bar)].append(n)
+        (gr if n["len"] <= GRACE else g)[pos16(n, bar)].append(n)
     out = []
-    for p in sorted(g):
+    for p in sorted(set(g) | set(gr)):
+        for n in sorted(gr.get(p, []), key=lambda n: n["t"]):
+            m = int(round(n["m"]))
+            out.append(("%d.%d" % (p // 4 + 1, p % 4 + 1), "<u>grace</u> %s <b>%d</b>" % (nname(m), m), "", False))
+        if p not in g:
+            continue
         ms = sorted(set(int(round(n["m"])) for n in g[p]))
         L = max(n["len"] for n in g[p]) / (bar["dur"] / 16) if bar["dur"] > 0 else 0
         L = "%d" % round(L) if L >= 0.75 else "½"
@@ -182,6 +192,9 @@ def cell(notes, bar, cap=14):
     t = tokens(notes, bar)
     s = []
     for where, nm, L, orn in t[:cap]:
+        if not L:
+            s.append('<span class="n g"><i>%s</i> %s</span>' % (where, nm))
+            continue
         s.append('<span class="n"><i>%s</i> %s <small>(%s)</small>%s</span>' % (where, nm, L, " <em>orn</em>" if orn else ""))
     if len(t) > cap:
         s.append('<span class="more">+%d more</span>' % (len(t) - cap))
@@ -274,7 +287,7 @@ def figures_html(runs, names):
             for k, notes in b["rows"].items():
                 if not notes or len(notes) > 40:
                     continue
-                f = tuple(sorted(set((pos16(n, b), int(round(n["m"])) - root) for n in notes)))
+                f = tuple(sorted(set((pos16(n, b), int(round(n["m"])) - root) for n in notes if n["len"] > GRACE)))
                 figs[k][f] += 1
                 where[(k, f)].add(r.label())
                 ex.setdefault((k, f), (r, b))
@@ -324,6 +337,9 @@ def progressions_html(runs):
     return "\n".join(out)
 
 
+REVIEWED = (1, 9, 12, 8, 13)   # (v18: the harbors the score review's rules were asked for)
+
+
 def harbor_html(h, runs):
     names = dict(GENERIC)
     names.update(NAMES.get(h, {}))
@@ -336,6 +352,9 @@ def harbor_html(h, runs):
     out.append('<p class="meta">Key: %s. Runs: %s, six minutes each.</p>' % (
         "; ".join("%s %s" % k for k in keys), "; ".join(r.label() for r in runs)))
     out.append("<h3>Progressions heard</h3>" + progressions_html(runs))
+    if h in REVIEWED:
+        from score_checks import report
+        out.append("<h3>The review's checks (v18)</h3><pre class=\"chk\">%s</pre>" % html.escape("\n".join(report(h, runs))))
     out.append("<h3>The score, by variation</h3>")
     shown = set()
     letter = 0
@@ -385,6 +404,8 @@ tr.harm td{background:#f1f5f9}
 .n i{color:#7a8590;font-style:normal}.n b{color:#0b4f8a}.n small{color:#7a8590}.n em{color:#a0522d;font-style:normal;font-size:11px}
 .ch{display:inline-block;margin-right:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 .ch i{color:#7a8590;font-style:normal}.ch small{color:#4a5560}
+.n.g{font-size:11px;color:#6b5a8a}.n.g u{text-decoration:none;font-style:italic;color:#6b5a8a}
+.chk{background:#fff;border:1px solid #c9ccd0;padding:8px 12px;font-size:11.5px;overflow-x:auto;white-space:pre}
 .rest{color:#9aa3ab;font-style:italic}.more{color:#7a8590;font-size:12px}
 table.prog td:first-child{width:22%}table.prog td:last-child{width:14%}
 table.fig td:first-child{width:14%}table.fig td:nth-child(2){width:38%}
@@ -405,12 +426,13 @@ def main():
     body = ["<!DOCTYPE html><html lang=en><head><meta charset=utf-8><title>Living LFO score sheet</title>",
             "<meta name=viewport content='width=device-width,initial-scale=1'><style>%s</style></head><body>" % CSS,
             "<h1>Living LFO score sheet</h1>",
-            '<p class="meta">What ten harbors play, from six-minute renders of the engine and synth (v17), the page\'s defaults, '
+            '<p class="meta">What ten harbors play, from six-minute renders of the engine and synth (v18), the page\'s defaults, '
             "the faders on the corner. Each harbor: its progressions, then eight-bar excerpts labelled by variation, then the "
             "figures that come back. Full bloom is shown by world (city and noir, bright at x4) and section.</p>",
             '<div class="key"><b>How to read it.</b> Each note is written <span class="n"><i>beat.sixteenth</i> name '
             "<b>MIDI</b> <small>(length in sixteenths)</small></span>: <span class=\"n\"><i>1.1</i> C4 <b>60</b> <small>(4)</small></span> "
-            "is middle C on the downbeat, a quarter note long. Notes struck together are listed together: "
+            "is middle C on the downbeat, a quarter note long. <span class=\"n g\"><i>1.1</i> <u>grace</u> B3 <b>59</b></span> is a grace note, "
+            "a 50 ms note struck just before the note after it (it is not a second voice). Notes struck together are listed together: "
             "<span class=\"n\"><i>2.3</i> C4 E4 G4 <b>60 64 67</b> <small>(2)</small></span>. "
             "<em style='color:#a0522d;font-style:normal'>orn</em> marks a note the ornament lane decorated (the decoration itself is "
             "the synth's, not shown). A chord's tones are the engine's (root, third, fifth, seventh) in a close voicing. "

@@ -219,7 +219,7 @@ const float LS_SOUND[16][S_N] = {
 	[5] = {[S_PAD_SINE] = 0.5f, [S_PAD_TRI] = 0.5f,
 	       [S_LD_FLUTE] = 0.6f, [S_LD_BREATH] = 0.4f, [S_LD_OCT] = -12.0f,   /* (v11: Glag's) */
 	       [S_LD_PLUCK] = 0.15f, [S_LD_LVL] = 0.8f, [S_LD_CHR] = 0.45f, [S_LD_VIB] = 4.0f,
-	       [S_BS_SINE] = 1.0f, [S_BS_LVL] = 1.0f, [S_FUZZ] = 0.12f, [S_CP_LVL] = 0.35f,
+	       [S_BS_SINE] = 1.0f, [S_BS_LVL] = 1.0f, [S_FUZZ] = 0.22f, [S_CP_LVL] = 0.35f,   /* (v18: 0.12) */
 	       [S_DR_LVL] = 0.55f, [S_PAT_DUB] = 1.0f, [S_SNR_MUTE] = 0.45f,
 	       [S_KICK_TUNE] = -4.0f, [S_KICK_LEN] = 0.6f, [S_SNR_TONE] = 0.5f, [S_HAT_LEN] = 0.25f,
 	       [S_CRUNCH] = 0.1f,
@@ -486,6 +486,9 @@ typedef struct {
 	float lastl, lastr;               /* v6: its last output, for the declicker on a steal     */
 	float prevl, prevr;               /* v16: and the one before (the steal's ghost, below)     */
 	float lowg;                       /* v16: aurora's and submerged's low lead notes softer     */
+	int ef;                           /* v18: umbrella's, monolith's entrance: 1 new, 2 running  */
+	float ek, el, eg, et, egk, ea, eak, ez;   /* its place in the entrance, how loud, gain, its aim and rate,
+	                                   * its low-pass's coefficient, how fast it opens, state     */
 	float lastcl, lastcr, lasts, lastd;   /* v12b: and what it sent the chorus, verb and echo */
 	float thr;                        /* v7: a dub throw: this much of it into the echo        */
 	svf_c fc;
@@ -671,6 +674,9 @@ static int hush_now;                  /* v8: in it now */
 static int dub_mode = -1, dub_riff;   /* v8, dripping: the section's dub (Glag's D+: the steppers, one
                                        * drop, dub space, the throw) and its bass riff */
 static float dub_ks;                  /* v8: how far the snare and rim are thrown into the echo */
+static float dub_hp_ph, dly_hpk = 0.0157f;   /* v18: dripping's echo, its high-pass ridden */
+static float dub_spin = 1.0f;          /* v18: dripping's tape spun: the echo's time pushed, then back */
+static int dub_spin_left;
 static float dub_fb_t, dub_fb;        /* v15, dripping dubbier: the echo's feedback ridden up (and its
                                        * tone opened) in a held bar or a ridden one */
 static int dub_ride;                  /* v15: the phrase's ridden bar, or -1 */
@@ -750,6 +756,19 @@ static float fill_step = 0.25f;               /* a groove step, seconds (set by 
 static int tier_was;                  /* v8: the tier the kit last played, and from which step */
 static uint32_t tier_st0;
 static uint32_t nb_seen = 0xFFFFFFFFu, nc_seen = 0xFFFFFFFFu;   /* v8: the chord the upright, the Rhodes last saw */
+static int r18_cv[3];                  /* v18: the noir comping's last voicing (rule 8)           */
+static uint32_t r18_cc = 0xFFFFFFFFu;  /* ... and the chord it was struck on                      */
+static int r18_mel;                    /* v18: the note starting is embers', fog's, lamplight's lead */
+static int r18_dlast = 99, r18_doff = 99;   /* v18: monolith's line: its last note, beat three's */
+static float ent_loud = -1.0f;        /* v18: how loud the next note is, if its part knows (0..1) */
+static float lv_mk = 1.0f;            /* v18: umbrella's level made up after the leveler */
+static float lv_s, lv_l = -80.0f, lv_g = 1.0f, lv_gt = 1.0f, lv_a = 1.0f, lv_lp[2];   /* v18: the entrance
+                                       * leveler (umbrella, monolith): its 0.15 s and 3 s levels,
+                                       * its gain and aim, its low-pass and that's state          */
+static float en_e, en_s, en_l;        /* v18: umbrella's, monolith's notes' energy this ms; over
+                                       * 0.4 s and over 6 s                                       */
+static float gl_last[4];               /* v18: glass's voices, the bar each last struck, and when */
+static uint32_t gl_at[4];
 static float info[16];
 static int subpos;
 static float grid = 0.25f;            /* the grid's period, seconds (from the last step) */
@@ -974,8 +993,20 @@ void ls_init(uint32_t seed)
 	dub_riff = 0;
 	dub_ks = 0.0f;
 	dub_fb = dub_fb_t = 0.0f;
+	dub_hp_ph = 0.0f;
+	dly_hpk = 0.0157f;
+	dub_spin = 1.0f;
+	dub_spin_left = 0;
 	dub_ride = -1;
 	nb_seen = nc_seen = 0xFFFFFFFFu;
+	r18_cv[0] = r18_cv[1] = r18_cv[2] = 0;
+	r18_cc = 0xFFFFFFFFu;
+	r18_mel = 0;
+	r18_dlast = r18_doff = 99;
+	en_e = en_s = en_l = 0.0f;
+	lv_s = lv_lp[0] = lv_lp[1] = 0.0f;
+	lv_l = -80.0f;
+	lv_g = lv_gt = lv_a = lv_mk = 1.0f;
 	drop_lanes = 0;
 	ZERO(dr);
 	ZERO(pad_ph);
@@ -1393,6 +1424,33 @@ static int grab(int kind)
 }
 
 /* start a note: kind, MIDI note, velocity, length (s, to about -17 dB), pan, wait (samples) */
+/* v18, umbrella's and monolith's entrances (asked): a note in an entrance at down to -7 dB,
+ * through a low-pass from 700 Hz that opens over a third of a second; the loudest notes (level
+ * over 0.55, leant on above it, a 0.45 slope; or as loud as their part says, -3.7 dB at most:
+ * umbrella's sequencer by its brightness, a long bass or lead note by its length) their attack
+ * slowed by up to 40 ms and darker, whenever they come */
+static float ent_run(slot *s, float y)
+{
+	if (s->ef == 1) {
+		const float k = s->ek, a = s->amp;
+		const float la = clampf((a - 0.55f) * 2.5f, 0.0f, 1.0f);
+		const float loud = s->el > la ? s->el : la;
+		s->et = (0.45f + 0.55f * k) * (a > 0.55f ? (0.55f + 0.45f * (a - 0.55f)) / a : 1.0f) *
+			(s->el >= 0.0f ? 1.0f - 0.35f * loud : 1.0f);
+		s->eg = 0.0f;
+		s->egk = 1.0f / ((0.003f + 0.07f * (1.0f - k) + 0.04f * loud) * SR);
+		const float fc = (700.0f + 9000.0f * k) * (1.0f - 0.45f * loud);
+		s->ea = clampf(6.2832f * fc * (1.0f / SR), 0.0f, 1.0f);
+		s->eak = 1.0f / ((0.05f + 0.3f * (1.0f - k) + 0.25f * loud) * SR);
+		s->ez = 0.0f;
+		s->ef = 2;
+	}
+	s->ez += s->ea * (y - s->ez);
+	s->ea += s->eak * (1.0f - s->ea);
+	s->eg += s->egk * (s->et - s->eg);
+	return s->ez * s->eg;
+}
+
 static int note_on(int kind, float midi, float vel, float length, float pan, int wait,
 	float bright)
 {
@@ -1478,8 +1536,25 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 	s->tone = clampf(0.35f + 0.65f * vel, 0.0f, 1.0f);
 	s->bright = bright;
 	s->note = midi;
-	s->lowg = kind == K_LEAD && eng && (eng->out.harmony == 7 || eng->out.harmony == 13) && midi < 50.0f ?
+	s->lowg = kind == K_LEAD && eng && (eng->out.harmony == 7 || eng->out.harmony == 13 || eng->out.harmony == 4) && midi < 50.0f ?
 		p2(-(50.0f - midi) * (0.5f / 12.0f)) : 1.0f;   /* (asked: blown out low: 3 dB an octave under D3) */
+	s->ef = 0;
+	s->el = -1.0f;
+	if (eng && (eng->out.harmony == 4 || eng->out.harmony == 8)) {
+		/* v18 (asked: umbrella and monolith "super loud when they come in"): a note struck
+		 * while the last 0.4 s is quieter than the last 6 s by 12 dB or more (a dropout, a
+		 * silence) is an entrance, by 20 dB all of it: softer and darker; see ent_run. The
+		 * notes after it, the level back, come in as they were */
+		const float dl = en_s > 1e-12f ? 3.0103f * lg2((en_l + 1e-12f) / en_s) : 99.0f;
+		const float k = clampf(1.0f - (dl - 12.0f) * (1.0f / 8.0f), 0.0f, 1.0f);
+		s->ef = 1;
+		s->ek = k * k * (3.0f - 2.0f * k);
+		s->el = ent_loud >= 0.0f ? ent_loud :
+			(kind == K_LEAD || kind == K_BASS) && length > 1.0f ? 0.8f * clampf((length - 1.0f) * (1.0f / 3.0f), 0.0f, 1.0f) : -1.0f;
+	}
+	ent_loud = -1.0f;
+	{
+	}
 	/* v6: Glag's voices. Its tone (0..1) is the velocity's here; its character the harbor's */
 	const float tone = s->tone, chr = clampf(snd[S_LD_CHR], 0.0f, 1.0f);
 	s->chr = chr;
@@ -1580,7 +1655,8 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 			s->rel = decay(0.15f + 2.5f * u * u * k);
 		} else if (v > 0.0f) {
 			att = att * (1.0f - v) + 0.001f * v;
-			length *= 1.0f - 0.55f * v;
+			if (!r18_mel)                            /* (v18, rule 9: the noir's long tones kept) */
+				length *= 1.0f - 0.55f * v;
 		}
 	}
 	/* v6: Glag's sustains and releases: the horns hold at 0.8 and let go over 0.45 s and the
@@ -1674,6 +1750,14 @@ static int note_on(int kind, float midi, float vel, float length, float pan, int
 	}
 	shp_arr = -1;
 	shp_phr = 0;
+	if (r18_mel && length < 6.0f * grid) {
+		/* v18, the review's rule 9 (embers, fog, lamplight): vibrato only on a note of three
+		 * beats or more */
+		s->vdep = 0.0f;
+		s->vibd = 0.0f;
+		s->wait_vib = -1.0f;
+		s->vstart = 1e9f;
+	}
 	/* v15: the ornament, on the page's own voices (Glag's keep their own pitch) */
 	s->ot = -1;
 	s->opo = 0.0f;
@@ -1826,12 +1910,84 @@ static void bass_line(int p, uint32_t st, int *deg, float *len)
 }
 
 static void comp_chord(int p, int chord, float vel);
+static int r18_noir(void)
+{
+	return eng && (eng->out.harmony == 1 || eng->out.harmony == 9 || eng->out.harmony == 12);
+}
+/* v18, the score review's rule 8 (embers, fog, lamplight): the comping rootless (the bass has the
+ * root): the third, the seventh (a triad's fifth) and the ninth, each voice moving to the nearest
+ * note of the next chord; on the same chord again, another voicing of it (never the same struck
+ * twice running) */
+static void r18_voicing(int chord, int out[3])
+{
+	const ll_out *o = &eng->out;
+	const int four = o->gchord ? o->chord_n >= 4 || (o->chord_col & (1u << 11)) : 1;
+	const int dg[3] = {2, four ? 6 : 4, 8};
+	int pc[3];
+	for (int k = 0; k < 3; k++)
+		pc[k] = ((ll_midi(eng, chord + dg[k]) % 12) + 12) % 12;
+	{
+		/* (a chord with no ninth of its own (lamplight's lesnoto): its ninth, a dominant's flat
+		 * ninth, never the root doubled) */
+		const int rp = ((ll_midi(eng, chord) % 12) + 12) % 12;
+		const int dom = o->gchord && o->chord_n >= 4 && o->chord_iv[1] == 4 && o->chord_iv[3] == 10;
+		if (pc[2] == rp)
+			pc[2] = (rp + (dom ? 1 : 2)) % 12;
+	}
+	const int have = r18_cv[0] > 0, again = have && r18_cc == o->chord_count;
+	int best[3] = {0, 0, 0};
+	int bc = 1 << 30;
+	/* each tone in 53..76 (two or three places each), all different, within an octave and a
+	 * sixth; the cost: how far the voices move (sorted against the last), else from the middle */
+	for (int a = 0; a < 3; a++)
+		for (int b = 0; b < 3; b++)
+			for (int c = 0; c < 3; c++) {
+				int v[3] = {48 + pc[0] + 12 * a, 48 + pc[1] + 12 * b, 48 + pc[2] + 12 * c};
+				int ok = 1;
+				for (int k = 0; k < 3; k++)
+					ok &= v[k] >= 53 && v[k] <= 76;
+				if (!ok || v[0] == v[1] || v[1] == v[2] || v[0] == v[2])
+					continue;
+				for (int i = 0; i < 2; i++)          /* (sorted) */
+					for (int j = 0; j < 2 - i; j++)
+						if (v[j] > v[j + 1]) {
+							const int t = v[j];
+							v[j] = v[j + 1];
+							v[j + 1] = t;
+						}
+				if (v[2] - v[0] > 21)
+					continue;
+				int cost = 0;
+				for (int k = 0; k < 3; k++) {
+					const int d = have ? v[k] - r18_cv[k] : v[k] - (58 + 5 * k);
+					cost += d < 0 ? -d : d;
+				}
+				const int same = have && v[0] == r18_cv[0] && v[1] == r18_cv[1] && v[2] == r18_cv[2];
+				if (again && same)
+					continue;                        /* (the same chord: another voicing) */
+				if (cost < bc) {
+					for (int k = 0; k < 3; k++)
+						best[k] = v[k];
+					bc = cost;
+				}
+			}
+	if (bc == 1 << 30)                               /* (none fits: the last again) */
+		for (int k = 0; k < 3; k++)
+			best[k] = have ? r18_cv[k] : 60 + 4 * k;
+	for (int k = 0; k < 3; k++)
+		out[k] = r18_cv[k] = best[k];
+	r18_cc = o->chord_count;
+}
 static void comp_chord(int p, int chord, float vel)
 {
 	/* the chord without its root, from the bottom up: the third, the seventh and a ninth
 	 * (a triad's third, fifth and octave where the drone has no extensions) */
 	static const int RICH[3] = {2, 6, 8}, PLAIN[3] = {2, 4, 7};
 	const int *dg = snd[S_PAD_EXT] >= 0.35f ? RICH : PLAIN;
+	int r18v[3] = {0, 0, 0};
+	const int r18 = r18_noir();
+	if (r18)
+		r18_voicing(chord, r18v);
 	for (int i = 0; i < 4; i++)
 		damp(comp_slot[i], comp_age[i]);
 	const float len = COMP_LEN[p] * grid;
@@ -1848,6 +2004,8 @@ static void comp_chord(int p, int chord, float vel)
 			m -= 12.0f;
 		while (m <= lo)
 			m += 12.0f;                         /* keep the roll going up */
+		if (r18)
+			m = (float)r18v[k];                  /* (v18: rootless, voice-led, sorted up) */
 		lo = m;
 		const int i = note_on(K_COMP, m, (0.75f + 0.25f * h01((uint32_t)k, (uint32_t)(chord + 40))) * vel,
 			len, -0.3f + 0.3f * (float)k, (int)((float)k * roll * SR), 1.0f);
@@ -2529,6 +2687,10 @@ static void bs_pluck(int kind, float m, float vel, float len, float pan, float b
 {
 	force_t = T_SAW;
 	pulse_n = 1;                                   /* (a sequencer's notes cannot swell) */
+	/* v18 (asked: "super loud when they come in"): how loud it is, by its brightness (the
+	 * downbeat's accent at the top of its filter's cycle the most; the top voice, through the
+	 * lead's chain, the loudest of them at a third of the others' velocity) */
+	ent_loud = clampf((br - 5.0f) * (1.0f / 8.0f), 0.0f, 1.0f);
 	const int i = note_on(kind, m, vel, len, pan, 0, br);
 	sl[i].pluck = 0.55f;
 	sl[i].amp = 1.05f * vel * vel * (1.0f - 0.35f * env_slow);
@@ -2644,6 +2806,170 @@ static void berlin(const ll_out *o, uint32_t st, int every, int hushed, int degr
 					}
 		}
 	}
+}
+
+/* v18, the score review's rules 4 and 6 (embers, fog, lamplight; asked): the upright patient,
+ * and going somewhere.
+ * - Every chord gets a first note the moment it comes (whatever the step): its root 84 % of the
+ *   time, else its third or fifth.
+ * - On one when the chord holds: again only now and then (the activity squared); lamplight's
+ *   bar lines (below) every bar.
+ * - On three (a strong beat): the fifth (0.6), a scale step toward the next chord's root (0.3,
+ *   where it fits the chord), or the root; under a low lead the fifth goes below the root.
+ * - A note outside the chord only on the last eighth before the chord moves: a semitone under
+ *   the new root (0.6), a semitone over it or a tone under, an eighth long, into it.
+ * - Lamplight (three chords, the bass must move): one of five bar lines, kept two bars (root
+ *   held; root and fifth; root and a step toward the next; root twice; root, fifth and always
+ *   the step in), never the old line cliche's semitones held half a bar. */
+static void r18_bass(const ll_out *o, uint32_t st, int s8b, float act, int hushed, int every, int degree)
+{
+	const int h = o->harmony;
+	/* (the upright's roots no higher than A2: lamplight's C3 left its trumpet no room over it) */
+	float oct = voice_shift(0);
+	while ((float)ll_midi(eng, degree - 7) + oct > 45.0f)
+		oct -= 12.0f;
+	const float root = (float)ll_midi(eng, degree - 7) + oct;
+	const int fresh = nb_seen != o->chord_count;
+	const int moving = o->gchord && o->next_root > -99 && o->next_root != o->chord_root;
+	const int lpat = (int)(h01(st >> 4, 380u) * 4.999f);   /* (lamplight's line, two bars) */
+	/* the lead now (for the fifth on three: never within a minor seventh of it) */
+	const int lead_on = (int32_t)(mel_end - smp_clk) > 0 && mel_hn > 0;
+	const float lead = lead_on ? (float)mel_hist[(mel_hn - 1) % 6] : 127.0f;
+	float m = root, len = 7.2f, vel = 0.0f;
+	int play = 0, approach = 0;
+	if (fresh) {
+		const float u = h01(st, 381u);
+		play = 1;
+		m = u < 0.84f ? root : (float)ll_midi(eng, degree - 7 + (u < 0.92f ? 2 : 4)) + oct;
+		if (m + 10.0f > (h == 12 ? 53.0f : 46.0f) && m - 12.0f >= 28.0f)
+			m -= 12.0f;                              /* (under the lead's floor, as the fifth on three) */
+		if (m + 10.0f > lead)
+			m = root;
+		vel = 0.75f + 0.15f * h01(st, 93u);
+	} else if (hushed) {
+		return;
+	} else if (s8b == 0) {
+		play = h == 12 ? 1 : h01(st, 97u) < act * act;
+		vel = 0.7f + 0.15f * h01(st, 93u);
+	} else if (s8b == 4) {
+		if (h == 12)
+			play = lpat != 0;
+		else if (h == 9)
+			play = act > 0.55f && h01(st, 97u) < 0.2f;
+		else
+			play = act > 0.45f && h01(st, 97u) < act;
+		len = 3.6f;
+		vel = 0.55f + 0.15f * h01(st, 93u);
+		const float u = h == 12 ? (lpat == 2 ? 0.7f : lpat == 3 ? 0.95f : 0.1f) : h01(st, 98u);
+		const float fifth = (float)ll_midi(eng, degree - 7 + 4) + oct;
+		/* (the fifth above the root only where it is a minor seventh under the lead's lowest
+		 * note, the instrument's: rule 3's floor; else the fifth below) */
+		const float lfl = h == 12 ? 53.0f : 46.0f;
+		m = fifth + 10.0f > lead || fifth + 10.0f > lfl || h01(st, 383u) < 0.3f ? fifth - 12.0f : fifth;
+		if (m < 28.0f)
+			m += 12.0f;
+		if (u >= 0.6f && u < 0.9f && moving) {
+			float t = (float)(o->key + o->next_root);
+			while (t - root > 6.0f)
+				t -= 12.0f;
+			while (root - t > 6.0f)
+				t += 12.0f;
+			/* (the step toward it where it is a chord tone (the third, the seventh): a note off
+			 * the chord held through beat three is the half-bar semitone the review heard) */
+			const int dir = t > root ? 1 : -1;
+			for (int k = 1; k <= 2; k++) {
+				const int dg = dir * k;
+				const int pc = ((ll_midi(eng, degree + dg) % 12) + 12) % 12;
+				int ct = 0;
+				for (int c = 0; c < 7; c += 2)
+					ct |= pc == ((ll_midi(eng, degree + c) % 12) + 12) % 12;
+				const float pass = (float)ll_midi(eng, degree - 7 + dg) + oct;
+				if (ct && pass + 10.0f <= lead && (dg == 2 || dg == -1 || dg == -2)) {
+					m = pass;
+					break;
+				}
+			}
+		} else if (u >= 0.9f)
+			m = root;
+	} else if (s8b == 7 && moving && o->chord_steps > 0.5f * (float)every &&
+		o->chord_steps <= 1.5f * (float)every &&
+		h01(st, 94u) < (h == 12 ? (lpat == 4 ? 1.0f : 0.6f) : 0.4f + 0.3f * act)) {
+		float t = (float)(o->key + o->next_root);
+		while (t - root > 6.0f)
+			t -= 12.0f;
+		while (root - t > 6.0f)
+			t += 12.0f;
+		const float u = h01(st, 382u);
+		m = u < 0.6f ? t - 1.0f : u < 0.8f ? t + 1.0f : t - 2.0f;
+		play = 1;
+		approach = 1;
+		vel = 0.55f + 0.1f * h01(st, 93u);
+	}
+	if (!play)
+		return;
+	if (fresh)
+		nb_seen = o->chord_count;
+	vel *= PVEL[P_BRUSH][L_BASS];
+	const float bl = approach ? 0.9f * (float)every : len * (1.0f + env_slow) * (float)every;
+	damp(bass_slot, bass_age);
+	bass_slot = note_on(K_BASS, m, vel, bl * grid, 0.0f, 0, 1.0f);
+	sl[bass_slot].amp *= 0.8f * snd[S_BS_LVL];
+	bass_age = sl[bass_slot].age;
+	glog(L_BASS, m, vel, bl * grid);
+}
+
+/* v18, the score review on monolith (asked): its doom line kept (a step of a falling or turning
+ * line each bar, never the last bar's note, sparse as before: six downbeats in ten), but the
+ * floor first: every chord's first note its root, the moment the chord comes; a bar's line note
+ * off the chord (its flat sixth, its fourth) moved to beat three, the downbeat taking the chord
+ * tone beside it */
+static void r18_doom(const ll_out *o, uint32_t st, int stp, int every, int degree, int glue)
+{
+	static const int8_t LINE[4][4] = {{0, -1, -2, -3}, {0, 4, 3, -1}, {0, -3, -2, -1}, {0, 2, -1, -3}};
+	const int s8 = stp & 7;
+	const int fresh = nb_seen != o->chord_count;
+	int deg = 0, play = 0;
+	float len = 7.0f;
+	if (fresh) {
+		play = 1;
+		r18_doff = 99;
+	} else if (glue) {
+		return;
+	} else if (s8 == 0) {
+		const int L = (int)(h01(st >> 5, 94u) * 3.999f);
+		int d = LINE[L][(st >> 3) & 3u];
+		if (d == r18_dlast)
+			d = d == 0 ? 4 : 0;
+		r18_dlast = d;
+		const int dm = ((d % 7) + 7) % 7;
+		r18_doff = 99;
+		if (dm == 1 || dm == 3 || dm == 5) {          /* (off the chord: to beat three) */
+			r18_doff = d;
+			d += 1;                                   /* (the flat sixth to the seventh, the fourth to the fifth) */
+		}
+		deg = d;
+		play = h01(st, 384u) < 0.6f;
+		if (!play)
+			r18_doff = 99;
+	} else if (s8 == 4 && r18_doff != 99) {
+		deg = r18_doff;
+		r18_doff = 99;
+		play = h01(st, 385u) < 0.7f;
+		len = 3.5f;
+	}
+	if (!play)
+		return;
+	if (fresh)
+		nb_seen = o->chord_count;
+	const float m = (float)ll_midi(eng, degree + deg - 7) + voice_shift(0);
+	const float vel = 0.9f * (s8 == 4 ? 0.8f : 1.0f) * (0.9f + 0.2f * h01(st, 300u + (uint32_t)L_BASS));
+	/* (the note off the chord no longer than its half bar, the slow time's stretch not on it) */
+	const float bl = len * (s8 == 4 ? 1.0f : 1.0f + env_slow) * (float)every;
+	damp(bass_slot, bass_age);
+	bass_slot = note_on(K_BASS, m, vel, bl * grid, 0.0f, 0, 1.0f);
+	sl[bass_slot].amp *= 0.8f * snd[S_BS_LVL];
+	bass_age = sl[bass_slot].age;
+	glog(L_BASS, m, vel, bl * grid);
 }
 
 static void step(const ll_event *ev)
@@ -2944,6 +3270,20 @@ static void step(const ll_event *ev)
 				(u < 0.4f ? 0 : u < 0.7f ? 1 : 2);
 		}
 	}
+	/* v18, the review's check 11 on submerged (asked): at the slow times its ostinato skipped
+	 * the downbeats the chord moved on: now the root there, the ostinato on from the next step */
+	int sub_hit = 0;
+	if (o->harmony == 13 && snd[S_BS_LVL] > 0.01f && nb_seen != o->chord_count) {
+		nb_seen = o->chord_count;
+		const float m = (float)ll_midi(eng, ev->degree - 7) + voice_shift(0);
+		const float bl = 2.6f * (1.0f + env_slow) * (float)every;
+		damp(bass_slot, bass_age);
+		bass_slot = note_on(K_BASS, m, 0.85f, bl * grid, 0.0f, 0, 1.0f);
+		sl[bass_slot].amp *= 0.8f * snd[S_BS_LVL];
+		bass_age = sl[bass_slot].age;
+		glog(L_BASS, m, 0.85f, bl * grid);
+		sub_hit = 1;
+	}
 	if (turn_now >= 0 && snd[S_DR_LVL] > 0.01f) {
 		const int tp = (int)(st % (uint32_t)bar16);
 		if (turn_now == 1 && tp == 0) {
@@ -2985,6 +3325,11 @@ static void step(const ll_event *ev)
 				m -= 12.0f;
 			while (m < 28.0f)
 				m += 12.0f;
+			/* (v18, asked: an octave lower again: C1 to B1, 33-62 Hz; a note that would go under
+			 * C1 stays where it was. The fuzz a touch harder (0.12 to 0.22) so its overtones
+			 * carry it on small speakers) */
+			if (m - 12.0f >= 24.0f)
+				m -= 12.0f;
 			damp(bass_slot, bass_age);
 			bass_slot = note_on(K_BASS, m, vel, len * grid, 0.0f, 0, 1.0f);
 			sl[bass_slot].amp *= 0.8f * snd[S_BS_LVL];
@@ -2994,6 +3339,11 @@ static void step(const ll_event *ev)
 			bass_age = sl[bass_slot].age;
 			glog(L_BASS, m, vel, len * grid);
 		}
+	}
+	if (o->harmony == 5 && !hushed && dub_spin_left == 0 && pb == 3 && (st % (uint32_t)bar16) == 0u &&
+		h01(st, 386u) < 0.4f) {
+		dub_spin = h01(st, 387u) < 0.6f ? 1.5f : 0.667f;   /* (v18: the tape spun, see control) */
+		dub_spin_left = (int)(0.5f * (float)bar16 * grid * (float)every * 1000.0f);   /* (ms) */
 	}
 	if (o->harmony == 5 && snd[S_DR_LVL] > 0.01f) {
 		/* v16, after Jah Shaka: the steppers section, a kick on every beat under the one drop;
@@ -3023,7 +3373,10 @@ static void step(const ll_event *ev)
 		const float act = clampf((0.22f + 0.6f * o->arc) * (o->harmony == 1 || o->harmony == 9 ? 0.8f :
 			o->harmony == 12 ? 0.5f : 1.0f), 0.0f, 1.0f);   /* (v9: lamplight sparest) */
 		const int fresh_b = nb_seen != o->chord_count, fresh_c = nc_seen != o->chord_count;
-		if (snd[S_BS_LVL] > 0.01f && !(hushed && s8b != 0) && (s8b == 0 || s8b == 4)) {
+		const int r18 = o->harmony == 1 || o->harmony == 9 || o->harmony == 12;
+		if (r18 && snd[S_BS_LVL] > 0.01f)
+			r18_bass(o, st, stp & 7, act, hushed, every, ev->degree);
+		if (!r18 && snd[S_BS_LVL] > 0.01f && !(hushed && s8b != 0) && (s8b == 0 || s8b == 4)) {
 			int play = 0, deg = 0;
 			float len = 7.2f;
 			if (s8b == 0)
@@ -3093,6 +3446,8 @@ static void step(const ll_event *ev)
 				comp_chord(P_BRUSH, ev->degree, 0.35f + 0.1f * h01(st, 91u));
 		}
 	}
+	if (o->harmony == 8 && snd[S_BS_LVL] > 0.01f)       /* (v18: monolith's bass, its own) */
+		r18_doom(o, st, stp, every, ev->degree, o->wglue > 0 && o->wglue < 3 && pos != 0);
 	for (int lane = 0; lane < NLANE; lane++) {
 		const float lvl = lane == L_BASS ? snd[S_BS_LVL] : lane == L_COMP ? snd[S_CP_LVL] :
 			snd[S_DR_LVL];
@@ -3106,8 +3461,8 @@ static void step(const ll_event *ev)
 			continue;                              /* (the dropout bar) */
 		if ((noir && (lane == L_BASS || lane == L_COMP)) || (o->harmony == 5 && lane == L_BASS))
 			continue;                              /* (v8: the noir's upright and Rhodes above) */
-		if (o->harmony == 4 && lane == L_BASS)
-			continue;                              /* (v15: umbrella's bass is berlin()'s) */
+		if (((o->harmony == 4 || o->harmony == 8) || sub_hit) && lane == L_BASS)
+			continue;                              /* (v15: umbrella's bass is berlin()'s; v18 monolith's above) */
 		if (hushed && noir && !(lane == L_BRUSH && stp == 0) && !(lane == L_BRUSH && stp == 8))
 			continue;                              /* (v8: the held breath: the brush's circle alone) */
 		if (hushed && dub && ((stp & 7) != 0 || (lane != L_KICK && lane != L_BASS && lane != L_SNARE)))
@@ -3476,7 +3831,9 @@ void ls_event(const ll_event *ev)
 			sl[i].amp = 0.75f * vel;
 			return;
 		}
-		const int i = note_on(K_COMP, (float)ev->note, ev->vel, ev->length, 0.3f, 0, 1.0f);
+		/* (v18, rule 7 on the answer in embers, fog, lamplight: on the chord it lands on) */
+		const float am = r18_noir() ? (float)ll_r7_fix(eng, ev->note) : (float)ev->note;
+		const int i = note_on(K_COMP, am, ev->vel, ev->length, 0.3f, 0, 1.0f);
 		sl[i].amp = 0.85f * vel * (snd[S_CP_LVL] > 0.25f ? snd[S_CP_LVL] : 0.25f);
 		return;
 	}
@@ -3562,7 +3919,10 @@ void ls_event(const ll_event *ev)
 		return;                                /* (v15: umbrella's arp is the sequencer's) */
 	const int kind = v == 0 ? K_ARPBASS : K_LEAD;
 	const int n = ev->note2 >= 0 ? 2 : 1;
-	const float shift = voice_shift(v);
+	/* (v18, the score review's rule 3, asked: embers' and fog's sax where the engine writes it,
+	 * a tenor's 46-65; v15 had put it an octave under, 34-53, below the bass at times) */
+	const int r18m = mel && eng && (eng->out.harmony == 1 || eng->out.harmony == 9 || eng->out.harmony == 12);
+	const float shift = r18m && eng->out.harmony != 12 ? 0.0f : voice_shift(v);
 	for (int d = 0; d < n; d++) {
 		float m = (float)(d ? ev->note2 : ev->note) + shift;
 		if (kind == K_LEAD && snd[S_LD_TOP] > 30.0f)   /* (v9: no whistles: folded below the top) */
@@ -3570,8 +3930,42 @@ void ls_event(const ll_event *ev)
 				m -= 12.0f;
 		const float vel = ev->vel * ev->vel;
 		const int hm = eng ? eng->out.harmony : -1;
+		if (hm == 6 && !mel) {
+			/* v18 (asked: glass's vibes too high): no bar above E5 (MIDI 76): a note over it an
+			 * octave down (8 to 11 notes in a hundred); landing on a bar another voice struck in
+			 * the last beat, the next chord tone under it instead (the chord inverted downward) */
+			int folded = 0;
+			while (m > 76.0f) {
+				m -= 12.0f;
+				folded = 1;
+			}
+			if (folded) {
+				for (int k = 0; k < 4; k++)
+					if (k != v && gl_last[k] == m && (int32_t)(smp_clk - gl_at[k]) < (int32_t)(2.0f * grid * SR)) {
+						int dg = deg_near(m) - 1;
+						for (int j = 0; j < 7; j++, dg--) {
+							const int pc = ((ll_midi(eng, dg) % 12) + 12) % 12;
+							int ct = 0;
+							for (int c = 0; c < 7; c += 2)
+								ct |= pc == ((ll_midi(eng, pad_chord + c) % 12) + 12) % 12;
+							if (ct)
+								break;
+						}
+						m = (float)ll_midi(eng, dg);
+						break;
+					}
+			}
+			gl_last[v & 3] = m;
+			gl_at[v & 3] = smp_clk;
+		}
 		/* v11, dripping: in a turning bar the line goes up an octave on Glag's breath, into
 		 * the echo: the phrase's point */
+		if (hm == 5) {
+			/* v18 (asked): dripping's flute and breath an octave lower, none under C2 */
+			m -= 12.0f;
+			while (m < 36.0f)
+				m += 12.0f;
+		}
 		const int drip_turn = hm == 5 && turn_now >= 0 && kind == K_LEAD;
 		if (drip_turn) {
 			force_t = T_BREATH;
@@ -3581,8 +3975,10 @@ void ls_event(const ll_event *ev)
 		}
 		const int late = mel && !d && orn_next == OR_LATE ?     /* (v15: an entrance 60-130 ms late) */
 			(int)((0.06f + 0.07f * h01((uint32_t)mel_hn, 553u)) * SR) : 0;
+		r18_mel = r18m;
 		const int i = note_on(kind, m, ev->vel, ev->length,
 			mel ? -0.1f : V_PAN[v] + (d ? -0.2f * V_PAN[v] : 0.0f), late, mel ? 1.1f : V_BRIGHT[v]);
+		r18_mel = 0;
 		sl[i].amp = 0.8f * vel * snd[S_LD_LVL] * (d ? 0.65f : 1.0f) * (mel ? 1.1f : 1.0f) *
 			(ev->flags & LL_EVF_UNISON ? 0.45f : 1.0f) * (kind == K_ARPBASS ? 0.9f : 1.0f);
 		if (hm == 5 && !drip_turn)                 /* (v11: dripping's melody before its arp) */
@@ -4028,6 +4424,30 @@ static void hammer_hit(void)
 /* ---- once a millisecond ---- */
 static void control(void)
 {
+	/* v18: umbrella's, monolith's level, for their entrances (note_on, ent_run) */
+	{
+		const float e = en_e * (1000.0f / SR);
+		en_e = 0.0f;
+		en_s += (e - en_s) * (1.0f / 400.0f);
+		en_l += (e - en_l) * (1.0f / 6000.0f);
+		/* the leveler's aim: the last 0.1 s over the last 8 s (the mean of its decibels) by
+		 * more than 4 dB, 0.7 of the rest taken off, 9 dB at most; its low-pass from 16 kHz
+		 * down to 2.5 kHz with it */
+		float gt = 1.0f;
+		const float ds = 3.0103f * lg2(lv_s + 1e-8f);   /* (dB, -80 the floor) */
+		lv_l += (ds - lv_l) * (1.0f / 8000.0f);
+		if (eng && (eng->out.harmony == 4 || eng->out.harmony == 8)) {
+			const float over = ds - lv_l - 4.0f;
+			if (over > 0.0f)
+				gt = p2(-(over * 0.7f < 9.0f ? over * 0.7f : 9.0f) * (1.0f / 6.0206f));
+		}
+		lv_gt = gt;
+		/* (umbrella's level made up, +1.7 dB: the leveler and its low notes' trim took 2 dB
+		 * off its median) */
+		lv_mk += ((eng && eng->out.harmony == 4 ? 1.22f : 1.0f) - lv_mk) * 0.002f;
+		const float red = 1.0f - lv_g;           /* (0 to 0.65) */
+		lv_a = clampf(6.2832f * (16000.0f - 20000.0f * red) * (1.0f / SR), 0.3f, 1.0f);
+	}
 	/* v15: aurora's density: the lead's and arp's notes summed by their levels; past about one
 	 * note at full level, down by its square root (to -8 dB), in 12 ms, back over 0.4 s */
 	{
@@ -4136,7 +4556,9 @@ static void control(void)
 			/* (v15: glass's ribbon on the comping's voices, which glass leaves free: on the
 			 * lead's it took the vibes' slots and stole their ringing notes) */
 			const int kk = eng->out.harmony == 6 && eq[i].t == T_RIBBON ? K_COMP : K_LEAD;
-			const int j = note_on(kk, eq[i].m, 0.55f, eq[i].len, eq[i].pan, 0, 1.0f);
+			/* (v18, rule 7 on lamplight's flute: no note a semitone over the chord now's tones) */
+			const float em = eng->out.harmony == 12 ? (float)ll_r7_fix(eng, (int)eq[i].m) : eq[i].m;
+			const int j = note_on(kk, em, 0.55f, eq[i].len, eq[i].pan, 0, 1.0f);
 			gv_echo_next = 0;
 			sl[j].amp = eq[i].vel;
 			if (kk == K_COMP && eng->out.harmony == 6)
@@ -4240,7 +4662,11 @@ static void control(void)
 			(*ix)++;
 			if (d == R_)
 				continue;
-			const float m = (float)ll_midi(eng, pad_chord + d) + voice_shift(1);
+			float m = (float)ll_midi(eng, pad_chord + d) + voice_shift(1);
+			/* (v18, the review on submerged, asked: its counter-line's notes a semitone over a
+			 * chord tone (E and G over D#m6) moved to the chord tone; its rhythm as it was) */
+			if (eng->out.harmony == 13)
+				m = (float)ll_r7_fix(eng, (int)m);
 			damp(ph_sl[pl], ph_ag[pl]);             /* (v16: its last let go, not stolen) */
 			const int i = note_on(K_LEAD, m, 0.5f, 1.0f * pulse, pl ? 0.55f : -0.55f, 0, 0.9f);
 			sl[i].amp = 0.2f * snd[S_PHASE] * snd[S_LD_LVL] * (d == ph_fig[0] ? 1.0f : 0.8f);
@@ -4540,6 +4966,24 @@ static void control(void)
 		dt = DUB_STEPS[dub_mode] * grid;           /* (v8: the dub's echo, the tape sliding to it) */
 	while (dt > 1.3f)
 		dt *= 0.5f;
+	{
+		/* v18 (asked: dripping dubbier, weirder): the engineer at the desk. The echo's
+		 * high-pass ridden slowly between 120 and 550 Hz (27 s round), so the repeats thin out
+		 * and fill again; and now and then the tape spun: the echo's time pushed half as long
+		 * again (or cut to two thirds) for half a bar and back, its repeats bending down (up)
+		 * and returning as the tape slides */
+		const float w5 = eng ? clampf(eng->out.wt[5], 0.0f, 1.0f) : 0.0f;
+		if (dub_spin_left > 0 && --dub_spin_left == 0)
+			dub_spin = 1.0f;
+		dub_hp_ph += 0.001f / 27.0f;
+		if (dub_hp_ph >= 1.0f)
+			dub_hp_ph -= 1.0f;
+		const float hf = 120.0f * p2(2.2f * w5 * (0.5f - 0.5f * sinv(dub_hp_ph + 0.25f)));
+		dly_hpk = 6.2831853f * hf / SR;
+		dt *= 1.0f + (dub_spin - 1.0f) * w5;
+		while (dt > 1.3f)
+			dt *= 0.5f;
+	}
 	dly_t = dt * SR;
 	dly_a = clampf(6.2831853f * 600.0f * p2(4.5f * clampf(snd[S_DLY_TONE] + 2.0f * dub_fb, 0.0f, 1.0f)) / SR, 0.01f, 1.0f);
 
@@ -4966,6 +5410,10 @@ void ls_render(float *L, float *R, int n)
 			}
 			y *= (s->sq ? s->env * s->env : s->env) * s->amp * s->shg * s->oa * s->lowg * mg4[s->kind == K_LEAD ? 1 : s->kind == K_COMP ? 3 : 2] *
 				arr_g[s->kind == K_LEAD ? 1 : s->kind == K_COMP ? 4 : 2];
+			if (s->ef) {
+				y = ent_run(s, y);
+				en_e += y * y;
+			}
 			float yl = y * s->gl, yr = y * s->gr;
 			if (s->gv == T_ORGAN) {
 				/* the Leslie: "the organ's level swaps between the sides" (glag_new.h:583,
@@ -5118,8 +5566,8 @@ void ls_render(float *L, float *R, int n)
 			fr += (1.0f - pp) * xin;
 			dly_lp[0] += dly_a * (fl - dly_lp[0]);
 			dly_lp[1] += dly_a * (fr - dly_lp[1]);
-			dly_hp[0] += 0.0157f * (dly_lp[0] - dly_hp[0]);    /* 120 Hz */
-			dly_hp[1] += 0.0157f * (dly_lp[1] - dly_hp[1]);
+			dly_hp[0] += dly_hpk * (dly_lp[0] - dly_hp[0]);    /* 120 Hz (v18: ridden in dripping) */
+			dly_hp[1] += dly_hpk * (dly_lp[1] - dly_hp[1]);
 			dly_buf[0][dly_pos] = sat(dly_lp[0] - dly_hp[0]);
 			dly_buf[1][dly_pos] = sat(dly_lp[1] - dly_hp[1]);
 			dly_pos = dly_pos + 1 == DLY_N ? 0 : dly_pos + 1;
@@ -5223,6 +5671,25 @@ void ls_render(float *L, float *R, int n)
 				l += lf * (lofi_lp[0] - l);
 				r += lf * (lofi_lp[1] - r);
 			}
+		}
+		/* v18 (asked: umbrella and monolith "super loud when they come in"): the entrance
+		 * leveler, parts coming in over the last few seconds' level pulled down in 10 ms and
+		 * let back over 1.5 s, darker while it is; unity everywhere else */
+		{
+			const float e = l * l + r * r;
+			lv_s += (e - lv_s) * (1.0f / (0.1f * SR));
+			lv_g += (lv_gt - lv_g) * (lv_gt < lv_g ? 1.0f / (0.01f * SR) : 1.0f / (1.5f * SR));
+			if (lv_g < 0.9999f || lv_a < 0.9999f) {
+				lv_lp[0] += lv_a * (l - lv_lp[0]);
+				lv_lp[1] += lv_a * (r - lv_lp[1]);
+				l = lv_lp[0] * lv_g;
+				r = lv_lp[1] * lv_g;
+			} else {
+				lv_lp[0] = l;
+				lv_lp[1] = r;
+			}
+			l *= lv_mk;
+			r *= lv_mk;
 		}
 		/* Glag's glue: both sides' peak, caught in 10 ms and let go over 250 ms; its gain is
 		 * control()'s, gliding across the millisecond */

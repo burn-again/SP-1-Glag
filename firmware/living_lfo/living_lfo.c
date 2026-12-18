@@ -1161,6 +1161,15 @@ static int tension(const ll_engine *e, int r, int lo, int hi, int col, int c1, i
 	return lo;
 }
 /* the progression of section sec at place fi of form F */
+/* v18, the score review's rule 1 (asked, for embers, fog and lamplight): the progression is the
+ * harbor's, never the seed's: the first at home, the second in the bolder rounds (as a verse and
+ * a chorus); the seed varies only the performance */
+static int r18_noir(int h) { return h == 1 || h == 9 || h == 12; }
+static int r18_all(int h) { return r18_noir(h) || h == 8 || h == 13; }
+static const int8_t R18_PROG[16][2] = {
+	[1] = {LL_PROG_NEAP, LL_PROG_DOOM}, [9] = {LL_PROG_CLICHE2, LL_PROG_MINC},
+	[12] = {LL_PROG_LESNOTO, LL_PROG_MINB},
+};
 static int sec_prog(const ll_engine *e, const hform *F, int sec, int fi)
 {
 	if ((sec == SEC_PRE || sec == SEC_BRIDGE) && e->out.harmony == 15 && e->out.world == 1) {
@@ -1280,6 +1289,16 @@ static void gchord_build(ll_engine *e)
 			g = &gb;
 		}
 	}
+	/* v18, the review's rule 2 (embers, fog, lamplight): noir keeps to the minor family: a plain
+	 * major triad is a colour chord here, the V a V7b9, the others a major ninth */
+	if (r18_noir(o->harmony) && g->n == 3 && g->iv[1] == 4) {
+		static const gstep V7B9 = {7, DM7, GB9, 0}, MAJ9 = {0, MJ7, G9, 0};
+		const int root = g->root, bars = g->bars;
+		gb = g->root == 7 ? V7B9 : MAJ9;
+		gb.root = (int8_t)root;
+		gb.bars = (uint8_t)bars;
+		g = &gb;
+	}
 	int r = (g->root + o->kshift) % 12;
 	if (r > 6)
 		r -= 12;                                     /* nearest the key: registers kept */
@@ -1388,6 +1407,10 @@ static void gprog_pick(ll_engine *e, int h)
 	const int b = n > 1 ? (a + 1 + (int)((x >> 8) % (uint32_t)(n - 1))) % n : a;
 	e->gprog_a = L[a];
 	e->gprog_b = L[b];
+	if (r18_noir(h)) {
+		e->gprog_a = R18_PROG[h][0];
+		e->gprog_b = R18_PROG[h][1];
+	}
 }
 
 /* The latched harbor's harmony (or cfg's), its progression from the start, the first chord on
@@ -1558,6 +1581,14 @@ static void deal_round(ll_engine *e)
 			static const int8_t KM[4] = {5, 7, 2, -2};
 			d.kmove = KM[xs32(&r) & 3u];
 		}
+		/* (v18, the review's rules 1 and 3, in the five it is for: the harbor's own second
+		 * progression from the bolder round's middle on, and never the key away) */
+		if (e->v_h >= 0 && r18_all(e->v_h))
+			d.kmove = 0;
+		if (e->gact && e->v_h >= 0 && r18_noir(e->v_h)) {
+			d.ga = R18_PROG[e->v_h][a >= 0.69f ? 1 : 0];
+			d.gb = R18_PROG[e->v_h][1];
+		}
 		d.space_k *= 1.0f + 0.6f * a * (runi(&r) - 0.5f);
 		d.sparse_k *= 1.0f + 0.6f * a * (runi(&r) - 0.5f);
 		if (LL_WORK(e->v_h))
@@ -1672,6 +1703,35 @@ void ll_lock(ll_engine *e, int on)
 #ifndef LL_NO_UNRES10
 #define LL_NO_UNRES10 0
 #endif
+/* v18, the score review's rule 7 (Glag's mel_mask) for the parts besides the lead, in the five
+ * harbors it was asked for: a note a semitone above a chord tone (not itself a chord tone, not
+ * one of Glag's colours, not a dominant's flat ninth) is avoided; it falls the semitone to the
+ * chord tone under it */
+static int r7_avoid(const ll_engine *e, int m)
+{
+	const ll_out *o = &e->out;
+	int t[7];
+	for (int k = 0; k < 7; k++)
+		t[k] = o->gchord ? o->key + o->mel[k] : midi_of(e, o->chord + k);
+	const int four = o->gchord ? o->chord_n >= 4 || (o->chord_col & GM7) : 1;
+	uint16_t ch = 0, col = 0;
+	for (int k = 0; k < 7; k += 2)
+		if (k < 6 || four)
+			ch |= (uint16_t)(1u << (((t[k] % 12) + 12) % 12));
+	if (o->gchord)
+		for (int k = 1; k < 7; k += 2)
+			col |= (uint16_t)(1u << (((t[k] % 12) + 12) % 12));
+	const int p = ((m % 12) + 12) % 12, below = (p + 11) % 12;
+	if (((ch | col) >> p) & 1u)
+		return 0;
+	if (!((ch >> below) & 1u))
+		return 0;
+	const int r = ((t[0] % 12) + 12) % 12;
+	const int dom = four && ((t[2] - t[0] + 24) % 12) == 4 && ((t[6] - t[0] + 24) % 12) == 10;
+	return !(dom && p == (r + 1) % 12);
+}
+int ll_r7_fix(const ll_engine *e, int m) { return r7_avoid(e, m) ? m - 1 : m; }
+
 static void emit(ll_engine *e, int v, int d, int dy, float vel, uint16_t flags, float frac,
 	float t0, float len, float gap, int nrat, float value)
 {
@@ -1712,6 +1772,17 @@ static void emit(ll_engine *e, int v, int d, int dy, float vel, uint16_t flags, 
 		ev.interval = (int16_t)dy;
 		ev.note2 = (int16_t)midi_of(e, d + dy);
 		ev.flags |= LL_EVF_DYAD;
+	}
+	/* v18, rule 7 on the arps: in embers, fog and lamplight every note; in monolith and
+	 * submerged (meant strange) the held ones only, a quarter note or longer: the short ones
+	 * pass as they were */
+	if (r18_all(e->out.harmony)) {
+		const float g0 = 1.0f / (e->out.p[LP_ARP_RATE] * e->out.rit * e->out.tf);
+		if (r18_noir(e->out.harmony) || len >= 2.0f * g0 - 1e-4f) {
+			ev.note = (int16_t)ll_r7_fix(e, ev.note);
+			if (dy)
+				ev.note2 = (int16_t)ll_r7_fix(e, ev.note2);
+		}
 	}
 	ev.flags |= flags;
 	at_time(e, &ev, frac, t0);
@@ -2253,6 +2324,12 @@ static int mel_rhythm(ll_engine *e, const manner *M, int city, float arc, float 
 		n++;
 	for (int k = 0; k < n; k++)
 		e->m_rhy[k] = r[k];
+	/* (v18, the review's rule 9 in embers, fog, lamplight: long tones; an eighth only as the
+	 * phrase's pickup, every other note a quarter or longer) */
+	if (!city && r18_noir(mel_harbor(&e->out)))
+		for (int k = 1; k < n; k++)
+			if (e->m_rhy[k] < 2)
+				e->m_rhy[k] = 2;
 	return n;
 }
 /* the motif: its long tone (by role, near where the source points) and the steps into it */
@@ -2473,8 +2550,16 @@ static int mel_respond(ll_engine *e, const manner *M, float frac, float g0, floa
 	for (int k = e->m_hn - n; k < e->m_hn; k++) {
 		const int i = k & 3;
 		int m = e->m_hist[i] - 12;
-		while (m < 43)
+		/* (v18, the review's rule 3 in embers, fog, lamplight: an octave under the lead's
+		 * notes, above the bass: at least a sixth over its root; rule 7 on it) */
+		int br = midi_of(e, e->out.chord - 7);
+		while (br > 45)
+			br -= 12;
+		const int afl = r18_noir(e->out.harmony) && br + 8 > 43 ? br + 8 : 43;
+		while (m < afl)
 			m += 12;
+		if (r18_noir(e->out.harmony))
+			m = ll_r7_fix(e, m);
 		const int st = at + total;
 		const float t0 = (float)st * g0 + (((uint32_t)(pos + st) & 1u) ? sw_amt : 0.0f);
 		const int d = e->m_hrhy[i] > 6 ? 6 : e->m_hrhy[i];
@@ -2513,7 +2598,10 @@ static void mel_step(ll_engine *e, float frac, float g0)
 	if (h == e->v_h) {
 		const int rg = h == 15 && o->world == 1 && e->d.reg > 0 ? 0 : e->d.reg;
 		const int lo = Mx.lo + rg, hi = Mx.hi + rg;
-		if (lo >= 36 && hi <= 86) {
+		/* (v18, the review's rule 3: embers' and fog's sax, lamplight's trumpet, never dealt
+		 * out of the instrument's range: tenor 46-65, muted trumpet 53-69) */
+		const int ilo = h == 12 ? 53 : r18_noir(h) ? 46 : 36, ihi = h == 12 ? 69 : r18_noir(h) ? 65 : 86;
+		if (lo >= ilo && hi <= ihi) {
 			Mx.lo = (int8_t)lo;
 			Mx.hi = (int8_t)hi;
 		}
@@ -2606,6 +2694,8 @@ static void mel_step(ll_engine *e, float frac, float g0)
 					arc < 0.35f ? 2 + (int)(xs32(&e->rng_main) % 3u) : 1 + (int)(xs32(&e->rng_main) % 2u);
 				if (M->space > 60 && runi(&e->rng_main) < 0.5f)
 					bars++;
+				if (bars < 1 && r18_noir(h))
+					bars = 1;                    /* (v18, rule 9: a bar's breath at least) */
 				if (bars > 0)
 					br = bars * bar + (bar - pos) % bar;
 			} else {
@@ -2636,6 +2726,23 @@ static void mel_step(ll_engine *e, float frac, float g0)
 				w += r < 0.5f ? 0 : r < 0.8f ? 1 : 2;
 				e->m_late = w > e->m_late ? w : e->m_late;
 			}
+		}
+		/* v18, the review's rule 3 (embers, fog, lamplight): never under the bass's root
+		 * and a minor seventh: a part that would cross it goes up an octave whole, where the
+		 * instrument has the room (single notes are never moved: the phrase would break) */
+		if (r18_noir(h) && e->m_n > 0) {
+			int br = midi_of(e, o->chord - 7);
+			while (br > 45)
+				br -= 12;                            /* (the upright's roots, as the synth's) */
+			const int fl = br + 10, ihi = h == 12 ? 69 : 65;
+			int lo = 999, hi = -999;
+			for (int k = 0; k < e->m_n; k++) {
+				const int x = k == e->m_n - 1 ? e->m_tone : set_step(S.set, e->m_tone, e->m_off[k]);
+				lo = x < lo ? x : lo;
+				hi = x > hi ? x : hi;
+			}
+			if (lo < fl && hi + 12 <= ihi + 1)
+				e->m_tone += 12;
 		}
 		o->mel_part = e->m_part;
 		if (e->m_late > 0) {
@@ -2668,6 +2775,13 @@ static void mel_step(ll_engine *e, float frac, float g0)
 		m += 12;
 	if (m > M->hi + 2)
 		m -= 12;
+	if (r18_noir(h)) {                               /* (v18: the instrument's range, rule 3) */
+		const int ilo = h == 12 ? 53 : 46, ihi = h == 12 ? 69 : 65;
+		while (m < ilo)
+			m += 12;
+		while (m > ihi)
+			m -= 12;
+	}
 	const int d = e->m_rhy[k] > 0 ? e->m_rhy[k] : 1;
 	const float leg = city ? 0.78f : 0.95f;
 	float len = (float)d * gs * (last ? 1.0f + 0.4f * M->space * 0.01f : leg);
