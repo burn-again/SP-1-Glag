@@ -137,6 +137,9 @@ void lg_start(void)
 	gl_ext_tk = 1.0f;
 	gl_dist(0, 0, 0);
 	gl_ext_pre = pre;
+#ifdef LL_DEVICE
+	gl_cpu_opts(1, 4);                       /* (device: the room at 24 kHz, the control every 4th block) */
+#endif
 	dist_now = 0;
 	fq_n = fq_i = 0;
 	gain = 0.0f;
@@ -208,6 +211,10 @@ static void steer(void)
 			memcpy(p.ch, away.ch, sizeof p.ch);
 			memcpy(p.chx, away.chx, sizeof p.chx);
 		}
+#ifdef LL_DEVICE
+		p.space[GL_SP_REVERB] = GR_CHAMBER;  /* (device: the cheaper room; no reverse swells) */
+		p.space[GL_SP_FLAGS] &= (uint8_t)~GL_FLAG_REVERSE;
+#endif
 		if (mm != midi_mode) {
 			midi_mode = mm;
 			gl_midi_keep(mm ? 0xF : 0);

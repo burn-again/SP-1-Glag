@@ -30,6 +30,7 @@ It can go into a Glag build as it is. The device stages below assume that.
 | `host/score_checks.py` | v18: the score review's eleven checks on `ll_render -score` runs (`python3 host/score_checks.py runs/*.ndjson`); the score sheet shows them for the five reviewed harbors. |
 | `host/run_tests.sh` | Builds everything, runs the checklist, shows a minute of open water, and runs the cycle count when it can. |
 | `glag/` | Glag's engine, vendored from the Lesnoto Brass remake kit (MIT, its `LICENSE`), for harbor 0001. One change: `gl_ext_tk`, a factor on its clock, so the page can slow the tempo below Glag's 20 BPM floor without changing pitch. |
+| `device/` | v23: the SP-1 firmware. Glag's device app with `app/src/ll_dev.c` in place of its controls, the image in `release/living-lfo-sp1.bin`, and how to build and flash it (`device/README.md`). |
 | `web/` | The browser emulator: `ll_glag.c` (harbor 0001: the Glag engine's loop, tempo and wildness), `ll_wasm.c` (glue), `ll_synth.c` (the page's synth and its per-harbor sound table), `emulator.html`, `build.sh`, and `ll_render.c` (the same sound rendered to WAV on a computer, from a patch code if given). The melody study page: `study.html` and `build_study.sh` (from `ll_render -study`). |
 
 ## Hearing it: the browser emulator
@@ -76,6 +77,33 @@ and lets you flag a phrase with a note and copy the flags. Since v14 a copied fl
 what the melody review (given with the v14 request) found missing: each note's name and
 octave, length in steps and loudness, the bass under the phrase, the comping's answers in
 the two bars after it, the step and bar in milliseconds, and each chord's length in bars.
+
+**What v23 changes** (a firmware image for the SP-1: `device/release/living-lfo-sp1.bin`; see
+`device/README.md` for flashing, controls, every cut and the measurements). Nothing here has been listened to or run
+on a device. The full page sounds as v22. The lean page drops the crackles (and the crackles' hats) in the harbors
+where Glag's kit plays: Lesnoto, Geiger, dripping, monolith, fog, lamplight, the sequencer and full bloom. The
+device build alone also does these things:
+
+- Glag's reverb is always Chamber, with no reverse swells. This changes Lesnoto's room from its Hall.
+- Glag's lean reverb and lean kit are always on.
+- Glag plays at most 12 notes at once.
+- Glag's control runs every 4th block.
+- The synth's textures (wind, rain, hammer, siren, crackles) drop out while the audio thread is over 90% busy.
+- RAM is trimmed: 4 synth note slots, which never sound in this build; half the stutter memory; a 4 KB boot log.
+
+Two changes cost CPU but not sound, in every build: the sound table is blended only over harbors with weight
+(the same sums), and the synth skips its drone, note filters and reverb setup while Glag plays the notes.
+Measured in the emulator (% of the CPU, a floor; hardware ran 1.25-1.65× this on Glag), average and worst
+10 ms:
+
+| Harbor | Normal | Textures shed |
+|---|---|---|
+| room tone | 99.5 / 115 | 64 / 65 |
+| Lesnoto | 78 / 84 | (not shed) |
+| fog | 111 / 123 | 75 / 80 |
+| full bloom | 116 / 125 | 92 / 101 |
+
+The test build's prelude cut (`host/cpu/gv_prelude.sh`) had been broken since v22; it is fixed.
 
 **What v22 changes** (the lean build; the full page sounds as v21). Not listened to, not
 swept: built, four harbors rendered once for level, five measured for CPU.

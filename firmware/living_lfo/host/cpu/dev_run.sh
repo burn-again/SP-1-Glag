@@ -10,8 +10,8 @@ mkdir -p "$OUT"
 one() {
 	arm-none-eabi-gcc -std=c99 -O2 -g -flto -mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16 \
 		-fno-math-errno -ffreestanding -nostdlib -I"$HERE/../.." -I"$HERE/../../web" -I"$HERE/../../glag" \
-		-DGL_DEMO_PIECES -DGL_NO_HAZE_RAM -DGL_NO_REVERSE_RAM -DGL_NO_XP_RAM -DLL_LEAN -DLL_DEVICE \
-		-DSCN_H=$1 -DSCN_TS=${2}f -DWARM=${WARM:-1000} -DMEAS=${MEAS:-500} -T "$HERE/link.ld" -o "$OUT/$3.elf" \
+		-DGL_DEMO_PIECES -DGL_NO_HAZE_RAM -DGL_NO_REVERSE_RAM -DGL_NO_XP_RAM -DLL_LEAN -DLL_DEVICE -DGL_LEAN_ALWAYS -DGL_FM_CAP=12 \
+		${XDEFS} -DSCN_H=$1 -DSCN_TS=${2}f -DWARM=${WARM:-1000} -DMEAS=${MEAS:-500} -T "$HERE/link.ld" -o "$OUT/$3.elf" \
 		"$HERE/dev_harness.c" "$HERE/../../living_lfo.c" "$HERE/../../web/ll_synth.c" "$HERE/../../web/ll_glag.c" \
 		"$HERE/../../glag/glag_engine.c" -lgcc 2>"$OUT/$3.err"
 	python3 "$HERE/dev_cpu.py" "$OUT/$3.elf" "$OUT/$3.json"

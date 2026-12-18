@@ -21,7 +21,11 @@
 #define SR ((float)LS_SR)
 #define SUB 48              /* control sub-block: 1 ms */
 #endif
+#ifdef LL_DEVICE
+#define NSLOT 4             /* (device: Glag's voices play the notes; the slots never sound) */
+#else
 #define NSLOT 16            /* notes at once (v5: 28; each kind capped, see grab()) */
+#endif
 #define NCRK 16             /* crackles (v6: and the trap's rolls) */
 #define PADT 5              /* drone chord tones: root, fifth, third, seventh, ninth */
 #define PADV 5              /* detuned oscillators per tone (v5: 7) */
@@ -828,7 +832,11 @@ static float dens_g = 1.0f;           /* v15, aurora: the lead and arp lower the
 #ifdef LL_LEAN
 /* the lean build (for the SP-1: Glag's 189 KB leaves about 65 KB): the stutter's memory 16-bit
  * and 0.17 s (32 KB); its repeats clamped to it */
+#ifdef LL_DEVICE
+#define STN 4096                      /* (device: half, 8 KB) */
+#else
 #define STN 8192                      /* (its length in samples at 48 kHz; kept at 24 kHz, the pairs averaged: 16 KB) */
+#endif
 static int16_t st_buf[2][STN / 2];
 static float st_hl, st_hr;
 static inline int16_t st_w(float x) { x *= 8192.0f; return (int16_t)(x > 32767.0f ? 32767.0f : x < -32767.0f ? -32767.0f : x); }
@@ -1472,12 +1480,17 @@ void ls_control(const ll_engine *e)
 	/* v6: full bloom's worlds, crossing over about two seconds */
 	fb_nw += ((o->world == 1 ? 1.0f : 0.0f) - fb_nw) * (first ? 1.0f : 0.005f);
 	fb_bw += ((o->world == 2 ? 1.0f : 0.0f) - fb_bw) * (first ? 1.0f : 0.005f);
+	int hc[16], nh = 0;                      /* (v23: the harbors with any weight; the same sums) */
+	for (int c = 0; c < 16; c++)
+		if (c != 1 && o->wt[c] != 0.0f)      /* (v19: 0001 is the Glag engine's, ls_render) */
+			hc[nh++] = c;
 	for (int k = 0; k < S_N; k++) {
 		float v = 0.0f;
-		for (int c = 0; c < 16; c++)
-			if (c != 1)                      /* (v19: 0001 is the Glag engine's, ls_render) */
-				v += o->wt[c] * (c == 15 ? LS_SOUND[15][k] + fb_nw * (FB_NOIR[k] - LS_SOUND[15][k]) +
+		for (int j = 0; j < nh; j++) {
+			const int c = hc[j];
+			v += o->wt[c] * (c == 15 ? LS_SOUND[15][k] + fb_nw * (FB_NOIR[k] - LS_SOUND[15][k]) +
 				fb_bw * (FB_BRIGHT[k] - LS_SOUND[15][k]) : LS_SOUND[c][k]);
+		}
 		snd_t[k] = o->wt[1] < 0.999f ? v / (1.0f - o->wt[1]) : v;   /* (the others' sound, whole) */
 	}
 	{
@@ -2649,6 +2662,10 @@ static float feel(const ll_out *o, int pick, int lane, int stp, int pb, int bar)
 /* a crackle: wait (samples), level, a hat or a ghost, its decay (s), pan */
 static void crk_spawn(int wait, float amp, int hat, int ghost, float dec, float pan)
 {
+#ifdef LL_LEAN
+	if (lg_midi_mode() && LGV[lgv_hh < 0 ? 0 : lgv_hh].kit)   /* (device: Glag's kit plays; no crackles) */
+		return;
+#endif
 	int best = 0;
 	for (int i = 0; i < NCRK; i++)
 		if (!ck[i].on || (ck[i].wait <= 0 && ck[best].on && ck[i].env < ck[best].env))
@@ -5051,8 +5068,17 @@ static void control(void)
 			drum_hit(d, pend_v[d]);
 	for (int k = 0; k < LL_NP; k++)
 		cur[k] += (tgt[k] - cur[k]) * 0.08f;
+#ifdef LL_DEVICE
+	{	/* (device: half the table each millisecond, each value every other, by 1 - 0.97^2) */
+		static int half;
+		half ^= 1;
+		for (int k = half; k < S_N; k += 2)
+			snd[k] += (snd_t[k] - snd[k]) * 0.0591f;
+	}
+#else
 	for (int k = 0; k < S_N; k++)
 		snd[k] += (snd_t[k] - snd[k]) * 0.03f;
+#endif
 	play_s += (play_t - play_s) * 0.004f;               /* about 0.25 s fade on PLAY */
 	vol_s += (vol_t - vol_s) * 0.05f;
 
@@ -5154,6 +5180,12 @@ static void control(void)
 	g_hp *= 1.8f;
 	key_track = p2(-0.5f + 2.5f * morph);
 
+#ifdef LL_LEAN
+	const int mmc = lg_midi_mode();        /* (device: Glag plays the notes; no drone, slots or room to set) */
+#else
+	const int mmc = 0;
+#endif
+	if (!mmc) {
 	/* drone: tones glide to the chord; the detune sets how many oscillators sound */
 	for (int t = 0; t < PADT; t++)
 		pad_f[t] += (pad_ft[t] - pad_f[t]) * 0.005f / (1.0f + 6.0f * env_slow + 10.0f * snd[S_GUST]);   /* (v8: the wind's chords glide) */
@@ -5235,6 +5267,7 @@ static void control(void)
 	if (eng)                                       /* (v17: off-world's drone up, carrying the bass's rests) */
 		pad_mk *= 1.0f + 1.2f * clampf(eng->out.wt[11], 0.0f, 1.0f);
 
+	}
 	/* wind: band-passed noise, its centre on the morph (the sweep moves it); v5: as time slows
 	 * it mellows, pinker, its band down by up to 2.5 octaves and opening into a low-pass */
 	wind_m += (env_slow_t - wind_m) * 0.001f;           /* (v6: over a second, every step) */
@@ -5242,6 +5275,7 @@ static void control(void)
 		2.0f * clampf(snd[S_WIND_LP], 0.0f, 1.0f)),
 		1.3f - 0.9f * res + 0.4f * wind_m);
 
+	if (!mmc) {
 	/* notes: each filter opens with its note */
 	const float kl = 2.0f - 1.85f * res, kb = 1.5f - 0.6f * res;
 	const float bass_b = p2(1.5f * (morph - 0.5f)) * cutmul, comp_b = p2(2.0f * morph - 0.5f) * cutmul;
@@ -5356,6 +5390,7 @@ static void control(void)
 		}
 	}
 
+	}
 	/* delay: steps of the grid, halved until it fits; the time glides like tape */
 	float dt = clampf((float)roundi(snd[S_DLY_STEPS]), 1.0f, 8.0f) * grid;
 	if (eng && (eng->out.harmony == 5 || eng->out.harmony == 13) && dub_mode >= 0)
@@ -5387,8 +5422,9 @@ static void control(void)
 	const float verb = clampf(cur[LP_REVERB], 0.0f, 1.0f);
 	const float size = clampf(snd[S_VERB_SIZE] + 0.35f * env_slow, 0.0f, 1.0f);
 	const float rt = 0.6f + 9.4f * size * size;
-	for (int i = 0; i < 8; i++)
-		fdn_g[i] = p2(-9.9657843f * (float)FDN_LEN[i] / (rt * SR));
+	if (!mmc)
+		for (int i = 0; i < 8; i++)
+			fdn_g[i] = p2(-9.9657843f * (float)FDN_LEN[i] / (rt * SR));
 	fdn_damp = clampf((0.15f + 0.6f * morph) * (0.6f + 0.6f * cutmul), 0.05f, 0.95f);
 	wet_g = 0.9f * clampf(verb + arr_wet + 0.35f * snd[S_CRK_FORM] * crk_fu, 0.0f, 1.0f);
 	dry_g = 1.0f - 0.45f * verb;
@@ -5489,6 +5525,10 @@ static void post_dry(float *pl, float *pr)
  * synth's 48 samples, then each of the dry pair, the echo send and the reverb send through a
  * [1 2 1]/4 low-pass (zero at 24 kHz) and every other sample into Glag's mix */
 #define lean_post post_dry
+#ifdef LL_DEVICE
+static int shed_tex;
+void ls_shed(int on) { shed_tex = on != 0; }
+#endif
 #define LN_G 1.0f                          /* (the synth's level in Glag's mix) */
 static void ls_core(float *L, float *R, int n);
 static void lean_feed(float *hl, float *hr, float *e, float *v, int n)
@@ -5496,6 +5536,15 @@ static void lean_feed(float *hl, float *hr, float *e, float *v, int n)
 	const float gs = sinv(0.25f + 0.25f * lg_w) * LN_G;
 	if (gs < 1e-4f)                        /* (v22: held silent at 0001: not rendered at all) */
 		return;
+#ifdef LL_DEVICE
+	if (shed_tex && lg_midi_mode()) {      /* (device, running hot: Glag's voices alone, the synth's
+	                                        * textures out; its notes still scheduled) */
+		smp_clk += (uint32_t)SUB;
+		subpos = 0;
+		control();
+		return;
+	}
+#endif
 	ln_i = 0;
 	ls_core(0, 0, SUB);
 	float *in[4] = {ln_l, ln_r, ln_e, ln_v}, *out[4] = {hl, hr, e, v};

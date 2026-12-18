@@ -114,3 +114,18 @@ The device cannot run the page's synth. It can run:
 Each harbor needs re-expressing as Glag voices, a kit and a space. 0001 is already there.
 
 The lean page is a fair preview of the space and output. It is not a preview of the device's voices.
+
+## v23: the build for hardware
+
+The cuts above were made in v22 and v23. A firmware image now builds:
+`device/release/living-lfo-sp1.bin`. `device/README.md` has each cut with what it buys and
+what it changes, and the measurements.
+
+| Item | v23 figure |
+|---|---|
+| RAM | 258,028 B of 262,144 (98.4%), Zephyr included |
+| Flash | 684,680 B (75%) |
+| CPU, average away from 0001 | 100-116% in the model |
+| CPU, with the synth's textures shed | 64-92% in the model; the device sheds them by itself above 90% load |
+| CPU, Lesnoto (0001) | 78% |
+

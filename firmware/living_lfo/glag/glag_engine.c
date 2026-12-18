@@ -980,7 +980,11 @@ static void nv_trigger(nvoice *v, float note, float vel, float ratio, int side)
 /* Counted in half-voices: a 2-op voice is 2, the three-oscillator swell and EP are 3. The
  * distortion, when it is on, takes two voices' worth out of the budget. */
 #ifndef FM_CAP
+#ifndef GL_FM_CAP
 #define FM_CAP 18
+#else
+#define FM_CAP GL_FM_CAP                  /* (the Living LFO's device build: fewer voices at once) */
+#endif
 #endif
 #ifndef FM_DIST_CUT
 #define FM_DIST_CUT 4
@@ -5487,8 +5491,13 @@ static void opts_eff(void)
 		ctl_inv = 1.0f / (float)(VSUB * opt_ctl_n);
 		ctl_ph = 0;
 	}
+#ifdef GL_LEAN_ALWAYS                    /* (the Living LFO's device build: the governor's leanest room and kit, always) */
+	rv_lean_set(13);
+	kit_lean_set(3);
+#else
 	rv_lean_set(gov_lean >= 2 ? 13 : 0);
 	kit_lean_set(gov_lean >= 2 ? 3 : 0);
+#endif
 }
 void gl_gov_state(int *cap, int *lean) { *cap = gov_cap; *lean = gov_lean; }
 /* (measured on the M4 model, each against Garden with the Hall: the 16 pieces come within about

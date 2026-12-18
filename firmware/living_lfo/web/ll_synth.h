@@ -150,6 +150,9 @@ void ls_clock(float t);
 void ls_event(const ll_event *ev);
 /* Render n samples (any n): L and R are overwritten. */
 void ls_render(float *L, float *R, int n);
+#ifdef LL_DEVICE
+void ls_shed(int on);                /* device: 1 drops the synth's own textures (Glag's voices play on) */
+#endif
 void ls_volume(float v);            /* master, 0..1 */
 /* v21: the parts as the roll draws them (0-3 the arp's voices, 4 the melody, 5 its answer and the
  * counter-lines, 6 the bass line, 7 the comping, 8 the others): what each last played (its top timbre |

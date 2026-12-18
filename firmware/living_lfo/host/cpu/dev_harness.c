@@ -114,6 +114,9 @@ int main(void)
 	E.out.time_scale = SCN_TS;
 	ls_init(1u ^ 0xA5A5A5A5u);
 	ls_volume(0.7f);
+#ifdef SHED
+	ls_shed(1);                             /* (the device running hot: the synth's textures out) */
+#endif
 	const float f[4] = {(float)((SCN_H >> 3) & 1), (float)((SCN_H >> 2) & 1), (float)((SCN_H >> 1) & 1),
 		(float)(SCN_H & 1)};
 	for (int t = 0; t < WARM; t++)
