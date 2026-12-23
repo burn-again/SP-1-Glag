@@ -1,5 +1,6 @@
 /* The harbors' notes, 0000 to 1111 (F1 F2 F3 F4): sum, one line; does, what plays there as built; why, what it was made
- * after; from, where its parts come from. The page adds the chords, the way in and the visitors from the engine itself.
+ * after; from, where its parts come from. The page adds the chords, the sliders, the bar of glue
+ * and the visitors from the engine itself.
  *
  * “Curly quotes” are word for word and nothing else is: web/quotes.py finds each one in its source, by the tag before it.
  * Proposed: a choice made in the design of Quadrants, not asked for. Likeness: seen afterwards; nothing says one came from
@@ -34,7 +35,7 @@ const NOTES = [
     from: [
       ["Living LFO v8", "The hammer again. There it was a detail of room tone; here it has a harbor of its own, one slider up."],
       ["Glag", "The Drone voice, as in Room tone."],
-      ["Proposed", "E Phrygian, 52 BPM, the hard stop on the way in, and both visitors."],
+      ["Proposed", "E Phrygian, 52 BPM, the hard stop, and both visitors."],
       ["Here before, left behind", "Embers, crackle under a noir sax, and Lesnoto Brass, which took its place in v19."]] },
   { sum: "Three voices of detuned saws, breathing through a slow filter with a ghost of themselves behind.",
     does: [
@@ -74,7 +75,7 @@ const NOTES = [
       ["Here before, left behind", "Geiger."]] },
   { sum: "A drum kit alone, whose drums trade places.",
     does: [
-      ["Breaks", "Kick on the chord's root, snare with ghost notes, and hats, in lines of 16, 7 and 12 steps with the hits spread evenly, swung 54%. Every second bar is turned: the kick's rhythm goes to the snare, the snare's to the hats and the hats' to the kick, or the other way round. These are Glag's own drums; F1 and F3 slide the kit toward three other sets."],
+      ["Breaks", "Kick on the chord's root, snare with ghost notes, and hats, in lines of 16, 7 and 12 steps with the hits spread evenly, swung 54%. It is the only harbor that still has this kit. Every second bar is turned: the kick's rhythm goes to the snare, the snare's to the hats and the hats' to the kick, or the other way round. These are Glag's own drums; F1 and F3 slide the kit toward three other sets."],
       ["Echo", "A dotted eighth long. The ghost notes late in each bar go into it, about one a second."],
       ["Rests", "Two times in three, the fourth and seventh eighths of every second bar are silent."]],
     why: [
@@ -102,40 +103,43 @@ const NOTES = [
       ["Glag", "The kit's string drum and zap, and the echo tape heads that play the last beat backwards or repeat it."],
       ["Proposed", "D Phrygian at 96 BPM, the 3 3 2 cut, the stutter."],
       ["Here before, left behind", "Dripping sat here. Its dub moved to 0110."]] },
-  { sum: "One drop, Rhodes stabs and a long echo, in A minor pentatonic at 74.",
+  { sum: "A heartbeat played by hand, Rhodes stabs and a long echo, in A minor pentatonic at 74.",
     does: [
-      ["Breaks", "The rotating kit in a one-drop: kick and snare together on beat 3, hats around them, swung 56%. Every second bar is turned, as in Rotating kit. F3 has moved the drums to Glag's Lich Canvas set."],
+      ["Breaks", "Hands on skins, swung 56%: a low drum on beats 1 and 3, each with a softer beat just before it; a hand drum that talks over it, open and slapped; and maracas, loud off the beat. No snare and no hats."],
       ["Pads", "Rhodes stabs: three notes, short, on the off-beats of 2 and 4 and sometimes of 1 and 3."],
       ["Texture", "Tape haze."],
       ["Echo", "A dotted quarter long. One stab in four goes into it."],
       ["Rests", "Two times in three, every second bar keeps only its first beat and the start of beat 3."]],
     why: [
       ["Request for Quadrants", "“the dub nature”"],
+      ["Request for Quadrants 0.7", "“each harbor must be different enough from the other harbors”"],
       ["Request for Living LFO v6", "“I like this and the dub aspect of it a lot”"],
       ["Request for Living LFO v15", "“this is good, but too slow at 1x try 74bpm, and allow it to be dubby”"],
       ["Request for Living LFO v16", "“look up jah shaka and how he did things”. The fast visitor is his steppers beat."]],
     from: [
-      ["Living LFO", "Dripping, at 0101: the same key and the same 74 BPM. It was “a riff that drips through 4 sections (steppers, one drop, dub space, throw)”; the one drop is the harbor now, the steppers its fast visitor and the throw its glue."],
-      ["Likeness", "Two Glag pieces: Dub Stabs, “thrown into ping-pong echoes”, and Dub Kitchen, “the Lite Kit in half time”."],
+      ["Living LFO", "Dripping, at 0101: the same key and the same 74 BPM. It was “a riff that drips through 4 sections (steppers, one drop, dub space, throw)”; the steppers are its fast visitor now and the throw its glue. The one-drop moved on to Heavy dub."],
+      ["Likeness", "Glag's Dub Stabs, “thrown into ping-pong echoes”."],
       ["Quadrants stage 4", "Tape haze."],
-      ["Proposed", "The Rhodes for the stabs, four bars on one chord and four on the next, and the echo that holds itself."],
+      ["TINY for Lich", "Its Shakers and its struck membrane showed how to make the maracas and the skins. The code is new."],
+      ["Proposed", "The heartbeat, in place of the shared kit, and the Rhodes for the stabs, four bars on one chord and four on the next, and the echo that holds itself."],
       ["Here before, left behind", "Glass, vibes in Japanese scales."]] },
-  { sum: "Dub with the drama up: strings in place of stabs, and most of the drums taken away.",
+  { sum: "A one-drop made of nothing but filtered noise, with strings and long holes.",
     does: [
-      ["Breaks", "The one-drop of Dub, kick and snare on beat 3. With the harbor's own rests the drums come in right there, out of a beat of nothing, so beat 1 belongs to the strings."],
+      ["Breaks", "White noise, shaped and filtered: a thump, a snare held open and cut off short, and hats, some of them backwards. It is a one-drop, kick and snare on beat 3. With the harbor's own rests the drums come in right there, out of a beat of nothing."],
       ["Pads", "Strings: three slow voices, gated 3 3 2, the filter closing over three seconds."],
       ["Texture", "Tape haze, the thickest of any harbor."],
-      ["Echo", "A half note long. A snare on beat 3 goes into it, every four bars at most: about three a minute."],
+      ["Echo", "A half note long. A snare on beat 3 goes into it, every three bars at most: about four a minute."],
       ["Rests", "Two times in three: a beat of strings, a beat of nothing, a beat of drums, then one eighth of both. Every part is muted more than two fifths of the time."]],
     why: [
+      ["Request for Quadrants 0.7", "“making drum kits out of shaped and filtered noise is thought to be cheap”"],
       ["Request for Quadrants", "“the dub nature”, and “impactful pauses and dramatic envelopes”"],
       ["Request for Living LFO v18", "“make it more dubby and weird”"],
       ["Request for Living LFO v8", "“more dub and delays”"]],
     from: [
       ["Living LFO", "Dripping once more, one slider further than Dub."],
-      ["Glag", "The Strings voice, and the kit's Lich Canvas set."],
+      ["Glag", "The Strings voice."],
       ["Likeness", "The fast visitor's hats in twos, threes and fours: in submerged “the crackles play trap hats, eighths with rolls of 2, 3 or 4 in a step”."],
-      ["Proposed", "D Aeolian at 70 BPM, its chords, the gate, the root alone, and both visitors."],
+      ["Proposed", "Noise alone for the whole kit, D Aeolian at 70 BPM, its chords, the gate, the root alone, and both visitors."],
       ["Here before, left behind", "Aurora."]] },
   { sum: "Three sequences of 16, 7 and 5 steps, in step again only every 35 bars.",
     does: [
@@ -162,6 +166,7 @@ const NOTES = [
     why: [
       ["The first brief", "“bouncing ball (gap *= 0.8 each hit, then reset on button)”"],
       ["Request for Quadrants", "“impactful pauses”"],
+      ["Request for Quadrants 0.7", "“number 8, bouncing with stops is great, but until I move into another harbor totally, I want my sliders to effect it and its world”"],
       ["Request for Living LFO v8", "“they pause and wait, have pregnant pauses”. That was about Glag's noir and city pop."]],
     from: [
       ["Living LFO", "The bouncing ball was one of its ways of spacing notes, each gap 0.8 of the last."],
@@ -198,75 +203,81 @@ const NOTES = [
     from: [
       ["Quadrants stage 2", "Slow strums, the fourth arp. It was offered as slow harp or koto strums."],
       ["Glag", "The Harp and Strings voices."],
-      ["Likeness", "The slowing bar on the way in: City Pop II has “the band slowing down” between its sections."],
+      ["Likeness", "The bar that slows down: City Pop II has “the band slowing down” between its sections."],
       ["Likeness", "Off-world, at this corner, was on B too, but in Lydian."],
       ["Proposed", "B Aeolian at 54 BPM, and both visitors. No request asks for this pairing of harp and doom."]] },
-  { sum: "The two marimbas with the kit under them, taking turns.",
+  { sum: "Thumb pianos and tuned skins sharing one bar of twelve, never on the same step.",
     does: [
-      ["Notes", "The two players of Lush arps, on ten steps."],
-      ["Breaks", "The rotating kit in lines of 16, 5 and 10 steps, the hits spread evenly. F1 has moved the drums to Glag's Drill Shimmer set. Every second bar is turned."],
-      ["Echo", "A dotted eighth long. The notes where the players meet go into it."],
-      ["Rests", "Two times in three, every second bar goes, an eighth each: both, marimbas, both, drums, and again. It never falls silent."]],
+      ["Notes", "Two hands on a kalimba, one low and one high, share seven steps of twelve, turn about. Every second bar the tune runs backwards. Every eight bars one of the seven moves, and after ninety-six they are all back."],
+      ["Breaks", "Two tuned skins play only the five steps that are left over, so skin and metal are never struck together. A little bell marks the bar with the thumb pianos."],
+      ["Echo", "A dotted eighth long."],
+      ["Rests", "Two times in three, every second bar goes a beat each: both, thumb pianos, both, skins. It never falls silent."]],
     why: [
-      ["Glag", "Phase: “two marimbas, one drifting a sixteenth ahead and locking there”"],
+      ["Request for Quadrants 0.7", "“each harbor must be different enough from the other harbors”. That was about this one, which had two marimbas over the rotating kit."],
+      ["Request for Quadrants 0.7", "“no nes or gameboy noises, we are not doing chiptune at all, maybe C and D”. C was shakers, skins and bells."],
       ["Request for Quadrants", "“rhythmic breaks”"],
       ["Request for Living LFO v6", "“the sounds should weave and crossfade in random Euclidean rhythms”. That was about the sequencer; here it is the slow visitor."]],
     from: [
+      ["Glag", "The Kalimba voice."],
+      ["TINY for Lich", "Its struck membrane and bell showed how light such drums can be. The code is new."],
       ["Living LFO v6", "The weave: “3 in 8, 5 in 13, 4 in 11, 5 in 9”. The visitor uses the first three."],
-      ["Quadrants stage 2", "Two players."],
-      ["Glag", "Phase, the kit and its turning."],
-      ["Proposed", "E Aeolian, its Berlin chords, 96 BPM, and the kit that takes the players' rhythm."],
-      ["Here before, left behind", "Bells over pad, and lamplight, which took its place."]] },
-  { sum: "Notes, drums and pad, one after another, as if the band were an arpeggio.",
+      ["Likeness", "The seven steps are the bell pattern found in much West African music. The slow turning is a cousin of the players' drift in Lush arps."],
+      ["Proposed", "All of it: the bar of twelve, the shared steps, the turning, E Aeolian, its Berlin chords and 96 BPM."],
+      ["Here before, left behind", "Two players and kit, in Quadrants 0.5 and 0.6. In the Living LFO, bells over pad, and lamplight, which took its place."]] },
+  { sum: "Notes, a stray machine and a pad, one after another, as if the band were an arpeggio.",
     does: [
       ["Notes", "The clashing loops, here 16, 8 and 4 steps, so they line up every bar."],
-      ["Breaks", "The rotating kit in lines of 16, 8 and 16 steps, on Glag's Drill Shimmer set, turned every second bar."],
+      ["Breaks", "A rungler: two oscillators and a shift register, each deciding the other's next move, through a filter. It runs on between hits, so no two sound alike. A short hard kick under it and a sizzle over it."],
       ["Pads", "A soft pad of three voices, short notes, the filter snapping shut."],
       ["Echo", "A quarter long. The last note or hit of a turn goes into it."],
       ["Rests", "Two times in three the parts take an eighth each, round and round: notes, drums, pad. With the pauses of the arc, every part is muted a third of the time."]],
     why: [
       ["Request for Quadrants", "“track/voice dropping out as a rhythm or arpeggiating”"],
-      ["Request for Quadrants", "“rhythmic breaks”"]],
+      ["Request for Quadrants 0.7", "“maybe C and D”. D was strange machines: a rungler, cells, a wandering wave."]],
     from: [
       ["Quadrants", "New here, made for that request."],
-      ["Likeness", "Glag's City Pop II has “the lead and the comping voice trading phrases”, as the slow visitor does, and “the band hitting the hook's rhythm with the lead”, as the bar on the way in does."],
+      ["Likeness", "Glag's City Pop II has “the lead and the comping voice trading phrases”, as the slow visitor does, and “the band hitting the hook's rhythm with the lead”, as the seventh bar of its eight does."],
       ["Quadrants stage 1", "The clashing loops."],
-      ["Proposed", "A Aeolian at 104 BPM, the order of the turns, and both visitors."],
+      ["TINY for Lich", "It has a Rungler among its models; the circuit is Rob Hordijk's. The code here is new."],
+      ["Proposed", "The rungler for this harbor, A Aeolian at 104 BPM, the order of the turns, and both visitors."],
       ["Here before, left behind", "Submerged."]] },
-  { sum: "The royal road at 108, with a swung kit and a comping Rhodes.",
+  { sum: "The royal road at 108, with a clean drum machine and a comping Rhodes.",
     does: [
       ["Notes", "The clashing loops, here 16, 16 and 8 steps, so they repeat every bar."],
-      ["Breaks", "The rotating kit in 16 steps, swung 58%, on Glag's Brush Ring set, turned every second bar."],
+      ["Breaks", "A clean machine, swung 58%: a short kick on beat 1, just before beat 3 and half a beat after it, a snare of noise cut off clean on 2 and 4, hats in sixteenths, and a tambourine on the off-beats."],
       ["Pads", "A comping Rhodes, two notes. Each bar deals one of four rhythms."],
       ["Echo", "An eighth long. The low loop's last notes of every four bars go into it."],
       ["Rests", "Two times in three, the seventh eighth of every second bar is silent."]],
     why: [
       ["Request for Quadrants", "“city pop nature”"],
+      ["Request for Quadrants 0.7", "“each harbor must be different enough from the other harbors”"],
       ["Request for Living LFO v2", "“the city pop and film noir doom jazz stylings in glag”"],
       ["Glag", "“the royal road (oudou shinkou): IVmaj7, V7, iii7, vi7, the progression Yumi Arai brought in”"],
       ["Request for Living LFO v6", "“maybe going up in time makes the melody happier and going down shifts it like city pop to noir in glag”. That was about full bloom; here it is both visitors, day and night."]],
     from: [
       ["Glag", "The royal road. Its piece Shibuya, 5 PM is “a Friday walk at dusk” on the same four chords, with a Rhodes."],
       ["Living LFO", "The sequencer, at this corner, had the same turn: “IV-V-iii-vi for the sequencer”."],
-      ["Living LFO v6", "The bar of short Rhodes chords on the way in: the sequencer at x8 had “the comping vamping on the a of each beat”."],
-      ["Proposed", "G Ionian at 108 BPM. Night goes to E minor and day to C Lydian."]] },
+      ["Living LFO v6", "The bar of short Rhodes chords that F4 brings: the sequencer at x8 had “the comping vamping on the a of each beat”."],
+      ["Proposed", "The machine, in place of the shared kit. G Ionian at 108 BPM. Night goes to E minor and day to C Lydian."]] },
   { sum: "All four parts at once, on chords that keep falling by fifths.",
     does: [
       ["Notes", "The two marimbas, on 14 steps."],
-      ["Breaks", "The rotating kit in lines of 16, 5 and 7 steps, the hits spread evenly, on Glag's Brush Ring set, turned every second bar."],
+      ["Breaks", "Sixteen cells in a ring, one a step, with a new generation every bar. A cell and its two neighbours pick what plays: a kick, a crack, wood, a string drum, beads, a high skin, or nothing. The rule changes every eight bars, among four."],
       ["Pads", "A soft pad of two notes, gated five in sixteen, the filter opening and shutting every two bars."],
       ["Texture", "Grains at their fullest: crumbs of what the marimbas and drums have just played, an octave up and backwards."],
       ["Echo", "A dotted quarter long. One drum hit in eight goes into it."],
       ["Rests", "Two times in three, the last eighth of every bar is silent. With the pauses of the arc, every part is muted three tenths of the time."]],
     why: [
       ["The first brief", "“full bloom (all layers locked in one consonant chord)”. The fast visitor locks every part to the same five steps."],
+      ["Request for Quadrants 0.7", "“maybe C and D”. D was strange machines."],
       ["Request for Living LFO v4", "“full bloom is great, but maybe it doesn't change enough”"],
       ["Request for Living LFO v16", "“just as a chill break after a busy section”. Here it is the slow visitor: the parts leave one at a time."],
-      ["Request for Living LFO v9", "“see how glag does some drum fills, and add them to the pool”. Here it is the bar on the way in."]],
+      ["Request for Living LFO v9", "“see how glag does some drum fills, and add them to the pool”. Here it is the seventh bar of every eight."]],
     from: [
       ["Living LFO", "Full bloom, at the same corner."],
       ["Glag", "Its progression called the fall, “each pulled to the next by a fifth”. Four of its six are here, with the VI made minor."],
       ["Glag", "The voice Grains, “the tape echo's own memory read back in short windows”, is the model. The crumbs are new code, from Quadrants stage 4."],
-      ["Quadrants", "The two players of stage 2 and the rotating kit."],
-      ["Proposed", "C Ionian at 100 BPM, and the gate."]] },
+      ["Quadrants stage 2", "The two players."],
+      ["TINY for Lich", "It has an Automaton, a KS drum and Shakers among its models. The code here is new."],
+      ["Proposed", "The cells, C Ionian at 100 BPM, and the gate."]] },
 ];

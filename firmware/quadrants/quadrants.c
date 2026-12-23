@@ -374,7 +374,7 @@ static void arps_lead(int home)
 	for (int i = 1; i < QD_LANES; i++)
 		if (vw.lane[i].level * ld(i)->vel > 1.2f * vw.lane[l].level * ld(l)->vel)
 			l = i;
-	if (fs[0] < 0.05f)
+	if (fs[0] < 0.05f || (vw.preset[0] == 4 && !home))      /* (thumbs keep to their own steps) */
 		return;
 	const int note = home ? tone_note(ld(0)->base, ROOT) : vw.lane[l].note[vw.lane[l].pos];
 	const int v = (int)(127.0f * loud(l, 1.0f));

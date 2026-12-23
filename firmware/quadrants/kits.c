@@ -20,21 +20,21 @@ static const drum_def SND[] = {
 	/* kind, which, with, Hz (0: the note), level, ring, rise, hold, a, b, c, hit */
 	/* Bells and skins */
 	[KICK_LOW] = {BODY_, 0, 0, 0, 0.81f, 0.45f, 0, 0, 0.9f, 0.03f, 0, 0.10f},
-	[SKIN_LOW] = {MODES_, SKIN, 0, 0, 0.70f, 0.50f, 0, 0, 0.75f, 0, 0, 0.22f},
-	[SKIN_HIGH] = {MODES_, SKIN, 0, 0, 0.57f, 0.20f, 0, 0, 0.95f, 0, 0, 0.30f},
+	[SKIN_LOW] = {MODES_, SKIN, 0, 0, 0.945f, 0.50f, 0, 0, 0.75f, 0, 0, 0.22f},
+	[SKIN_HIGH] = {MODES_, SKIN, 0, 0, 0.769f, 0.20f, 0, 0, 0.95f, 0, 0, 0.30f},
 	[SKIN_SOFT] = {MODES_, SKIN, 0, 0, 0.52f, 0.12f, 0, 0, 0.6f, 0, 0, 0.15f},
-	[LITTLE_BELL] = {MODES_, BELLS, 0, 0, 0.16f, 1.10f, 0, 0, 0.7f, 0, 0, 0.05f},
+	[LITTLE_BELL] = {MODES_, BELLS, 0, 0, 0.216f, 1.10f, 0, 0, 0.7f, 0, 0, 0.05f},
 	/* Parts taking turns: a rungler */
 	[KICK_HARD] = {BODY_, 0, 0, 0, 1.29f, 0.24f, 0, 0, 3.5f, 0.012f, 0, 0.35f},
 	[RUNG] = {RUNGLER_, 0, 0, 0, 1.12f, 0.20f, 0, 0, 1.37f, 7.0f, 0.35f, 0},
 	[RUNG_LONG] = {RUNGLER_, 0, 0, 0, 1.09f, 0.55f, 0, 0, 0.71f, 11.0f, 0.22f, 0},
 	[SIZZLE] = {NOISE_, HIGH, 0, 0, 0.056f, 0.05f, 0, 0.004f, 5200.0f, 0, 1.0f, 0},
 	/* Heavy dub: noise and nothing else */
-	[THUMP] = {NOISE_, LOW, 0, 0, 5.42f, 0.012f, 0, 0.004f, 1.0f, 0.8f, 0.055f, 0},
-	[GATED] = {NOISE_, BAND, 0, 0, 0.52f, 0.045f, 0, 0.105f, 1250.0f, 0.5f, 0.85f, 0},
-	[SNAP_] = {NOISE_, BAND, 0, 0, 0.83f, 0.05f, 0, 0, 1900.0f, 0.6f, 0.7f, 0},
-	[HISS] = {NOISE_, HIGH, 0, 0, 0.14f, 0.045f, 0, 0, 4800.0f, 0, 0.9f, 0},
-	[BACKWARDS_HISS] = {NOISE_, HIGH, 0, 0, 0.052f, 0.012f, 0.16f, 0, 3400.0f, 0.5f, 0.8f, 0},
+	[THUMP] = {NOISE_, LOW, 0, 0, 8.67f, 0.012f, 0, 0.004f, 1.0f, 0.8f, 0.055f, 0},
+	[GATED] = {NOISE_, BAND, 0, 0, 0.832f, 0.045f, 0, 0.105f, 1250.0f, 0.5f, 0.85f, 0},
+	[SNAP_] = {NOISE_, BAND, 0, 0, 1.33f, 0.05f, 0, 0, 1900.0f, 0.6f, 0.7f, 0},
+	[HISS] = {NOISE_, HIGH, 0, 0, 0.224f, 0.045f, 0, 0, 4800.0f, 0, 0.9f, 0},
+	[BACKWARDS_HISS] = {NOISE_, HIGH, 0, 0, 0.0832f, 0.012f, 0.16f, 0, 3400.0f, 0.5f, 0.8f, 0},
 	/* Everything: eight of them, one for each neighbourhood of a cell */
 	[WOOD] = {MODES_, BAR, 0, 0, 0.57f, 0.16f, 0, 0, 0.9f, 0, 0, 0.08f},
 	[BEADS] = {SHAKER_, 0, 0, 0, 0.15f, 0.06f, 0.01f, 0.01f, 2600.0f, 4300.0f, 0.93f, 0},
@@ -163,12 +163,23 @@ static struct {
 	struct { uint8_t left, l; float gap, wait, v; int t; } rake;
 } K;
 
+/* as loud, and as far into the echo and the reverb, as the patch has the part */
+static void levels(void)
+{
+	const float c = pt.ch[1][CP_LEVEL], g = c * drama.dry, e = 0.9f * (pt.ch[1][CP_ECHO] - PERC[vw.preset[1]].echo), r = 0.6f * (pt.ch[1][CP_VERB] - PERC[vw.preset[1]].verb);
+	for (int i = 0; i < QD_LANES; i++)
+		drum_bus(i, g * KD->lane[i].left, g * KD->lane[i].right, c * clamp01(KD->lane[i].echo + e), c * clamp01(KD->lane[i].verb + r));
+}
+
 /* ---- one hit ---- */
 static void strike(int l, int snd, int note, float vel)
 {
 	if (!may(1) || vel < 0.03f)
 		return;
-	const float ring = exp2_(2.4f * sea.kit_len), bright = exp2_(1.6f * sea.kit_tone);
+	if (!drums_busy())
+		levels();
+	/* (at x2 and x4 the hits come closer, and ring shorter: as clear, and no more of them at once) */
+	const float ring = exp2_(2.4f * sea.kit_len) * (vw.stop > 0 ? 0.6f : 1.0f), bright = exp2_(1.6f * sea.kit_tone);
 	vel *= guest.soft;
 	for (int s = snd; s; s = SND[s].with)
 		drum_hit(l - A, &SND[s], (float)note, vel, ring, bright);
@@ -266,10 +277,11 @@ static void between(int s)
 	}
 }
 /* the automaton: 1111's */
-static void cells(int s)
+static void cells(uint32_t k)
 {
+	const int s = (int)(k % (uint32_t)(guest.len[A] ? guest.len[A] : 16));  /* (a visitor may shorten the ring) */
 	static const uint8_t RULE[4] = {30, 90, 110, 150};
-	if (s == 0) {
+	if (k % 16u == 0u) {
 		uint16_t next = 0;
 		for (int i = 0; i < 16; i++) {
 			const int n = (K.row >> ((i + 15) & 15) & 1) << 2 | (K.row >> i & 1) << 1 | (K.row >> ((i + 1) & 15) & 1);
@@ -327,7 +339,7 @@ void light_step(uint32_t k)
 	else if (KD->how == DICE_)
 		rolled_dice(k);
 	else if (KD->how == CELLS_)
-		cells((int)(k % 16u));
+		cells(k);
 }
 /* the step of twelve a part is on, by its own time, and how it is cut on the way through the middle of a slider */
 int twelfth(int q)
@@ -340,7 +352,7 @@ int twelfth(int q)
 void light_tick(uint32_t inc)
 {
 	(void)inc;
-	if (KD->bar == 12 && pace[1] != REST) {
+	if (KD->bar == 12 && pace[1] != REST && F > 0.01f) {
 		const int s = twelfth(1);
 		if (s != K.twelfth) {
 			K.twelfth = (uint8_t)s;
@@ -358,13 +370,9 @@ void light_tick(uint32_t inc)
 		K.rake.v *= 0.93f;
 		strike(K.rake.l, KD->lane[K.rake.l - A].snd, tone_note(ld(K.rake.l)->base, K.rake.t), K.rake.v);
 	}
-	/* as loud, and as far into the echo and the reverb, as the patch has the part */
 	static uint8_t n;
-	if (++n & 1u)
-		return;
-	const float g = pt.ch[1][CP_LEVEL] * drama.dry, e = pt.ch[1][CP_ECHO] - PERC[vw.preset[1]].echo, r = pt.ch[1][CP_VERB] - PERC[vw.preset[1]].verb;
-	for (int i = 0; i < QD_LANES; i++)
-		drum_bus(i, g * KD->lane[i].left, g * KD->lane[i].right, pt.ch[1][CP_LEVEL] * clamp01(KD->lane[i].echo + 0.9f * e), pt.ch[1][CP_LEVEL] * clamp01(KD->lane[i].verb + 0.6f * r));
+	if ((++n & 3u) == 0u && drums_busy())
+		levels();
 }
 
 /* ---- from the others ---- */

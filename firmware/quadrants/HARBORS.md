@@ -10,6 +10,10 @@ CPU figures are from the repo's own cycle model, run on 2026-12-23; section 9 sa
 harbor), and the stages, cuts and checks for them in section 11. The rest is as it was, but for the lines in section 3 that
 3b takes over.
 
+**0.7 replaces parts of this.** The harbor you are in now stays until all four sliders are at another, so section 3b's change at the
+halfway mark, its change-over, section 3's swapping instruments and gliding tempo, and "Entering a harbor" are history, as are the kits of
+0110, 0111, 1100, 1101, 1110 and 1111 in section 2. [README.md](README.md) says how it works now.
+
 ## 1. The idea
 
 - **A harbor** is all four sliders at an end, up or down. There are 16. Each has its own key, scale,

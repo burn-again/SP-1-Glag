@@ -66,6 +66,8 @@ void perc_lead(int home)
 	const float v = F < 0.4f ? 0.5f + F : 0.9f;
 	const int root = tone_note(40, ROOT);
 	if (vw.preset[1] >= QD_HEAVY) {
+		if (vw.preset[1] == QD_HEAVY && !home)
+			return;                         /* (Bells and skins: the bars have that step) */
 		light_drum(home || ri(3) ? 0 : 1, home ? root : root + 12, home ? 1.0f : v);
 		return;
 	}

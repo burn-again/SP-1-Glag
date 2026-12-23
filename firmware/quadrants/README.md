@@ -1,15 +1,15 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.6.1, "the rocker"; the plan it was built from is [HARBORS.md](HARBORS.md).
+name. Version 0.7, "home"; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
-scale, chords, tempo and instruments. Everywhere else is the **sea**, where every slider pushes every
-part. Entering a harbor sets the key, and it stays until you fully enter another.
+scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
+sliders: they remix it. Only when all four are at another harbor does that one come in, over four bars.
 
 Notes are made, bent and played inside the instrument. No MIDI comes in or goes out over USB.
 
-Nobody has heard 0.6 yet, and neither it nor 0.5 has run on an SP-1: levels and CPU load come from measuring. The arps
+Nobody has heard 0.7 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The arps
 and the first four drum instruments have run on one, in earlier stages.
 
 ## The harbors
@@ -24,16 +24,16 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 | 0011 | Doom | E Aeolian | 48 | | | Super, low | Frozen chords |
 | 0100 | Rotating kit | G Dorian | 92 | | Rotating kit | | |
 | 0101 | Cut-up kit | D Phrygian | 96 | | Ratchets and zaps | | |
-| 0110 | Dub | A minor pentatonic | 74 | | Rotating kit, one-drop | Rhodes stabs | Tape haze |
-| 0111 | Heavy dub | D Aeolian | 70 | | Rotating kit, one-drop | Strings | Tape haze |
+| 0110 | Dub | A minor pentatonic | 74 | | Hands on skins | Rhodes stabs | Tape haze |
+| 0111 | Heavy dub | D Aeolian | 70 | | Shaped noise, a one-drop | Strings | Tape haze |
 | 1000 | Clashing loops | A Dorian | 96 | Clashing loops | | | |
 | 1001 | Bouncing, with stops | E harmonic minor | 88 | Bouncing | | Drone | |
 | 1010 | Lush arps | D Ionian | 76 | Two players | | Strings | Frozen chords |
 | 1011 | Doom strums | B Aeolian | 54 | Slow strums | | Strings | |
-| 1100 | Two players and kit | E Aeolian | 96 | Two players | Rotating kit | | |
-| 1101 | Parts taking turns | A Aeolian | 104 | Clashing loops | Rotating kit | Pad | |
-| 1110 | City pop | G Ionian | 108 | Clashing loops | Rotating kit | Rhodes | |
-| 1111 | Everything | C Ionian | 100 | Two players | Rotating kit | Pad | Grains |
+| 1100 | Bells and skins | E Aeolian | 96 | Thumb pianos | Skins between bells | | |
+| 1101 | Parts taking turns | A Aeolian | 104 | Clashing loops | Rungler | Pad | |
+| 1110 | City pop | G Ionian | 108 | Clashing loops | Clean machine | Rhodes | |
+| 1111 | Everything | C Ionian | 100 | Two players | Cells | Pad | Grains |
 
 What each harbor does, what inspired it and where it came from is on the page, under the map, and in
 [web/notes.js](web/notes.js).
@@ -41,31 +41,69 @@ What each harbor does, what inspired it and where it came from is on the page, u
 **As built, one harbor falls short of this table.** In Room tone only the gusts and the close drops of Tuned rain play. The
 tuned drips need more F3 than the 0.35 it has there.
 
-Three rows of the character table have a gate nothing plays through: 0101 and 1100 have no pad, and the Rhodes of 1110 is
+Three rows of the character table have a gate nothing plays through at home: 0101 and 1100 have no pad there, and the Rhodes of 1110 is
 struck, not held. In 1111 the gate takes the place of the breath.
 
 A chord lasts two bars or four. Tissue and clank,
 Sparse gongs and Chaotic clicks are in the build for later: the page can hold a part to any instrument.
 
-In the sea each slider drifts by itself, most of all near its middle. The tempo glides.
+Between harbors each slider drifts by itself, most of all near its middle.
 
-## What sticks
+## Home
 
-| Changes | What |
+Until all four sliders are at another harbor, its key, chords, tempo, instruments, steps, echo and rests stay. What the sliders do
+in the meantime is made of three things (`harbor.c`, `where()`):
+
+- **Its own parts.** Where a harbor leaves a part out, the slider brings up a version made for it: the table below. Nothing is
+  borrowed from the harbor the slider points to.
+- **Which way it bends.** Each slider points to a neighbour. The nearer the sliders are to percussive ones, the harder everything
+  gets: shorter and brighter notes, more hits, a chopped pad. Nearer to calm ones it softens: darker, longer, slower to start,
+  fewer hits. How percussive each harbor counts as is `HARD` in `harbor.c`.
+- **The middle is a remix.** Around the middle of a slider the notes' and the drums' bar is cut into eighths that play out of order,
+  dealt again every two bars. At both ends they are in order again.
+
+| Code | F1 brings | F2 brings | F3 brings | F4 brings |
+|---|---|---|---|---|
+| 0000 | Music box drops | Drops of water | more of its own | the pauses and the arc |
+| 0001 | Low piano | Iron | Grains | |
+| 0010 | The chord in pieces | Breath | | the pauses and the arc |
+| 0011 | Deep bass | One low drum | | |
+| 0100 | Even notes | | Pad, Grains | the pauses and the arc |
+| 0101 | Plucked ratchets | | Strings, Grains | |
+| 0110 | Organ off the beat | | | the pauses and the arc |
+| 0111 | Dub bass | | | |
+| 1000 | | Ticks | Drone, Tape haze | the pauses and the arc |
+| 1001 | | Landings | more of its own | |
+| 1010 | | Bells and tambourine | | the pauses and the arc |
+| 1011 | | Raked strings | | |
+| 1100 | | | Pad, Tape haze | the pauses and the arc |
+| 1101 | | | more of its own, Tape haze | |
+| 1110 | | | | the pauses and the arc |
+
+A slider that is up at home and comes down thins its part out. It never takes it away.
+
+## Another harbor, over four bars
+
+It starts on the next bar line once all four sliders are there. No bar of silence, no jump.
+
+| Bar | What happens |
 |---|---|
-| when a harbor is entered | key, scale, chords |
-| at halfway to another harbor | its character: instruments, steps a line, swing, the notes' envelope and filter, the pad's gate, the echo's length, what is thrown into it, its dropouts, its glue |
-| all the time | levels, density, tone, sends, tempo |
+| 1 | the old drums leave |
+| 2 | the new drums come in |
+| 3 | the new key and chords, on its first beat, with the new texture and pad; the old notes leave |
+| 4 | the new notes come in |
 
-The table is at the top of `char.c`. Halfway brings one bar of the new harbor's **glue** on the next bar line: Wash, Stop, Hits,
-Kit alone, Root alone, Filter, Slowing, Stutter, Throw, Vamp or Fill. The bar after, everything lands together, every line
-from its first step. A glue whose part is not sounding becomes a Wash. The same glue is the seventh bar of the arc.
+The tempo glides the whole way. In the first bar, moving a slider back cancels it. A T glide or a mix goes through the same four
+bars, but once a mix has touched a harbor it comes in, even if the mix has moved on.
 
-- Drifting in the middle changes the character at most every eight bars. A glide, a mix or an arrival does not wait for that,
-  but within four bars of the last change its glue is only a beat of silence.
-- So a new key can wait up to two bars: one until the bar line, one of glue.
-- Lines keep their first notes when their length changes. In 0100, 1100 and 1111 the kit's hits are spread evenly over its steps; the
-  kick takes a little under half as many as the others, or it would play on nearly every step.
+## Glues
+
+Each harbor has a **glue** of one bar: Wash, Stop, Hits, Kit alone, Root alone, Filter, Slowing, Stutter, Throw, Vamp or Fill. It is the seventh
+bar of the arc, where F4 is past 30%. A glue whose part is not sounding becomes a Wash. The table is at the top of `char.c`, with each harbor's
+steps a line, swing, envelope, filter, gate, echo length and rests.
+
+- Lines keep their first notes when their length changes. In 0100 the kit's hits are spread evenly over its steps; the kick takes a
+  little under half as many as the others, or it would play on nearly every step.
 - The gate and the breath act on held pads. The Rhodes is played, not held.
 
 ## The rocker is time
@@ -99,7 +137,7 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 | 1001 | each bounce rings into the next, from a bar apart | every ball runs backwards |
 | 1010 | the two players at full speed, quiet and far off | a third player, a chord tone above |
 | 1011 | one strum spread over a bar | a tremolo |
-| 1100 | 3 in 8, 5 in 13 and 4 in 11, weaving | the kit takes the players' rhythm |
+| 1100 | 3 in 8, 5 in 13 and 4 in 11, weaving | the skins leave their steps and play along with the thumb pianos |
 | 1101 | two-bar solos | turns of a sixteenth |
 | 1110 | night: home moves to E minor, softer drums | day: home moves to C Lydian, the arp an octave up |
 | 1111 | the parts leave one at a time, and return | every part on the same five steps |
@@ -160,6 +198,15 @@ the key and the chords, and brings new lines.
 | 2 | Two players | Marimba | one pattern of twelve steps, or as many as the harbor gives it, twice. The second player pulls ahead over 2 to 8 rounds, locks one step further on, waits, and moves again. A third line sounds an octave up where both land on the same note. The pattern only changes when they are together |
 | 3 | Bouncing | Koto | balls dropped every 16, 14 and 20 sixteenths (half as often below F1 0.35). Each gap is 0.72 to 0.85 of the last until it buzzes and stops. Near the top of F1, some run backwards |
 | 4 | Slow strums | Harp | a chord rolled over 5 to 8 notes, a second hand answering halfway, often the other way, and a loop of five high dotted eighths over them |
+| 5 | Thumb pianos | Kalimba | twelve steps a bar. Two hands, one low and one high, share seven of them and leave five to the skins of 1100. Every other bar backwards; every eight bars one of the seven moves |
+| 6 | Music box drops | Music box | 0000: a few notes in loops of 13, 22 and 21 steps |
+| 7 | Low piano | Upright | 0001: a note every half bar, then two lines over it |
+| 8 | The chord in pieces | Seq | 0010: the chord one note a beat, the filter nearly shut |
+| 9 | Deep bass | Bass | 0011: the root every half bar, a slower line above |
+| 10 | Even notes | Marimba | 0100: hits spread evenly over 16, 7 and 12 steps, more of them with F1 |
+| 11 | Plucked ratchets | Pizz | 0101: each note plays 4 to 6 times, every gap 0.8 of the last |
+| 12 | Organ off the beat | Organ | 0110: short notes on the off-beats |
+| 13 | Dub bass | Bass | 0111: nothing on the first beat, the root on the third |
 
 ### Clashing loops
 
@@ -191,7 +238,23 @@ after another, and the upper half makes them stranger. The percussion has its ow
 | 2 | Tissue and clank | Kit | a struck pipe in seven eighths; tissue paper stroked over a microphone for 1 to 6 sixteenths; a soft tuned skin in five. High up, a shaker between the strokes and one-bit pipes |
 | 3 | Sparse gongs | Gong | a low gong at most once a bar, a higher one at most every dotted half; the pair repeats every 60 bars. High up, mallet rolls that swell into the low one |
 | 4 | Chaotic clicks | Perc | the rhythm is x = r x (1 - x), once a sixteenth, and F2 is r: two values low down, chaos past two fifths. Wood follows one number, a tabla a second, and glass rings where they come close |
-| 5 | Rotating kit | Kit | kick on the chord's root, snare with ghosts, hats. High up they trade places for a bar: the kick's rhythm on the snare, the snare's on the hat. F1 and F3 slide the kit between Glag's four. A straight groove, or a one-drop where F1 is down and F3 up. In Heavy dub the drums come in on beat 3 out of a beat of nothing, and a snare goes into the echo every four bars at most (0.6.1: in 0.6.0 its own rests muted them there, and no snare was thrown) |
+| 5 | Rotating kit | Kit | 0100 only: kick on the chord's root, snare with ghosts, hats. High up they trade places for a bar: the kick's rhythm on the snare, the snare's on the hat. F1 and F3 slide the kit between Glag's four |
+
+### Light drums
+
+`drums.c` makes the rest itself, at 24 kHz, mixed in before Glag's echo and reverb: no samples and no square waves. The kinds of drum are
+those of TINY for Lich that suited: shakers, struck skins, bars and bells, a drum made of a string, a rungler, a wandering wave, and filtered noise.
+The code was written here. `kits.c` holds the sounds and which plays when.
+
+| | Preset | Harbor | What it does |
+|---|---|---|---|
+| 6 | Skins between bells | 1100 | two tuned skins on the five steps of twelve the thumb pianos leave, and a little bell |
+| 7 | Rungler | 1101 | two oscillators and a shift register deciding for each other, a hard kick under them, a sizzle over them |
+| 8 | Shaped noise | 0111 | filtered noise alone: a thump and a gated snare on beat 3, hats, some backwards. Every three bars at most, a snare goes into the echo |
+| 9 | Cells | 1111 | sixteen cells, a new generation a bar by rule 30, 90, 110 or 150. A cell and its neighbours pick one of six drums, or a rest |
+| 10 | Hands on skins | 0110 | a heartbeat on 1 and 3, each with a soft beat before it, a hand drum, maracas |
+| 11 | Clean machine | 1110 | kick, a gated snare on 2 and 4, hats in sixteenths, a tambourine off the beat |
+| 12-19 | Drops of water, Iron, Breath, One low drum, Ticks, Landings, Bells and tambourine, Raked strings | 0000, 0001, 0010, 0011, 1000, 1001, 1010, 1011 | what F2 brings where home has no drums |
 
 Hits wait their turn, one every 2 ms, because setting several up in one block would make it a long one.
 
@@ -328,18 +391,19 @@ Firmware: 426 KB of flash (48%), 239,212 of 262,144 B of RAM (91%).
 | File | What it is |
 |---|---|
 | `quadrants.c`, `.h` | the core: the clock, chords, waves, notes on and off |
-| `harbor.c` | the harbors, the sea between them, keys, swaps and the CPU sum |
-| `char.c` | what sticks: the characters, the change-over and the glues |
+| `harbor.c` | the harbors, home and what the sliders do to it, the four bars into another, the CPU sum |
+| `char.c` | each harbor's character, and the glues |
 | `rocker.c` | the rocker's stops, and the 32 visitors |
 | `panel.c` | every gesture and light. The page, the checks and the firmware all go through it |
 | `drama.c` | dropouts, the arc, punch-ins, the build and the drop |
 | `arps.c`, `percs.c`, `pads.c`, `texs.c`, `room.c` | the instruments, and the hammer |
+| `drums.c`, `kits.c` | the light drums: how each is made, and which plays when |
 | `qd_core.h` | what the files give each other |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |
 | `web/notes.js` | what the page says about each harbor: what it does, what inspired it, where its parts came from |
 | `web/quotes.py` | finds every quote in `notes.js` in its source, word for word. The requests are not in this repository, so it says how many it could not check unless it is given them |
-| `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, loudness, every gesture, pauses and drops, mixes at three stops, the change-over at the middle, every visitor coming and going, both ends of the rocker in every harbor, the same moves giving the same samples |
+| `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, home staying home at 64 slider positions, loudness, every gesture, pauses and drops, mixes at three stops, every visitor coming and going, both ends of the rocker in every harbor, the same moves giving the same samples |
 | `host/measure.sh` | the cycle count against the limits, about twenty minutes on 4 cores; `measure.sh OUT ends` for the rocker's ends alone, `parts` for the table's figures |
 | `host/sail.c` | a voyage as a WAV file, with what it did each second |
 | `device/app/` | the firmware's reading of the controls. The board, power, USB and audio come from `../living_lfo/device`, used in place |

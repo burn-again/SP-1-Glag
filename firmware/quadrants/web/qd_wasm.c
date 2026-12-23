@@ -31,7 +31,7 @@ int memcmp(const void *a, const void *b, size_t n)
 #define LOGN 256
 static int16_t pcm[2 * FRAMES];
 /* what the page looks at, HEAD numbers and then LANEW a line: web/page.html's names for them */
-#define HEAD 72
+#define HEAD 80
 static float st[HEAD + QD_ALL * LANEW], lg[LOGN * 4];
 static int ln;
 static uint32_t ms;                     /* since qw_init: the clock the notes are timed by */
@@ -71,8 +71,8 @@ EXPORT float *qw_state(void)
 		st[i] = h[i];
 	for (int i = 0; i < 16; i++)
 		st[48 + i] = qd_place(i / 4, i % 4);
-	const float more[6] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest};
-	for (int i = 0; i < 6; i++)
+	const float more[11] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest, v->to, v->turn, v->hard, v->soft, v->remix};
+	for (int i = 0; i < 11; i++)
 		st[64 + i] = more[i];
 	for (int l = 0; l < QD_ALL; l++) {
 		const qd_lane_view *p = &v->lane[l];
@@ -95,9 +95,11 @@ EXPORT float *qw_log(void) { return lg; }
 EXPORT int qw_log_take(void) { const int n = ln; ln = 0; return n; }
 EXPORT const char *qw_chord(int prog, int chord) { return qd_chord_name(prog, chord); }
 EXPORT const char *qw_harbor(int h, int scale) { return scale ? qd_harbor_at(h)->scale : qd_harbor_at(h)->name; }
-EXPORT int qw_harbor_number(int h, int k)       /* key, chords, tempo, bars a chord, the four instruments */
+EXPORT int qw_harbor_number(int h, int k)       /* key, chords, tempo, bars a chord, the four instruments; what a slider
+                                                 * brings up for each, -1 none; how percussive */
 {
 	const qd_harbor *p = qd_harbor_at(h);
-	const int n[8] = {p->key, p->prog, p->bpm, p->bars, p->inst[0], p->inst[1], p->inst[2], p->inst[3]};
-	return n[k & 7];
+	const int n[13] = {p->key, p->prog, p->bpm, p->bars, p->inst[0], p->inst[1], p->inst[2], p->inst[3],
+		qd_own(h, 0), qd_own(h, 1), qd_own(h, 2), qd_own(h, 3), qd_hard(h)};
+	return n[k < 0 || k > 12 ? 0 : k];
 }

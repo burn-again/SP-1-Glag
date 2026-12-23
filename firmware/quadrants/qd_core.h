@@ -213,6 +213,7 @@ void drums_init(uint32_t seed);
 void drum_hit(int l, const drum_def *d, float note, float vel, float ring, float bright);
 void drum_bus(int l, float left, float right, float echo, float verb);
 void drums_mix(float *hl, float *hr, float *e, float *v);
+int drums_busy(void);                   /* voices sounding */
 #define QD_HEAVY 5                      /* the percussion's presets on Glag's voices; after them the light ones */
 #define QD_LIGHT 14
 extern const lane_def KIT_LINES[QD_LIGHT][QD_LANES];

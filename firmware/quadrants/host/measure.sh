@@ -30,8 +30,8 @@ arm-none-eabi-gcc $F -w -c -o "$OUT/glag.o" "$HERE/../qd_glag.c"
 	if [ "$WHAT" = parts ]; then
 		N="4000 4000 -DLIMIT=999.0f"
 		echo "rest 1,0,0,0 -1,-1,-1,-1 3 500 1000 -DLIMIT=999.0f -DSCN_STOP"
-		for p in 0 1 2 3; do echo "arp$p 1,0,0,0 $p,-1,-1,-1 3 $N"; done
-		for p in 0 1 2 3 4; do echo "kit$p 0,1,0,0 -1,$p,-1,-1 3 $N"; done
+		for p in 0 1 2 3 4 5 6 7 8 9 10 11 12; do echo "arp$p 1,0,0,0 $p,-1,-1,-1 3 $N"; done
+		for p in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do echo "kit$p 0,1,0,0 -1,$p,-1,-1 3 $N"; done
 		for p in 0 1 2 3 4 5; do echo "pad$p 0,0,0.5f,0 -1,-1,-1,$p 3 $N"; done
 		for p in 0 1 2 3; do echo "tex$p 1,1,1,0 0,4,$p,0 3 $N"; done
 		echo "texbase 1,1,0.55f,0 0,4,1,0 3 $N"

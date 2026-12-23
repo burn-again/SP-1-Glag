@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.6.1</title>
-<meta name="claude:search" content="Quadrants 0.6.1: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo and instruments. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.7</title>
+<meta name="claude:search" content="Quadrants 0.7: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo and instruments. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -77,7 +77,7 @@ button{cursor:pointer}
 .about{background:var(--sea2)}.about h2{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0}
 .about h3{font-size:18px;line-height:1.25;font-weight:600;margin:0 0 4px}
 #hk{color:var(--mute)}#hs{font-size:clamp(18px,2vw,21px);line-height:1.4;max-width:44ch;margin:14px 0 26px}
-.tell{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);gap:28px clamp(24px,3.4vw,48px)}
+.tell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px clamp(24px,3.4vw,48px)}
 @media(max-width:980px){.tell{grid-template-columns:minmax(0,1fr)}}
 .tell dl{margin:0}.tell dl>div{padding:10px 0;border-top:1px solid var(--sea3)}
 .tell dt{font-weight:600;font-size:15px}.tell dd{margin:2px 0 0;color:var(--mute);max-width:66ch;text-wrap:pretty}.tell .guess dt{font-weight:400;color:var(--mute)}
@@ -134,8 +134,8 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.6.1</small></h1>
-  <p>Sixteen harbors and a sea between them. With every slider at an end you are in a harbor, with its own key, chords, tempo and instruments. Anywhere else, every slider pushes every part. The page runs the same C files as the SP-1 firmware.</p></div>
+  <div><h1>Quadrants <small>0.7</small></h1>
+  <p>Sixteen harbors, each with its own key, chords, tempo and instruments. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
 
@@ -169,7 +169,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
     <div class="stops" id="stops" role="group" aria-label="The rocker's six stops"></div>
     <p class="note">The rocker sets how fast the parts step. Bars, chords and the tempo stay as they are.</p>
     <div class="map" id="map" role="group" aria-label="The sixteen harbors: press one to sail there and read about it"></div>
-    <p class="note">Press a harbor to sail there in four seconds. <a id="rd" href="#about"></a> Then the name underlined is the one the notes below are about. The brighter a harbor, the nearer you are; neighbours are one slider apart, and the four marks are a harbor's sliders. The sand border is the harbor whose key you hear, until you fully enter another.</p>
+    <p class="note">Press a harbor and the sliders go there in four seconds; then it comes in over four bars. <a id="rd" href="#about"></a> Then the name underlined is the one the notes below are about. The four marks are a harbor's sliders, and neighbours are one slider apart. The sand border is home, the harbor you hear. The brighter another one is, the further the sliders bend home its way. A dashed border is the one coming in.</p>
   </div>
 </div></main>
 
@@ -179,6 +179,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
   <p id="hs"></p>
   <div class="tell">
     <div><h3>What it does</h3><dl id="does"></dl></div>
+    <div><h3>What the sliders do to it</h3><p class="note">While this harbor is home. Each slider also bends all of it: percussive is shorter notes, more hits and a chopped pad; softer is darker, longer and slower, with fewer hits. Around the middle, the notes and the drums also play out of order.</p><dl id="moves"></dl></div>
     <div><h3>What inspired it</h3><dl id="why"></dl></div>
     <div><h3>Where it came from</h3><dl id="from"></dl></div>
   </div>
@@ -237,6 +238,24 @@ const ARPS = [
     l: [["Low ball", 14, 38], ["Middle ball", 14, 50], ["High ball", 14, 62]] },
   { n: "Slow strums", w: "A harp, one chord rolled string by string, then a second hand answering higher up. High on F1, a loop of five high notes over them.",
     l: [["First hand", 8, 43], ["Second hand", 8, 62], ["Five high notes", 5, 79]] },
+  { n: "Thumb pianos", w: "Two hands share seven steps of a bar of twelve, one low and one high, turn about, and leave the other five to the skins. Every second bar the tune runs backwards.",
+    l: [["One hand", 12, 47], ["The other", 12, 59], ["Two of them an octave up", 12, 71]] },
+  { n: "Music box drops", w: "A few notes on a music box, far apart, in loops of 13, 22 and 21 steps.",
+    l: [["Drops", 13, 62], ["Higher", 11, 74], ["Highest", 7, 81]] },
+  { n: "Low piano", w: "An upright piano, a note every half bar, then a second and a third line over it.",
+    l: [["Low", 4, 40], ["Middle", 3, 52], ["High", 5, 64]] },
+  { n: "The chord in pieces", w: "The pad's chord one note at a time, a quarter each, on a sequencer with its filter nearly shut.",
+    l: [["Pieces", 8, 60], ["Higher", 6, 72], ["Highest", 5, 79]] },
+  { n: "Deep bass", w: "A bass on the chord's root every half bar, then a slower line above it.",
+    l: [["Bass", 4, 28], ["Above it", 3, 40], ["Higher", 5, 52]] },
+  { n: "Even notes", w: "A marimba whose notes are spread as evenly as the bar allows; more of them the higher F1 is.",
+    l: [["Low, of 16", 16, 55], ["Middle, of 7", 7, 67], ["High, of 12", 12, 79]] },
+  { n: "Plucked ratchets", w: "Plucked strings where each note repeats, every gap shorter than the last.",
+    l: [["Low", 16, 50], ["Middle", 11, 62], ["High", 7, 74]] },
+  { n: "Organ off the beat", w: "Short organ notes on the off-beats, over the hands and the heartbeat.",
+    l: [["On the off-beats", 16, 57], ["Just after them", 16, 64], ["An answer", 16, 76]] },
+  { n: "Dub bass", w: "A bass that leaves the bar's first beat alone and lands on the third, with the drums.",
+    l: [["Bass", 16, 33], ["Answers", 16, 45], ["Higher", 5, 57]] },
 ];
 const PERCS = [
   { n: "Ratchets and zaps", w: "A low thump on the chord's root, bursts on a tuned string drum with each gap shorter than the last, and saws sweeping down.",
@@ -249,6 +268,34 @@ const PERCS = [
     l: [["Wood, the number itself", 16, 60], ["Tabla, the second number", 16, 48], ["Glass, where they meet", 16, 64]] },
   { n: "Rotating kit", w: "Kick, snare and hats. High on F2 they trade places for a bar: the kick's rhythm on the snare, the snare's on the hat. F1 and F3 slide the whole kit between four sets of drums.",
     l: [["Kick, on the chord's root", 16, 28], ["Snare and its ghosts", 16, 48], ["Hats", 16, 56]] },
+  { n: "Skins between bells", w: "Twelve steps a bar. Two tuned skins play only the five steps the thumb pianos leave open, and a little bell marks the bar.",
+    l: [["Low skin", 12, 45], ["High skin", 12, 57], ["Little bell", 12, 84]] },
+  { n: "Rungler", w: "Two oscillators and a shift register that decide each other's next move. It runs on between hits, so no two are alike. A hard kick under it and a sizzle over it.",
+    l: [["Hard kick", 16, 36], ["Rungler", 16, 45], ["Sizzle", 16, 60]] },
+  { n: "Shaped noise", w: "White noise and nothing else, through a filter: a thump, a snare that is cut off short, and hats, some of them backwards.",
+    l: [["Thump", 16, 36], ["Snare, cut short", 16, 48], ["Hiss", 12, 60]] },
+  { n: "Cells", w: "Sixteen cells in a ring, on or off, with a new generation every bar. Each cell and its two neighbours pick one of six drums, or a rest.",
+    l: [["Kick and string drum", 16, 45], ["Crack and high skin", 16, 57], ["Wood and beads", 16, 72]] },
+  { n: "Hands on skins", w: "A heartbeat on one and three, each with a softer beat just before it, a hand drum talking over it, and maracas.",
+    l: [["Heartbeat", 16, 36], ["Hands", 16, 57], ["Maracas", 16, 60]] },
+  { n: "Clean machine", w: "A short kick, a snare of noise cut off clean on two and four, hats in sixteenths and a tambourine off the beat.",
+    l: [["Kick", 16, 36], ["Snare", 16, 52], ["Hats and tambourine", 16, 60]] },
+  { n: "Drops of water", w: "Drops whose pitch rises as they land, tuned to the chord, in loops of 21, 22 and 13 steps.",
+    l: [["Long drops", 7, 67], ["Drops", 11, 76], ["Soft skin", 13, 57]] },
+  { n: "Iron", w: "Three blows of iron in the time of four beats, smaller iron between them, and something dragged.",
+    l: [["Blows", 12, 40], ["Small iron", 12, 64], ["Dragging", 12, 60]] },
+  { n: "Breath", w: "Noise tuned to the chord that swells and goes for half a bar, waves of beads, and dust.",
+    l: [["Breath", 4, 60], ["Waves", 3, 60], ["Dust", 7, 60]] },
+  { n: "One low drum", w: "A low drum every half bar at most, a cymbal that swells for half a bar into the next, and a growl.",
+    l: [["Low drum", 4, 33], ["Swell", 2, 60], ["Growl", 5, 36]] },
+  { n: "Ticks", w: "Every note of the three loops ticks on a drum of its own: a skin, a piece of wood, a small bell.",
+    l: [["Skin, with the low loop", 16, 57], ["Wood, with the middle one", 7, 69], ["Bell, with the high one", 5, 81]] },
+  { n: "Landings", w: "Every ball lands on a skin.",
+    l: [["Low ball", 14, 45], ["Middle ball", 14, 57], ["High ball", 14, 69]] },
+  { n: "Bells and tambourine", w: "A soft tap, bells on the chord and a tambourine, in the players' twelve steps.",
+    l: [["Soft tap", 12, 45], ["Bells", 12, 79], ["Tambourine", 12, 60]] },
+  { n: "Raked strings", w: "Five drums with strings, raked upward through the chord as the harp is strummed, a low one, and brushes.",
+    l: [["The rake", 4, 47], ["Low string", 3, 40], ["Brushes", 5, 60]] },
 ];
 const TEXS = [
   { n: "Grains", w: "Crumbs of what the arp and the drums have just played, thrown back in rhythm, an octave up and backwards.",
@@ -287,7 +334,7 @@ const GUESTS = [
   ["Each bounce rings into the next, up to a bar apart.", "All the balls run backwards."],
   ["The two players come back, quiet and far off.", "A third player joins, a chord tone above."],
   ["One strum spread over a whole bar.", "The strum becomes a tremolo."],
-  ["Three parts weave, 3 in 8, 5 in 13 and 4 in 11.", "The kit takes the players' rhythm."],
+  ["Three parts weave, 3 in 8, 5 in 13 and 4 in 11.", "The skins leave their steps and play along with the thumb pianos."],
   ["Each part has a two-bar solo.", "Turns shrink to a sixteenth."],
   ["Night: home moves to E minor, with softer drums.", "Day: home moves to C Lydian, the arp an octave up."],
   ["The parts leave one at a time, then return.", "Every part locks to the same five steps."],
@@ -295,7 +342,7 @@ const GUESTS = [
 const STOPS = [[-3, "1/8", "the drone"], [-2, "1/4", ""], [-1, "1/2", ""], [0, "x1", ""], [1, "x2", ""], [2, "x4", "the rush"]];
 const QUADS = [ARPS, PERCS, TEXS, PADS], PART = ["Arp", "Breaks", "Texture", "Pad"], ORDER = [0, 1, 3, 2], Q4 = up(4), L12 = up(12);
 /* web/qd_wasm.c's state: where each number is */
-const HD = 72, CHR = 64, GLUE = 65, STOP = 67, TOSTOP = 68, GUEST = 69, LW = 39, BPM = 1, ON = 2, KEY = 3, PROG = 4, CHORD = 5, INST = 6, HARBOR = 10, DUE = 11, LEAN = 14, OPEN = 15, V = 20, X = 24, COST = 28, PATH = 29, PLACE = 30, MINE = 31, REC = 32, MOVES = 33, ARC = 35, BUILD = 36, LED = 37, TIME = 45, SEED = 46, NONE = 255;
+const HD = 80, CHR = 64, GLUE = 65, STOP = 67, TOSTOP = 68, GUEST = 69, TO = 70, TURN = 71, HARD = 72, SOFT = 73, REMIX = 74, LW = 39, BPM = 1, ON = 2, KEY = 3, PROG = 4, CHORD = 5, INST = 6, HARBOR = 10, DUE = 11, LEAN = 14, OPEN = 15, V = 20, X = 24, COST = 28, PATH = 29, PLACE = 30, MINE = 31, REC = 32, MOVES = 33, ARC = 35, BUILD = 36, LED = 37, TIME = 45, SEED = 46, NONE = 255;
 let f = [1, 1, 1, 0], vol = 0.8, seed = 7, pins = [-1, -1, -1, -1], stop = 0;
 try {
   const s = JSON.parse(localStorage.getItem("quadrants-6") || "null");
@@ -320,7 +367,7 @@ class QDCore {
   }
   look() {
     const w = this.w, n = w.qw_log_take();
-    return { st: new Float32Array(w.memory.buffer, w.qw_state(), 72 + 12 * 39).slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice() };
+    return { st: new Float32Array(w.memory.buffer, w.qw_state(), 80 + 12 * 39).slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice() };
   }
   run(L, R) {
     const f = this.f, w = this.w, need = Math.ceil(this.pos + L.length * this.ratio) + 2;
@@ -356,7 +403,7 @@ const send = (m) => { if (sink) sink(m); else pre.cmd(m); };
 /* the names, as the instrument has them */
 const dec = new TextDecoder(), text = (a) => { const u = new Uint8Array(pre.w.memory.buffer); let e = a; while (u[e]) e++; return dec.decode(u.slice(a, e)); };
 const chordName = (p, c) => text(pre.w.qw_chord(p, c));
-const H = up(16).map((h) => { const n = (k) => pre.w.qw_harbor_number(h, k); return { n: text(pre.w.qw_harbor(h, 0)), s: text(pre.w.qw_harbor(h, 1)), key: n(0), prog: n(1), bpm: n(2), bars: n(3), at: [8, 4, 2, 1].map((b) => h & b ? 1 : 0), ch: up(6).map((k) => pre.w.qw_character(h, k)) }; });
+const H = up(16).map((h) => { const n = (k) => pre.w.qw_harbor_number(h, k); return { n: text(pre.w.qw_harbor(h, 0)), s: text(pre.w.qw_harbor(h, 1)), key: n(0), prog: n(1), bpm: n(2), bars: n(3), own: Q4.map((q) => n(8 + q)), home: Q4.map((q) => n(4 + q) !== NONE), hard: n(12) / 100, at: [8, 4, 2, 1].map((b) => h & b ? 1 : 0), ch: up(6).map((k) => pre.w.qw_character(h, k)) }; });
 
 /* the map: across F1 and F2, down F3 and F4, each step one slider */
 const GRAY = [0, 1, 3, 2];
@@ -372,13 +419,26 @@ function chordsOf(a) {
   for (const i of Q4) { const c = chordName(a.prog, i); if (g.length && g[g.length - 1][0] === c) g[g.length - 1][1] += a.bars; else g.push([c, a.bars]); }
   return g.every((x) => x[1] === g[0][1]) ? `${g.map((x) => x[0]).join(", ")}, ${BARS[g[0][1]]} each.` : g.map((x) => `${x[0]} for ${BARS[x[1]]}`).join(", ") + ".";
 }
+/* what each slider does while this harbor is home: the engine's own parts, and which way the harbor on that slider's far side bends it */
+function slides(h) {
+  const a = H[h], and = (x) => x.join(" and "), NEW = { Drone: "a drone", Pad: "a soft pad" };
+  return Q4.map((i) => {
+    const up = !a.at[i], y = H[h ^ (8 >> i)].hard, pp = [3, 2].filter((q) => a.own[q] >= 0), old = pp.filter((q) => a.home[q]).map((q) => q === 3 ? "the pad" : "the texture");
+    const fresh = pp.filter((q) => !a.home[q]).map((q) => { const n = QUADS[q][a.own[q]].n; return NEW[n] || n.toLowerCase(); }), Cap = (x) => x ? x[0].toUpperCase() + x.slice(1) + "." : "";
+    const what = i < 2 ? (up ? QUADS[i][a.own[i]].w : `Fewer ${i ? "hits" : "notes"}, and quieter, but some always stay.`)
+      : i === 2 ? (up ? [Cap(old.length ? `${and(old)} ${old.length > 1 ? "come" : "comes"} up` : ""), Cap(fresh.length ? `${and(fresh)} ${fresh.length > 1 || /s$/.test(fresh[0]) ? "come" : "comes"} in` : "")].filter(Boolean).join(" ") : Cap(`${and(old)} ${old.length > 1 ? "sink" : "sinks"} low, but never quite ${old.length > 1 ? "go" : "goes"}`))
+      : up ? `Longer holes${h < 4 ? ", a harder hammer" : ""}, and past 30% bars in groups of eight that fill up and stop.` : `The pauses shorten and go${h < 4 ? ", and the hammer softens" : ""}.`;
+    return [`F${i + 1} ${up ? "up" : "down"}`, `${what} ${y >= 0.7 ? "More percussive." : y > 0.3 ? "A little more percussive." : "Softer."}`];
+  });
+}
 function tell(h) {
   read = h;
   const a = H[h], n = NOTES[h], [glue, bar] = GLUES[a.ch[4]], pair = ([k, v], id) => `<div${id ? ` id="${id}"` : ""}${/^(Proposed|Likeness|Here before, left behind)$/.test(k) ? ' class="guess"' : ""}><dt>${k}</dt><dd>${v}</dd></div>`;
   put("hn", a.n); put("hk", `${a.at.map((v, i) => `F${i + 1} ${v ? "up" : "down"}`).join(", ")} (${a.at.join("")}). ${KEYS[a.key]} ${a.s}, ${a.bpm} BPM.`); put("hs", n.sum);
   $("does").innerHTML = pair(["Chords", chordsOf(a)]) + n.does.map((x) => pair(x)).join("") +
-    pair(["The way in", `One bar of ${glue}: ${bar}.${a.at[3] ? ` The same bar comes back as the seventh of every eight; the eighth is silence, then everything lands on the root with ${a.at[1] ? "a kick" : "a blow of the hammer"}.` : ""}`]) +
+    pair([a.at[3] ? "Every eight bars" : "Every eight bars, with F4 past 30%", `Bar seven is ${glue.toLowerCase()}: ${bar}. Bar eight ${a.at[3] ? "is silent" : "ends in a beat of silence or more"}, and then everything lands on the root.`]) +
     pair(["", GUESTS[h][0]], "vs") + pair(["", GUESTS[h][1]], "vf");
+  $("moves").innerHTML = slides(h).map((x) => pair(x)).join("");
   $("why").innerHTML = n.why.map((x) => pair(x)).join(""); $("from").innerHTML = n.from.map((x) => pair(x)).join("");
   put("rd", `Read about ${a.n}.`);
 }
@@ -423,9 +483,14 @@ function where() {
   const p = S[PATH], T = "T" + (S[PLACE] + 1), mine = Q4.filter((i) => S[MINE] & (1 << i)).map((i) => "F" + (i + 1)).join(" and ");
   let t = S[REC] ? `Recording a mix: ${S[MOVES]} move${S[MOVES] === 1 ? "" : "s"}. Let go of PLAY to loop it.` : p === 3 ? `Going round a mix of ${S[MOVES]} moves.` : p === 2 ? `At ${T}'s place. Tap ${T} again to go back to the sliders.` : p === 1 ? (S[PLACE] === NONE ? "Gliding back to the sliders." : `Gliding to ${T}'s place over two bars.`) : "Following the sliders.";
   if (p && mine) t += ` ${mine} ${mine.includes("and") ? "are" : "is"} in your hand.`;
-  if (S[CHR] !== S[HARBOR]) t += ` The notes move like ${H[S[CHR]].n}.`;
-  if (S[GLUE]) t += ` A bar of glue: ${GLUES[S[GLUE]][0]}.`; else if (S[DUE] !== NONE) t += ` Entering ${H[S[DUE]].n}.`;
-  if (S[BUILD]) t += " Building: let go for the drop."; else if (S[X + 3] >= 0.3 && S[ON]) t += ` Bar ${S[ARC] + 1} of 8${S[ARC] === 7 ? ", then a pause" : ""}.`;
+  if (S[TO] !== NONE) t += ` ${H[S[TO]].n} is coming in: bar ${Math.min(S[TURN], 4)} of 4.`;
+  else if (S[DUE] !== NONE) t += ` All four are at ${H[S[DUE]].n}: it comes in on the next bar.`;
+  else {
+    const how = [[REMIX, "out of order"], [HARD, "more percussive"], [SOFT, "softer"]].filter(([k]) => S[k] > 0.05).map(([k, n]) => `${Math.round(100 * S[k])}% ${n}`);
+    t += ` Home: ${H[S[HARBOR]].n}.${how.length ? ` Remixed: ${how.join(", ")}.` : ""}`;
+  }
+  if (S[GLUE]) t += ` A bar of glue: ${GLUES[S[GLUE]][0]}.`;
+  if (S[BUILD]) t += " Building: let go for the drop."; else if (S[X + 3] >= 0.3 && S[ON] && S[TO] === NONE) t += ` Bar ${S[ARC] + 1} of 8${S[ARC] === 7 ? ", then a pause" : ""}.`;
   return S[ON] ? t : "Stopped. " + t;
 }
 function draw() {
@@ -442,7 +507,7 @@ function draw() {
   if (!S) return;
   for (const q of Q4) { const k = S[INST + q] + " " + (q < 2 ? lens(q) : ""); if (k !== shown[q]) { shown[q] = k; build(q, S[INST + q]); } }
   const h = H[S[HARBOR]], x = [...S.slice(X, X + 4)];
-  put("sub", `In the key of ${h.n}: ${KEYS[S[KEY]]} ${S[PROG] === h.prog ? h.s : S[PROG] ? "Lydian" : "Aeolian"}, ${["two", "four", "eight", "sixteen"][(h.bars === 4) + Math.max(0, -1 - S[STOP])]} bars a chord: ${Q4.map((i) => chordName(S[PROG], i)).join(", ")}.`);
+  put("sub", `${h.n}: ${KEYS[S[KEY]]} ${S[PROG] === h.prog ? h.s : S[PROG] ? "Lydian" : "Aeolian"}, ${["two", "four", "eight", "sixteen"][(h.bars === 4) + Math.max(0, -1 - S[STOP])]} bars a chord: ${Q4.map((i) => chordName(S[PROG], i)).join(", ")}.`);
   put("bl", Math.round(S[BPM]) + " BPM"); put("pl", S[ON] ? "playing" : "stopped"); put("where", where());
   put("cpu", `About ${S[COST].toFixed(0)} of the 57.5 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
   for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === S[TOSTOP]);
@@ -453,7 +518,7 @@ function draw() {
   for (const [id, end, now] of [["vs", "At 1/4 and 1/8, now and then", g > 0 && g < 17], ["vf", "At x4, now and then", g > 16]]) { const e = $(id), on = now && about === c, k = e.children[0], w = on ? "Here now" : end; e.className = on ? "on" : ""; if (k.textContent !== w) k.textContent = w; }
   H.forEach((a, i) => {
     const w = a.at.reduce((p, v, k) => p * (v ? x[k] : 1 - x[k]), 1), y = Math.sqrt(w), e = $("h" + i);
-    e.style.setProperty("--w", y.toFixed(3)); e.className = "hb" + (y > 0.55 ? " lit" : "") + (i === S[HARBOR] ? " key" : "") + (i === S[DUE] ? " due" : "") + (i === read ? " read" : "");
+    e.style.setProperty("--w", y.toFixed(3)); e.className = "hb" + (y > 0.55 ? " lit" : "") + (i === S[HARBOR] ? " key" : "") + (i === S[TO] || (S[TO] === NONE && i === S[DUE]) ? " due" : "") + (i === read ? " read" : "");
   });
   for (const i of Q4) $("f" + (i + 1)).style.setProperty("--w", S[V + i]);
   const loud = [0, 0, 0, 0];

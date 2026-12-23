@@ -6,7 +6,7 @@
 #include "qd_core.h"
 
 /* the parts' presets, as their files number them */
-enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, NOTES_, SLIDE_, EVEN_, RUNS_, ORGAN_, BASS_ };
+enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, NOTES_, DEEP_, EVEN_, RUNS_, ORGAN_, BASS_ };
 enum { RATCHETS_, TISSUE_, GONGS_, CLICKS_, TURNING_, SKINS_, RUNGLED_, NOISES_, CELLS_, HANDS_, MACHINE_, DRIPS_, IRON_, BREATHS_, SLOW_, TICKS_, LANDINGS_, BELLS_, RAKES_ };
 enum { GRAINS_, HAZE_, RAIN_, FROZEN_ };
 enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_ };
@@ -35,7 +35,7 @@ static const qd_harbor H[QD_HARBORS] = {
 /* where a harbor leaves a part out, its own version of one: what a slider brings up there. Nothing borrowed from the
  * harbor the slider points to. (Lush synths, Doom and the rest have no other pad or texture to bring) */
 static const uint8_t OWN[QD_HARBORS][QD_QUADS] = {
-	{DROPS_, DRIPS_, NO, NO}, {PIANO_, IRON_, GRAINS_, NO}, {NOTES_, BREATHS_, NO, NO}, {SLIDE_, SLOW_, NO, NO},
+	{DROPS_, DRIPS_, NO, NO}, {PIANO_, IRON_, GRAINS_, NO}, {NOTES_, BREATHS_, NO, NO}, {DEEP_, SLOW_, NO, NO},
 	{EVEN_, NO, GRAINS_, PADV_}, {RUNS_, NO, GRAINS_, STRINGS_}, {ORGAN_, NO, NO, NO}, {BASS_, NO, NO, NO},
 	{NO, TICKS_, HAZE_, DRONE_}, {NO, LANDINGS_, NO, NO}, {NO, BELLS_, NO, NO}, {NO, RAKES_, NO, NO},
 	{NO, NO, HAZE_, PADV_}, {NO, NO, HAZE_, NO}, {NO, NO, NO, NO}, {NO, NO, NO, NO}};
@@ -102,6 +102,8 @@ static float swing(uint32_t p)
 /* ---- which instruments ---- */
 /* the preset a part should play: its harbor's, or where that one leaves the part out, one made for it */
 static int own(int h, int q) { return H[h].inst[q] != NO ? H[h].inst[q] : OWN[h][q]; }
+int qd_own(int h, int q) { const int p = own(h & 15, q & 3); return p == NO ? -1 : p; }
+int qd_hard(int h) { return (int)(100.0f * HARD[h & 15] + 0.5f); }
 static int wanted(int q)
 {
 	int p = own(sea.at[q], q);

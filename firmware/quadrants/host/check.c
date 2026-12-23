@@ -727,6 +727,33 @@ static uint64_t voyage(void)
 	wait(&s);
 	return r;
 }
+/* Bells and skins: the thumb pianos and the skins share twelve steps, and are never both on one */
+int twelfth(int q);                     /* (kits.c) */
+static struct { int notes, hits, both; long last[2]; } W;
+static void woven(int l, int note, int vel, uint32_t ms)
+{
+	(void)note;
+	(void)ms;
+	if (vel <= 0 || l > 4 || l == 2)        /* (the octave and the little bell go along) */
+		return;
+	const int k = l > 2;
+	const long at = (long)((q->step - 1) / 16) * 12 + twelfth(k);
+	W.both += W.last[!k] == at;
+	W.last[k] = at;
+	W.notes += !k;
+	W.hits += k;
+}
+static void skins(void)
+{
+	begin(5, 12);
+	ms_(4000);
+	W.last[0] = W.last[1] = -1;
+	qd_note_hook = woven;
+	ms_(300000);
+	qd_note_hook = 0;
+	NEED(W.both == 0 && W.notes > 400 && W.hits > 200, "%d notes, %d hits, %d together", W.notes, W.hits, W.both);
+	printf("   five minutes: %d notes, %d hits, %d together\n", W.notes, W.hits, W.both);
+}
 static void same(void)
 {
 	const uint64_t one = voyage(), two = voyage();
@@ -740,7 +767,7 @@ static const struct { const char *name, *what; void (*run)(void); } T[] = {
 	{"glides0", "3 gliding between neighbours", glides0}, {"glides1", "3 the same", glides1}, {"glides2", "3 the same", glides2}, {"glides3", "3 the same", glides3},
 	{"levels", "4 loudness, 5 silences", levels},
 	{"hands", "the panel, row by row", hands}, {"mixes", "mixes, row by row", mixes}, {"drama", "breaks, the arc, the drop", drama_}, {"drift", "6 a mix keeps to the beat", drift_},
-	{"same", "7 the same again", same},
+	{"same", "7 the same again", same}, {"skins", "8 thumb pianos and skins take turns", skins},
 	{"home", "9 home is home until another harbor is entered", home}, {"visitors", "12 the visitors come and go", visitors},
 	{"ends0", "11 the drone in every harbor", ends0}, {"ends1", "11 the same", ends1}, {"ends2", "11 the rush in every harbor", ends2}, {"ends3", "11 the same", ends3},
 };

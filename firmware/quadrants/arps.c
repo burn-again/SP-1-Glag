@@ -363,6 +363,8 @@ static void thumbs_step(uint32_t k) { (void)k; }
 static void thumbs_tick(uint32_t inc)
 {
 	(void)inc;
+	if (pace[0] == REST)                    /* (a visitor has the voice) */
+		return;
 	const int s = twelfth(0);
 	if (s == thumb)
 		return;
@@ -397,8 +399,8 @@ static void thumbs_patch(float *c)
 
 /* ================================================================ 6 to 13: notes of their own
  * What F1 brings up in each harbor that has no arps, made out of what that harbor is: 0000 the drops sing, a music box;
- * 0001 after the blows a low piano; 0010 the chord one note at a time, on a saw nearly shut; 0011 a bass that slides from
- * root to root; 0100 lines as long as the kit's three, spread as evenly; 0101 each note a ratchet; 0110 an organ off the
+ * 0001 a low piano, a note every half bar; 0010 the chord one note at a time, on a saw nearly shut; 0011 a bass on the
+ * root, slow; 0100 lines as long as the kit's three, spread as evenly; 0101 each note a ratchet; 0110 an organ off the
  * beat; 0111 a bass that leaves the bar's first beat alone. */
 typedef struct { uint8_t groove[QD_LANES][16], even, hits; float tone, more, len; } own_def;
 static const lane_def OWN_LINES[8][QD_LANES] = {
@@ -490,7 +492,7 @@ const preset_def ARP[QD_PRESETS] = {
 	{GV_MARIMBA, 0.70f, 0.6f, 0.30f, 0.45f, PAIR, pair_rolled, pair_step, pair_tick, pair_patch},
 	{GV_KOTO, 0.98f, 0.3f, 0.40f, 0.45f, BALLS, balls_rolled, balls_step, balls_tick, balls_patch},
 	{GV_HARP, 0.74f, 0.5f, 0.42f, 0.55f, HANDS, hands_rolled, hands_step, hands_tick, hands_patch},
-	{GV_KALIMBA, 0.80f, 0.5f, 0.28f, 0.40f, THUMBS, thumbs_rolled, thumbs_step, thumbs_tick, thumbs_patch},
+	{GV_KALIMBA, 1.0f, 0.5f, 0.28f, 0.40f, THUMBS, thumbs_rolled, thumbs_step, thumbs_tick, thumbs_patch},
 	OWN_OF(0, GV_MBOX, 0.60f, 0.4f, 0.50f, 0.60f), OWN_OF(1, GV_UPRIGHT, 0.75f, 0.4f, 0.45f, 0.45f), OWN_OF(2, GV_SEQ, 0.70f, 0.5f, 0.40f, 0.55f), OWN_OF(3, GV_BASS, 0.60f, 0.25f, 0.10f, 0.20f),
 	OWN_OF(4, GV_MARIMBA, 0.70f, 0.3f, 0.30f, 0.35f), OWN_OF(5, GV_PIZZ, 0.70f, 0.4f, 0.35f, 0.30f), OWN_OF(6, GV_ORGAN, 0.55f, 0.4f, 0.40f, 0.35f), OWN_OF(7, GV_BASS, 0.65f, 0.05f, 0.08f, 0.10f),
 };

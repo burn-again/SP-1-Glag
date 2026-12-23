@@ -38,6 +38,8 @@ def requests(tag):
     messages = [m for t in given for m in re.findall(r"^(2026-\d\d-\d\dT\d\d:\d\d)\n(.*?)(?=^=====|\Z)", t, re.S | re.M)]
     if tag == "Request for Quadrants":      # (the design's own transcript has no such lines: taken whole)
         return [flat(m) for t, m in messages if t >= "2026-12-23"] + [flat(t) for t in given if not re.search(r"^=====", t, re.M)]
+    if tag == "Request for Quadrants 0.7":
+        return [flat(m) for t, m in messages if t >= "2026-12-23T19"]
     v = tag.split()[-1]
     a, z = when(ORDER[ORDER.index(v) - 1]), when(v)
     return [flat(m) for t, m in messages if a < t < z]

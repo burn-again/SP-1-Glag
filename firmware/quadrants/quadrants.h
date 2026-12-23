@@ -93,6 +93,9 @@ void qd_skip(uint32_t ms);              /* the notes without the sound: the page
 const qd_view *qd_look(void);
 const char *qd_chord_name(int prog, int chord);   /* its degree and quality, "i9" */
 typedef struct { const char *name, *scale; uint8_t key, prog, bpm, bars, inst[QD_QUADS]; } qd_harbor;   /* bars: a chord's */
+int qd_own(int h, int q);              /* the preset part q has there: the harbor's, or where it leaves the part out what a slider
+                                         * brings up in its place; -1: nothing */
+int qd_hard(int h);                     /* how percussive it is, 0..100: which way a slider bends home on its way there */
 const qd_harbor *qd_harbor_at(int h);   /* h: the code F1 F2 F3 F4 as a number, 0..15 */
 int qd_character(int h, int k);          /* a harbor's envelope, filter, gate, echo length, glue, swing: char.c's numbers */
 void qd_rock(int stop);                 /* the page's buttons: the rocker straight to a stop, -3 (1/8) to 2 (x4) */
