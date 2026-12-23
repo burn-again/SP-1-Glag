@@ -105,6 +105,7 @@ extern struct sea_ {
 void sea_init(uint32_t seed);
 void sea_seed(uint32_t seed);
 int sea_begin(void);                    /* the first ms: everything where the sliders are, at once. 1 if this was it */
+void sea_where(void);                   /* where the sliders are: 50 times a second, a block before the rest */
 void sea_tick(void);                    /* 50 times a second, before the patch */
 void sea_patch(void);                   /* and in it, after the presets' own */
 void sea_step(uint32_t k);              /* a sixteenth begins, before the parts play it */

@@ -255,11 +255,15 @@ static void entered(void)
 	}
 	vw.due = h == vw.harbor ? QD_NONE : (uint8_t)h;
 }
+void sea_where(void)
+{
+	if (!S.fresh)
+		where(0);
+}
 void sea_tick(void)
 {
 	if (S.fresh)
 		return;
-	where(0);
 	entered();
 	tempo(0);
 	faders();

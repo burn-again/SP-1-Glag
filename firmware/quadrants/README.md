@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.5, "the harbors"; the plan it was built from is [HARBORS.md](HARBORS.md).
+name. Version 0.6, "the rocker"; the plan it was built from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. Everywhere else is the **sea**, where every slider pushes every
@@ -9,7 +9,7 @@ part. Entering a harbor sets the key, and it stays until you fully enter another
 
 Notes are made, bent and played inside the instrument. No MIDI comes in or goes out over USB.
 
-Nobody has heard 0.5 yet, and it has not run on an SP-1: levels and CPU load come from measuring. The arps
+Nobody has heard 0.6 yet, and neither it nor 0.5 has run on an SP-1: levels and CPU load come from measuring. The arps
 and the first four drum instruments have run on one, in earlier stages.
 
 ## The harbors
@@ -38,8 +38,62 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 A chord lasts two bars or four. Tissue and clank,
 Sparse gongs and Chaotic clicks are in the build for later: the page can hold a part to any instrument.
 
-In the sea each slider drifts by itself, most of all near its middle. A part takes the instrument of the
-nearest harbor, one part a bar. The tempo glides.
+In the sea each slider drifts by itself, most of all near its middle. The tempo glides.
+
+## What sticks
+
+| Changes | What |
+|---|---|
+| when a harbor is entered | key, scale, chords |
+| at halfway to another harbor | its character: instruments, steps a line, swing, the notes' envelope and filter, the pad's gate, the echo's length, what is thrown into it, its dropouts, its glue |
+| all the time | levels, density, tone, sends, tempo |
+
+The table is at the top of `char.c`. Halfway brings one bar of the new harbor's **glue** on the next bar line: Wash, Stop, Hits,
+Kit alone, Root alone, Filter, Slowing, Stutter, Throw, Vamp or Fill. The bar after, everything lands together, every line
+from its first step. A glue whose part is not sounding becomes a Wash. The same glue is the seventh bar of the arc.
+
+- Drifting in the middle changes the character at most every eight bars. A glide, a mix or an arrival does not wait for that,
+  but within four bars of the last change its glue is only a beat of silence.
+- So a new key can wait up to two bars: one until the bar line, one of glue.
+- Lines keep their first notes when their length changes. In 0100, 1100 and 1111 the kit's hits are spread evenly over its steps; the
+  kick takes a little under half as many as the others, or it would play on nearly every step.
+- The gate and the breath act on held pads. The Rhodes is played, not held.
+
+## The rocker is time
+
+| Stop | What happens |
+|---|---|
+| 1/8, the drone | arp and kit stop; the pad holds, or a Drone comes in where there is none; chords last four times as long |
+| 1/4 | half the arp's notes, long ones; the kit keeps the downbeat; chords last twice as long |
+| 1/2 | half time |
+| x1 | |
+| x2 | shorter notes, loops that repeat exactly |
+| x4, the rush | shorter still; the arp goes round its last four steps. The kit keeps its whole loop |
+
+A stop divides the parts' own steps and never the beat, so bars, chords, glides and mixes go on as they were. Textures and the
+hammer keep the beat's time. The stop stays from harbor to harbor.
+
+At 1/4, 1/8 and x4 every harbor has a **visitor**, heard nowhere else in it: first one or two bars after the stop is reached, for one to
+six bars, then again after one to six. At x2 it is only hinted at. It goes when the rocker or the character moves on.
+
+| Code | Slow | Fast |
+|---|---|---|
+| 0000 | the room hums a tune of chord tones | a distant hammer, three against four |
+| 0001 | a gong under every blow | the blows close up until they blur, then one alone |
+| 0010 | a music box answers | the chord is chopped, 5 in 16, turning every bar |
+| 0011 | a bass walks down in half steps through an echo tuned to the root | the chord trembles faster and faster, then holds |
+| 0100 | single drums ring as gongs | lines of 13, 11 and 7 steps, turning every bar |
+| 0101 | the last beat comes back backwards | the last eighth repeats, shorter each time |
+| 0110 | one hit a bar into an echo that holds itself | steppers, and twice the stabs |
+| 0111 | the strings sink an octave; one far snare a bar | hats in twos, threes and fours over half time |
+| 1000 | long notes in loops of 16, 13 and 11 | the loops shrink to 7, 5 and 3, then 5, 3 and 3 |
+| 1001 | each bounce rings into the next, from a bar apart | every ball runs backwards |
+| 1010 | the two players at full speed, quiet and far off | a third player, a chord tone above |
+| 1011 | one strum spread over a bar | a tremolo |
+| 1100 | 3 in 8, 5 in 13 and 4 in 11, weaving | the kit takes the players' rhythm |
+| 1101 | two-bar solos | turns of a sixteenth |
+| 1110 | night: home moves to E minor, softer drums | day: home moves to C Lydian, the arp an octave up |
+| 1111 | the parts leave one at a time, and return | every part on the same five steps |
 
 ## Controls
 
@@ -51,7 +105,7 @@ nearest harbor, one part a bar. The tempo glides.
 | a slider moved during a mix or at a place | takes over that slider only |
 | PLAY tapped | start / stop |
 | PLAY held 0.6 s | the last mix off or on |
-| RWD / FFWD tapped | 4 BPM down or up |
+| RWD / FFWD tapped | time a stop slower or faster; for a second the side lights show it, one for the drone, all four for the rush |
 | RWD held | the record drags, pitch and all |
 | FFWD held, let go | a build, then about a beat of silence, then everything lands on the root |
 | •• + T held | T1 the echo repeats, T2 the tape stops, T3 the echo runs backwards, T4 the reverb freezes |
@@ -79,8 +133,8 @@ recording a mix needs another press.
 ## Breaks and drama
 
 - **Dropouts** follow F2, and F4 doubles them: from an eighth missing now and then to the parts taking turns.
-  A pattern lasts two bars.
-- **The arc** follows F4: six bars growing, a bar of rolls, then a pause of a beat, two beats or a bar, then
+  A pattern lasts two bars, and two times in three it is the harbor's own.
+- **The arc** follows F4: six bars growing, a bar of the harbor's glue, then a pause of a beat, two beats or a bar, then
   the return on the root, with a kick, or the hammer where F2 is down.
 - All of it is muting, so it costs nothing.
 
@@ -94,13 +148,13 @@ the key and the chords, and brings new lines.
 | | Preset | Voice | What it does |
 |---|---|---|---|
 | 1 | Clashing loops | Seq | loops of 16, 7 and 5 steps, below |
-| 2 | Two players | Marimba | one twelve-step pattern twice. The second player pulls ahead over 2 to 8 rounds, locks one step further on, waits, and moves again. A third line sounds an octave up where both land on the same note. The pattern only changes when they are together |
+| 2 | Two players | Marimba | one pattern of twelve steps, or as many as the harbor gives it, twice. The second player pulls ahead over 2 to 8 rounds, locks one step further on, waits, and moves again. A third line sounds an octave up where both land on the same note. The pattern only changes when they are together |
 | 3 | Bouncing | Koto | balls dropped every 16, 14 and 20 sixteenths (half as often below F1 0.35). Each gap is 0.72 to 0.85 of the last until it buzzes and stops. Near the top of F1, some run backwards |
 | 4 | Slow strums | Harp | a chord rolled over 5 to 8 notes, a second hand answering halfway, often the other way, and a loop of five high dotted eighths over them |
 
 ### Clashing loops
 
-Three loops run on one clock:
+Three loops run on one clock, here at their own lengths; a harbor or a visitor may give them others:
 
 | Loop | Steps | Register | Lines up with the bar |
 |---|---|---|---|
@@ -236,16 +290,17 @@ and character. The Kit then leaves out the resonators, envelopes and chorus Glag
 so these drums are drier than Glag's and a hit costs 2.5 to 5.9 points where it cost 5.5 to 8.5. It also lets the kit
 move about Glag's map of four a little at a time (`gl_kit_map`).
 
-`GL_HOST_PADS` gives the held voices an attack and a release of the instrument's choosing (`gl_held`), each channel
-a level the breaks can move (`gl_ch_gain`), and unrolls three busy loops.
+`GL_HOST_PADS` gives the held voices an envelope and a filter move of the instrument's choosing (`gl_held`, `gl_held_tone`),
+limits how many notes the Rhodes and the Seq may ring at once, gives each channel a level the breaks can move
+(`gl_ch_gain`), and unrolls three busy loops.
 
-`GL_HOST_TEX` lets the instrument read the echo's tape and the reverb's output. `GL_NO_REVERSE_RAM` leaves out the
-reverse reverb's memory.
+`GL_HOST_TEX` lets the instrument read the echo's tape and the reverb's output, and repeat a slice of any length, shorter
+each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's memory.
 
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 413 KB of flash (46%), 238,956 of 262,144 B of RAM (91%).
+Firmware: 426 KB of flash (48%), 239,212 of 262,144 B of RAM (91%).
 
 ## Files
 
@@ -253,15 +308,17 @@ Firmware: 413 KB of flash (46%), 238,956 of 262,144 B of RAM (91%).
 |---|---|
 | `quadrants.c`, `.h` | the core: the clock, chords, waves, notes on and off |
 | `harbor.c` | the harbors, the sea between them, keys, swaps and the CPU sum |
+| `char.c` | what sticks: the characters, the change-over and the glues |
+| `rocker.c` | the rocker's stops, and the 32 visitors |
 | `panel.c` | every gesture and light. The page, the checks and the firmware all go through it |
 | `drama.c` | dropouts, the arc, punch-ins, the build and the drop |
 | `arps.c`, `percs.c`, `pads.c`, `texs.c`, `room.c` | the instruments, and the hammer |
 | `qd_core.h` | what the files give each other |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |
-| `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, loudness, every gesture, pauses and drops, mixes, the same moves giving the same samples |
-| `host/measure.sh` | the cycle count against the limits, about seven minutes on 4 cores; `measure.sh OUT parts` for the table's figures |
-| `host/render.c`, `host/sail.c` | WAV files: of one set of presets, and of a voyage |
+| `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, loudness, every gesture, pauses and drops, mixes at three stops, the change-over at the middle, every visitor coming and going, both ends of the rocker in every harbor, the same moves giving the same samples |
+| `host/measure.sh` | the cycle count against the limits, about twenty minutes on 4 cores; `measure.sh OUT ends` for the rocker's ends alone, `parts` for the table's figures |
+| `host/sail.c` | a voyage as a WAV file, with what it did each second |
 | `device/app/` | the firmware's reading of the controls. The board, power, USB and audio come from `../living_lfo/device`, used in place |
 
 ## Building the firmware

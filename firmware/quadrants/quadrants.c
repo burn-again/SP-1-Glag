@@ -35,7 +35,7 @@ static uint8_t start_now, wait_ms;
 static uint8_t hush[QD_QUADS];          /* ms until a part may start notes: its new voice is still coming in */
 static uint8_t rest_[QD_QUADS];         /* it sits this sixteenth out: the next is its first */
 static uint8_t began;                   /* parts (bits) with a note begun in this sixteenth */
-static uint8_t since, jobs;             /* ms since a sixteenth began; 1 the sea's sums are due, 2 the patch */
+static uint8_t since, jobs;             /* ms since a sixteenth began; due: 1 and 2 the sea's sums, 4 the patch, 8 handing it to Glag */
 static uint8_t moved = 1;               /* new lines: how far in each is, worked out again */
 gl_patch pt;
 static const preset_def *const QUAD[QD_QUADS] = {ARP, PERC, TEX, PAD};
@@ -247,7 +247,7 @@ static void off(int l)
 		qd_note_hook(l, lp[l].off_note, 0, now_ms);
 }
 void let_go(int l) { off(l); }
-void patch_soon(void) { jobs |= 2; }
+void patch_soon(void) { jobs |= 4; }
 void lent(int l, int note, int vel, int ms)
 {
 	off(l);
@@ -450,7 +450,7 @@ static void sixteenth(void)
 }
 
 /* the patch, 50 times a second */
-static void post(void)
+static void patch(void)
 {
 	for (int q = 0; q < QD_QUADS; q++)
 		ps[q]->patch(pt.ch[q]);
@@ -458,6 +458,10 @@ static void post(void)
 	pt.ch[1][CP_LEVEL] = fs[1] > 0.02f || now_ms - last_hit < 12000u ? ps[1]->level : 0.0f;
 	sea_patch();
 	pt.g[GP_TEMPO] = vw.bpm < 120.0f ? (vw.bpm - 20.0f) * 0.01f : 1.0f;
+}
+static void post(void)
+{
+	patch();
 	gl_post_patch(&pt);
 }
 
@@ -533,14 +537,20 @@ static void ms(void)
 		room_ms(vw.open ? sea.hammer : 0.0f);
 	}
 	/* (each in a block of its own, and not one where a sixteenth began) */
-	jobs |= now_ms % 20u == 0u ? 1 : now_ms % 20u == 10u ? 2 : 0;
+	jobs |= now_ms % 20u == 0u ? 3 : now_ms % 20u == 10u ? 4 : 0;
 	since += since < 9;
-	if (since > 7) {
-		if (jobs & 1)
+	if (since > 7 && jobs && !(now_ms & 1u)) {
+		const uint8_t job = jobs & (uint8_t)-jobs;
+		jobs ^= job;
+		if (job == 1)
+			sea_where();
+		else if (job == 2)
 			sea_tick();
-		else if (jobs & 2)
-			post();
-		jobs &= jobs & 1 ? 2 : 0;
+		else if (job == 4) {
+			patch();
+			jobs |= 8;
+		} else
+			gl_post_patch(&pt);
 	}
 	soon_ms();
 	now_ms++;
