@@ -302,7 +302,7 @@ A point is 1% of the 64 MHz CPU on the cycle model. An SP-1 has read 1.42 to 1.4
 are 57.5 on average and 67 for the worst 2 ms block**: about 83% and 97% on the device.
 
 `harbor.c` adds up what is about to play from a measured table. Over 57.5 the texture sits out, then the pad's third
-note, then the pad's own voice. It never looks at the live load, so the page and the SP-1 make the same choices.
+note and the knocks a percussive remix puts on the arps' notes, then the pad's own voice. It never looks at the live load, so the page and the SP-1 make the same choices.
 
 `sh host/measure.sh` measures the instrument itself and fails when a place goes over. Each is one run of a few
 seconds, on one seed:
@@ -333,7 +333,8 @@ Average / worst block:
 | The punch-ins | 54.7 to 56.6 / 59.9 to 62.0 | | |
 
 To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
-chord, the kit's map, the sea and the patch are spread over the blocks between. At x2 and x4 only two notes of the loops ring at once.
+chord, the kit's map, the sea and the patch are spread over the blocks between. A part that changes is dealt its new lines over
+five ms, while it is hushed. At most five light drums ring at once, and three plucked strings. At x2 and x4 only two notes of the loops ring at once.
 
 ### The work done in whole numbers
 
@@ -384,7 +385,7 @@ each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's m
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 426 KB of flash (48%), 239,212 of 262,144 B of RAM (91%).
+Firmware: 449 KB of flash (50%), 242,156 of 262,144 B of RAM (92%).
 
 ## Files
 

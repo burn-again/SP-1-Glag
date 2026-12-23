@@ -658,7 +658,8 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 	(void)n;                                /* (24: a ms) */
 	const int kind = KIND;
 	room_mix(hl, hr, e, v);
-	drums_mix(hl, hr, e, v);
+	if (drums_busy())
+		drums_mix(hl, hr, e, v);
 	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
 		had = 0;
 		return;

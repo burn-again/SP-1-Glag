@@ -351,9 +351,8 @@ int twelfth(int q)
 	const int s = (int)((3u * k + (uint32_t)(((uint64_t)ph * 3u) >> 32)) / 4u);
 	return 3 * remix_beat(q, s / 3) + s % 3;
 }
-void light_tick(uint32_t inc)
+__attribute__((noinline)) static void light_ms(void)
 {
-	(void)inc;
 	if (K.lean) {
 		for (int s = 0; s < 16; s++)
 			leaning(K.lean, s);
@@ -380,6 +379,12 @@ void light_tick(uint32_t inc)
 	static uint8_t n;
 	if ((++n & 3u) == 0u && drums_busy())
 		levels();
+}
+void light_tick(uint32_t inc)
+{
+	(void)inc;
+	if (F > 0.004f || K.lean || drums_busy())       /* (silent, it costs next to nothing) */
+		light_ms();
 }
 
 /* ---- from the others ---- */
