@@ -35,6 +35,19 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 | 1110 | City pop | G Ionian | 108 | Clashing loops | Rotating kit | Rhodes | |
 | 1111 | Everything | C Ionian | 100 | Two players | Rotating kit | Pad | Grains |
 
+What each harbor does, what inspired it and where it came from is on the page, under the map, and in
+[web/notes.js](web/notes.js).
+
+**As built, two harbors fall short of this table:**
+
+- **Heavy dub.** Its one-drop puts kick and snare on beat 3, and its own rests mute the drums there, two times in three.
+  Counted over six seeds of four minutes, 17% of its kicks land on beat 3 and 65% on beat 1. The snare it should throw into the echo every four bars
+  never goes: `percs.c` looks for one on step 12, and the one-drop has its snare on step 8.
+- **Room tone.** Only the gusts and the close drops of Tuned rain play. The tuned drips need more F3 than the 0.35 it has there.
+
+Three rows of the character table have a gate nothing plays through: 0101 and 1100 have no pad, and the Rhodes of 1110 is
+struck, not held. In 1111 the gate takes the place of the breath.
+
 A chord lasts two bars or four. Tissue and clank,
 Sparse gongs and Chaotic clicks are in the build for later: the page can hold a part to any instrument.
 
@@ -328,6 +341,8 @@ Firmware: 426 KB of flash (48%), 239,212 of 262,144 B of RAM (91%).
 | `qd_core.h` | what the files give each other |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |
+| `web/notes.js` | what the page says about each harbor: what it does, what inspired it, where its parts came from |
+| `web/quotes.py` | finds every quote in `notes.js` in its source, word for word. The requests are not in this repository, so it says how many it could not check unless it is given them |
 | `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, loudness, every gesture, pauses and drops, mixes at three stops, the change-over at the middle, every visitor coming and going, both ends of the rocker in every harbor, the same moves giving the same samples |
 | `host/measure.sh` | the cycle count against the limits, about twenty minutes on 4 cores; `measure.sh OUT ends` for the rocker's ends alone, `parts` for the table's figures |
 | `host/sail.c` | a voyage as a WAV file, with what it did each second |

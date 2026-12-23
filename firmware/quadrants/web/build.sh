@@ -17,7 +17,8 @@ $W -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -o build/quadrants.wasm b
 python3 - <<'P'
 import base64
 page = open("page.html").read()
-assert page.count("@@WASM@@") == 1
+assert page.count("@@WASM@@") == page.count("@@NOTES@@") == 1
+page = page.replace("@@NOTES@@", open("notes.js").read().strip())
 open("build/quadrants.html", "w").write(page.replace("@@WASM@@", base64.b64encode(open("build/quadrants.wasm", "rb").read()).decode()))
 P
 echo "build/quadrants.html ($(wc -c < build/quadrants.html) bytes)"
