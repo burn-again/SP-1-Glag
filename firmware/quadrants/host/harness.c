@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Bare-metal harness for the cycle count: the instrument on a Cortex-M4F, run under
- * ../../living_lfo/host/cpu/dev_cpu.py. One scenario a build (SCN_F1, SCN_PLAY, SCN_SEED). WARM blocks
+ * ../../living_lfo/host/cpu/dev_cpu.py. One scenario a build (SCN_PRESET, SCN_F1, SCN_PLAY, SCN_SEED). WARM blocks
  * unweighed, then MEAS blocks of 96 frames (2 ms, as the firmware renders), each between writes
  * of 1 and 2 to `mark`; 3 is the end. */
 #include <stddef.h>
@@ -55,6 +55,7 @@ int main(void)
 {
 	static int16_t b[192];
 	qd_init(SCN_SEED);
+	qd_preset(SCN_PRESET);
 	qd_fader(0, SCN_F1);
 	qd_play(SCN_PLAY);
 	for (int i = 0; i < WARM; i++)

@@ -3,8 +3,9 @@
  * calls the shell's main.c and sp1_audio.c expect (glui_*, ll_dev_*; the second pair keep the
  * Living LFO's names, whose shell this is).
  *
- * Stage 1's controls:
- *   F1            the arp: one sparse loop .. three, with octave leaps and double hits
+ * The controls so far:
+ *   F1            the arp: one sparse line .. three, then wilder
+ *   "••" + T1     the next arp preset; the lights above T1-T4 show which for a second
  *   PLAY          start / stop          "••" + PLAY: roll new loops, key and chords
  *   FFWD / RWD    tempo, 4 BPM a press
  *   VOL           the output level (the shell's)
@@ -12,8 +13,8 @@
  *   T3 held       the worst single block of the last five seconds, the same way
  *   F2-F4, T1, T2 nothing yet
  *
- * The number: the track row is the tens, the play row the ones, each lamp worth 8, 4, 2, 1 from
- * the "••" end. Track 0110 and play 0011 is 63 (% of the time a block has). */
+ * The number: the lights above T1-T4 are the tens, worth 8, 4, 2, 1 from the left. The lights on
+ * the side (the battery's) are the ones, 8 at the "••" end, 1 next to PLAY. 0110 and 0011 is 63 (% of the time a block has). */
 #include <string.h>
 #include <zephyr/kernel.h>
 #include "glag_ui.h"
@@ -21,7 +22,7 @@
 
 /* ---- main writes, audio reads ---- */
 static volatile float want_f1 = 0.45f;
-static volatile int want_bpm = 96, want_play = 1;
+static volatile int want_bpm = 96, want_play = 1, want_preset;
 static volatile uint32_t want_seed, rolls;      /* rolls counts up after want_seed is set */
 /* ---- audio writes, main reads ---- */
 static volatile uint8_t ready;
@@ -42,6 +43,8 @@ void ll_dev_render(int16_t *b, int n, float fade)
 		qd_seed(want_seed);
 	}
 	const qd_view *v = qd_look();
+	if (v->preset != want_preset)
+		qd_preset(want_preset);
 	if (v->playing != want_play)
 		qd_play(want_play);
 	if (v->bpm != want_bpm)
@@ -130,7 +133,8 @@ static int down(uint16_t b, int k) { return (b >> k) & 1; }
 
 void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 {
-	static uint32_t shown_at;
+	static uint32_t shown_at, preset_at;
+	static int preset_on;
 	static int shown = -1, num;
 	const uint16_t b = in->buttons, dn = b & (uint16_t)~was_b;
 	want_f1 = in->fader[0];
@@ -141,13 +145,20 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 		} else
 			want_play = !want_play;
 	}
+	if (down(b, GB_FN) && down(dn, GB_T1)) {
+		want_preset = (want_preset + 1) % QD_PRESETS;
+		preset_at = now;
+		preset_on = 1;
+	}
 	int bpm = want_bpm + 4 * (down(dn, GB_FFWD) - down(dn, GB_RWD));
 	want_bpm = bpm < QD_BPM_LO ? QD_BPM_LO : bpm > QD_BPM_HI ? QD_BPM_HI : bpm;
 	was_b = b;
 
 	for (int i = 0; i < 4; i++)
 		o->led_t[i] = o->led_p[i] = 0;
-	const int ask = down(b, GB_T4) ? 1 : down(b, GB_T3) ? 2 : 0;
+	const int ask = down(b, GB_FN) ? 0 : down(b, GB_T4) ? 1 : down(b, GB_T3) ? 2 : 0;
+	if (preset_on && now - preset_at >= 1000u)
+		preset_on = 0;
 	if (ask) {
 		if (shown != ask || now - shown_at >= 1000u) {      /* still for a second at a time, to read */
 			num = (int)(100.0f * (ask == 1 ? load_avg : load_worst) + 0.5f);
@@ -165,6 +176,9 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 		for (int l = 0; l < QD_LANES; l++)
 			o->led_p[l] = want_play ? lamp[l] : (uint8_t)(lamp[l] >> 3);
 		o->led_p[3] = want_play && beat ? 90 : 0;
+		if (preset_on)
+			for (int i = 0; i < 4; i++)
+				o->led_t[i] = i == want_preset ? 255 : 0;
 	}
 	o->volume = o->fade = 1.0f;
 	o->save_slot = o->page = o->channel = o->piece = 0;

@@ -1,0 +1,323 @@
+/* SPDX-License-Identifier: MIT
+ * Quadrant 1, the arps. Four presets, each three lines on one Glag channel, all walking the
+ * core's chords. F1 brings the lines in one after another, then makes them wilder. */
+#include "qd_core.h"
+
+static int velocity(int l, float acc)
+{
+	const qd_lane_view *v = &vw.lane[l];
+	return (int)(127.0f * ARP[vw.preset].lane[l].vel * v->level * acc * (0.35f + 0.65f * v->lfo) + 0.5f);
+}
+
+/* ================================================================ 1: clashing loops
+ * Three loops of 16, 7 and 5 steps on one clock: they line up again only every 560 sixteenths.
+ * Each loop's slow wave is a whole number of its loops, so the waves clash as the loops do. A
+ * wave moves its loop's loudness, how many of its steps play and, at its top, its octave.
+ * F1: one sparse loop, then two, then three, then octave leaps and double hits. Glag's Seq. */
+static const lane_def LOOPS[QD_LANES] = {
+	{16, 1, 45, 7, 5, 10, 0.00f, 0.00f, 0.80f, 0.30f, 0.70f},
+	{ 7, 1, 57, 8, 9, 9, 0.12f, 0.42f, 0.72f, 0.45f, 0.85f},
+	{ 5, 2, 69, 7, 7, 8, 0.40f, 0.75f, 0.62f, 0.55f, 0.90f},
+};
+static void loops_rolled(void) { lp[0].tone[0] = ROOT; }
+static void loops_step(uint32_t k)
+{
+	int cand[QD_LANES], cv[QD_LANES], n = 0;
+	for (int l = 0; l < QD_LANES; l++) {
+		const lane_def *d = &LOOPS[l];
+		qd_lane_view *v = &vw.lane[l];
+		if (k % d->div)
+			continue;
+		const uint32_t q = k / d->div;
+		const int s = (int)(q % d->len);
+		v->pos = (uint8_t)s;
+		v->starts += s == 0;
+		if (s == 0 && q)
+			drift(l);
+		if (lp[l].when[s] > dens(l) || v->level < 0.02f)
+			continue;
+		const int vel = velocity(l, s == 0 ? 1.0f : 0.72f + 0.16f * lp[l].odd[s]);
+		if (vel < 6)
+			continue;
+		cand[n] = l;
+		cv[n++] = vel;
+	}
+	if (n == 3) {                           /* two at once at most: the quietest waits for its next step */
+		const int q = cv[0] <= cv[1] && cv[0] <= cv[2] ? 0 : cv[1] <= cv[2] ? 1 : 2;
+		for (int i = q; i < 2; i++) {
+			cand[i] = cand[i + 1];
+			cv[i] = cv[i + 1];
+		}
+		n = 2;
+	}
+	const float wild = ramp01(f1s, 0.60f, 1.0f);
+	for (int i = 0; i < n; i++) {
+		const int l = cand[i], s = vw.lane[l].pos;
+		const float odd = lp[l].odd[s];
+		int note = vw.lane[l].note[s];
+		/* at the top of its wave, some of its steps leap an octave */
+		if (lp[l].tone[s] != ROOT && vw.lane[l].lfo > 0.7f && odd < 0.45f * wild)
+			note += 12;
+		note = note > 100 ? note - 12 : note;
+		on(l, note, cv[i], (int)(step_ms() * (float)(LOOPS[l].div * LOOPS[l].gate) * (1.0f / 16.0f)));
+		/* and others hit twice */
+		if (odd > 1.0f - 0.30f * wild) {
+			lp[l].again_ms = (int)(step_ms() * 0.5f * (float)LOOPS[l].div);
+			lp[l].again_note = note;
+			lp[l].again_vel = cv[i] * 5 / 8;
+		}
+	}
+	for (int l = 0; l < QD_LANES; l++)
+		for (int s = 0; s < LOOPS[l].len; s++)
+			vw.lane[l].on[s] = lp[l].when[s] <= dens(l) && vw.lane[l].level >= 0.02f ? 1 : 2;
+}
+static void loops_patch(float *c)
+{
+	c[CP_TONE] = clamp01(0.22f + 0.38f * f1s + 0.22f * (vw.lane[1].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(0.37f - 0.25f * f1s + 0.20f * (vw.lane[2].lfo - 0.5f));   /* busier, shorter: a note still ringing costs 2 points */
+	c[CP_PAN] = 0.5f + 0.16f * (vw.lane[0].lfo - 0.5f);
+}
+
+/* ================================================================ 2: two players
+ * Two players on one twelve-step pattern. They start together. Then the second plays a hair
+ * faster until it is one step ahead, locks there a while, and moves again; twelve moves bring it
+ * home, and only there may the pattern change. A third line sounds an octave up wherever both
+ * land on the same note, so its tune is made by how far apart they are.
+ * F1: one player, then both, then the third line; and quicker moves, shorter waits. Marimba. */
+static const lane_def PAIR[QD_LANES] = {
+	{12, 1, 55, 8, 6, 9, 0.00f, 0.00f, 0.78f, 0.50f, 0.92f},
+	{12, 1, 55, 8, 8, 9, 0.08f, 0.28f, 0.74f, 0.50f, 0.92f},
+	{12, 1, 67, 8, 7, 9, 0.45f, 0.75f, 0.60f, 0.50f, 0.92f},
+};
+static struct { uint32_t frac; uint8_t lead, moving, at; int8_t hold; } b;   /* the second player: steps ahead */
+static void pair_same(void)
+{
+	for (int l = 1; l < QD_LANES; l++)
+		for (int s = 0; s < 12; s++) {
+			lp[l].tone[s] = lp[0].tone[s];
+			lp[l].when[s] = lp[0].when[s];
+		}
+}
+static void pair_rolled(void)
+{
+	pair_same();
+	b.frac = 0;
+	b.lead = b.moving = 0;
+	b.at = 255;
+	b.hold = 2;
+}
+static int pair_plays(int s) { return lp[0].when[s] <= PAIR[0].dens0 + (PAIR[0].dens1 - PAIR[0].dens0) * f1s; }
+static void pair_step(uint32_t k)
+{
+	const int s = (int)(k % 12u);
+	if (s == 0 && k) {
+		if (!b.moving && vw.lane[1].level > 0.5f && --b.hold < 0)
+			b.moving = 1;
+		if (!b.moving && b.lead == 0) {
+			drift(0);
+			pair_same();
+			notes_now();
+		}
+	}
+	vw.lane[0].pos = vw.lane[2].pos = (uint8_t)s;
+	vw.lane[0].starts += s == 0;
+	vw.lane[2].starts += s == 0;
+	if (pair_plays(s))
+		on(0, vw.lane[0].note[s], velocity(0, s == 0 ? 1.0f : 0.70f + 0.20f * lp[0].odd[s]), (int)(step_ms() * 0.6f));
+	for (int i = 0; i < 12; i++) {
+		const int j = (i + b.lead + (b.frac >= 0x80000000u)) % 12;
+		const int meet = lp[0].tone[i] == lp[0].tone[j] && pair_plays(i) && pair_plays(j) && (i != j || lp[2].odd[i] < 0.3f);
+		vw.lane[0].on[i] = pair_plays(i) ? 1 : 2;
+		vw.lane[1].on[i] = pair_plays(i) && vw.lane[1].level >= 0.02f ? 1 : 2;
+		vw.lane[2].on[i] = meet && vw.lane[2].level >= 0.02f ? 1 : 2;
+	}
+	if (vw.lane[2].on[s] == 1)
+		on(2, vw.lane[2].note[s], velocity(2, 0.9f), (int)(step_ms() * 0.6f));
+}
+static void pair_tick(uint32_t inc)
+{
+	if (b.moving) {
+		const uint32_t was = b.frac;
+		b.frac += inc / (uint32_t)(12.0f * (8.0f - 6.0f * f1s));   /* a step gained over 8 .. 2 rounds */
+		if (b.frac < was) {
+			b.frac = 0;
+			b.moving = 0;
+			b.lead = (uint8_t)((b.lead + 1u) % 12u);
+			b.hold = (int8_t)(4.5f - 4.0f * f1s);
+		}
+	}
+	const uint32_t sum = clock_ph + b.frac;
+	const uint8_t s = (uint8_t)((vw.step - 1u + b.lead + (sum < clock_ph)) % 12u);
+	if (s == b.at)
+		return;
+	b.at = s;
+	vw.lane[1].pos = s;
+	vw.lane[1].starts += s == 0;
+	if (vw.lane[1].level < 0.02f || !pair_plays(s))
+		return;
+	/* (together, the two would only be twice as loud: the second holds back) */
+	on(1, vw.lane[1].note[s], velocity(1, (b.lead || b.frac ? 1.0f : 0.6f) * (s == 0 ? 1.0f : 0.70f + 0.20f * lp[0].odd[s])), (int)(step_ms() * 0.6f));
+}
+static void pair_patch(float *c)
+{
+	c[CP_TONE] = clamp01(0.30f + 0.25f * f1s + 0.20f * (vw.lane[1].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(0.52f - 0.14f * f1s + 0.20f * (vw.lane[0].lfo - 0.5f));
+	c[CP_PAN] = 0.5f + 0.20f * (vw.lane[0].lfo - vw.lane[1].lfo);
+}
+
+/* ================================================================ 3: bouncing
+ * Three balls, dropped every 16, 14 and 20 sixteenths. A ball's first gap is on the grid and
+ * each gap after is shorter by its own ratio, until it buzzes and stops. Some stay on one note,
+ * some climb or fall through the chord. Its wave sets how high it is dropped from.
+ * F1: one ball now and then, then three; then some run backwards, out of the buzz. Koto. */
+static const lane_def BALLS[QD_LANES] = {
+	{14, 1, 45, 6, 7, 8, 0.00f, 0.00f, 0.85f, 0, 0},
+	{14, 1, 57, 7, 9, 8, 0.15f, 0.45f, 0.75f, 0, 0},
+	{14, 1, 69, 6, 11, 8, 0.45f, 0.78f, 0.62f, 0, 0},
+};
+static const uint8_t EVERY[QD_LANES] = {16, 14, 20};
+static struct { uint8_t live, n, back; int8_t dir; int t, drops; float gap, wait, r, v; } ball[QD_LANES];
+static void balls_rolled(void)
+{
+	for (int l = 0; l < QD_LANES; l++)
+		ball[l].live = 0, ball[l].drops = 0;
+}
+static void bounce(int l)
+{
+	const int i = ball[l].n, up = ball[l].dir * (i / 2), t = ball[l].t + up;
+	const int note = tone_note(BALLS[l].base, t < 0 ? -t : t);
+	vw.lane[l].pos = (uint8_t)i;
+	vw.lane[l].note[i] = (uint8_t)note;
+	vw.lane[l].on[i] = 1;
+	on(l, note, velocity(l, ball[l].v), (int)(ball[l].gap * 0.6f));
+	ball[l].wait += ball[l].gap;
+	ball[l].gap *= ball[l].r;
+	ball[l].v *= ball[l].back ? 1.12f : 0.87f;
+	ball[l].v = ball[l].v > 1.0f ? 1.0f : ball[l].v;
+	ball[l].n++;
+	if (ball[l].n >= 14 || ball[l].gap < 34.0f || (ball[l].back && ball[l].gap > 4.0f * step_ms()))
+		ball[l].live = 0;
+}
+static void balls_step(uint32_t k)
+{
+	for (int l = 0; l < QD_LANES; l++) {
+		const uint32_t every = EVERY[l] * (f1s < 0.35f ? 2u : 1u);
+		if (k % every || vw.lane[l].level < 0.02f)
+			continue;
+		const int d = ball[l].drops++ % 14;
+		const float odd = lp[l].odd[d], r = 0.72f + 0.13f * lp[l].when[d];
+		if (d == 13)
+			drift(l);
+		ball[l].t = l == 0 && d % 4 == 0 ? ROOT : lp[l].tone[d];
+		ball[l].dir = ball[l].t == ROOT || odd < 0.45f ? 0 : odd < 0.75f ? 1 : -1;
+		ball[l].back = f1s > 0.55f && lp[l].odd[(d + 5) % 14] < 0.9f * (f1s - 0.45f);
+		ball[l].r = ball[l].back ? 1.0f / r : r;
+		ball[l].gap = ball[l].back ? 42.0f : step_ms() * (float)(2 + (int)(2.5f * vw.lane[l].lfo));
+		ball[l].v = ball[l].back ? 0.35f : 1.0f;
+		ball[l].wait = 0.0f;
+		ball[l].n = 0;
+		ball[l].live = 1;
+		vw.lane[l].starts++;
+		for (int s = 0; s < 14; s++)
+			vw.lane[l].on[s] = 2;
+	}
+}
+static void balls_tick(uint32_t inc)
+{
+	(void)inc;
+	for (int l = 0; l < QD_LANES; l++) {
+		if (!ball[l].live)
+			continue;
+		if (ball[l].wait <= 0.0f)
+			bounce(l);
+		ball[l].wait -= 1.0f;
+	}
+}
+static void balls_patch(float *c)
+{
+	c[CP_TONE] = clamp01(0.30f + 0.35f * f1s + 0.24f * (vw.lane[1].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(0.40f - 0.22f * f1s + 0.20f * (vw.lane[2].lfo - 0.5f));
+	c[CP_PAN] = 0.5f + 0.24f * (vw.lane[0].lfo - 0.5f);
+}
+
+/* ================================================================ 4: slow strums
+ * The chord rolled over up to eight strings, each gap a little shorter than the last (going down,
+ * a little longer). The wave sets how slowly and how many strings. A second hand answers halfway,
+ * higher and the other way. Over them a loop of five high notes, one every dotted eighth.
+ * F1: a strum every two bars, then every bar and the answer, then every half and the loop. Harp. */
+static const lane_def HANDS[QD_LANES] = {
+	{ 8, 2, 50, 8, 7, 8, 0.00f, 0.00f, 0.72f, 0, 0},
+	{ 8, 2, 62, 8, 5, 8, 0.28f, 0.60f, 0.58f, 0, 0},
+	{ 5, 3, 79, 5, 9, 8, 0.55f, 0.88f, 0.48f, 0.50f, 0.95f},
+};
+static struct { uint8_t live, i, n, down; int count; float wait, gap; } hand[2];
+static void hands_rolled(void)
+{
+	for (int h = 0; h < 2; h++) {
+		hand[h].live = 0;
+		hand[h].count = 0;
+		for (int s = 0; s < 8; s++)
+			lp[h].tone[s] = (int8_t)(s == 0 && h == 0 ? ROOT : s - (h == 0));
+	}
+}
+static void hands_step(uint32_t k)
+{
+	const uint32_t every = f1s < 0.25f ? 32u : f1s < 0.72f ? 16u : 8u;
+	for (int h = 0; h < 2; h++) {
+		if (k % every != (h ? every / 2u : 0u) || vw.lane[h].level < 0.02f)
+			continue;
+		const int c = hand[h].count++;
+		const float w = vw.lane[h].lfo;
+		hand[h].n = (uint8_t)((h ? 3 : 5) + (int)(3.4f * w));
+		hand[h].down = lp[h].odd[c % 8] < 0.33f ? !h : h;
+		hand[h].gap = step_ms() * (1.6f + 3.2f * w + 1.6f * (1.0f - f1s)) / (float)hand[h].n;
+		hand[h].wait = 0.0f;
+		hand[h].i = 0;
+		hand[h].live = 1;
+		vw.lane[h].starts++;
+		for (int s = 0; s < 8; s++)
+			vw.lane[h].on[s] = s < hand[h].n ? 1 : 2;
+	}
+	if (k % 3u == 0u) {
+		const int s = (int)(k / 3u % 5u);
+		vw.lane[2].pos = (uint8_t)s;
+		vw.lane[2].starts += s == 0;
+		if (s == 0 && k)
+			drift(2);
+		if (vw.lane[2].level >= 0.02f && lp[2].when[s] <= dens(2))
+			on(2, vw.lane[2].note[s], velocity(2, 0.75f + 0.25f * lp[2].odd[s]), (int)(step_ms() * 1.5f));
+		for (int i = 0; i < 5; i++)
+			vw.lane[2].on[i] = lp[2].when[i] <= dens(2) && vw.lane[2].level >= 0.02f ? 1 : 2;
+	}
+}
+static void hands_tick(uint32_t inc)
+{
+	(void)inc;
+	for (int h = 0; h < 2; h++) {
+		if (!hand[h].live)
+			continue;
+		if (hand[h].wait <= 0.0f) {
+			const int n = hand[h].n, i = hand[h].i, s = hand[h].down ? n - 1 - i : i;
+			const float x = (float)i / (float)(n - 1), sway = hand[h].down ? 0.75f + 0.5f * x : 1.30f - 0.60f * x;
+			vw.lane[h].pos = (uint8_t)s;
+			on(h, vw.lane[h].note[s], velocity(h, 0.68f + 0.32f * (hand[h].down ? 1.0f - x : x)), (int)(step_ms() * 4.0f));
+			hand[h].wait += hand[h].gap * sway;
+			if (++hand[h].i >= n)
+				hand[h].live = 0;
+		}
+		hand[h].wait -= 1.0f;
+	}
+}
+static void hands_patch(float *c)
+{
+	c[CP_TONE] = clamp01(0.28f + 0.30f * f1s + 0.24f * (vw.lane[1].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(0.45f - 0.25f * f1s);
+	c[CP_PAN] = 0.5f + 0.22f * (vw.lane[0].lfo - 0.5f);
+}
+
+const preset_def ARP[QD_PRESETS] = {
+	{GV_SEQ, 64, 0.80f, 0.5f, 0.48f, 0.42f, LOOPS, loops_rolled, loops_step, 0, loops_patch},
+	{GV_MARIMBA, 96, 0.70f, 0.6f, 0.30f, 0.45f, PAIR, pair_rolled, pair_step, pair_tick, pair_patch},
+	{GV_KOTO, 64, 0.98f, 0.3f, 0.40f, 0.45f, BALLS, balls_rolled, balls_step, balls_tick, balls_patch},
+	{GV_HARP, 64, 0.74f, 0.5f, 0.42f, 0.55f, HANDS, hands_rolled, hands_step, hands_tick, hands_patch},
+};

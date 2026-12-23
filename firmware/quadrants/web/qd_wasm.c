@@ -27,7 +27,7 @@ int memcmp(const void *a, const void *b, size_t n)
 }
 
 #define FRAMES 480
-#define LANEW 38                        /* len, div, pos, wave, level, glow, on[16], note[16] */
+#define LANEW 39                        /* len, div, pos, wave, level, glow, on[16], note[16], starts */
 #define LOGN 256
 static int16_t pcm[2 * FRAMES];
 static float st[8 + QD_LANES * LANEW], lg[LOGN * 4];
@@ -44,6 +44,7 @@ static void hook(int lane, int note, int vel, uint32_t ms)
 }
 EXPORT void qw_init(uint32_t seed) { qd_note_hook = hook; ln = 0; qd_init(seed); }
 EXPORT void qw_seed(uint32_t seed) { qd_seed(seed); }
+EXPORT void qw_preset(int p) { qd_preset(p); }
 EXPORT void qw_fader(int f, float v) { qd_fader(f, v); }
 EXPORT void qw_bpm(int bpm) { qd_bpm(bpm); }
 EXPORT void qw_play(int on) { qd_play(on); }
@@ -58,6 +59,7 @@ EXPORT float *qw_state(void)
 	st[3] = v->key;
 	st[4] = v->prog;
 	st[5] = v->chord;
+	st[6] = v->preset;
 	for (int l = 0; l < QD_LANES; l++) {
 		const qd_lane_view *p = &v->lane[l];
 		float *o = st + 8 + l * LANEW;
@@ -71,6 +73,7 @@ EXPORT float *qw_state(void)
 			o[6 + s] = p->on[s];
 			o[22 + s] = p->note[s];
 		}
+		o[38] = p->starts;
 	}
 	return st;
 }

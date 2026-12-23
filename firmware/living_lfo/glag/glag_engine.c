@@ -286,7 +286,9 @@ enum { ST_IDLE, ST_ATT, ST_DEC, ST_REL };
 #define NV 4
 /* plucked strings (Karplus-Strong), carved out of one buffer per channel: the kalimba's 3 of
  * 1024 samples, the harp's and the harpsichord's 8 of 384 (down to B1) */
+#ifndef KS_N
 #define KS_N 8
+#endif
 #define KS_BUF 3072
 #define BELL_MAX 29
 static const uint8_t BELL_LEN[4] = {13, 17, 23, 29};
@@ -4113,6 +4115,91 @@ static void nv_render_glow3(nvoice *v, float *out)
 	v->pc = pc; v->pm = r; v->amp = amp; v->f1 = lo; v->f2 = bp; v->menv2 = nl;
 }
 
+#ifdef GL_KS_FIXED
+/* a tuned string ringing on (its excitation over), in integers: what the float loop in chan_render
+ * does, to a 16384th of a step, in about half the cycles on a Cortex-M4. Off unless asked for
+ * (Quadrants does): the sound differs from the float loop's only in rounding, but it does differ.
+ * Adds the string, 1024 a step, to sum[0..n). Returns where in the string it stopped */
+static inline int32_t ks_mac(int32_t y, int32_t yj, int32_t w)      /* y and yj by w's two halves */
+{
+#if defined(__ARM_ARCH) && defined(__ARM_FEATURE_SIMD32)
+	int32_t p;
+	__asm__("pkhbt %0, %1, %2, lsl #16\n\tsmuad %0, %0, %3" : "=&r"(p) : "r"(y), "r"(yj), "r"(w) : "cc");
+	return p;
+#else
+	return y * (int32_t)(int16_t)(w & 0xFFFF) + yj * (w >> 16);
+#endif
+}
+static inline int16_t ks_trunc(int32_t ap)      /* toward zero, as a float's cast: the string dies away to nothing */
+{
+	ap += (int32_t)((uint32_t)(ap >> 31) >> 18);
+#if defined(__ARM_ARCH) && defined(__ARM_FEATURE_SAT)
+	int32_t r;
+	__asm__("ssat %0, #16, %1, asr #14" : "=r"(r) : "r"(ap) : "cc");
+	return (int16_t)r;
+#else
+	ap >>= 14;
+	return (int16_t)(ap > 32767 ? 32767 : ap < -32768 ? -32768 : ap);
+#endif
+}
+typedef struct { int32_t w, cc, lim, x1, y1, y; } ks_run_t;
+/* n samples from b[0] on, each one's neighbour the next; *last: the last one's */
+static inline __attribute__((always_inline)) void ks_run(ks_run_t *r, int16_t *q, const int16_t *last, int32_t *sum, uint32_t n, const int buzz)
+{
+	const int32_t w = r->w, cc = r->cc, lim = r->lim;
+	int32_t x1 = r->x1, y1 = r->y1, y = r->y;
+#define KS_ONE(o, from) do { \
+		const int32_t yj = (from), nx = ks_mac(y, yj, w) >> 1; \
+		y1 = x1 + (int32_t)(((int64_t)(nx - y1) * cc) >> 32) * 2; \
+		if (buzz && __builtin_expect(y1 < lim, 0)) \
+			y1 = lim + (int32_t)(((int64_t)(y1 - lim) * 1288490189) >> 32);     /* x 0.3 */ \
+		x1 = nx; \
+		q[o] = ks_trunc(y1); \
+		sum[o] += y1 >> 4; \
+		y = yj; \
+	} while (0)
+	for (; n > 4; n -= 4, q += 4, sum += 4) {
+		KS_ONE(0, q[1]);
+		KS_ONE(1, q[2]);
+		KS_ONE(2, q[3]);
+		KS_ONE(3, q[4]);
+	}
+	for (; n > 1; n--, q++, sum++)
+		KS_ONE(0, q[1]);
+	KS_ONE(0, *last);
+#undef KS_ONE
+	r->x1 = x1;
+	r->y1 = y1;
+	r->y = y;
+}
+static int ks_ring(chan *c, int k, int16_t *b, int i, int len, int32_t *sum, uint32_t n, float bz)
+{
+	const float g = c->ks_g[k] * 32768.0f, a = c->ks_a[k];
+	ks_run_t r;
+	r.w = (int32_t)(((uint32_t)(int32_t)(a * g) & 0xFFFFu) | ((uint32_t)(int32_t)((1.0f - a) * g) << 16));
+	r.cc = (int32_t)(c->ks_c[k] * 2147483648.0f);
+	r.lim = (int32_t)(-(0.5f - 0.42f * bz) * (16000.0f * 16384.0f));
+	r.x1 = (int32_t)(c->ks_x1[k] * (16000.0f * 16384.0f));
+	r.y1 = (int32_t)(c->ks_y1[k] * (16000.0f * 16384.0f));
+	r.y = b[i];
+	while (n) {                                     /* in runs that end where the string's memory wraps */
+		uint32_t m = (uint32_t)(len - i);
+		m = m > n ? n : m;
+		const int e = i + (int)m == len ? 0 : i + (int)m;
+		if (bz > 0.0f)
+			ks_run(&r, b + i, b + e, sum, m, 1);
+		else
+			ks_run(&r, b + i, b + e, sum, m, 0);
+		i = e;
+		sum += m;
+		n -= m;
+	}
+	c->ks_x1[k] = (float)r.x1 * (1.0f / (16000.0f * 16384.0f));
+	c->ks_y1[k] = (float)r.y1 * (1.0f / (16000.0f * 16384.0f));
+	return i;
+}
+#endif
+
 /* render the channel into its two sides, A and B; returns whether anything sounded */
 static int chan_render(chan *c, float *A, float *B)
 {
@@ -4431,6 +4518,10 @@ static int chan_render(chan *c, float *A, float *B)
 					nv_render(&c->v[i], c->v[i].side ? B : A);
 					any = 1;
 				}
+#ifdef GL_KS_FIXED
+		int32_t ks_sum[2][VSUB];
+		int ks_any = 0;
+#endif
 		for (int k = 0, nk = ks_count(c->voice); k < nk; k++) {
 			int len = c->ks_len[k];
 			if (!len)
@@ -4471,6 +4562,17 @@ static int chan_render(chan *c, float *A, float *B)
 				c->ks_elp2[k] = lp2;
 				c->ks_fill[k] = (uint16_t)(c->ks_fill[k] - m);
 			}
+#ifdef GL_KS_FIXED
+			if (c->voice != GV_KALIMBA) {
+				if (!ks_any) {
+					memset(ks_sum, 0, sizeof ks_sum);
+					ks_any = 1;
+				}
+				i = ks_ring(c, k, b, i, len, ks_sum[k & 1] + n, VSUB - n,
+				            c->voice == GV_KOTO ? P.ch[(int)(c - CH)][CP_CHAR] : 0.0f);
+				n = VSUB;
+			}
+#endif
 			float y = (float)b[i];                     /* carried: one load per sample */
 			if (c->voice != GV_KALIMBA) {              /* tuned: the all-pass in the loop */
 				float cc = c->ks_c[k], x1 = c->ks_x1[k], y1 = c->ks_y1[k];
@@ -4511,6 +4613,13 @@ static int chan_render(chan *c, float *A, float *B)
 			if (!c->ks_fill[k] && c->ks_env[k] < 0.0003f)
 				c->ks_len[k] = 0;
 		}
+#ifdef GL_KS_FIXED
+		if (ks_any)
+			for (uint32_t n = 0; n < VSUB; n++) {
+				A[n] += (float)ks_sum[0][n] * (1.8f / (16000.0f * 1024.0f));
+				B[n] += (float)ks_sum[1][n] * (1.8f / (16000.0f * 1024.0f));
+			}
+#endif
 		break;
 	default:
 		break;

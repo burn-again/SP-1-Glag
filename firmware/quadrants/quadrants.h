@@ -4,20 +4,22 @@
  * inside: they are made, bent and played in here, and none come in or go out over USB.
  *
  * Four quadrants (arps, percussion, textures, punch-in effects) of four presets each, one Glag
- * channel a quadrant. Stage 1: the first arp preset, on channel 0. The other channels are silent. */
+ * channel a quadrant. So far: the arps, on channel 0. The other channels are silent. */
 #ifndef QUADRANTS_H
 #define QUADRANTS_H
 #include <stdint.h>
 
-#define QD_LANES 3                      /* loops in the arp */
+#define QD_PRESETS 4
+#define QD_LANES 3                      /* lines in a preset */
 #define QD_MAXSTEPS 16
 #define QD_BPM_LO 40
 #define QD_BPM_HI 120                   /* (Glag's echo follows the tempo up to 120) */
 
-/* one loop, for the lights and the page */
+/* one line, for the lights and the page */
 typedef struct {
 	uint8_t len, div;               /* steps, and sixteenths a step */
-	uint8_t pos;                    /* the step playing */
+	uint8_t pos;                    /* the step playing, or the bounce, or the string */
+	uint8_t starts;                 /* counts up as the loop, the ball or the strum begins */
 	uint8_t on[QD_MAXSTEPS];        /* 0 a rest, 1 would play now, 2 is too quiet or thinned out now */
 	uint8_t note[QD_MAXSTEPS];      /* each step's MIDI note on this chord */
 	float lfo;                      /* its slow wave, 0..1 */
@@ -29,11 +31,13 @@ typedef struct {
 	qd_lane_view lane[QD_LANES];
 	uint32_t step;                  /* sixteenths since the start */
 	uint8_t bpm, playing, key, prog, chord;   /* key: a pitch class; chord: 0..3 of the progression */
+	uint8_t preset;
 	uint32_t seed;
 } qd_view;
 
 void qd_init(uint32_t seed);
 void qd_seed(uint32_t seed);            /* new loops, key and chords; the echo and reverb ring on */
+void qd_preset(int p);                  /* 0..3: clashing loops, two players, bouncing, strums */
 void qd_fader(int f, float v);          /* F1..F4 as 0..3; only F1 does anything yet */
 void qd_bpm(int bpm);
 void qd_play(int on);

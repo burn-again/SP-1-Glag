@@ -3,14 +3,29 @@
 An arpeggiating instrument for the SP-1 on Glag's voices. "Quadrants" is a working name.
 
 The plan is four quadrants of four presets: arps, unusual percussion, manipulated textures and
-punch-in effects. Each quadrant is one Glag channel with a fixed share of the CPU. **Stage 1 is
-one arp preset**, built as firmware before a second one is written.
+punch-in effects. Each quadrant is one Glag channel with a fixed share of the CPU. **Stage 2 is
+the whole arps quadrant**: four presets, switched with •• + T1.
 
 Notes are made, bent and played inside the instrument. No MIDI comes in or goes out over USB.
 
-Nothing here has been run on a device, and nobody has listened to it.
+Stage 1 ran on an SP-1. Presets 2-4 and the switching have not been run on a device, and nobody
+has reported how they sound.
 
-## The preset: Clashing loops
+## The arp presets
+
+Every preset is three lines on one Glag channel, walking the same chords. F1 brings the lines in
+one after another, then makes them wilder. A slow wave on each line moves its loudness and, by
+preset, how many notes it plays, how high it goes or how slowly it strums. Changing preset keeps
+the roll: the same key and chords, new lines.
+
+| | Preset | Voice | What it does |
+|---|---|---|---|
+| 1 | Clashing loops | Seq | loops of 16, 7 and 5 steps, below |
+| 2 | Two players | Marimba | one twelve-step pattern twice. The second player pulls ahead over 2 to 8 rounds, locks one step further on, waits, and moves again. A third line sounds an octave up where both land on the same note. The pattern only changes when they are together |
+| 3 | Bouncing | Koto | balls dropped every 16, 14 and 20 sixteenths (half as often below F1 0.35). Each gap is 0.72 to 0.85 of the last until it buzzes and stops. Near the top of F1, some run backwards |
+| 4 | Slow strums | Harp | a chord rolled over 5 to 8 notes, a second hand answering halfway, often the other way, and a loop of five high dotted eighths over them |
+
+### Clashing loops
 
 Three loops run on one clock:
 
@@ -33,9 +48,10 @@ Three loops run on one clock:
 
 | Control | What it does |
 |---|---|
-| F1 | the arp: one sparse loop, then two, then three, then octave leaps and double hits |
+| F1 | the arp: one sparse line, then two, then three, then wilder |
+| •• + T1 | the next arp preset; the lights above T1-T4 show which for a second |
 | PLAY | start / stop |
-| •• + PLAY | roll new loops, key and chords |
+| •• + PLAY | roll new lines, key and chords |
 | FFWD / RWD | tempo, 4 BPM a press, 40-120 |
 | VOL | output level |
 | T4 held | the audio load, averaged over a second, as a number on the lights |
@@ -44,11 +60,12 @@ Three loops run on one clock:
 
 F2-F4, T1 and T2 do nothing yet.
 
-**Reading the number.** The track lights are the tens and the play lights the ones. From the left,
-the lights are worth 8, 4, 2 and 1. Track 0110 and play 0011 is 63%. The page has a decoder.
+**Reading the number.** The lights above T1-T4 are the tens, worth 8, 4, 2 and 1 from the left.
+The side lights, which usually show the battery, are the ones: 8 at the •• end, 1 next to PLAY.
+0110 above and 0011 on the side is 63%. The page has a decoder.
 
-**The other lights.** T1 flashes with the arp. The first three play lights are the three loops, each
-brighter with its wave. The fourth is the beat.
+**The other lights.** T1's light flashes with the arp. From the •• end, the first three side lights
+are the three lines, each brighter with its wave. The fourth is the beat.
 
 ## Flashing
 
@@ -66,32 +83,45 @@ A point is 1% of the 64 MHz CPU on the cycle model. Glag keeps itself to 68. The
 
 | | Share | Measured |
 |---|---|---|
-| Space, output and the composer | 44 | 39.6 |
-| Arps | 8 | 7.4 to 8.0 over four rolls at full; 7.9 at half |
+| Space, output and the composer | 40 | 39.5 |
+| Arps | 12 | Clashing loops 8.1, Two players 5.9, Bouncing 9.3, Slow strums 11.1 |
 | Percussion | 7 | |
 | Textures | 5 | |
 | Effects | 4 | |
 
-The whole instrument averages 47.0 to 47.5 points at full, and its worst 2 ms block is 61. A Seq
-note still ringing costs 2 points, so the notes get shorter as the arp gets busier.
+Stage 2 moved 4 points from the first row to the arps. The total is still 68. The first row had 44,
+guessed before anything was built, and needs 39.5. Ringing strings could not fit in the 8 the arps
+had: about 4.9 points go to the channel's own mixing whatever it plays.
 
-The model is a floor. Glag calibrated it against Plaits on real SP-1s, which ran at 1.25-1.65x.
-The T4 number is there to find this instrument's own ratio.
+Each arp's figure is the highest of three runs of 10 s: F1 at half, and two rolls at full. The whole
+instrument averages 45 to 51 points, and its worst 2 ms block is 62.5.
 
-Firmware: 373 KB of flash (41%), 234,732 of 262,144 B of RAM (90%).
+**The strings.** A string costs the same however softly it rings, and Glag frees it at -70 dB.
+`GL_KS_FIXED` in `glag_engine.c` renders the harp's and the koto's strings in integers. The strum went
+from 16.0 points to 13.5, and the sound differs from the float version by about -80 dB. The harp also
+has six strings here instead of eight (`KS_N`). Both are off by default: the Living LFO's Glag
+compiles to the same machine code as before.
+
+**On hardware.** The first reading (stage 1, Clashing loops) gave the tens only: 50-59% on average and
+60-69% at worst, where the model says 47 and 61 at F1 full. That is 1.05 to 1.25 times the model on
+average if F1 was at full, so all 68 points would take 72-85%. Glag starts dropping notes at 88%.
+
+Firmware: 380 KB of flash (42%), 234,476 of 262,144 B of RAM (89%).
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `quadrants.c`, `.h` | the notes: loops, waves, chords, controls |
-| `qd_glag.c` | Glag, with this instrument's options (none). The page, the cycle count and the firmware all compile this file |
+| `quadrants.c`, `.h` | the core: the clock, chords, waves, notes on and off, presets |
+| `arps.c` | the four arp presets |
+| `qd_core.h` | what the core gives a quadrant |
+| `qd_glag.c` | Glag, with this instrument's two options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |
-| `host/measure.sh` | the cycle count against the budget, about a minute |
+| `host/measure.sh` | the cycle count against the budget, 70 s for all four presets on 4 cores |
 | `host/render.c` | a WAV file and its levels |
 | `device/app/` | the firmware's controls and lights. The board, power, USB and audio come from `../living_lfo/device`, used in place |
 
-`quadrants.c` is new. The Living LFO's composer is built around its 16 harbors, which this
+`quadrants.c` and `arps.c` are new. The Living LFO's composer is built around its 16 harbors, which this
 instrument does not have.
 
 ## Building the firmware

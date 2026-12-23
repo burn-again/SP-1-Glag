@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * The instrument to a WAV file on this computer, with its levels and a note count.
- * usage: render OUT.wav [seconds] [F1 0..1] [seed] [bpm] */
+ * usage: render OUT.wav [seconds] [F1 0..1] [seed] [bpm] [preset 1..4] [notes.txt] */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,9 +8,11 @@
 #include "../quadrants.h"
 
 static int notes[3], most, held[3];
+static FILE *nf;
 static void hook(int lane, int note, int vel, uint32_t ms)
 {
-	(void)note; (void)ms;
+	if (nf)
+		fprintf(nf, "%u %d %d %d\n", ms, lane, note, vel);
 	held[lane] = vel > 0;
 	notes[lane] += vel > 0;
 	const int h = held[0] + held[1] + held[2];
@@ -22,10 +24,13 @@ int main(int c, char **v)
 		return 1;
 	const float secs = c > 2 ? (float)atof(v[2]) : 60.0f;
 	qd_note_hook = hook;
+	nf = c > 7 ? fopen(v[7], "w") : 0;
 	qd_init(c > 4 ? (uint32_t)strtoul(v[4], 0, 0) : 1u);
 	qd_fader(0, c > 3 ? (float)atof(v[3]) : 0.45f);
 	if (c > 5)
 		qd_bpm(atoi(v[5]));
+	if (c > 6)
+		qd_preset(atoi(v[6]) - 1);
 	const uint32_t n = (uint32_t)(secs * 500.0f);
 	FILE *f = fopen(v[1], "wb");
 	const uint32_t bytes = n * 96u * 4u, rate = 48000, br = rate * 4, sz = 36 + bytes, sixteen = 16;
