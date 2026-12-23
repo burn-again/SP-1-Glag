@@ -19,7 +19,7 @@ Each scenario ran 10 s unweighed, then counted 5 s.
 
 The tools are `host/cpu/dev_harness.c`, `dev_cpu.py`, `dev_group.py` and `dev_run.sh` (`sh host/cpu/dev_run.sh OUTDIR`).
 
-CPU figures are per cent of the 64 MHz CPU on the model. The model is a floor: Glag measured real SP-1s at 1.25–1.65× it. Glag holds itself to 68 points, about 88 % of the device, with a governor behind it.
+CPU figures are per cent of the 64 MHz CPU on the model. The model is a floor: Glag calibrated it against Plaits on real SP-1s, which ran at 1.25–1.65× it. Glag holds itself to 68 points, about 88 % of the device, with a governor behind it.
 
 **Sanity check.** Glag alone at 0001 measures 64 points, in line with Glag's own figures.
 

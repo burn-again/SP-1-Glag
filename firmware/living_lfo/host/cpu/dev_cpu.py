@@ -6,7 +6,8 @@
 Runs dev_harness.elf under the Unicorn emulator and weighs every executed instruction by its
 Cortex-M4 cycle count, as gv_cpu.py and Glag's host/cpu/cpu_count.py do (TRM figures: loads and
 stores 2, VMLA/VFMA 3, VDIV/VSQRT 14, a taken branch that ends a block +2). No flash wait
-states, cache or interrupts: a floor (Glag found real SP-1s at 1.25-1.65x its model).
+states, cache or interrupts: a floor (real SP-1s ran at 1.25-1.65x its model
+where Glag calibrated it, on Plaits).
 Each block's cycles go to the innermost function its first instruction belongs to (inlined
 code included, by the debug info), so a piece inlined into a loop is still counted as itself.
 The stack's deepest reach is read from a pattern painted under it.

@@ -307,7 +307,9 @@ def main():
     ap.add_argument("build", help="west build directory")
     ap.add_argument("--repo", default=Path(__file__).resolve().parents[2],
                     help="the firmware/ directory (default: this script's)")
+    ap.add_argument("--name", default=NAME, help="the image's name (CONFIG_KERNEL_BIN_NAME)")
     a = ap.parse_args()
+    globals()["NAME"] = a.name
     zd = zephyr_dir(a.build)
 
     print(f"check_image: {zd}")

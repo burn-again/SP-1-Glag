@@ -78,7 +78,8 @@ Glag's own governor (`gl_load`, unchanged) still sheds Glag's notes if the whole
 ## Measured (emulator, Cortex-M4 cycle weights, `../host/cpu/dev_run.sh`)
 
 Figures are % of the 64 MHz CPU: the average over 2 s, then the worst 10 ms. They are a floor.
-On Glag's own pieces, real hardware ran 1.25-1.65× this model.
+Real hardware ran 1.25-1.65× this model where it was calibrated, on Plaits; nobody has
+measured it on this build.
 
 | Harbor | v22 | v23 | v23, textures shed |
 |---|---|---|---|

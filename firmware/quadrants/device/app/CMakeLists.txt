@@ -1,0 +1,47 @@
+cmake_minimum_required(VERSION 3.20.0)
+
+# Quadrants for the SP-1. The board, power, watchdog, standby, battery, controls, LEDs, USB and
+# audio are the Living LFO's copy of Glag's firmware shell (../../../living_lfo/device, from
+# Worldwave/Wakes, MIT), used where they are and not copied. This folder adds the controls and
+# the instrument. See ../README.md.
+set(USE_CCACHE 0 CACHE STRING "Never ccache" FORCE)
+
+set(QD ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(SHELL ${QD}/../living_lfo/device)
+list(APPEND BOARD_ROOT ${SHELL})
+set(KCONFIG_ROOT ${SHELL}/app/Kconfig)
+set(CONF_FILE ${SHELL}/app/prj.conf)
+list(APPEND EXTRA_CONF_FILE ${CMAKE_CURRENT_SOURCE_DIR}/quadrants.conf)
+set(DTC_OVERLAY_FILE ${SHELL}/app/app.overlay)
+
+find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
+project(quadrants-sp1)
+
+set(S ${SHELL}/app/src)
+target_sources(app PRIVATE
+	${S}/main.c
+	${S}/sp1_led.c
+	${S}/sp1_power.c
+	${S}/sp1_batt.c
+	${S}/sp1_standby.c
+	${S}/sp1_console.c
+	${S}/sp1_logbuf.c
+	${S}/sp1_logring.c
+	${S}/sp1_threads.c
+	${S}/sp1_usbd.c
+	${S}/sp1_controls.c
+	${S}/sp1_display.c
+	${S}/sp1_calib.c
+	${S}/sp1_audio.c
+	${S}/sp1_meter.c
+	${S}/sp1_playrow.c
+	src/qd_dev.c
+)
+target_include_directories(app PRIVATE ${S} ${QD} ${QD}/../living_lfo/glag)
+
+# the instrument, at -O2 (the rest stays -Os), with the options the cycle count uses
+zephyr_library_named(quadrants)
+zephyr_library_sources(${QD}/quadrants.c ${QD}/qd_glag.c)
+zephyr_library_compile_options(-O2 -ffp-contract=off -fno-math-errno)
+set_source_files_properties(${QD}/qd_glag.c PROPERTIES COMPILE_OPTIONS -w)
+target_link_libraries(app PRIVATE quadrants)

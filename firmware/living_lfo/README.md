@@ -93,7 +93,7 @@ device build alone also does these things:
 
 Two changes cost CPU but not sound, in every build: the sound table is blended only over harbors with weight
 (the same sums), and the synth skips its drone, note filters and reverb setup while Glag plays the notes.
-Measured in the emulator (% of the CPU, a floor; hardware ran 1.25-1.65× this on Glag), average and worst
+Measured in the emulator (% of the CPU, a floor; hardware ran 1.25-1.65× the model where Glag calibrated it, on Plaits), average and worst
 10 ms:
 
 | Harbor | Normal | Textures shed |

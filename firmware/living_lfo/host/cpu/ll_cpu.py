@@ -105,7 +105,7 @@ sp, pc = struct.unpack("<II", img[:8])
 mu.reg_write(UC_ARM_REG_SP, sp)
 mu.emu_start(pc | 1, 0xFFFFFFFF, count=0)
 
-print("Living LFO engine on a Cortex-M4F at 64 MHz (model; the device ran Glag at 1.25-1.65x its model)")
+print("Living LFO engine on a Cortex-M4F at 64 MHz (model; real SP-1s ran at 1.25-1.65x it on Plaits)")
 print("%-26s %10s %10s %10s %12s" % ("", "avg cyc", "worst cyc", "worst us", "CPU @100 Hz"))
 for s, name in enumerate(SCN):
     t = st["ticks"][s]
