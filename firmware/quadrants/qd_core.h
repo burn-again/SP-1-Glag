@@ -200,6 +200,32 @@ void room_hit(float vel);               /* a knock, now */
 void room_call(int knocks, float gap, float shrink);    /* this many now, gap ms apart, each gap so much of the last */
 void room_mix(float *hl, float *hr, float *e, float *v);
 
+/* ---- drums.c: how a light drum is made; kits.c: which, and when ---- */
+enum { BODY_ = 1, NOISE_, MODES_, SHAKER_, STRING_, RUNGLER_, GENDY_ };
+typedef struct {
+	uint8_t kind, out;              /* which partials (MODES_), or the filter's side (NOISE_: low, band, high) */
+	uint8_t with;                   /* another sound struck with it */
+	float hz, level;                /* 0 Hz: the note it is given */
+	float ring, rise, hold;         /* seconds to -60 dB, up, and in between */
+	float a, b, c, hit;             /* its kind's own (drum_hit); a knock of noise at the start */
+} drum_def;
+void drums_init(uint32_t seed);
+void drum_hit(int l, const drum_def *d, float note, float vel, float ring, float bright);
+void drum_bus(int l, float left, float right, float echo, float verb);
+void drums_mix(float *hl, float *hr, float *e, float *v);
+#define QD_HEAVY 5                      /* the percussion's presets on Glag's voices; after them the light ones */
+#define QD_LIGHT 14
+extern const lane_def KIT_LINES[QD_LIGHT][QD_LANES];
+void light_rolled(void);
+void light_step(uint32_t k);
+void light_tick(uint32_t inc);
+void light_patch(float *c);
+void light_drum(int lane, int note, float vel);
+void perc_tap(int l, float vel);        /* the arps' line l has a note */
+uint32_t weave(void);                   /* the twelve steps of Bells and skins: a bit for each the bars play */
+int twelfth(int q);                     /* and the one part q is on */
+int remix_beat(int q, int b);           /* the beat of the bar a remix has put at beat b */
+
 /* ---- pads.c ---- */
 void pads_beat(uint32_t k);             /* a sixteenth of the clock's: the chords */
 void pads_lead(void);                   /* a stab, now (the held ones have none) */

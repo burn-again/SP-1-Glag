@@ -26,16 +26,16 @@ static const row R[QD_HARBORS] = {
 	{{0}, {0}, 0, 50, BACKWARDS, CLOSES, UNGATED, E2, G_SLOWING, {S_, S_, S_, S_, S_, S_, 0, S_}},
 	{{0}, {16, 7, 12}, 1, 54, HOLD, STILL, UNGATED, E8D, G_KIT, {S_, S_, S_, 0, S_, S_, 0, S_}},
 	{{0}, {16, 11, 7}, 0, 50, STAB, SNAP, THREES, E8, G_STUTTER, {S_, 0, 0, S_, 0, 0, S_, 0}},
-	{{0}, {16, 6, 16}, 0, 56, STAB, SNAP, UNGATED, E4D, G_THROW, {D | P, D | P, 0, 0, D | P, 0, 0, 0}},
-	{{0}, {16, 5, 12}, 0, 52, HOLD, CLOSES, THREES, E2, G_ROOT, {P, P, 0, 0, D, D, D | P, 0}},
+	{{0}, {16, 16, 16}, 0, 56, STAB, SNAP, UNGATED, E4D, G_THROW, {D | P, D | P, 0, 0, D | P, 0, 0, 0}},
+	{{0}, {16, 16, 12}, 0, 52, HOLD, CLOSES, THREES, E2, G_ROOT, {P, P, 0, 0, D, D, D | P, 0}},
 	{{16, 7, 5}, {0}, 0, 50, HOLD, SNAP, UNGATED, E8D, G_WASH, {S_, S_, S_, S_, S_, S_, S_, 0}},
 	{{0}, {0}, 0, 50, HOLD, OPENS, UNGATED, E4, G_STOP, {S_, 0, 0, S_, 0, 0, S_, 0}},
 	{{12, 12, 12}, {0}, 0, 50, BREATH, WAVE, UNGATED, E4D, G_FILTER, {A | P, A | P, A, A, A | P, A | P, P, P}},
 	{{8, 5, 5}, {0}, 0, 50, BACKWARDS, CLOSES, UNGATED, E2D, G_SLOWING, {A, A, A, A, P, P, P, P}},
-	{{10, 10, 10}, {16, 5, 10}, 1, 50, STAB, SNAP, EIGHTHS, E8D, G_KIT, {A | D, A, A | D, D, A | D, A, A | D, D}},
-	{{16, 8, 4}, {16, 8, 16}, 0, 50, STAB, SNAP, UNGATED, E4, G_HITS, {A, D, P, A, D, P, A, D}},
+	{{12, 12, 12}, {12, 12, 12}, 0, 50, STAB, SNAP, EIGHTHS, E8D, G_KIT, {A | D, A, A | D, D, A | D, A, A | D, D}},
+	{{16, 8, 4}, {16, 16, 16}, 0, 50, STAB, SNAP, UNGATED, E4, G_HITS, {A, D, P, A, D, P, A, D}},
 	{{16, 16, 8}, {16, 16, 16}, 0, 58, STAB, SNAP, OFFBEATS, E8, G_VAMP, {S_, S_, S_, S_, S_, S_, 0, S_}},
-	{{14, 14, 14}, {16, 5, 7}, 1, 50, BREATH, WAVE, FIVES, E4D, G_FILL, {S_, S_, S_, S_, S_, S_, S_, 0}},
+	{{14, 14, 14}, {16, 16, 16}, 0, 50, BREATH, WAVE, FIVES, E4D, G_FILL, {S_, S_, S_, S_, S_, S_, S_, 0}},
 };
 /* a held note: seconds up, down, the level it stays at, seconds to nothing; its filter: 0 shut to 1 open, at its
  * start and later, and how long between */

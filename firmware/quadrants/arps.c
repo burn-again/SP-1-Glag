@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
- * Quadrant 1, the arps. Four presets, each three lines on one Glag channel, all walking the
- * core's chords. F1 brings the lines in one after another, then makes them wilder. */
+ * Quadrant 1, the arps. Presets of three lines on one Glag channel, all walking the core's chords: five
+ * for the harbors that have arps, and one of its own for each that hasn't, for when F1 comes up there. F1 brings the lines in one after another, then makes them wilder. */
 #include "qd_core.h"
 #define f1s fs[0]
 
@@ -344,9 +344,153 @@ static void hands_patch(float *c)
 	c[CP_PAN] = 0.5f + 0.22f * (vw.lane[0].lfo - 0.5f);
 }
 
+/* ================================================================ 5: thumb pianos, between the skins
+ * Twelve steps a bar. The two hands share seven of them, turn about, one low and one high; the five they leave are the
+ * skins' (kits.c), so the two never sound together. Every other bar the tune runs backwards. Kalimba.
+ * F1: a few of the seven, then all; then the octave on two of them. */
+static const lane_def THUMBS[QD_LANES] = {
+	{12, 1, 47, 8, 6, 9, 0.00f, 0.00f, 0.85f, 0.35f, 0.95f},
+	{12, 1, 59, 8, 7, 9, 0.08f, 0.30f, 0.78f, 0.35f, 0.95f},
+	{12, 1, 71, 8, 5, 9, 0.45f, 0.75f, 0.55f, 0.30f, 0.90f},
+};
+static uint8_t thumb;
+static void thumbs_rolled(void)
+{
+	lp[0].tone[0] = ROOT;
+	thumb = 255;
+}
+static void thumbs_step(uint32_t k) { (void)k; }
+static void thumbs_tick(uint32_t inc)
+{
+	(void)inc;
+	const int s = twelfth(0);
+	if (s == thumb)
+		return;
+	thumb = (uint8_t)s;
+	const uint32_t m = weave();
+	const int odd = (int)((vw.step - 1u) / 16u & 1u);
+	int nth = 0;
+	for (int i = 0; i < 12; i++) {
+		const int mine = m >> i & 1u, hand = nth & 1, t = odd ? 11 - i : i;
+		for (int l = 0; l < QD_LANES; l++) {
+			qd_lane_view *v = &vw.lane[l];
+			const int me = mine && (l == 2 ? nth == 0 || nth == 4 : l == hand);
+			v->on[i] = !me ? 0 : lp[l].when[t] <= dens(l) && v->level >= 0.02f ? 1 : 2;
+			if (i == s) {
+				v->pos = (uint8_t)s;
+				v->starts += s == 0;
+				if (v->on[i] == 1)
+					on(l, vw.lane[l].note[t], velocity(l, nth == 0 ? 1.0f : 0.70f + 0.25f * lp[l].odd[t]), (int)(step_ms() * 1.8f));
+			}
+		}
+		nth += mine;
+	}
+	if (s == 0)
+		drift(ri(3));
+}
+static void thumbs_patch(float *c)
+{
+	c[CP_TONE] = clamp01(0.40f + 0.20f * f1s + 0.20f * (vw.lane[0].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(0.45f + 0.20f * (vw.lane[1].lfo - 0.5f));
+	c[CP_PAN] = 0.5f + 0.18f * (vw.lane[0].lfo - vw.lane[1].lfo);
+}
+
+/* ================================================================ 6 to 13: notes of their own
+ * What F1 brings up in each harbor that has no arps, made out of what that harbor is: 0000 the drops sing, a music box;
+ * 0001 after the blows a low piano; 0010 the chord one note at a time, on a saw nearly shut; 0011 a bass that slides from
+ * root to root; 0100 lines as long as the kit's three, spread as evenly; 0101 each note a ratchet; 0110 an organ off the
+ * beat; 0111 a bass that leaves the bar's first beat alone. */
+typedef struct { uint8_t groove[QD_LANES][16], even, hits; float tone, more, len; } own_def;
+static const lane_def OWN_LINES[8][QD_LANES] = {
+	{{13, 1, 62, 6, 5, 40, 0.04f, 0.20f, 0.85f, 0.04f, 0.28f}, {11, 2, 74, 6, 6, 30, 0.20f, 0.55f, 0.75f, 0.08f, 0.40f}, { 7, 3, 81, 5, 7, 24, 0.50f, 0.85f, 0.60f, 0.10f, 0.50f}},
+	{{ 4, 8, 40, 3, 4, 14, 0.04f, 0.20f, 0.95f, 0.15f, 0.80f}, { 3, 8, 52, 5, 5, 12, 0.20f, 0.55f, 0.80f, 0.20f, 0.90f}, { 5, 4, 64, 6, 4, 14, 0.50f, 0.85f, 0.65f, 0.15f, 0.70f}},
+	{{ 8, 4, 60, 6, 3, 22, 0.04f, 0.20f, 0.80f, 0.35f, 0.95f}, { 6, 4, 72, 6, 5, 20, 0.20f, 0.55f, 0.65f, 0.30f, 0.80f}, { 5, 6, 79, 5, 4, 18, 0.50f, 0.85f, 0.50f, 0.25f, 0.80f}},
+	{{ 4, 8, 28, 2, 3, 15, 0.04f, 0.20f, 1.00f, 0.20f, 0.80f}, { 3, 16, 40, 5, 4, 14, 0.30f, 0.60f, 0.70f, 0.20f, 0.80f}, { 5, 8, 52, 5, 4, 14, 0.55f, 0.85f, 0.55f, 0.15f, 0.60f}},
+	{{16, 1, 55, 7, 5, 9, 0.04f, 0.20f, 0.85f, 0.15f, 0.50f}, { 7, 1, 67, 6, 7, 9, 0.20f, 0.55f, 0.75f, 0.20f, 0.60f}, {12, 1, 79, 5, 6, 9, 0.50f, 0.85f, 0.60f, 0.15f, 0.45f}},
+	{{16, 1, 50, 6, 5, 6, 0.04f, 0.20f, 0.90f, 0.03f, 0.25f}, {11, 2, 62, 6, 6, 5, 0.20f, 0.55f, 0.80f, 0.05f, 0.40f}, { 7, 3, 74, 5, 5, 5, 0.50f, 0.85f, 0.65f, 0.10f, 0.50f}},
+	{{16, 1, 57, 3, 5, 9, 0.04f, 0.20f, 0.85f, 0.15f, 0.80f}, {16, 1, 64, 4, 6, 7, 0.15f, 0.50f, 0.75f, 0.15f, 0.90f}, {16, 1, 76, 6, 4, 22, 0.55f, 0.85f, 0.60f, 0.05f, 0.60f}},
+	{{16, 1, 33, 1, 5, 28, 0.04f, 0.20f, 1.00f, 0.15f, 0.85f}, {16, 1, 45, 4, 6, 14, 0.25f, 0.60f, 0.75f, 0.10f, 0.70f}, { 5, 3, 57, 5, 4, 12, 0.60f, 0.90f, 0.50f, 0.15f, 0.60f}},
+};
+static const own_def OWN[8] = {
+	{{{0}}, 0, 1, 0.45f, 0.15f, 0.60f},
+	{{{0}}, 0, 1, 0.35f, 0.15f, 0.65f},
+	{{{0}}, 0, 1, 0.10f, 0.25f, 0.70f},
+	{{{0}}, 0, 1, 0.30f, 0.20f, 0.55f},
+	{{{0}}, 1, 1, 0.45f, 0.20f, 0.40f},
+	{{{0}}, 0, 4, 0.40f, 0.25f, 0.25f},
+	{{{99, 99, 0, 99, 99, 99, 10, 99, 99, 99, 0, 99, 99, 99, 10, 99}, {99, 99, 99, 15, 99, 99, 99, 30, 99, 99, 99, 15, 99, 99, 99, 30}, {99, 99, 99, 99, 99, 99, 99, 99, 99, 40, 99, 20, 0, 99, 99, 35}}, 0, 1, 0.40f, 0.20f, 0.30f},
+	{{{99, 99, 99, 99, 35, 99, 10, 99, 0, 99, 99, 45, 99, 99, 20, 60}, {99, 99, 99, 30, 99, 50, 99, 99, 99, 99, 10, 99, 30, 99, 99, 99}, {0}}, 0, 1, 0.35f, 0.25f, 0.55f},
+};
+#define OWN0 5
+static struct { uint8_t left, l; int note, vel, ms; float gap, wait; } run;
+static void own_rolled(void)
+{
+	const own_def *d = &OWN[vw.preset[0] - OWN0];
+	for (int l = 0; l < QD_LANES; l++)
+		for (int s = 0; s < 16; s++) {
+			if (ld(l)->span == 1)
+				lp[l].tone[s] = ROOT;
+			if (d->groove[l][0])
+				lp[l].when[s] = d->groove[l][s] == 99 ? 2.0f : 0.01f * (float)d->groove[l][s];
+		}
+	lp[0].tone[0] = ROOT;
+	run.left = 0;
+}
+static void own_step(uint32_t k)
+{
+	const own_def *d = &OWN[vw.preset[0] - OWN0];
+	for (int l = 0; l < QD_LANES; l++) {
+		int s = turn(l, k);
+		if (d->even) {                          /* spread evenly, as many as the line is dense */
+			const int n = len_of(l), hits = 1 + (int)(dens(l) * (float)n * 0.9f);
+			s = (int)(k % (uint32_t)n);
+			for (int i = 0; i < n; i++)
+				vw.lane[l].on[i] = vw.lane[l].level >= 0.02f && euclid((uint32_t)i, hits > n ? n : hits, n) ? 1 : 2;
+			s = vw.lane[l].on[s] == 1 ? s : -1;
+		}
+		if (s < 0)
+			continue;
+		const int ms_ = (int)(step_ms() * (float)(ld(l)->div * ld(l)->gate) * (1.0f / 16.0f)), v = velocity(l, s == 0 ? 1.0f : 0.70f + 0.25f * lp[l].odd[s]);
+		if (v < 5)
+			continue;
+		on(l, vw.lane[l].note[s], v, ms_);
+		if (d->hits > 1 && !run.left) {         /* the same note again, each time sooner */
+			run.left = (uint8_t)(d->hits - 1 + (int)(3.0f * lp[l].odd[s]));
+			run.l = (uint8_t)l;
+			run.note = vw.lane[l].note[s];
+			run.vel = v;
+			run.gap = run.wait = step_ms() * (0.8f + 0.6f * lp[l].odd[(s + 3) % 7]);
+		}
+	}
+}
+static void own_tick(uint32_t inc)
+{
+	(void)inc;
+	if (!run.left || (run.wait -= 1.0f) > 0.0f)
+		return;
+	run.left--;
+	run.gap *= 0.80f;
+	run.wait += run.gap < 30.0f ? 30.0f : run.gap;
+	run.vel = run.vel * 9 / 10;
+	on(run.l, run.note, run.vel, 40);
+}
+static void own_patch(float *c)
+{
+	const own_def *d = &OWN[vw.preset[0] - OWN0];
+	c[CP_TONE] = clamp01(d->tone + d->more * f1s + 0.20f * (vw.lane[1].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(d->len + 0.15f * (vw.lane[2].lfo - 0.5f));
+	c[CP_PAN] = 0.5f + 0.18f * (vw.lane[0].lfo - 0.5f);
+	if (ARP[vw.preset[0]].voice == GV_SEQ)
+		gl_held(0, 0.05f, 0.8f, 0.6f, 2.0f, pace[0] > 0 ? 2 : 3);
+}
+
+#define OWN_OF(n, voice, level, chr, echo, verb) {voice, level, chr, echo, verb, OWN_LINES[n], own_rolled, own_step, own_tick, own_patch}
 const preset_def ARP[QD_PRESETS] = {
 	{GV_SEQ, 0.80f, 0.5f, 0.48f, 0.42f, LOOPS, loops_rolled, loops_step, 0, loops_patch},
 	{GV_MARIMBA, 0.70f, 0.6f, 0.30f, 0.45f, PAIR, pair_rolled, pair_step, pair_tick, pair_patch},
 	{GV_KOTO, 0.98f, 0.3f, 0.40f, 0.45f, BALLS, balls_rolled, balls_step, balls_tick, balls_patch},
 	{GV_HARP, 0.74f, 0.5f, 0.42f, 0.55f, HANDS, hands_rolled, hands_step, hands_tick, hands_patch},
+	{GV_KALIMBA, 0.80f, 0.5f, 0.28f, 0.40f, THUMBS, thumbs_rolled, thumbs_step, thumbs_tick, thumbs_patch},
+	OWN_OF(0, GV_MBOX, 0.60f, 0.4f, 0.50f, 0.60f), OWN_OF(1, GV_UPRIGHT, 0.75f, 0.4f, 0.45f, 0.45f), OWN_OF(2, GV_SEQ, 0.70f, 0.5f, 0.40f, 0.55f), OWN_OF(3, GV_BASS, 0.60f, 0.25f, 0.10f, 0.20f),
+	OWN_OF(4, GV_MARIMBA, 0.70f, 0.3f, 0.30f, 0.35f), OWN_OF(5, GV_PIZZ, 0.70f, 0.4f, 0.35f, 0.30f), OWN_OF(6, GV_ORGAN, 0.55f, 0.4f, 0.40f, 0.35f), OWN_OF(7, GV_BASS, 0.65f, 0.05f, 0.08f, 0.10f),
 };

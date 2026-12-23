@@ -212,6 +212,7 @@ static void home(void)
 		begin(5u + (uint32_t)n, from);
 		qd_skip(5000);
 		const float bpm = q->bpm;
+		int slowed = 0;                         /* (Doom's glues lean on the tempo; it is worked out 20 ms later) */
 		float a[4];
 		for (int j = 0; j < 4; j++)
 			a[j] = at[j];
@@ -227,7 +228,8 @@ static void home(void)
 			hard = fmaxf(hard, q->hard);
 			soft = fmaxf(soft, q->soft);
 			NEED(q->chr == from && q->harbor == from && q->to == QD_NONE && q->due == QD_NONE, "%s, F%d: left for %d", h->name, i + 1, q->to);
-			NEED(q->key == h->key && q->prog == h->prog && fabsf(q->bpm - bpm) < (q->glue ? 0.16f * bpm : 0.1f), "%s, F%d: key %d, %.2f BPM", h->name, i + 1, q->key, (double)q->bpm);
+			slowed = q->glue ? 4 : slowed ? slowed - 1 : 0;
+			NEED(q->key == h->key && q->prog == h->prog && fabsf(q->bpm - bpm) < (slowed ? 0.16f * bpm : 0.1f), "%s, F%d: key %d, %.2f BPM", h->name, i + 1, q->key, (double)q->bpm);
 			for (int p = 0; p < 4; p++)
 				NEED(h->inst[p] == QD_NONE || q->preset[p] == h->inst[p] || (p == 3 && q->preset[3] == 3), "%s, F%d: part %d plays %d", h->name, i + 1, p, q->preset[p]);
 			kept++;

@@ -39,7 +39,7 @@ static uint8_t since, jobs;             /* ms since a sixteenth began; due: 1 an
 static uint8_t moved = 1;               /* new lines: how far in each is, worked out again */
 gl_patch pt;
 static const preset_def *const QUAD[QD_QUADS] = {ARP, PERC, TEX, PAD};
-static const uint8_t COUNT[QD_QUADS] = {4, 5, 4, 6};
+static const uint8_t COUNT[QD_QUADS] = {13, QD_HEAVY + QD_LIGHT, 4, 6};
 static const preset_def *ps[QD_QUADS] = {ARP, PERC, TEX, PAD};
 int qd_presets(int q) { return COUNT[q & 3]; }
 const lane_def *ld(int l) { return &ps[l / QD_LANES]->lane[l % QD_LANES]; }
@@ -154,7 +154,8 @@ int walk(int t, int span)
 {
 	static const int8_t MOVE[8] = {1, 1, 2, -1, -1, -2, 3, -3};
 	t = (t < 0 ? 0 : t) + MOVE[ri(8)];
-	return t < 0 ? -t : t >= span ? 2 * span - 2 - t : t;
+	t = t < 0 ? -t : t >= span ? 2 * span - 2 - t : t;
+	return span < 2 || t < ROOT ? 0 : t;    /* (a step wider than the line) */
 }
 /* a quadrant's three lines from its dice */
 static void lines(int q, uint32_t seed_)
@@ -227,7 +228,7 @@ void drift(int l)
 	if (pace[qn] > 0 || rf() > 0.22f)       /* (in double time it repeats exactly) */
 		return;
 	const int s = 1 + ri(len_of(l) - 1);
-	if (rf() < 0.7f)
+	if (rf() < 0.7f && ld(l)->span > 1)     /* (a line of one note keeps it) */
 		lp[l].tone[s] = (int8_t)walk(lp[l].tone[s], ld(l)->span);
 	else
 		lp[l].when[s] = clamp01(0.1f + 0.85f * rf());
@@ -283,6 +284,7 @@ void on(int l, int note, int vel, int ms)
 		note += note + guest.lift <= 100 ? guest.lift : 0;
 		if (guest.on == FAST(12))       /* the kit takes the players' rhythm */
 			perc_drum(l ? 2 : 10, note - 12, 0.006f * (float)vel, l ? 0.08f : 0.16f);
+		perc_tap(l, (float)vel * (1.0f / 127.0f));
 	}
 	off(l);
 	gl_midi_note(l / QD_LANES, note, vel);
@@ -399,6 +401,8 @@ static void recut(void)
 	}
 }
 static uint32_t remixed(int q, uint32_t k) { return q > 1 ? k : (k & ~15u) | (uint32_t)cut[q][(k >> 1) & 7u] << 1 | (k & 1u); }
+
+int remix_beat(int q, int b) { return cut[q & 1][2 * (b & 3)] >> 1; }
 
 /* what each part does as a sixteenth begins, whatever its own time: one after another, 2 ms apart, each in a
  * block of its own */
@@ -625,6 +629,7 @@ void qd_init(uint32_t seed)
 	qd_light(1);
 	tex_init();
 	room_init(seed);
+	drums_init(seed);
 	for (int c = 0; c < GL_NCH; c++)
 		gl_ch_gain(c, 1.0f);
 	for (int l = 0; l < QD_ALL; l++)

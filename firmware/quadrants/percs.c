@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
- * Quadrant 2, percussion. Five presets, each three lines on one Glag channel, tuned to the chords
- * the arps play. F2 at the bottom is silence; then the lines come in one after another, and the
+ * Quadrant 2, percussion. Five presets here, each three lines on one Glag channel, tuned to the chords
+ * the arps play; the light drums' are in kits.c. F2 at the bottom is silence; then the lines come in one after another, and the
  * upper half makes them stranger. */
 #include "qd_core.h"
 #define F fs[1]
@@ -65,6 +65,10 @@ void perc_lead(int home)
 		return;
 	const float v = F < 0.4f ? 0.5f + F : 0.9f;
 	const int root = tone_note(40, ROOT);
+	if (vw.preset[1] >= QD_HEAVY) {
+		light_drum(home || ri(3) ? 0 : 1, home ? root : root + 12, home ? 1.0f : v);
+		return;
+	}
 	if (vw.preset[1] == 2)
 		put_off(A, GONGS, (gl_hit){0, 0, root, v, 0, 0, 0}, 1500);
 	else if (vw.preset[1] == 3)
@@ -77,7 +81,9 @@ void perc_lead(int home)
 /* one drum, for a glue or a visitor; and a gong for one, on the arps' channel */
 void perc_drum(int lane, int note, float vel, float len)
 {
-	if (vw.preset[1] != 2 && vw.preset[1] != 3)
+	if (vw.preset[1] >= QD_HEAVY)
+		light_drum(lane, note, vel);
+	else if (vw.preset[1] != 2 && vw.preset[1] != 3)
 		put_off(lane == 0 ? A : lane == 2 ? C : B, KIT, (gl_hit){(uint8_t)lane, 0, note, vel, 0.42f, len, 0.3f}, 90);
 }
 void perc_ring(int note, float vel, int ms)
@@ -91,8 +97,12 @@ void perc_ring(int note, float vel, int ms)
 void perc_roll(uint32_t k)
 {
 	const int s = (int)(k % 16u);
-	if (F < 0.2f || (vw.preset[1] > 1 && vw.preset[1] != 4) || s < (chr.glue ? 0 : 6) || (s < 10 && s % 2))
+	if (F < 0.2f || vw.preset[1] == 2 || vw.preset[1] == 3 || s < (chr.glue ? 0 : 6) || (s < 10 && s % 2))
 		return;
+	if (vw.preset[1] >= QD_HEAVY) {
+		light_drum(s % 4 == 3 ? 1 : 10, tone_note(45, (15 - s) / 2), F * (0.35f + 0.045f * (float)(s - 2)));
+		return;
+	}
 	hit(B, s % 4 == 3 ? 1 : 10, 0, tone_note(45, (15 - s) / 2), F * (0.35f + 0.045f * (float)(s - 2)), 0.45f, 0.16f, 0.2f, 80);
 }
 /* ================================================================ 1: ratchets and zaps
@@ -377,8 +387,7 @@ static void chaos_patch(float *c)
 }
 
 /* ================================================================ 5: the rotating kit
- * Kick, snare with its ghosts, hats. Two grooves: straight, and with F1 down and F3 up a one-drop,
- * kick and snare together on the third beat. For a bar now and then the three trade places: the
+ * Kick, snare with its ghosts, hats. For a bar now and then the three trade places: the
  * kick's rhythm on the snare, the snare's on the hat, the hat's on the kick, or the other way round.
  * The hats and the ghosts may run in loops of their own (char.c). F1 and F3 also move the whole kit about
  * Glag's map of four.
@@ -389,27 +398,20 @@ static const lane_def KITS[QD_LANES] = {
 	{16, 1, 60, 1, 4, 0, 0.08f, 0.30f, 0.80f, 0.25f, 0.85f},
 };
 /* how full the bar must be before each step plays: 99 hardly ever. The snare's own two, then its ghosts */
-static const uint8_t GROOVE[2][3][16] = {
-	{{0, 99, 99, 60, 99, 99, 42, 99, 50, 99, 20, 99, 99, 70, 85, 99}, {99, 90, 60, 99, 0, 99, 88, 35, 99, 50, 99, 80, 0, 99, 72, 45}, {0, 70, 0, 60, 10, 80, 0, 55, 0, 70, 0, 60, 10, 75, 0, 50}},
-	{{80, 99, 99, 99, 99, 99, 70, 99, 0, 99, 99, 60, 99, 99, 45, 99}, {99, 99, 75, 50, 99, 99, 85, 60, 0, 99, 99, 40, 99, 90, 99, 70}, {5, 99, 0, 60, 5, 99, 0, 45, 5, 99, 0, 65, 5, 90, 0, 50}}};
-static struct { uint8_t drop, turned, wait; float x, y; uint32_t thrown; } kit;   /* thrown: the step of the last snare into the echo */
-static void kit_weights(int l, int s) { lp[l].when[s] = 0.01f * (float)GROOVE[kit.drop][l - A][s] + (GROOVE[kit.drop][l - A][s] ? 0.22f * (rf() - 0.5f) : 0.0f); }
-static void kit_groove(int drop)
-{
-	kit.drop = (uint8_t)drop;
-	for (int l = A; l <= C; l++)
-		for (int s = 0; s < 16; s++)
-			kit_weights(l, s);
-}
+static const uint8_t GROOVE[3][16] = {
+	{0, 99, 99, 60, 99, 99, 42, 99, 50, 99, 20, 99, 99, 70, 85, 99}, {99, 90, 60, 99, 0, 99, 88, 35, 99, 50, 99, 80, 0, 99, 72, 45}, {0, 70, 0, 60, 10, 80, 0, 55, 0, 70, 0, 60, 10, 75, 0, 50}};
+static struct { uint8_t turned, wait; float x, y; } kit;
+static void kit_weights(int l, int s) { lp[l].when[s] = 0.01f * (float)GROOVE[l - A][s] + (GROOVE[l - A][s] ? 0.22f * (rf() - 0.5f) : 0.0f); }
 static void kit_rolled(void)
 {
 	for (int l = A; l <= C; l++)
 		for (int s = 0; s < 16; s++)
 			lp[l].tone[s] = ROOT;
 	kit.turned = kit.wait = 0;
-	kit.thrown = 0;
 	waiting = 0;
-	kit_groove(sea.at[1] == 6 || sea.at[1] == 7);
+	for (int l = A; l <= C; l++)
+		for (int s = 0; s < 16; s++)
+			kit_weights(l, s);
 }
 /* one of the three, on whichever drum this bar gives it */
 static void drum(int l, int s, int ghost)
@@ -430,13 +432,8 @@ static void kit_step_(uint32_t k)
 {
 	const int s = (int)(k % 16u);
 	if (s == 0) {
-		const int drop = sea.at[1] == 6 || sea.at[1] == 7, bar = (int)(k / 16u % 4u);
-		if (drop != kit.drop)
-			kit_groove(drop);
-		else {
-			const int l = A + ri(3), t = 1 + ri(15);        /* (one step leans another way) */
-			kit_weights(l, t);
-		}
+		const int bar = (int)(k / 16u % 4u), l = A + ri(3), t = 1 + ri(15);
+		kit_weights(l, t);              /* (one step leans another way) */
 		const float r = rf();
 		kit.turned = guest.on == FAST(4) ? (uint8_t)(k / 16u % 3u) : F >= 0.55f && (bar == 3 || (F > 0.85f && bar == 1)) ? (r < 0.5f ? 1 : 2) : 0;
 	}
@@ -444,24 +441,18 @@ static void kit_step_(uint32_t k)
 	for (int l = A; l <= C; l++) {
 		qd_lane_view *v = &vw.lane[l];
 		const float most = v->level >= 0.02f ? dens(l) : -1.0f;
-		const int n = len_of(l), t = (int)(k % (uint32_t)n), own = l == B && GROOVE[kit.drop][1][s] == 0;
+		const int n = len_of(l), t = (int)(k % (uint32_t)n), own = l == B && GROOVE[1][s] == 0;
 		/* spread evenly, as many as the line is dense: the kick a little under half of that */
 		const int hits = (int)((l == A ? 0.45f : 1.0f) * most * (float)n + 0.5f);
 		v->pos = (uint8_t)t;
 		v->starts += t == 0;
 		for (int i = 0; i < n; i++)
-			v->on[i] = most >= 0.0f && (even ? euclid((uint32_t)i, hits < 1 ? 1 : hits, n) : l == B && n < 16 && GROOVE[kit.drop][1][i] == 0 ? 0 : lp[l].when[i] <= most) ? 1 : 2;
+			v->on[i] = most >= 0.0f && (even ? euclid((uint32_t)i, hits < 1 ? 1 : hits, n) : l == B && n < 16 && GROOVE[1][i] == 0 ? 0 : lp[l].when[i] <= most) ? 1 : 2;
 		const int go = own ? most >= 0.0f : v->on[t] == 1;
 		if (go) {
 			drum(l, own ? s : t, l == B && !own);
 			if (l == B && !own && s >= 12)
 				cast(4, 1, 150);
-			if (own && chr.now == 7 && !kit.turned && may(1) && k - kit.thrown >= 48u) {
-				kit.thrown = k;         /* (a turned bar has another drum there) */
-				cast(7, 1, 300);
-			}
-			if (rf() < 0.125f)
-				cast(15, 1, 150);
 		}
 	}
 	if (s % 4 == 3 && F > 0.02f)
@@ -479,10 +470,17 @@ static void kit_tick_(uint32_t inc)
 		gl_kit_map(kit.x, kit.y, kit.wait);
 }
 
+#define KIT_OF(n, level, echo, verb) {GV_MARIMBA, level, 0.5f, echo, verb, KIT_LINES[n], light_rolled, light_step, light_tick, light_patch}
 const preset_def PERC[QD_PRESETS] = {
 	{GV_KIT, 0.80f, 0.5f, 0.30f, 0.26f, RATCHET, ratchet_rolled, ratchet_step, ratchet_tick, still},
 	{GV_KIT, 0.88f, 0.5f, 0.28f, 0.42f, METAL, metal_rolled, metal_step, metal_tick, still},
 	{GV_GONG, 0.72f, 0.1f, 0.16f, 0.50f, GONG, gong_rolled, gong_step, gong_tick, gong_patch},
 	{GV_PERC, 0.80f, 0.1f, 0.45f, 0.36f, CHAOS, chaos_rolled, chaos_step, chaos_tick, chaos_patch},
 	{GV_KIT, 0.88f, 0.5f, 0.18f, 0.24f, KITS, kit_rolled, kit_step_, kit_tick_, still},
+	/* the light ones (kits.c; their own channel of Glag's is silent): bells and skins, a rungler, shaped noise, an automaton,
+	 * hands on skins, a clean machine; then the harbors without drums, 0000 0001 0010 0011 1000 1001 1010 1011 */
+	KIT_OF(0, 0.90f, 0.2f, 0.3f), KIT_OF(1, 0.80f, 0.2f, 0.3f), KIT_OF(2, 0.80f, 0.2f, 0.3f), KIT_OF(3, 0.90f, 0.2f, 0.3f),
+	KIT_OF(4, 0.72f, 0.2f, 0.3f), KIT_OF(5, 0.80f, 0.2f, 0.3f), KIT_OF(6, 0.95f, 0.2f, 0.3f), KIT_OF(7, 0.55f, 0.2f, 0.3f),
+	KIT_OF(8, 0.90f, 0.2f, 0.3f), KIT_OF(9, 0.42f, 0.2f, 0.3f), KIT_OF(10, 0.98f, 0.2f, 0.3f), KIT_OF(11, 0.85f, 0.2f, 0.3f),
+	KIT_OF(12, 0.90f, 0.2f, 0.3f), KIT_OF(13, 0.85f, 0.2f, 0.3f),
 };

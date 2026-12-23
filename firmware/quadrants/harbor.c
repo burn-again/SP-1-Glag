@@ -6,8 +6,8 @@
 #include "qd_core.h"
 
 /* the parts' presets, as their files number them */
-enum { LOOPS_, PAIR_, BALLS_, STRUMS_ };
-enum { RATCHETS_, TISSUE_, GONGS_, CLICKS_, TURNING_ };
+enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, NOTES_, SLIDE_, EVEN_, RUNS_, ORGAN_, BASS_ };
+enum { RATCHETS_, TISSUE_, GONGS_, CLICKS_, TURNING_, SKINS_, RUNGLED_, NOISES_, CELLS_, HANDS_, MACHINE_, DRIPS_, IRON_, BREATHS_, SLOW_, TICKS_, LANDINGS_, BELLS_, RAKES_ };
 enum { GRAINS_, HAZE_, RAIN_, FROZEN_ };
 enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_ };
 enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL };
@@ -21,17 +21,24 @@ static const qd_harbor H[QD_HARBORS] = {
 	{"Doom", "Aeolian", 4, DOOM, 48, 2, {NO, NO, FROZEN_, SUPER_}},
 	{"Rotating kit", "Dorian", 7, VAMP, 92, 4, {NO, TURNING_, NO, NO}},
 	{"Cut-up kit", "Phrygian", 2, PHRYGIAN, 96, 4, {NO, RATCHETS_, NO, NO}},
-	{"Dub", "minor pentatonic", 9, DUB, 74, 2, {NO, TURNING_, HAZE_, STABS_}},
-	{"Heavy dub", "Aeolian", 2, DARKDUB, 70, 2, {NO, TURNING_, HAZE_, STRINGS_}},
+	{"Dub", "minor pentatonic", 9, DUB, 74, 2, {NO, HANDS_, HAZE_, STABS_}},
+	{"Heavy dub", "Aeolian", 2, DARKDUB, 70, 2, {NO, NOISES_, HAZE_, STRINGS_}},
 	{"Clashing loops", "Dorian", 9, VAMP, 96, 4, {LOOPS_, NO, NO, NO}},
 	{"Bouncing, with stops", "harmonic minor", 4, HARMONIC, 88, 4, {BALLS_, NO, NO, DRONE_}},
 	{"Lush arps", "Ionian", 2, IONIAN, 76, 4, {PAIR_, NO, FROZEN_, STRINGS_}},
 	{"Doom strums", "Aeolian", 11, DOOM, 54, 2, {STRUMS_, NO, NO, STRINGS_}},
-	{"Two players and kit", "Aeolian", 4, BERLIN, 96, 4, {PAIR_, TURNING_, NO, NO}},
-	{"Parts taking turns", "Aeolian", 9, AEOLIAN, 104, 4, {LOOPS_, TURNING_, NO, PADV_}},
-	{"City pop", "Ionian", 7, ROYAL, 108, 2, {LOOPS_, TURNING_, NO, COMP_}},
-	{"Everything", "Ionian", 0, FALL, 100, 2, {PAIR_, TURNING_, GRAINS_, PADV_}},
+	{"Bells and skins", "Aeolian", 4, BERLIN, 96, 4, {THUMBS_, SKINS_, NO, NO}},
+	{"Parts taking turns", "Aeolian", 9, AEOLIAN, 104, 4, {LOOPS_, RUNGLED_, NO, PADV_}},
+	{"City pop", "Ionian", 7, ROYAL, 108, 2, {LOOPS_, MACHINE_, NO, COMP_}},
+	{"Everything", "Ionian", 0, FALL, 100, 2, {PAIR_, CELLS_, GRAINS_, PADV_}},
 };
+/* where a harbor leaves a part out, its own version of one: what a slider brings up there. Nothing borrowed from the
+ * harbor the slider points to. (Lush synths, Doom and the rest have no other pad or texture to bring) */
+static const uint8_t OWN[QD_HARBORS][QD_QUADS] = {
+	{DROPS_, DRIPS_, NO, NO}, {PIANO_, IRON_, GRAINS_, NO}, {NOTES_, BREATHS_, NO, NO}, {SLIDE_, SLOW_, NO, NO},
+	{EVEN_, NO, GRAINS_, PADV_}, {RUNS_, NO, GRAINS_, STRINGS_}, {ORGAN_, NO, NO, NO}, {BASS_, NO, NO, NO},
+	{NO, TICKS_, HAZE_, DRONE_}, {NO, LANDINGS_, NO, NO}, {NO, BELLS_, NO, NO}, {NO, RAKES_, NO, NO},
+	{NO, NO, HAZE_, PADV_}, {NO, NO, HAZE_, NO}, {NO, NO, NO, NO}, {NO, NO, NO, NO}};
 const qd_harbor *qd_harbor_at(int h) { return &H[h & 15]; }
 static const float LOG_BPM[QD_HARBORS] = {      /* log2 of each tempo */
 	5.906891f, 5.700440f, 5.906891f, 5.584963f, 6.523562f, 6.584963f, 6.209453f, 6.129283f,
@@ -54,7 +61,8 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
 #define SPACE 33.0f
 #define C_GUEST 7.0f                    /* a slow visitor's voice, or room for it; Doom's bass is more */
 #define C_FAST 4.0f                     /* x2 and x4: more notes */
-static const float C_ARP[4] = {8.4f, 6.7f, 10.2f, 12.0f}, C_KIT[5] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f}, C_TEX = 5.0f;
+static const float C_ARP[13] = {8.4f, 6.7f, 10.2f, 12.0f, 8.0f, 6.0f, 8.0f, 8.4f, 6.0f, 6.7f, 7.0f, 6.0f, 6.0f}, C_TEX = 5.0f;
+static const float C_KIT[QD_HEAVY + QD_LIGHT] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f};
 static const float C_PAD[6] = {5.4f, 15.6f, 10.9f, 7.5f, 4.5f, 5.2f}, C_PAD2[6] = {5.4f, 10.4f, 7.3f, 5.0f, 3.5f, 5.2f};      /* all its notes; two */
 
 struct sea_ sea;
@@ -93,11 +101,7 @@ static float swing(uint32_t p)
 
 /* ---- which instruments ---- */
 /* the preset a part should play: its harbor's, or where that one leaves the part out, one made for it */
-static int own(int h, int q)
-{
-	static const uint8_t UP[QD_QUADS] = {8, 4, 0, 2};
-	return H[h].inst[q] != NO ? H[h].inst[q] : H[h | UP[q]].inst[q];
-}
+static int own(int h, int q) { return H[h].inst[q] != NO ? H[h].inst[q] : OWN[h][q]; }
 static int wanted(int q)
 {
 	int p = own(sea.at[q], q);
@@ -259,7 +263,7 @@ static float level_in(int q, int h, const float *x)
 			return 0.0f;
 		if (S.held[2] != NO)
 			return ramp01(x[2], 0.60f, 0.90f);
-		return h == 0 ? DEPTH[0] : has ? DEPTH[h] * (0.35f + 0.65f * ramp01(x[2], 0.30f, 0.90f)) : 0.0f;
+		return h == 0 ? DEPTH[0] : has ? DEPTH[h] * (0.35f + 0.65f * ramp01(x[2], 0.30f, 0.90f)) : 0.6f * ramp01(x[2], 0.50f, 0.90f);
 	default: {
 		const float up = ramp01(x[2], 0.04f, 0.30f), least = !has ? 0.0f : FLOOR[h] > 0.0f ? FLOOR[h] : 0.35f;
 		return !has && vw.stop <= -2 && up < 0.8f ? 0.8f : up > least ? up : least;
@@ -289,7 +293,8 @@ static void faders(void)
 			S.lv[q] = ahead(S.lv[q], across(q, t, S.from[q], level_in(q, sea.to, vw.v)), quick);
 		else if (vw.due == NO || S.fresh)       /* (all four at another harbor: as it was, until the bar line) */
 			S.lv[q] = S.fresh ? level_in(q, chr.now, vw.x) : ahead(S.lv[q], level_in(q, chr.now, vw.x), quick);
-		fader[q] = S.lv[q] * grow;
+		/* (a more percussive remix plays more notes: they come down, to stay as loud) */
+		fader[q] = S.lv[q] * grow * (q ? 1.0f : 1.0f - 0.35f * sea.hard);
 	}
 	if (vw.lean >= 1 || sea.punch)          /* (a punch-in all but mutes the texture: it sits out) */
 		fader[2] = 0.0f;

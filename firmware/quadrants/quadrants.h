@@ -13,7 +13,7 @@
 #define QUADRANTS_H
 #include <stdint.h>
 
-#define QD_PRESETS 6                    /* at most; qd_presets(q) is a part's own number */
+#define QD_PRESETS 20                   /* at most; qd_presets(q) is a part's own number */
 #define QD_LANES 3                      /* lines in a preset */
 #define QD_QUADS 4                      /* the parts: arps, percussion, textures, pads */
 #define QD_ALL (QD_QUADS * QD_LANES)    /* lines: 0..2 the arps', 3..5 percussion, 6..8 textures, 9..11 pads */
