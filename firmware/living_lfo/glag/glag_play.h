@@ -440,13 +440,24 @@ static void arp_bar(void)
 }
 /* one note on a channel, now, in its own voice: what arp mode (and MIDI, later) plays with */
 #ifdef GL_HOST_PADS
-static float held_att[4] = {0.012f, 0.012f, 0.012f, 0.012f}, held_rel[4] = {1.5f, 1.5f, 1.5f, 1.5f};
-static uint8_t held_max[4] = {4, 4, 4, 4};
-void gl_held(int ch, float attack, float release, int notes)
+static struct { float a, d, s, r, f0, f1, ft; uint8_t n; } held[4] = {
+	{0.012f, 0.5f, 0.75f, 1.5f, 1.0f, 1.0f, 1.0f, 4}, {0.012f, 0.5f, 0.75f, 1.5f, 1.0f, 1.0f, 1.0f, 4},
+	{0.012f, 0.5f, 0.75f, 1.5f, 1.0f, 1.0f, 1.0f, 4}, {0.012f, 0.5f, 0.75f, 1.5f, 1.0f, 1.0f, 1.0f, 4}};
+void gl_held(int ch, float attack, float decay, float sustain, float release, int notes)
 {
-	held_max[ch & 3] = (uint8_t)(notes < 1 ? 1 : notes > 4 ? 4 : notes);
-	held_att[ch & 3] = attack > 0.004f ? attack : 0.004f;
-	held_rel[ch & 3] = release > 0.05f ? release : 0.05f;
+	ch &= 3;
+	held[ch].n = (uint8_t)(notes < 1 ? 1 : notes > 4 ? 4 : notes);
+	held[ch].a = attack > 0.004f ? attack : 0.004f;
+	held[ch].d = decay > 0.02f ? decay : 0.02f;
+	held[ch].s = sustain;
+	held[ch].r = release > 0.05f ? release : 0.05f;
+}
+void gl_held_tone(int ch, float start, float end, float secs)
+{
+	ch &= 3;
+	held[ch].f0 = start;
+	held[ch].f1 = end;
+	held[ch].ft = secs > 0.02f ? secs : 0.02f;
 }
 #define HP(own, was) (own)
 #else
@@ -555,7 +566,7 @@ static nvoice *voice_note(chan *c, int ch, int note, float vel, float gate)
 		break;
 	case GV_RHODES:
 #ifdef GL_HOST_PADS
-		v = alloc(c, held_max[ch & 3]);
+		v = alloc(c, held[ch & 3].n);
 #else
 		v = alloc(c, 4);
 #endif
@@ -596,6 +607,10 @@ static nvoice *voice_note(chan *c, int ch, int note, float vel, float gate)
 		case GV_TAILS: ratio = 2.0f; break;
 		default: break;
 		}
+#ifdef GL_HOST_PADS
+		if (c->voice == GV_SEQ && n > held[ch & 3].n)
+			n = held[ch & 3].n;
+#endif
 		v = alloc(c, n);
 		if (!sounding(v))
 			make_room_w(v, weight(c->voice));
@@ -797,22 +812,26 @@ static void arp_held_control(chan *c, int ch, float dt, float tone, float len)
 		}
 		if (midi_live(ch) && !arp_live(ch)) {
 			if (v->stage == ST_ATT) {
-				v->env += dt / HP(held_att[ch], 0.012f);
+#ifdef GL_HOST_PADS
+				if (v->env == 0.0f)
+					v->menv = held[ch].f0;
+#endif
+				v->env += dt / HP(held[ch].a, 0.012f);
 				if (v->env >= 1.0f) {
 					v->env = 1.0f;
 					v->stage = ST_DEC;
 				}
 			} else if (v->stage == ST_DEC)
-				v->env += (0.75f - v->env) * (1.0f - dcoef(0.5f, dt));
+				v->env += (HP(held[ch].s, 0.75f) - v->env) * (1.0f - dcoef(HP(held[ch].d, 0.5f), dt));
 			else {
-				v->env *= dcoef(HP(held_rel[ch], 0.3f + 2.5f * len), dt);
+				v->env *= dcoef(HP(held[ch].r, 0.3f + 2.5f * len), dt);
 				if (v->env < 0.0005f) {
 					v->env = 0.0f;
 					v->stage = ST_IDLE;
 				}
 			}
 #ifdef GL_HOST_PADS
-			v->menv = v->env;
+			v->menv += (held[ch].f1 - v->menv) * (1.0f - dcoef(held[ch].ft, dt));
 #else
 			v->menv *= dcoef(0.5f, dt);
 #endif

@@ -47,7 +47,6 @@ typedef struct {
 	uint8_t preset[QD_QUADS], light;
 	uint32_t seed;
 	/* the harbors */
-	uint8_t sea;                    /* 1: the sliders are the map; 0: each is one part's own, as before 0.5 */
 	uint8_t harbor, due;            /* whose key and chords sound; the one entered, waiting for the bar (QD_NONE) */
 	uint8_t near_;                  /* the nearest, whose instruments are wanted: bits F1 8, F2 4, F3 2, F4 1 */
 	uint8_t entries;                /* counts up as a harbor's key is taken */
@@ -64,6 +63,11 @@ typedef struct {
 	uint8_t ask;                    /* 1: T1 + T2 held, the average load wanted on the lights; 2: T3 + T4, the worst */
 	uint8_t arc;                    /* the bar of the eight F4 shapes, 0..7: 6 the rolls, 7 the pause */
 	uint8_t build;                  /* FFWD is held */
+	/* what stays with the sound, and the rocker */
+	uint8_t chr, glue;              /* the harbor whose character sounds; the glue playing, 1..11 (HARBORS.md, 3b), or 0 */
+	uint8_t changes;                /* counts up as a new character lands */
+	int8_t stop, stop_to;           /* the rocker's stop, -3 the drone (1/8) .. 2 the rush (x4); and the one tapped to, from the next beat */
+	uint8_t guest;                  /* what has come in at its end: 1 + the harbor's code, 17 + on the fast side, or 0 */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
 } qd_view;
 
@@ -71,13 +75,11 @@ void qd_init(uint32_t seed);
 void qd_seed(uint32_t seed);            /* new loops, key and chords; the echo and reverb ring on */
 /* q 0, the arps: clashing loops, two players, bouncing, strums. q 1, percussion: ratchets and zaps,
  * tissue and clank, sparse gongs, chaotic clicks. q 2, textures: grains, tape haze, tuned rain,
- * frozen chords. In the sea the harbors choose, and this holds a part to one; p -1 lets it go */
+ * frozen chords. The harbors choose, and this holds a part to one; p -1 lets it go */
 void qd_preset(int q, int p);
 int qd_presets(int q);
-void qd_sea(int on);                    /* 1 (from the start): the harbors. 0: four plain sliders, for the checks */
 void qd_light(int on);                  /* the reverb and the last stage: 1 (from the start) in integers, 0 Glag's own */
 void qd_fader(int f, float v);          /* F1..F4 as 0..3 */
-void qd_bpm(int bpm);                   /* (outside the sea: there the harbors set it) */
 void qd_buttons(uint32_t down);         /* the buttons held now: QB_ bits. What they do is in panel.c */
 float qd_place(int k, int i);           /* where T1..T4's (k 0..3) saved place has slider i */
 void qd_hands(void);                    /* back to the real sliders over two bars, as a second tap does (the page's map) */
@@ -90,6 +92,8 @@ const qd_view *qd_look(void);
 const char *qd_chord_name(int prog, int chord);   /* its degree and quality, "i9" */
 typedef struct { const char *name, *scale; uint8_t key, prog, bpm, bars, inst[QD_QUADS]; } qd_harbor;   /* bars: a chord's */
 const qd_harbor *qd_harbor_at(int h);   /* h: the code F1 F2 F3 F4 as a number, 0..15 */
+int qd_character(int h, int k);          /* a harbor's envelope, filter, gate, echo length, glue, swing: char.c's numbers */
+void qd_rock(int stop);                 /* the page's buttons: the rocker straight to a stop, -3 (1/8) to 2 (x4) */
 /* every note as it plays: the lane, the MIDI note, velocity 1..127 (0: the note ends) and the
  * time in ms. For the page's picture and the checks; the firmware leaves it unset. */
 extern void (*qd_note_hook)(int lane, int note, int vel, uint32_t ms);

@@ -41,7 +41,7 @@ target_include_directories(app PRIVATE ${S} ${QD} ${QD}/../living_lfo/glag)
 
 # the instrument, at -O2 (the rest stays -Os), with the options the cycle count uses
 zephyr_library_named(quadrants)
-zephyr_library_sources(${QD}/quadrants.c ${QD}/harbor.c ${QD}/panel.c ${QD}/drama.c
+zephyr_library_sources(${QD}/quadrants.c ${QD}/harbor.c ${QD}/char.c ${QD}/rocker.c ${QD}/panel.c ${QD}/drama.c
 	${QD}/arps.c ${QD}/percs.c ${QD}/texs.c ${QD}/pads.c ${QD}/room.c ${QD}/qd_glag.c)
 zephyr_library_compile_options(-O2 -ffp-contract=off -fno-math-errno)
 set_source_files_properties(${QD}/qd_glag.c PROPERTIES COMPILE_OPTIONS -w)

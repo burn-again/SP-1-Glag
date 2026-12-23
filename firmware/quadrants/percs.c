@@ -34,6 +34,7 @@ static void play_next(void)
 	 * lanes; wood, a log drum, a tabla, glass */
 	static const float KG[11] = {0.60f, 1.10f, 1.0f, 2.0f, 1.6f, 1.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.9f}, PG[4] = {3.0f, 1.0f, 1.7f, 2.2f};
 	gl_hit h = queue[0].h;
+	h.vel *= guest.soft;
 	const int l = queue[0].l, v = (int)(127.0f * clamp01(h.vel));
 	if (queue[0].what == KIT) {
 		h.vel *= KG[h.lane];
@@ -73,11 +74,24 @@ void perc_lead(int home)
 	else
 		hit(B, 1, 0, tone_note(52, ROOT), v, 0.45f, 0.2f, 0.3f, 90);
 }
-/* the bar before a pause: from its middle, toms down the chord, closer together and louder */
+/* one drum, for a glue or a visitor; and a gong for one, on the arps' channel */
+void perc_drum(int lane, int note, float vel, float len)
+{
+	if (vw.preset[1] != 2 && vw.preset[1] != 3)
+		put_off(lane == 0 ? A : lane == 2 ? C : B, KIT, (gl_hit){(uint8_t)lane, 0, note, vel, 0.42f, len, 0.3f}, 90);
+}
+void perc_ring(int note, float vel, int ms)
+{
+	static uint8_t slot;
+	slot ^= 1;
+	gl_gong_hit(0, slot, note, vel);
+	shown(slot, note, (int)(127.0f * clamp01(vel)), ms);
+}
+/* the bar before a pause: from its middle, toms down the chord, closer together and louder. In a glue, all of it */
 void perc_roll(uint32_t k)
 {
 	const int s = (int)(k % 16u);
-	if (F < 0.2f || (vw.preset[1] > 1 && vw.preset[1] != 4) || s < 6 || (s < 10 && s % 2))
+	if (F < 0.2f || (vw.preset[1] > 1 && vw.preset[1] != 4) || s < (chr.glue ? 0 : 6) || (s < 10 && s % 2))
 		return;
 	hit(B, s % 4 == 3 ? 1 : 10, 0, tone_note(45, (15 - s) / 2), F * (0.35f + 0.045f * (float)(s - 2)), 0.45f, 0.16f, 0.2f, 80);
 }
@@ -127,6 +141,7 @@ static void ratchet_step(uint32_t k)
 	if (s >= 0) {
 		const float w = vw.lane[C].lfo;
 		const int breaks = lp[C].odd[s] < 1.3f * (F - 0.55f);
+		cast(5, 1, 200);
 		hit(C, 5, breaks, vw.lane[C].note[s], loud(C, s == 0 ? 1.0f : 0.75f), 0.35f + 0.35f * w, 0.04f + 0.22f * w * lp[C].odd[s], 0.15f + 0.75f * lp[C].odd[(s + 2) % 7], 140);
 	}
 }
@@ -365,8 +380,8 @@ static void chaos_patch(float *c)
  * Kick, snare with its ghosts, hats. Two grooves: straight, and with F1 down and F3 up a one-drop,
  * kick and snare together on the third beat. For a bar now and then the three trade places: the
  * kick's rhythm on the snare, the snare's on the hat, the hat's on the kick, or the other way round.
- * With F1 up the hats run in the arps' seven steps and the ghosts in five. F1 and F3 also move the
- * whole kit about Glag's map of four.
+ * The hats and the ghosts may run in loops of their own (char.c). F1 and F3 also move the whole kit about
+ * Glag's map of four.
  * F2: the kick, the hats, the snare; then the ghosts, more of everything, and the turned bars. */
 static const lane_def KITS[QD_LANES] = {
 	{16, 1, 40, 1, 5, 0, 0.04f, 0.10f, 1.00f, 0.15f, 0.80f},
@@ -377,7 +392,7 @@ static const lane_def KITS[QD_LANES] = {
 static const uint8_t GROOVE[2][3][16] = {
 	{{0, 99, 99, 60, 99, 99, 42, 99, 50, 99, 20, 99, 99, 70, 85, 99}, {99, 90, 60, 99, 0, 99, 88, 35, 99, 50, 99, 80, 0, 99, 72, 45}, {0, 70, 0, 60, 10, 80, 0, 55, 0, 70, 0, 60, 10, 75, 0, 50}},
 	{{80, 99, 99, 99, 99, 99, 70, 99, 0, 99, 99, 60, 99, 99, 45, 99}, {99, 99, 75, 50, 99, 99, 85, 60, 0, 99, 99, 40, 99, 90, 99, 70}, {5, 99, 0, 60, 5, 99, 0, 45, 5, 99, 0, 65, 5, 90, 0, 50}}};
-static struct { uint8_t drop, odd_loops, turned, wait; float x, y; } kit;
+static struct { uint8_t drop, turned, wait; float x, y; } kit;
 static void kit_weights(int l, int s) { lp[l].when[s] = 0.01f * (float)GROOVE[kit.drop][l - A][s] + (GROOVE[kit.drop][l - A][s] ? 0.22f * (rf() - 0.5f) : 0.0f); }
 static void kit_groove(int drop)
 {
@@ -391,7 +406,7 @@ static void kit_rolled(void)
 	for (int l = A; l <= C; l++)
 		for (int s = 0; s < 16; s++)
 			lp[l].tone[s] = ROOT;
-	kit.turned = kit.wait = kit.odd_loops = 0;
+	kit.turned = kit.wait = 0;
 	waiting = 0;
 	kit_groove(vw.x[2] > 0.5f && vw.x[0] < 0.5f);
 }
@@ -421,27 +436,30 @@ static void kit_step_(uint32_t k)
 			const int l = A + ri(3), t = 1 + ri(15);        /* (one step leans another way) */
 			kit_weights(l, t);
 		}
-		kit.odd_loops = vw.x[0] > 0.5f;
-		vw.lane[C].len = kit.odd_loops ? 7 : 16;
 		const float r = rf();
-		kit.turned = F >= 0.55f && (bar == 3 || (F > 0.85f && bar == 1)) ? (r < 0.5f ? 1 : 2) : 0;
+		kit.turned = guest.on == FAST(4) ? (uint8_t)(k / 16u % 3u) : F >= 0.55f && (bar == 3 || (F > 0.85f && bar == 1)) ? (r < 0.5f ? 1 : 2) : 0;
 	}
+	const int even = char_euclid();
 	for (int l = A; l <= C; l++) {
 		qd_lane_view *v = &vw.lane[l];
 		const float most = v->level >= 0.02f ? dens(l) : -1.0f;
-		const int t = l == C ? (int)(k % v->len) : s, own = l == B && GROOVE[kit.drop][1][s] == 0;
+		const int n = len_of(l), t = (int)(k % (uint32_t)n), own = l == B && GROOVE[kit.drop][1][s] == 0;
+		/* spread evenly, as many as the line is dense: the kick a little under half of that */
+		const int hits = (int)((l == A ? 0.45f : 1.0f) * most * (float)n + 0.5f);
 		v->pos = (uint8_t)t;
 		v->starts += t == 0;
-		for (int i = 0; i < v->len; i++)
-			v->on[i] = lp[l].when[i] <= most ? 1 : 2;
-		int go = v->on[t] == 1;
-		if (l == B && !own && kit.odd_loops) {          /* the ghosts in five */
-			const uint32_t g = k % 5u;
-			go = most > 0.35f && (g == 1u || (g == 3u && most > 0.6f));
-			v->on[s] = go ? 1 : 2;
+		for (int i = 0; i < n; i++)
+			v->on[i] = most >= 0.0f && (even ? euclid((uint32_t)i, hits < 1 ? 1 : hits, n) : l == B && n < 16 && GROOVE[kit.drop][1][i] == 0 ? 0 : lp[l].when[i] <= most) ? 1 : 2;
+		const int go = own ? most >= 0.0f : v->on[t] == 1;
+		if (go) {
+			drum(l, own ? s : t, l == B && !own);
+			if (l == B && !own && s >= 12)
+				cast(4, 1, 150);
+			if (own && s == 12 && k % 64u >= 48u)
+				cast(7, 1, 300);
+			if (rf() < 0.125f)
+				cast(15, 1, 150);
 		}
-		if (go)
-			drum(l, t, l == B && !own);
 	}
 	if (s % 4 == 3 && F > 0.02f)
 		kit.wait = 24;                  /* the map, once the hits are out, a little each ms */
@@ -459,9 +477,9 @@ static void kit_tick_(uint32_t inc)
 }
 
 const preset_def PERC[QD_PRESETS] = {
-	{GV_KIT, 0, 0.80f, 0.5f, 0.30f, 0.26f, RATCHET, ratchet_rolled, ratchet_step, ratchet_tick, still},
-	{GV_KIT, 0, 0.88f, 0.5f, 0.28f, 0.42f, METAL, metal_rolled, metal_step, metal_tick, still},
-	{GV_GONG, 0, 0.72f, 0.1f, 0.16f, 0.50f, GONG, gong_rolled, gong_step, gong_tick, gong_patch},
-	{GV_PERC, 0, 0.80f, 0.1f, 0.45f, 0.36f, CHAOS, chaos_rolled, chaos_step, chaos_tick, chaos_patch},
-	{GV_KIT, 0, 0.88f, 0.5f, 0.18f, 0.24f, KITS, kit_rolled, kit_step_, kit_tick_, still},
+	{GV_KIT, 0.80f, 0.5f, 0.30f, 0.26f, RATCHET, ratchet_rolled, ratchet_step, ratchet_tick, still},
+	{GV_KIT, 0.88f, 0.5f, 0.28f, 0.42f, METAL, metal_rolled, metal_step, metal_tick, still},
+	{GV_GONG, 0.72f, 0.1f, 0.16f, 0.50f, GONG, gong_rolled, gong_step, gong_tick, gong_patch},
+	{GV_PERC, 0.80f, 0.1f, 0.45f, 0.36f, CHAOS, chaos_rolled, chaos_step, chaos_tick, chaos_patch},
+	{GV_KIT, 0.88f, 0.5f, 0.18f, 0.24f, KITS, kit_rolled, kit_step_, kit_tick_, still},
 };

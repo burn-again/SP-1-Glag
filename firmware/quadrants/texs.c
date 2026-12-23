@@ -657,7 +657,7 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 {
 	(void)n;                                /* (24: a ms) */
 	const int kind = KIND;
-	room_mix(hl, hr, v);
+	room_mix(hl, hr, e, v);
 	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
 		had = 0;
 		return;
@@ -749,8 +749,8 @@ static void none(float *c) { (void)c; }
 
 /* (their Glag channel only holds a light voice, silent) */
 const preset_def TEX[QD_PRESETS] = {
-	{GV_MARIMBA, 0, 0, 0.5f, 0, 0, CRUMB, crumb_rolled, crumb_step, crumb_tick, none},
-	{GV_MARIMBA, 0, 0, 0.5f, 0, 0, SMOKE, smoke_rolled, smoke_step, smoke_tick, none},
-	{GV_MARIMBA, 0, 0, 0.5f, 0, 0, STORM, storm_rolled, storm_step, 0, none},
-	{GV_MARIMBA, 0, 0, 0.5f, 0, 0, ICE, ice_rolled, ice_step, ice_tick, none},
+	{GV_MARIMBA, 0, 0.5f, 0, 0, CRUMB, crumb_rolled, crumb_step, crumb_tick, none},
+	{GV_MARIMBA, 0, 0.5f, 0, 0, SMOKE, smoke_rolled, smoke_step, smoke_tick, none},
+	{GV_MARIMBA, 0, 0.5f, 0, 0, STORM, storm_rolled, storm_step, 0, none},
+	{GV_MARIMBA, 0, 0.5f, 0, 0, ICE, ice_rolled, ice_step, ice_tick, none},
 };

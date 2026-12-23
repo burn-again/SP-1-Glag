@@ -9,7 +9,7 @@
  *   T held 1.5 s          they are saved there
  *   PLAY held, T's        each T starts a glide and is recorded; PLAY let go: the moves loop, a mix
  *   PLAY tapped           start, stop          PLAY held 0.6 s, no T: the last mix off or on
- *   RWD, FFWD tapped      4 BPM down, up       held: the record drags; a build, and let go, the drop
+ *   RWD, FFWD tapped      time a stop slower, faster (rocker.c)   held: the record drags; a build, and let go, the drop
  *   "••" + RWD, FFWD      the key a fifth down, up
  *   "••" + T, held        the echo repeats, the tape stops, the echo runs backwards, the reverb freezes
  *   "••" + PLAY           new lines
@@ -51,6 +51,7 @@ static struct {
 	uint8_t recording;
 	uint8_t entries;
 	uint32_t flash;                 /* when a harbor was entered */
+	uint32_t tapped;                /* the rocker, or 0 */
 } P;
 
 static float smooth(float x) { return x * x * (3.0f - 2.0f * x); }
@@ -59,7 +60,8 @@ static float beats(uint32_t t) { return ((float)(int32_t)(tick - 1u - t) + (floa
 
 /* ---- where the virtual sliders are ---- */
 static float aim(int k, int i) { return k == HANDS ? P.real[i] : P.place[k & 3][i]; }
-static float round_the_mix(int i)
+/* the mix's move under way: from which place to which, how far along, and in how many beats */
+static float the_move(int *from, int *to, float *len)
 {
 	const struct mix_ *m = &P.loop;
 	const float at = beats(P.mix0);
@@ -67,9 +69,17 @@ static float round_the_mix(int i)
 	while (k > 0 && (float)m->at[k] > at)
 		k--;
 	const float a = m->at[k], z = k + 1 < m->n ? m->at[k + 1] : m->len;
-	const int next = m->place[(k + 1) % m->n];
-	const float x = P.place[m->place[k]][i];
-	return x + (P.place[next][i] - x) * smooth(clamp01((at - a) / (z - a)));
+	*from = m->place[k];
+	*to = m->place[(k + 1) % m->n];
+	*len = z - a;
+	return clamp01((at - a) / (z - a));
+}
+static float round_the_mix(int i)
+{
+	int a, b;
+	float len;
+	const float u = the_move(&a, &b, &len), x = P.place[a][i];
+	return x + (P.place[b][i] - x) * smooth(u);
 }
 static float path(int i)
 {
@@ -149,6 +159,21 @@ static void move_sliders(void)
 		P.u = 1.0f;
 		P.mine = 0;
 	}
+}
+
+int panel_ahead(float *in)
+{
+	int k = P.to, from, h = 0;
+	float len = 8.0f, u = P.u;
+	if (P.mix)
+		u = the_move(&from, &k, &len);
+	else if (u >= 1.0f)
+		return -1;
+	*in = (0.5f - u) * 4.0f * len;
+	for (int i = 0; i < 4; i++)
+		if (((P.mine >> i) & 1 ? P.real[i] : aim(k, i)) > 0.5f)
+			h |= 8 >> i;
+	return h;
 }
 
 /* ---- mixes ---- */
@@ -301,7 +326,7 @@ static void rocker(uint32_t b, uint32_t dn)
 		P.rock0 = P.now;
 	} else if (!side) {
 		if (P.rock == 1 || P.rock == 2)
-			sea_bend(P.rock == 2 ? 4.0f : -4.0f);
+			time_tap(P.rock == 2 ? 1 : -1), P.tapped = P.now | 1u;
 		else if (P.rock == 5)
 			gl_slow(0);
 		else if (P.rock == 6)
@@ -324,13 +349,9 @@ static void lights(void)
 	int going = -1;
 	float near_ = 0.0f;
 	if (P.mix) {                            /* where the mix is headed */
-		const float at = beats(P.mix0);
-		int s = P.loop.n - 1;
-		while (s > 0 && (float)P.loop.at[s] > at)
-			s--;
-		const float a = P.loop.at[s], z = s + 1 < P.loop.n ? P.loop.at[s + 1] : P.loop.len;
-		going = P.loop.place[(s + 1) % P.loop.n];
-		near_ = clamp01((at - a) / (z - a));
+		int from;
+		float len;
+		near_ = the_move(&from, &going, &len);
 	} else if (k >= 0 && P.u < 1.0f) {
 		going = k;
 		near_ = P.u;
@@ -366,6 +387,8 @@ static void lights(void)
 		y = y * (0.25f + 0.75f * y) * (vw.playing && in < 0.2f ? 0.35f : 1.0f);
 		if (P.recording)
 			y = 1.0f - 0.9f * in;
+		if (P.tapped && P.now - P.tapped < 1000u)       /* the stop: one light the drone, all four the rush */
+			y = 1.0f + 0.6f * (float)(vw.stop_to + 3) - (float)i;
 		vw.led[4 + i] = (uint8_t)(255.0f * clamp01(y));
 	}
 	if (!vw.playing)
@@ -411,6 +434,7 @@ void panel_init(void)
 	P.loop = FIRST;
 	P.now = P.b = down_now = 0;
 	P.rock = P.saved = P.play_down = P.recording = 0;
+	P.tapped = 0;
 	panel_start();
 }
 void panel_start(void)

@@ -294,6 +294,9 @@ void gl_kit_rotate(int always);       /* audition only: the Kit rotates on every
  * bits) with the place it is written at, and a call for every block of the reverb's output (24 kHz) */
 const int16_t *gl_tape_now(uint32_t *w);
 extern void (*gl_ext_tail)(const float *l, const float *r, int n);
+/* GF_HEAD 1's slice, the next time it is put on: so many ms (0: the echo's length), and so much of the last one
+ * each time round */
+void gl_head_len(float ms, float shrink);
 #endif
 #ifdef GL_HOST_HITS
 /* a hit on the Kit, its own way: lane 0 the kick, 1 the snare, 3 the clank, 4 the tissue, 5 the Nord,
@@ -310,10 +313,12 @@ void gl_kit_map(float x, float y, int part);
 #endif
 #ifdef GL_HOST_PADS
 /* a channel's held notes (the pad, the drone, the saws, the strings, under gl_midi_note): seconds to the
- * top, and to -60 dB when let go; their filter follows their level. notes: how many the Rhodes may ring at
- * once, 1..4 (the quietest gives way). And any channel's level over its
+ * top, to -60 dB of the way to the level they stay at, and to -60 dB when let go; their filter, from start to
+ * end (0 shut, 1 open) in so many seconds from each note's beginning. notes: how many the Rhodes or
+ * the sequencer's saw may ring at once, 1..4 (the quietest gives way). And any channel's level over its
  * patch's, dry and sends, gliding there within the ms */
-void gl_held(int ch, float attack, float release, int notes);
+void gl_held(int ch, float attack, float decay, float sustain, float release, int notes);
+void gl_held_tone(int ch, float start, float end, float secs);
 void gl_ch_gain(int ch, float g);
 #endif
 void gl_kit_tune(int id, float v);    /* the Kit tuning page: one of its numbers (glag_kit.h, KT_*) */

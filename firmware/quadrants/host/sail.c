@@ -63,9 +63,9 @@ int main(int c, char **v)
 		}
 		if (ms % 1000 == 998) {
 			if (c < 6)
-				printf("%4d s  %.2f %.2f %.2f %.2f  %-20s %-8s bpm %6.2f bar %3u.%u  arp %d kit %d tex %d pad %d  lean %d cost %.1f  %6.1f dB peak %5.1f\n", ms / 1000 + 1,
+				printf("%4d s  %.2f %.2f %.2f %.2f  %-20s %-8s bpm %6.2f bar %3u.%u  arp %d kit %d tex %d pad %d  lean %d cost %.1f  char %2d glue %2d stop %2d guest %2d open %2d  %6.1f dB peak %5.1f\n", ms / 1000 + 1,
 				       (double)q->x[0], (double)q->x[1], (double)q->x[2], (double)q->x[3], qd_harbor_at(q->harbor)->name, qd_chord_name(q->prog, q->chord), (double)q->bpm,
-				       q->step / 16 + 1, q->step / 4 % 4 + 1, q->preset[0], q->preset[1], q->preset[2], q->preset[3], q->lean, (double)q->cost,
+				       q->step / 16 + 1, q->step / 4 % 4 + 1, q->preset[0], q->preset[1], q->preset[2], q->preset[3], q->lean, (double)q->cost, q->chr, q->glue, q->stop, q->guest, q->open,
 				       10.0 * log10(sum / 96000.0 / 1073741824.0 + 1e-12), 20.0 * log10(peak / 32768.0 + 1e-9));
 			sum = 0;
 			peak = 0;

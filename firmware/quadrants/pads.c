@@ -20,7 +20,7 @@ static struct {
 	uint8_t todo;                           /* ms until the next chord is worked out */
 	uint8_t wait[QD_LANES];                 /* ms before a voice's new note, while its old one dies */
 	uint8_t shape;                          /* the release in use: 0 a stop's, 1 a chord change's, 2 a hurry's */
-	int woke, thrown;                       /* ms: Glag's voice coming back; the stab going into the echo */
+	int woke;                               /* ms: Glag's voice coming back */
 } P;
 static uint32_t sig(int key, const chord_def *c) { return (uint32_t)(c - &PROG[0][0]) * 12u + (uint32_t)key + 1u; }
 static int count(void)
@@ -89,16 +89,15 @@ static void show(int i, int note)               /* a voice's row: a step for eac
 	for (int s = 0; s < 4; s++)
 		v->on[s] = v->note[s] ? 1 : 2;
 }
-static void now_(void)                          /* the notes of the chord that is on */
+static void now_as(int key, const chord_def *c)         /* this chord's notes, from now on */
 {
-	const chord_def *c = &PROG[vw.prog][vw.chord];
-	const uint32_t s = sig(vw.key, c);
+	const uint32_t s = sig(key, c);
 	if (P.planned && P.plan_sig == s)
 		for (int i = 0; i < QD_LANES; i++)
 			P.want[i] = P.plan[i];
 	else {
 		const int was[3] = {P.want[0], P.want[1], P.want[2]};
-		voicing(vw.key, c, was, P.want);
+		voicing(key, c, was, P.want);
 	}
 	P.sig = s;
 	P.planned = P.shape = 0;
@@ -108,12 +107,19 @@ static void now_(void)                          /* the notes of the chord that i
 			vw.lane[A + i].starts++;
 		}
 }
-static float change_s(void) { return 1.0f + 0.8f * vw.x[2]; }   /* a leaving note's seconds to -60 dB */
+static float change_s(void) { const float r = 0.45f * chr.r; return r < 0.25f ? 0.25f : r; }    /* a leaving note's seconds to -60 dB, on a change of chord */
+#define EARLY 8u                        /* sixteenths before its bar line that a chord begins to swell */
 static void held_step(uint32_t k)
 {
 	const chord_def *c = &PROG[vw.prog][vw.chord];
-	if (P.sig != sig(vw.key, c))
-		now_();
+	uint32_t left;
+	int key;
+	const chord_def *next = sea_ahead(k, &left, &key);
+	const uint32_t early = chr.back && !chr.glue ? EARLY : 0u;
+	if (left <= early && P.planned)         /* backwards: the next chord already */
+		now_as(key, next);
+	else if (left > early && P.sig != sig(vw.key, c))
+		now_as(vw.key, c);
 	if (count() < 3)
 		P.want[2] = 0;
 	else if (!P.want[2] && !P.planned) {
@@ -121,12 +127,9 @@ static void held_step(uint32_t k)
 		voicing(vw.key, c, P.want, o);          /* (room for three again) */
 		P.want[2] = o[2];
 	}
-	uint32_t left;
-	int key;
-	const chord_def *next = sea_ahead(k, &left, &key);
 	if (P.planned && P.plan_sig != sig(key, next))
 		P.planned = 0;                          /* (another harbor has come up since) */
-	if (!P.planned && (float)left * step_ms() <= 700.0f * change_s())
+	if (!P.planned && left > early && (float)(left - early) * beat_ms() <= 700.0f * change_s())
 		P.todo = 14;
 }
 /* the next chord's voices, a moment after the notes that start with the sixteenth */
@@ -159,7 +162,10 @@ static void held_tick(uint32_t inc)
 			P.wait[i]--;
 			continue;
 		}
-		const int go = P.planned ? P.plan[i] == P.want[i] ? P.want[i] : 0 : P.want[i];
+		int go = P.planned ? P.plan[i] == P.want[i] ? P.want[i] : 0 : P.want[i];
+		if (chr.alone && i)
+			go = 0;                 /* (a glue: the root alone) */
+		go -= go ? guest.sink : 0;
 		if (on_ && (p->off_note != go || P.parked || sea.hold_pad)) {
 			if (!P.planned && go) {         /* a change nobody saw coming: quickly */
 				P.shape = 2;
@@ -172,6 +178,8 @@ static void held_tick(uint32_t inc)
 		if (!on_ && go && !P.parked && !P.woke && !sea.hold_pad && may(3)) {
 			P.shape = P.shape == 2 ? 0 : P.shape;
 			on(A + i, go, i ? 84 : 92, 1 << 29);
+			if (!i)
+				cast(3, 3, 1500);
 			P.cool = 3;
 			return;
 		}
@@ -191,11 +199,9 @@ static void rhodes_tick(uint32_t inc)
 {
 	(void)inc;
 	plan();
-	if (P.thrown)
-		P.thrown--;
 	for (int i = 0; i < QD_LANES; i++)
 		if (P.wait[i] && --P.wait[i] == 0 && !P.parked && P.want[i] && vw.lane[A + i].level >= 0.02f)
-			on(A + i, P.want[i], P.woke - 8 * i, (int)((float)P.len * 0.25f * step_ms()));
+			on(A + i, P.want[i], P.woke - 8 * i, (int)((float)P.len * 0.25f * (vw.stop < -1 ? beat_ms() : step_ms())));
 }
 static void row(uint32_t k, int plays)
 {
@@ -213,7 +219,7 @@ static void rhodes_chord(uint32_t k)
 	uint32_t left;
 	int key;
 	if (P.sig != sig(vw.key, &PROG[vw.prog][vw.chord]))
-		now_();
+		now_as(vw.key, &PROG[vw.prog][vw.chord]);
 	if (count() < 3)
 		P.want[2] = 0;
 	sea_ahead(k, &left, &key);
@@ -224,7 +230,6 @@ static void rhodes_chord(uint32_t k)
  * thrown into the echo */
 static void stab_step(uint32_t k)
 {
-	rhodes_chord(k);
 	const uint32_t s = k % 16u;
 	int go = 0;
 	if (s % 4u == 2u) {
@@ -232,7 +237,7 @@ static void stab_step(uint32_t k)
 		if (go)
 			struck(k, 0.62f + 0.2f * rf(), 1.1f);
 		if (go && rf() < 0.25f)
-			P.thrown = 230;
+			cast(6, 3, 230);
 	}
 	row(k, go);
 }
@@ -244,7 +249,6 @@ static void comp_step(uint32_t k)
 		{{0, 2, 80}, {3, 3, 62}, {8, 3, 72}, {14, 2, 60}},
 		{{4, 2, 70}, {7, 4, 80}, {14, 1, 50}, {99, 0, 0}}};
 	static uint8_t which;
-	rhodes_chord(k);
 	const uint32_t s = k % 16u;
 	if (s == 0u)
 		which = (uint8_t)ri(4);
@@ -258,6 +262,21 @@ static void comp_step(uint32_t k)
 }
 
 /* ---- */
+void pads_beat(uint32_t k)
+{
+	if (HELD)
+		held_step(k);
+	else
+		rhodes_chord(k);
+}
+void pads_lead(void)
+{
+	if (HELD || P.parked)
+		return;
+	struck(0, 0.72f, KIND == STABS ? 1.1f : 2.0f);
+	row(vw.step - 1u, 1);
+}
+static void nothing(uint32_t k) { (void)k; }
 static const lane_def HOLD[QD_LANES] = {
 	{4, 16, 0, 1, 1, 0, 0.02f, 0.05f, 1.0f, 0, 0}, {4, 16, 0, 1, 1, 0, 0.02f, 0.05f, 1.0f, 0, 0}, {4, 16, 0, 1, 1, 0, 0.02f, 0.05f, 1.0f, 0, 0}};
 static const lane_def STRIKE[QD_LANES] = {
@@ -271,11 +290,11 @@ static void rolled(void)
 	}
 	P.sig = 0;
 	P.planned = P.shape = P.cool = P.len = P.todo = 0;
-	P.woke = P.thrown = 0;
+	P.woke = 0;
 }
 static void patch(float *c)
 {
-	const float a = vw.x[0], b = vw.x[1], x = vw.x[2], d = vw.x[3];
+	const float a = vw.x[0], d = vw.x[3];
 	/* silent, its last note gone: the channel waits on a voice that costs nothing */
 	const int out = fs[3] < 0.02f && fader[3] < 0.02f;
 	if (out != P.parked) {
@@ -288,20 +307,21 @@ static void patch(float *c)
 	}
 	if (out && lp[A].off_ms + lp[A + 1].off_ms + lp[A + 2].off_ms == 0)
 		pt.voice[3] = GV_MARIMBA;
-	/* swells alone, stabs over breaks */
-	const float att = 0.05f + 2.5f * x * (1.0f - 0.95f * b);
-	gl_held(3, att, P.shape == 0 ? 1.0f + 3.0f * x : P.shape == 1 ? change_s() : 0.25f, count());
+	/* the character's envelope and filter (char.c) */
+	gl_held(3, chr.a, chr.d, chr.s, P.shape == 0 ? chr.r : P.shape == 1 ? change_s() : 0.25f, count());
+	gl_held_tone(3, chr.f0, chr.f1, chr.ft);
 	c[CP_LEVEL] = PAD[KIND].level * fs[3];
 	c[CP_TONE] = clamp01((HELD ? 0.55f : 0.45f) + 0.15f * a - 0.25f * d);
 	c[CP_LENGTH] = KIND == STABS ? 0.25f : 0.5f;
-	c[CP_ECHO] = P.thrown ? 0.95f : PAD[KIND].echo;
+	c[CP_ECHO] = PAD[KIND].echo;
+	c[CP_VERB] = PAD[KIND].verb;
 	c[CP_PAN] = 0.5f;
 }
 const preset_def PAD[QD_PRESETS] = {
-	{GV_DRONE, 0, 0.32f, 0.4f, 0.30f, 0.55f, HOLD, rolled, held_step, held_tick, patch},
-	{GV_SUPER, 0, 0.27f, 0.5f, 0.40f, 0.60f, HOLD, rolled, held_step, held_tick, patch},
-	{GV_STRINGS, 0, 0.32f, 0.5f, 0.35f, 0.55f, HOLD, rolled, held_step, held_tick, patch},
-	{GV_PAD, 0, 0.32f, 0.3f, 0.35f, 0.50f, HOLD, rolled, held_step, held_tick, patch},
-	{GV_RHODES, 0, 0.62f, 0.4f, 0.25f, 0.40f, STRIKE, rolled, stab_step, rhodes_tick, patch},
-	{GV_RHODES, 0, 0.50f, 0.5f, 0.20f, 0.30f, STRIKE, rolled, comp_step, rhodes_tick, patch},
+	{GV_DRONE, 0.32f, 0.4f, 0.30f, 0.55f, HOLD, rolled, nothing, held_tick, patch},
+	{GV_SUPER, 0.27f, 0.5f, 0.40f, 0.60f, HOLD, rolled, nothing, held_tick, patch},
+	{GV_STRINGS, 0.32f, 0.5f, 0.35f, 0.55f, HOLD, rolled, nothing, held_tick, patch},
+	{GV_PAD, 0.32f, 0.3f, 0.35f, 0.50f, HOLD, rolled, nothing, held_tick, patch},
+	{GV_RHODES, 0.62f, 0.4f, 0.25f, 0.40f, STRIKE, rolled, stab_step, rhodes_tick, patch},
+	{GV_RHODES, 0.50f, 0.5f, 0.20f, 0.30f, STRIKE, rolled, comp_step, rhodes_tick, patch},
 };

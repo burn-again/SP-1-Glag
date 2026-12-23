@@ -1,9 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# measure.sh [OUTDIR] [places|parts]: the instrument's cycles on a model of the SP-1's Cortex-M4F.
+# measure.sh [OUTDIR] [places|ends|parts]: the instrument's cycles on a model of the SP-1's Cortex-M4F.
 #   places (by default): the 16 harbors, the centre, eight places at sea, and Everything with each
-#          punch-in and two places with FFWD held, against the two limits.
+#          punch-in and two places with FFWD held; and the 16 harbors and the centre at the rocker's two ends, from
+#          the visitor's first note on; against the two limits.
 #          Exits 1 when one is over: then it is not done.
+#   ends:  only the rocker's ends.
 #   parts: what each preset adds, for harbor.c's table, with that table's limit out of the way.
 # Needs arm-none-eabi-gcc, and python3 with unicorn and capstone. Some minutes on 4 cores.
 set -e
@@ -15,7 +17,7 @@ if [ "$1" = one ]; then              # (one NAME AT PINS SEED WARM MEAS [FLAGS],
 	shift 7
 	Q="$HERE/.."
 	arm-none-eabi-gcc $F -nostdlib -w "-DSCN_AT=$AT" "-DSCN_PINS=$PINS" -DSCN_SEED="$SEED" -DWARM="$WARM" -DMEAS="$MEAS" "$@" -T "$LL/link.ld" -o "$OUTDIR/$N.elf" \
-		"$HERE/harness.c" $(for f in quadrants harbor panel drama arps percs texs pads room; do echo "$Q/$f.c"; done) "$OUTDIR/glag.o" -lgcc 2>"$OUTDIR/$N.err" || { cat "$OUTDIR/$N.err"; exit 1; }
+		"$HERE/harness.c" $(for f in quadrants harbor char rocker panel drama arps percs texs pads room; do echo "$Q/$f.c"; done) "$OUTDIR/glag.o" -lgcc 2>"$OUTDIR/$N.err" || { cat "$OUTDIR/$N.err"; exit 1; }
 	python3 "$LL/dev_cpu.py" "$OUTDIR/$N.elf" "$OUTDIR/$N.json" >/dev/null
 	exit
 fi
@@ -34,6 +36,15 @@ arm-none-eabi-gcc $F -w -c -o "$OUT/glag.o" "$HERE/../qd_glag.c"
 		for p in 0 1 2 3; do echo "tex$p 1,1,1,0 0,4,$p,0 3 $N"; done
 		echo "texbase 1,1,0.55f,0 0,4,1,0 3 $N"
 	else
+		for h in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+			for n in -3 2; do
+				printf 'h%02d%s %d,%d,%d,%d -1,-1,-1,-1 3 2500 5000 -DSCN_ROCK=%d\n' $h $([ $n = 2 ] && echo rush || echo drone) $((h >> 3 & 1)) $((h >> 2 & 1)) $((h >> 1 & 1)) $((h & 1)) $n
+			done
+		done
+		for h in 10 13 14 15; do printf 'h%02dx2 %d,%d,%d,%d -1,-1,-1,-1 3 2500 5000 -DSCN_ROCK=1\n' $h $((h >> 3 & 1)) $((h >> 2 & 1)) $((h >> 1 & 1)) $((h & 1)); done
+		for n in -3 -2 1 2; do echo "centre$n 0.5f,0.5f,0.5f,0.5f -1,-1,-1,-1 3 2500 5000 -DSCN_ROCK=$n"; done
+	fi
+	if [ "$WHAT" = places ]; then
 		for h in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
 			printf 'h%02d %d,%d,%d,%d -1,-1,-1,-1 3 4000 5000\n' $h $((h >> 3 & 1)) $((h >> 2 & 1)) $((h >> 1 & 1)) $((h & 1))
 		done
@@ -68,7 +79,7 @@ for k in sorted(R):
     a, w = R[k]["avg"] / B, R[k]["worst"] / B
     good = a <= AVG and w <= WORST
     bad += not good
-    print(f"{'pass' if good else 'OVER'}  {k:7s} {a:5.1f} average, {w:5.1f} worst 2 ms block, stack {R[k]['stack']} B")
+    print(f"{'pass' if good else 'OVER'}  {k:9s} {a:5.1f} average, {w:5.1f} worst 2 ms block, stack {R[k]['stack']} B")
 print(f"limits {AVG} and {WORST}: " + ("all inside" if not bad else f"{bad} over"))
 sys.exit(1 if bad else 0)
 P

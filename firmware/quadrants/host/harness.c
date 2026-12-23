@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * Bare-metal harness for the cycle count: the instrument on a Cortex-M4F, run under
  * ../../living_lfo/host/cpu/dev_cpu.py. One scenario a build: SCN_AT the four sliders, SCN_PINS a preset for each
- * part or -1 (the nearest harbor's), SCN_SEED, SCN_STOP, SCN_HOLD the buttons held. WARM blocks unweighed, then MEAS blocks of 96 frames
+ * part or -1 (the nearest harbor's), SCN_SEED, SCN_STOP, SCN_HOLD the buttons held,
+ * SCN_ROCK the rocker's stop, -3 to 2: then the weighing starts when that end's visitor comes. WARM blocks unweighed, then MEAS blocks of 96 frames
  * (2 ms, as the firmware renders), each between writes of 1 and 2 to `mark`; 3 is the end. */
 #include <stddef.h>
 #include <stdint.h>
@@ -67,6 +68,18 @@ int main(void)
 #ifdef SCN_STOP
 	qd_play(0);
 	for (int i = 0; i < 2000; i++)
+		qd_render(b, 96, 1.0f);
+#endif
+#ifdef SCN_ROCK
+	for (int n = SCN_ROCK; n; n += n < 0 ? 1 : -1) {
+		qd_buttons(n < 0 ? QB_RWD : QB_FFWD);
+		for (int i = 0; i < 50; i++)
+			qd_render(b, 96, 1.0f);
+		qd_buttons(0);
+		for (int i = 0; i < 50; i++)
+			qd_render(b, 96, 1.0f);
+	}
+	for (int i = 0; i < 12000 && !qd_look()->guest; i++)
 		qd_render(b, 96, 1.0f);
 #endif
 #ifdef SCN_HOLD

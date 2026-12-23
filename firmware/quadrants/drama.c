@@ -14,6 +14,7 @@ struct drama_ drama;
 static struct {
 	uint8_t pat, was;               /* the pattern for these two bars, and the last: 0 none */
 	uint8_t both;                   /* in both bars, or in the second */
+	uint8_t own;                    /* it is the harbor's own */
 	uint8_t building, landing;      /* FFWD is held; it was let go, and everything waits */
 	uint32_t from, land;            /* the sixteenths (tick's) of the build's start and of the landing */
 	uint32_t rng;
@@ -55,6 +56,10 @@ static int whose(int t, int up)
 static int pattern(uint32_t s)
 {
 	const int up = up_now(), e = (int)(s / 2u);
+	if (D.own) {
+		const int m = char_drop((uint32_t)e);
+		return m && !(m & up) ? ALL : m;
+	}
 	const uint8_t *p = PAT[D.pat];
 	const int m = p[0] >= TURN ? whose(e / (p[0] - TURN), up) : p[e];
 	return m && !(m & up) ? ALL : m;        /* (never a part's rest with nothing else to hear) */
@@ -68,6 +73,7 @@ static void draw(float much)
 		p = FROM[c] + (p - FROM[c] + 1) % N[c];
 	D.was = D.pat = (uint8_t)p;
 	D.both = much >= 0.6f;
+	D.own = char_own() && dice() % 3u != 0u;        /* two times in three */
 }
 /* the pause before the return, in sixteenths */
 static uint32_t pause(void) { const float d = vw.x[3]; return d < 0.3f ? 0u : d < 0.6f ? 4u : d < 0.9f ? 8u : 16u; }
@@ -77,11 +83,16 @@ static uint32_t pause(void) { const float d = vw.x[3]; return d < 0.3f ? 0u : d 
 uint32_t drama_wait(uint32_t k)
 {
 	const uint32_t bar = 16u - k % 16u;
+	if (chr.glue && chr.to != chr.now)
+		return bar;                     /* (after a glue everything lands together) */
+	if (char_wait())
+		return bar + 16u;
 	return pause() && (vw.arc == 5u || vw.arc == 6u) ? bar + 16u * (7u - vw.arc) : bar;
 }
 void drama_restart(void) { vw.arc = 0; }
+int drama_glue(void) { return vw.arc == 6u && pause() && !D.building && !D.landing; }
 /* a sixteenth begins; entry: how many until a new key, or 99 */
-void drama_step(uint32_t k, uint32_t entry)
+void drama_step(uint32_t k, uint32_t entry, int landed)
 {
 	const uint32_t s = k % 16u;
 	const float d = vw.x[3];
@@ -90,13 +101,9 @@ void drama_step(uint32_t k, uint32_t entry)
 		draw(vw.x[1] * (0.5f + 0.5f * d));
 	const uint8_t before = vw.open;
 	int open = D.both || vw.arc % 2u ? pattern(s) : ALL, quick = 0;
-	if (vw.arc == 6u && pause()) {          /* the kit rolls into the pause */
-		drama.roll = 1;
-		open |= KT;
-	}
 	if (vw.arc == 7u && s >= 16u - pause())
 		open = 0;
-	if (s == 0u && vw.arc == 0u && (!before || D.landing))
+	if (s == 0u && (landed || (vw.arc == 0u && (!before || D.landing))))
 		drama.home = 1;                 /* the return, on the root */
 	if (D.building) {                       /* turns of a beat, then an eighth, then each sixteenth */
 		const uint32_t at = tick - D.from, len = at < 16u ? 4u : at < 32u ? 2u : 1u;
@@ -106,7 +113,7 @@ void drama_step(uint32_t k, uint32_t entry)
 		drama.roll = at >= 32u;
 	} else
 		drama.lift = 0;
-	if (entry <= 4u && vw.v[3] > 0.3f)      /* before a new key, a beat of nothing: the tails ring into it */
+	if (entry <= 4u && vw.v[3] > 0.3f && !guest.on) /* before a new key, a beat of nothing: the tails ring into it */
 		open = 0;
 	if (D.landing) {
 		if (drama.home)
@@ -116,11 +123,26 @@ void drama_step(uint32_t k, uint32_t entry)
 	}
 	if (drama.home)
 		open = ALL;
+	else if (guest.mask && open == ALL) {
+		open = guest.mask;
+		quick = 1;
+	}
+	if (chr.glue && !D.building && !D.landing) {
+		vw.open = (uint8_t)char_glue(s, up_now());
+		return;
+	}
 	/* a part whose turn begins is heard to begin */
 	if ((s % 2u == 0u || quick) && open != ALL && open)
 		drama.lead = (uint8_t)(open & ~before);
 	if (drama.home)
-		drama.lead = ALL;
+		drama.lead = AR | KT;
+	if (s % 2u && s < 15u && open) {        /* a turn's last note goes into the echo */
+		const int gone = open & ~pattern(s + 1u);
+		if (gone & AR)
+			cast(13, 0, 230);
+		if (gone & KT)
+			cast(13, 1, 230);
+	}
 	vw.open = (uint8_t)open;
 }
 /* the arc's growth, 0 to 1 over six bars; what it leaves of a part's fader */
@@ -155,7 +177,7 @@ int drama_lands(void) { return D.landing && (int32_t)(tick - D.land) >= 0; }
 /* ---- the punch-ins, each ms: on the echo's tape and the reverb, with the dry sound turned down ---- */
 void drama_ms(void)
 {
-	const uint8_t p = sea.punch;
+	const uint8_t p = sea.punch ? sea.punch : chr.head ? chr.head : guest.head;
 	if (p != D.head) {
 		if (D.head == 4)
 			gl_perform(GF_HOLD_VERB, 0.0f);
@@ -163,12 +185,15 @@ void drama_ms(void)
 			gl_perform(GF_HEAD, 0.0f);
 		if (p == 4)
 			gl_perform(GF_HOLD_VERB, 1.0f);
-		else if (p)
+		else if (p) {
+			/* a glue repeats the last beat; a visitor the last eighth, shorter each time; a punch-in the echo's length */
+			gl_head_len(sea.punch ? 0.0f : (chr.head ? 4.0f : 2.0f) * beat_ms(), sea.punch || chr.head ? 1.0f : 0.8f);
 			gl_perform(GF_HEAD, (float)p);
+		}
 		D.head = p;
 		sea.hold_pad = p == 4;          /* (the reverb held costs what the pad does) */
 	}
-	const float to = p ? 0.15f : 1.0f;
+	const float to = !p ? 1.0f : sea.punch || chr.head ? 0.15f : 0.4f;
 	if (D.dry != to || gain[3] != D.pad) {
 		D.dry += D.dry < to - 0.0425f ? 0.0425f : D.dry > to + 0.0425f ? -0.0425f : to - D.dry;
 		D.pad = gain[3];
@@ -181,6 +206,7 @@ void drama_init(uint32_t seed)
 {
 	static const struct drama_ Z;
 	drama = Z;
+	D.own = 0;
 	D.pat = D.was = D.both = D.building = D.landing = 0;
 	D.rng = seed ^ 0x3C6EF372u;
 	D.dry = drama.dry = 1.0f;

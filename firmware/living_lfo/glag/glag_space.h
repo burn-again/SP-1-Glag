@@ -70,6 +70,10 @@ void (*gl_ext_tail)(const float *l, const float *r, int n) = 0;
  * rate falling to nothing over 0.7 s, the level with it), 3 reverse (the rate slewing through
  * zero to -1 over ~25 ms). Off, the live echo comes back over 25 ms and the tape runs on. */
 static struct { float back, rate, xf, L; uint32_t w0; uint8_t mode; } rhd;
+#ifdef GL_HOST_TEX
+static float hd_ms, hd_less = 1.0f;
+void gl_head_len(float ms, float shrink) { hd_ms = ms; hd_less = shrink; }
+#endif
 static float hd_read(float back)
 {
 	const uint32_t k = (uint32_t)back;
@@ -82,6 +86,10 @@ static float hd_tick(int head, float len)          /* one 8 kHz sample of the he
 	if (head && !rhd.mode) {                         /* engaged: from where the long head reads */
 		rhd.w0 = tp.w;
 		rhd.L = len < 400.0f ? 400.0f : len > 16000.0f ? 16000.0f : len;
+#ifdef GL_HOST_TEX
+		if (hd_ms > 0.0f)
+			rhd.L = clampf(hd_ms * (TAPE_SR / 1000.0f), 400.0f, 16000.0f);
+#endif
 		rhd.back = head == 1 ? rhd.L : len;
 		rhd.rate = 1.0f;
 	}
@@ -96,11 +104,22 @@ static float hd_tick(int head, float len)          /* one 8 kHz sample of the he
 	float y, g = 1.0f;
 	if (rhd.mode == 1) {
 		y = hd_read(rhd.back);
+#ifdef GL_HOST_TEX
+		const float again = rhd.L * hd_less < 400.0f ? 400.0f : rhd.L * hd_less;        /* the next time round */
+		if (rhd.back < 40.0f)
+			y = y * (rhd.back * (1.0f / 40.0f)) + hd_read(rhd.back + again) * (1.0f - rhd.back * (1.0f / 40.0f));
+		rhd.back -= 1.0f;
+		if (rhd.back <= 0.0f) {
+			rhd.L = again;
+			rhd.back += rhd.L;
+		}
+#else
 		if (rhd.back < 40.0f)                        /* the seam: into the slice's start */
 			y = y * (rhd.back * (1.0f / 40.0f)) + hd_read(rhd.back + rhd.L) * (1.0f - rhd.back * (1.0f / 40.0f));
 		rhd.back -= 1.0f;
 		if (rhd.back <= 0.0f)
 			rhd.back += rhd.L;
+#endif
 	} else {
 		if (rhd.mode == 2) {
 			rhd.rate -= 1.0f / (0.7f * TAPE_SR);

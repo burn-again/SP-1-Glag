@@ -24,7 +24,6 @@ typedef struct {
 
 typedef struct {
 	uint8_t voice;                  /* enum gl_voice */
-	uint8_t chord_steps;            /* sixteenths a chord (the arps': the others follow) */
 	float level, chr, echo, verb;   /* the channel's */
 	const lane_def *lane;           /* QD_LANES of them */
 	void (*rolled)(void);           /* after a new roll, or 0 */
@@ -58,6 +57,15 @@ extern uint32_t clock_ph;               /* into the sixteenth, 2^32 one */
 extern uint32_t tick;                   /* sixteenths played since power-on: the step after this one */
 extern gl_patch pt;
 
+/* a part's own time: its steps last 2^-pace sixteenths; REST: it takes none. Bars and chords keep the clock's */
+#define REST (-9)
+#define QD_NONE_K 0xFFFFFFFFu
+extern int8_t pace[QD_QUADS];
+void part_pace(int q, int p);
+uint32_t part_at(int q, uint32_t *ph);  /* the step it is on, and how far in */
+void parts_from(uint32_t k);            /* every line begins again at sixteenth k */
+float beat_ms(void);                    /* a sixteenth of the clock's; step_ms() is a step of the part at work */
+
 const lane_def *ld(int l);              /* a line's ranges, in the preset playing */
 float rf(void);                         /* the dice, 0..1, from the seed: each quadrant has its own */
 int ri(int n);
@@ -69,12 +77,16 @@ void drift(int l);                      /* now and then, one of a loop's steps m
 float dens(int l);                      /* the share of its steps a loop plays now */
 float step_ms(void);
 void on(int l, int note, int vel, int ms);
+void lent(int l, int note, int vel, int ms);    /* a visitor's note, in the voice it brought to the arps' channel */
+void arps_back(void);                   /* the arps' channel changes voice: its notes end */
+void lens_now(void);                    /* lines have other lengths: the view's, and each keeps its first notes */
 void shown(int l, int note, int vel, int ms);   /* a hit made some other way, for the view */
 /* a line that is a loop of steps: the step it is on if that one plays now, else -1 */
 int turn(int l, uint32_t k);
 float loud(int l, float accent);        /* how loud, 0..1: its velocity, its fader, its wave */
 uint32_t chord_at(uint32_t k);          /* sixteenths into this chord, at step k */
 int chord_steps(void);                  /* sixteenths a chord */
+void patch_soon(void);                  /* the patch, as soon as there is a quiet block for it */
 int may(int q);                         /* may this part start a note now? */
 void let_go(int l);                     /* a held note's end */
 int swap_to(int q, int p);              /* a part onto another preset, the clock running on: its lines anew */
@@ -85,7 +97,8 @@ extern struct sea_ {
 	float kit_tone, kit_len;        /* the kit's coupling, added to each hit's own (0 outside the sea) */
 	float leap;                     /* the arps' chance of an octave up */
 	float hammer;                   /* how much of it there is */
-	uint32_t next;                  /* the step the next chord starts on */
+	uint32_t from, next;            /* the steps this chord began on, and the next one does */
+	uint32_t swing;                 /* how late the off steps are, 2^32 a step */
 	uint8_t punch;                  /* the punch-in held, 1..4, or 0 */
 	uint8_t hold_pad;               /* the pad has let go for a while: the reverb is frozen */
 } sea;
@@ -98,9 +111,64 @@ void sea_step(uint32_t k);              /* a sixteenth begins, before the parts 
 void sea_hold(int q, int p);            /* the page's: a part held to one preset, or let go (-1) */
 const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key);      /* the chord after this one, in how many sixteenths */
 int sea_leap(void);                     /* the arps' dice for it */
-void sea_bend(float bpm);               /* the rocker's: the tempo off the harbors' own, until the next one */
+void sea_long(void);                    /* how long a chord lasts, worked out again: the rocker has moved */
+int sea_home(int up, int prog);         /* on the next bar line, the key so many semitones up and these chords; prog -1, the harbor's own */
+int sea_wanted(int q);                  /* the preset a part should play, or QD_NONE */
+float sea_there(void);                  /* how near the nearest harbor is, 0..1 */
 void sea_fifth(int up);                 /* the key up so many semitones, on the next bar line */
 void sea_build(int on);                 /* FFWD held; let go, the drop (drama.c) */
+
+/* ---- char.c: what stays with the sound until halfway to the next harbor ---- */
+enum { G_WASH = 1, G_STOP, G_FILTER, G_SLOWING, G_KIT, G_STUTTER, G_THROW, G_ROOT, G_HITS, G_VAMP, G_FILL };
+extern struct chr_ {
+	uint8_t now, to;                /* whose character sounds; whose is coming, while its glue plays */
+	uint8_t glue;                   /* the glue playing (G_), or 0 */
+	uint8_t swap;                   /* parts (bits) that change instrument under it */
+	uint8_t alone;                  /* the pad holds only its lowest note */
+	uint8_t head;                   /* the echo's read head, for a stutter */
+	uint8_t back;                   /* the pad starts a chord early and swells into it */
+	float sink, lean;               /* every tone lower, 0..1; the tempo's lean back, 1 none */
+	float a, d, s, r, f0, f1, ft;   /* the held notes' envelope, seconds; their filter's start, end and time */
+	float pad;                      /* the pad's level now, under the gate and the dropouts */
+	uint16_t cast[QD_QUADS];        /* ms a part goes on into the echo */
+} chr;
+void char_init(void);
+void char_start(int h);
+int char_bar(uint32_t k);               /* a bar line. 1: a new character has landed */
+int char_wait(void);                    /* would a key due now wait for a glue's bar? */
+int char_glue(uint32_t s, int up);      /* the parts open in the glue's sixteenth s */
+void char_tick(void);                   /* 50 times a second */
+void char_ms(void);
+void char_patch(void);
+int char_drop(uint32_t e);              /* the harbor's own dropouts: the parts open in eighth e */
+int char_own(void);                     /* has it any? */
+int len_now(int l);                     /* the steps an arps' or a kit's line should have: the harbor's, a visitor's, its own */
+#define len_of(l) ((int)vw.lane[l].len) /* and has: set as each sixteenth begins */
+int euclid(uint32_t s, int hits, int steps);    /* does step s of so many play, with the hits spread evenly? */
+int char_euclid(void);
+void cast(int h, int q, int ms);        /* harbor h throws this note of part q's into the echo */
+
+/* ---- rocker.c: the stops of time, and what comes in at its ends ---- */
+#define SLOW(h) (1 + (h))               /* a visitor's number: a harbor's on the drone's side, and on the rush's */
+#define FAST(h) (17 + (h))
+extern struct guest_ {
+	uint8_t on;                     /* the visitor that is here, or 0 */
+	uint8_t len[QD_LANES * 2];      /* lines it gives other lengths, or 0 */
+	uint8_t head;                   /* the echo's read head: 1 repeating, shorter each time, 3 backwards */
+	uint8_t sink;                   /* semitones the held pad is down */
+	int8_t lift;                    /* and the arps up */
+	uint8_t mask;                   /* the only parts to be heard, or 0 */
+	uint8_t string;                 /* the echo tuned to the root */
+	float thin, soft;               /* the share of the arps' notes left; the arps' and the kit's loudness */
+	float gate;                     /* the pad's level, or under 0 the harbor's own gate */
+} guest;
+void time_init(uint32_t seed);
+void time_tap(int by);                  /* the rocker tapped: a stop slower (-1), faster (1) */
+void time_step(uint32_t k);             /* a sixteenth begins */
+void guest_beat(int q, uint32_t k);     /* and each part's turn to play in it */
+void guest_ms(void);
+void guest_patch(void);
+void guest_leave(void);
 
 /* ---- drama.c ---- */
 extern struct drama_ {
@@ -111,8 +179,9 @@ extern struct drama_ {
 	float dry;                      /* the dry sound under a punch-in */
 } drama;
 void drama_init(uint32_t seed);
-void drama_step(uint32_t k, uint32_t entry);
+void drama_step(uint32_t k, uint32_t entry, int landed);     /* landed: a new character begins here */
 uint32_t drama_wait(uint32_t k);
+int drama_glue(void);                   /* does the arc want a bar of glue now? */
 void drama_restart(void);
 void drama_ms(void);
 float drama_grow(void);
@@ -126,12 +195,22 @@ void room_init(uint32_t seed);
 void room_step(float amount);           /* each sixteenth */
 void room_ms(float amount);
 void room_hit(float vel);               /* a knock, now */
-void room_mix(float *hl, float *hr, float *v);
+void room_call(int knocks, float gap, float shrink);    /* this many now, gap ms apart, each gap so much of the last */
+void room_mix(float *hl, float *hr, float *e, float *v);
+
+/* ---- pads.c ---- */
+void pads_beat(uint32_t k);             /* a sixteenth of the clock's: the chords */
+void pads_lead(void);                   /* a stab, now (the held ones have none) */
+
+/* ---- percs.c ---- */
+void perc_drum(int lane, int note, float vel, float len);       /* one drum of the kit, now: 0 a kick, 1 a snare, 2 a hat, 7 a ghost */
+void perc_ring(int note, float vel, int ms);                    /* a gong on the arps' channel, lent to it */
 
 /* ---- panel.c ---- */
 void panel_init(void);
 void panel_start(void);                 /* with the hands, where the sliders are */
 void panel_ms(void);
+int panel_ahead(float *in);             /* the harbor a glide or a mix is headed for, and the sixteenths to its middle; -1: none */
 void tex_init(void);                    /* the textures' place in Glag's mix */
 int in_chord(int note);                  /* is it one of the chord's tones, in any octave */
 void notes_now(void);                   /* the view's notes, from the tones */
