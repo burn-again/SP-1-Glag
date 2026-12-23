@@ -47,8 +47,10 @@ typedef struct {
 	uint8_t preset[QD_QUADS], light;
 	uint32_t seed;
 	/* the harbors */
-	uint8_t harbor, due;            /* whose key and chords sound; the one entered, waiting for the bar (QD_NONE) */
-	uint8_t near_;                  /* the nearest, whose instruments are wanted: bits F1 8, F2 4, F3 2, F4 1 */
+	uint8_t harbor, due;            /* whose key and chords sound; the one all four are at, waiting for the bar (QD_NONE) */
+	uint8_t to, turn;               /* the one on its way in, or QD_NONE; and in which of its four bars, 1..4 */
+	uint8_t near_;                  /* the nearest to the sliders: bits F1 8, F2 4, F3 2, F4 1 */
+	float hard, soft, remix;        /* the sliders on home, 0..1: more percussive, softer, remixed */
 	uint8_t entries;                /* counts up as a harbor's key is taken */
 	uint8_t lean;                   /* what sits out for the CPU's sake: 1 the texture, 2 a pad note, 3 the pad's voice */
 	uint8_t open;                   /* bits: the parts that may start notes now */
@@ -64,8 +66,8 @@ typedef struct {
 	uint8_t arc;                    /* the bar of the eight F4 shapes, 0..7: 6 the rolls, 7 the pause */
 	uint8_t build;                  /* FFWD is held */
 	/* what stays with the sound, and the rocker */
-	uint8_t chr, glue;              /* the harbor whose character sounds; the glue playing, 1..11 (HARBORS.md, 3b), or 0 */
-	uint8_t changes;                /* counts up as a new character lands */
+	uint8_t chr, glue;              /* home: the last harbor entered; the glue playing, 1..11 (HARBORS.md, 3b), or 0 */
+	uint8_t changes;                /* counts up as the four bars into a harbor end */
 	int8_t stop, stop_to;           /* the rocker's stop, -3 the drone (1/8) .. 2 the rush (x4); and the one tapped to, from the next beat */
 	uint8_t guest;                  /* what has come in at its end: 1 + the harbor's code, 17 + on the fast side, or 0 */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */

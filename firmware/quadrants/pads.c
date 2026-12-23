@@ -26,7 +26,8 @@ static uint32_t sig(int key, const chord_def *c) { return (uint32_t)(c - &PROG[0
 static int count(void)
 {
 	static const uint8_t N[6] = {2, 3, 3, 3, 3, 2};
-	const int n = KIND == SOFT && vw.near_ == 15 ? 2 : N[KIND];
+	/* (with F3 on its way down, a chord thins) */
+	const int n = (KIND == SOFT && sea.at[3] == 15) || (N[KIND] > 2 && vw.x[2] < 0.35f && qd_harbor_at(sea.at[3])->inst[3] != QD_NONE && (sea.at[3] & 2)) ? 2 : N[KIND];
 	return vw.lean >= 2 && n > 2 ? 2 : n;
 }
 /* the note of pitch class pc nearest to m, from lo to lo + 23 */

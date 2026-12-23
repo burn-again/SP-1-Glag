@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * The harbors and the sea between them (HARBORS.md). Four sliders, a b c d, each 0 to 1. All four at an
- * end is a harbor: it sets the key, the scale and the chords, and they stay until another harbor is
- * entered. Everywhere every slider pushes every part, a place in the middle keeps moving by itself,
- * and each part plays the instrument of the nearest harbor. */
+ * end is a harbor. The last one entered is home: its key, chords, tempo, instruments and character stay, and
+ * the sliders remix it, until all four are at another. Then the new one comes in over four bars, a part at a
+ * time, with nothing stopped. */
 #include "qd_core.h"
 
 /* the parts' presets, as their files number them */
@@ -41,6 +41,10 @@ static const float LOG_BPM[QD_HARBORS] = {      /* log2 of each tempo */
 static const float FLOOR[QD_HARBORS] = {0.75f, 0.85f, 0, 0, 0, 0, 0, 0, 0, 0.6f, 0, 0, 0, 0.8f, 0, 0};
 static const float DEPTH[QD_HARBORS] = {0.35f, 0, 0.75f, 0.60f, 0, 0, 0.80f, 0.95f, 0, 0, 0.75f, 0, 0, 0, 0, 1.0f};
 
+/* how percussive each harbor is, 0 to 1. A slider on its way to a percussive one makes home more so; to one that
+ * isn't, home gets softer, slower and darker */
+static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f, 0.8f, 0.4f, 0.8f, 0.2f, 0.2f, 1.0f, 0.9f, 0.9f, 0.9f};
+
 /* ---- the CPU, in points: 1 % of the 64 MHz, on the model (host/measure.sh). The sum of what is
  * about to play stays under LIMIT; it comes from this table and never from the live load, so that
  * the page and the SP-1 choose alike ---- */
@@ -56,16 +60,22 @@ static const float C_PAD[6] = {5.4f, 15.6f, 10.9f, 7.5f, 4.5f, 5.2f}, C_PAD2[6] 
 struct sea_ sea;
 static struct {
 	uint32_t ph[4], rng;            /* the drift's waves; the dice for small things */
-	float w[4], wt[QD_HARBORS];     /* each slider's wildness; each harbor's weight */
+	float v[4];                     /* the sliders as the sound follows them: a whole throw takes a bar */
+	float wt[QD_HARBORS];           /* each harbor's weight */
 	float tempo;                    /* log2 of it, smoothed */
+	float free;                     /* how much the sliders remix home: 1, and 0 on the way into another */
+	float lv[QD_QUADS];             /* each part's level before the arc's */
 	uint8_t shift;                  /* semitones the key goes up at the next bar line */
 	struct { uint8_t up, prog; } home, was; /* City pop's other homes: the one wanted, and the one that is on */
 	uint32_t spare;                 /* the step since which there has been room to bring something back */
-	uint8_t fresh, up;              /* up: which sliders count as up, for the instruments */
+	uint8_t fresh, up;              /* up: which sliders are past the middle */
 	uint8_t held[QD_QUADS];         /* the page's choice for a part, or NO */
 	uint8_t still[QD_QUADS];        /* ticks a part has been silent, to 100: two seconds */
-	float depth;                    /* how far the texture playing goes */
-	float tex;                      /* its fader, whether there is room for it or not */
+	/* the four bars into another harbor */
+	uint32_t k0;                    /* the bar line they began on */
+	uint8_t old, turned;            /* the harbor left; its key has given way */
+	uint8_t when[QD_QUADS], same;   /* the sixteenth each part changes hands in; those (bits) that keep their instrument */
+	float from[QD_QUADS];           /* and its level at the start */
 } S;
 
 static float dice(void)
@@ -82,29 +92,28 @@ static float swing(uint32_t p)
 }
 
 /* ---- which instruments ---- */
-/* the preset a part should play: the nearest harbor's. Where that one leaves the part out but its slider
- * is on the way up, that of the harbor with the slider up */
+/* the preset a part should play: its harbor's, or where that one leaves the part out, one made for it */
+static int own(int h, int q)
+{
+	static const uint8_t UP[QD_QUADS] = {8, 4, 0, 2};
+	return H[h].inst[q] != NO ? H[h].inst[q] : H[h | UP[q]].inst[q];
+}
 static int wanted(int q)
 {
-	static const uint8_t OWN[QD_QUADS] = {8, 4, 0, 2};
-	const int at = chr.glue ? chr.to : chr.now;     /* (the instruments are part of the character) */
-	int p = H[at].inst[q];
+	int p = own(sea.at[q], q);
 	if (S.held[q] != NO)
 		return S.held[q];
 	if (q == 3 && vw.stop <= -2) {          /* slow, something always holds */
-		if (p == NO)
+		if (H[sea.at[3]].inst[3] == NO)
 			return DRONE_;
 		if (p == COMP_ && vw.stop == -3)
 			return PADV_;
 	}
-	if (p == NO)
-		p = H[at | OWN[q]].inst[q];
 	if (q == 3 && vw.lean >= 3 && (p == SUPER_ || p == STRINGS_))
 		p = PADV_;
 	return p;
 }
 int sea_wanted(int q) { return wanted(q); }
-float sea_there(void) { return S.wt[S.up]; }
 static float c_part(int q, int p)
 {
 	return q == 0 ? C_ARP[p] : q == 1 ? C_KIT[p] : q == 2 ? 0.0f : C_PAD[p];
@@ -137,12 +146,12 @@ static float cost(int lean)
 	/* (the dropouts, where they are thick, take a third off the arps and the kit) */
 	const float gaps = 1.0f - 0.35f * ramp01(vw.x[1] * (0.5f + 0.5f * vw.x[3]), 0.45f, 1.0f);
 	float c = SPACE;
-	const float arps = C_ARP[vw.preset[0]] * ramp01(vw.x[0], 0.04f, 0.30f) * gaps, kit = C_KIT[vw.preset[1]] * ramp01(vw.x[1], 0.04f, 0.30f) * gaps;
+	const float arps = C_ARP[vw.preset[0]] * ramp01(S.lv[0], 0.04f, 0.30f) * gaps, kit = C_KIT[vw.preset[1]] * ramp01(S.lv[1], 0.04f, 0.30f) * gaps;
 	if (vw.stop <= -2)                      /* slow: hardly any notes, but room is kept for the visitor */
 		c += (chr.now == 3 ? 10.0f : C_GUEST) + (vw.stop == -2 ? 0.5f * arps + 0.3f * kit : 0.0f);
 	else
 		c += arps + kit + (vw.stop >= 1 ? (vw.preset[0] == LOOPS_ ? 0.5f : 1.0f) * C_FAST * ramp01(arps + kit, 0.0f, 6.0f) : 0.0f);
-	if (lean < 1 && S.tex > 0.02f)
+	if (lean < 1 && S.lv[2] > 0.02f)
 		c += C_TEX;
 	if (sea.punch)                          /* (the reverb frozen: the pad has let go for it) */
 		c += sea.punch == 4 ? 4.1f : 0.7f;
@@ -172,27 +181,32 @@ static void budget(void)
 }
 
 /* ---- where the sliders are ---- */
+#define COMING (vw.due != NO || sea.to != NO)
+static float ahead(float x, float to, float most) { return x < to - most ? x + most : x > to + most ? x - most : to; }
 static void where(int at_once)
 {
-	float far = 0.0f;
+	/* a whole throw takes a bar to be heard; on the way into another harbor, the four */
+	const float most = at_once ? 1.0f : 20.0f / ((COMING ? 64.0f : 16.0f) * beat_ms());
+	float w[4], sw[4], far = 0.0f;
 	for (int i = 0; i < 4; i++) {
-		const float v = vw.v[i];
-		S.w[i] = 4.0f * v * (1.0f - v);
-		far += S.w[i];
+		const float v = S.v[i] = ahead(S.v[i], vw.v[i], most);
+		w[i] = 4.0f * v * (1.0f - v);
+		far += w[i];
+		sw[i] = swing(S.ph[i]);
 	}
 	static const uint32_t TURN[4] = {3734780u, 2770965u, 2095120u, 1455931u};   /* 2^32 / (50 x 23, 31, 41, 59 s) */
-	float sw[4];
-	for (int i = 0; i < 4; i++)
-		sw[i] = swing(S.ph[i]);
+	float mid = 0.0f;
 	for (int i = 0; i < 4; i++) {
 		/* the other three bend its speed, as far as they are wild */
 		float o = 0.0f;
 		for (int j = 0; j < 4; j++)
 			if (j != i)
-				o += S.w[j] * sw[j];
+				o += w[j] * sw[j];
 		if (far > 0.0f)
 			S.ph[i] += (uint32_t)((float)TURN[i] * (1.0f + 0.2f * o));
-		vw.x[i] = clamp01(vw.v[i] + 0.15f * S.w[i] * sw[i]);
+		vw.x[i] = clamp01(S.v[i] + 0.15f * w[i] * sw[i]);
+		const float m = 4.0f * vw.x[i] * (1.0f - vw.x[i]);
+		mid = m > mid ? m : mid;
 		const uint8_t bit = (uint8_t)(8 >> i);
 		if (vw.x[i] > (at_once ? 0.5f : 0.54f))
 			S.up |= bit;
@@ -203,57 +217,147 @@ static void where(int at_once)
 	const float a = vw.x[0], b = vw.x[1], c = vw.x[2], d = vw.x[3];
 	const float ab[4] = {(1.0f - a) * (1.0f - b), (1.0f - a) * b, a * (1.0f - b), a * b};
 	const float cd[4] = {(1.0f - c) * (1.0f - d), (1.0f - c) * d, c * (1.0f - d), c * d};
-	for (int h = 0; h < QD_HARBORS; h++)
+	float hard = 0.0f, away = 0.0f;
+	for (int h = 0; h < QD_HARBORS; h++) {
 		S.wt[h] = ab[h >> 2] * cd[h & 3];
+		if (h != chr.now) {
+			away += S.wt[h];
+			hard += S.wt[h] * HARD[h];
+		}
+	}
+	S.free = at_once ? 1.0f : ahead(S.free, COMING ? 0.0f : 1.0f, 20.0f / (16.0f * beat_ms()));
+	sea.hard = S.free * hard;
+	sea.soft = S.free * (away - hard);
+	sea.remix = S.free * mid;
+	vw.hard = sea.hard;
+	vw.soft = sea.soft;
+	vw.remix = sea.remix;
 }
+/* sixteenths into the four bars */
+static float along(void) { return (float)(vw.step - 1u - S.k0) + (float)(clock_ph >> 8) * (1.0f / 16777216.0f); }
+/* the tempo is home's, and goes over to the new harbor's all through the four bars */
 static void tempo(int at_once)
 {
-	float t = 0.0f;
-	for (int h = 0; h < QD_HARBORS; h++)
-		t += S.wt[h] * LOG_BPM[h];
-	S.tempo += (t - S.tempo) * (at_once ? 1.0f : 0.02f);
+	float t = LOG_BPM[chr.now];
+	if (sea.to != NO)
+		t = LOG_BPM[S.old] + (LOG_BPM[sea.to] - LOG_BPM[S.old]) * clamp01(along() * (1.0f / 64.0f));
+	S.tempo += (t - S.tempo) * (at_once ? 1.0f : 0.04f);
 	const float b = exp2_(S.tempo) * drama_push() * chr.lean;
 	vw.bpm = b < (float)QD_BPM_LO ? (float)QD_BPM_LO : b > (float)QD_BPM_HI ? (float)QD_BPM_HI : b;
+}
+/* the level part q has in harbor h with the sliders at x. What home has never goes silent there: it thins, down to
+ * a line, a note of the chord */
+#define LEAST 0.18f
+static float level_in(int q, int h, const float *x)
+{
+	const int has = H[h].inst[q] != NO;
+	switch (q) {
+	case 0: case 1:
+		return has ? LEAST + (1.0f - LEAST) * x[q] : x[q];
+	case 2:
+		if (wanted(2) == NO)
+			return 0.0f;
+		if (S.held[2] != NO)
+			return ramp01(x[2], 0.60f, 0.90f);
+		return h == 0 ? DEPTH[0] : has ? DEPTH[h] * (0.35f + 0.65f * ramp01(x[2], 0.30f, 0.90f)) : 0.0f;
+	default: {
+		const float up = ramp01(x[2], 0.04f, 0.30f), least = !has ? 0.0f : FLOOR[h] > 0.0f ? FLOOR[h] : 0.35f;
+		return !has && vw.stop <= -2 && up < 0.8f ? 0.8f : up > least ? up : least;
+	}
+	}
+}
+/* a part's level t sixteenths into the four bars: a its own at the start, b what it has in the new harbor. The old
+ * instrument goes and the new one comes, the kit in bars one and two, the texture and the pad about the key's
+ * bar line in the middle, the arps in bars three and four. One that has no successor goes slowly all the way through */
+static float across(int q, float t, float a, float b)
+{
+	static const uint8_t OUT[QD_QUADS] = {32, 0, 16, 22}, IN[QD_QUADS] = {14, 14, 14, 1};
+	const float at = (float)S.when[q];
+	if (b < 0.02f)
+		return a * (1.0f - ramp01(t, 0.0f, 56.0f));
+	if ((S.same >> q) & 1)
+		return a + (b - a) * ramp01(t, 0.0f, 64.0f);
+	return t < at + 1.0f ? a * (1.0f - ramp01(t, (float)OUT[q], at)) : b * ramp01(t, at + 1.0f, at + 1.0f + (float)IN[q]);
 }
 /* each part's fader from the four */
 static void faders(void)
 {
-	const float *x = vw.x;
-	const float grow = drama_grow();
-	fader[0] = x[0] * grow;
-	fader[1] = x[1] * grow;
-	/* the texture: only the nearest harbor's own, and Room tone's rain, which plays with F3 down */
-	const int tex = wanted(2), at = chr.glue ? chr.to : chr.now;
-	if (tex == vw.preset[2])
-		S.depth = S.held[2] == NO ? DEPTH[at] : 1.0f;
-	const float t = tex == NO ? 0.0f : at == 0 ? DEPTH[0] * ramp01(S.wt[0], 0.35f, 0.90f) : S.depth * ramp01(x[2], 0.60f, 0.90f);
-	S.tex = t;
-	fader[2] = vw.lean >= 1 || sea.punch ? 0.0f : t * grow; /* (a punch-in all but mutes it: it sits out) */
-	float pad = 0.0f;
-	for (int h = 0; h < QD_HARBORS; h++)
-		pad += S.wt[h] * FLOOR[h];
-	if (vw.stop <= -2 && H[at].inst[3] == NO)
-		pad = 0.8f;
-	const float up = ramp01(x[2], 0.04f, 0.30f);
-	fader[3] = (pad > up ? pad : up) * grow;
+	const float grow = drama_grow(), quick = 20.0f / (6.0f * beat_ms());
+	const float t = sea.to != NO ? along() : 0.0f;
+	for (int q = 0; q < QD_QUADS; q++) {
+		if (sea.to != NO)
+			S.lv[q] = ahead(S.lv[q], across(q, t, S.from[q], level_in(q, sea.to, vw.v)), quick);
+		else if (vw.due == NO || S.fresh)       /* (all four at another harbor: as it was, until the bar line) */
+			S.lv[q] = S.fresh ? level_in(q, chr.now, vw.x) : ahead(S.lv[q], level_in(q, chr.now, vw.x), quick);
+		fader[q] = S.lv[q] * grow;
+	}
+	if (vw.lean >= 1 || sea.punch)          /* (a punch-in all but mutes the texture: it sits out) */
+		fader[2] = 0.0f;
 	for (int q = 0; q < QD_QUADS; q++)
 		if (fs[q] > 0.03f || fader[q] > 0.03f)
 			S.still[q] = 0;
 		else if (S.still[q] < 100)
 			S.still[q]++;
 }
-/* a harbor is entered: all four virtual sliders within 3 % of its ends. Its key waits for the bar line.
- * (The drift is left out of this, and is nothing there) */
+
+/* ---- into another harbor ---- */
+/* the harbor all four sliders are at, within 3 %, or the one a glide is taking them to. -1: at sea. (The drift is
+ * left out of this, and is nothing there) */
+static int corner(void)
+{
+	float v[4];
+	int h = 0;
+	panel_aim(v);
+	for (int i = 0; i < 4; i++) {
+		if (v[i] >= 0.97f)
+			h |= 8 >> i;
+		else if (v[i] > 0.03f)
+			return -1;
+	}
+	return h;
+}
+/* when each part changes hands */
+static void hands_at(void)
+{
+	static const uint8_t AT[QD_QUADS] = {47, 15, 31, 31};
+	S.same = 0;
+	for (int q = 0; q < QD_QUADS; q++) {
+		const int p = S.held[q] != NO ? S.held[q] : H[sea.to].inst[q];
+		S.when[q] = p == NO ? 64 : S.from[q] < 0.02f && q == 0 ? 31 : AT[q];
+		S.same |= (uint8_t)((p == vw.preset[q] && S.from[q] >= 0.02f) << q);
+	}
+}
+static void arrive(uint32_t k)
+{
+	sea.to = vw.to = vw.due;
+	vw.due = NO;
+	S.old = chr.now;
+	S.k0 = k;
+	S.turned = 0;
+	for (int q = 0; q < QD_QUADS; q++)
+		S.from[q] = S.lv[q];
+	hands_at();
+}
 static void entered(void)
 {
-	int h = 0;
-	for (int i = 0; i < 4; i++) {
-		if (vw.v[i] >= 0.97f)
-			h |= 8 >> i;
-		else if (vw.v[i] > 0.03f)
-			return;
-	}
-	vw.due = h == vw.harbor ? QD_NONE : (uint8_t)h;
+	const int h = corner(), mix = vw.path == QP_MIX;        /* (a harbor a mix has touched counts, though it is off again) */
+	if (sea.to == NO) {
+		if (h >= 0)
+			vw.due = h == chr.now ? NO : (uint8_t)h;
+		else if (!mix)
+			vw.due = NO;
+	} else if (!S.turned && vw.step - 1u - S.k0 < 15u && !mix) {    /* in the first bar it can be taken back */
+		if (h < 0 || h == S.old)
+			sea.to = vw.to = NO;
+		else if (h != sea.to) {
+			sea.to = vw.to = (uint8_t)h;
+			hands_at();
+		}
+	} else if (h >= 0)                      /* and after it, the next one waits for the end */
+		vw.due = h == sea.to ? NO : (uint8_t)h;
+	else if (!mix)
+		vw.due = NO;
+	vw.turn = (uint8_t)(sea.to == NO ? 0 : 1u + (vw.step - 1u - S.k0) / 16u);
 }
 void sea_where(void)
 {
@@ -313,38 +417,60 @@ static int next_key(int *prog)
 const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key)
 {
 	const uint32_t bar = 16u - k % 16u, end = sea.next - k;
-	if (vw.due != QD_NONE) {
-		*left = drama_wait(k);
-		*key = H[vw.due].key;
-		return &PROG[H[vw.due].prog][0];
-	}
 	int prog;
 	*key = next_key(&prog);
 	*left = S.shift || S.home.prog != S.was.prog ? bar : end;
+	if (sea.to != NO && !S.turned && S.k0 + 32u - k <= *left) {
+		*left = S.k0 + 32u - k;
+		*key = H[sea.to].key;
+		return &PROG[H[sea.to].prog][0];
+	}
 	return &PROG[prog][(vw.chord + (*left == end)) & 3];
 }
 void sea_fifth(int up) { S.shift = (uint8_t)((S.shift + up) % 12); }
+/* sixteenth k of the way into another harbor. (A drop can jump some of them) */
+static void crossing(uint32_t k)
+{
+	const uint32_t t = k - S.k0;
+	for (int q = 0; q < QD_QUADS; q++)
+		if (sea.at[q] != sea.to && t >= S.when[q]) {
+			sea.at[q] = sea.to;
+			const int p = wanted(q);
+			if (p != NO && swap_to(q, p))
+				vw.swaps++;
+		}
+	if (t >= 32u && !S.turned) {            /* the middle: its key, chords, envelopes and echo */
+		S.turned = 1;
+		vw.chr = chr.now = sea.to;
+		take_key(sea.to, k);
+		drama_restart();
+		vw.entries++;
+	}
+	if (t >= 64u) {
+		sea.to = vw.to = NO;
+		vw.changes++;
+	}
+}
 void sea_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
-	int landed = 0;
 	if (s == 0u) {
-		const int now = k == 0u || drama_wait(k - 1u) == 1u;
 		vw.arc = (uint8_t)((vw.arc + (k != 0u)) % 8u);
-		landed = char_bar(k);
-		if (landed)
-			drama_restart();
+		char_bar();
 		if (drama_lands()) {
 			vw.arc = 0;
 			vw.chord = 3;
 			sea.next = k;
 		}
-		if (vw.due != QD_NONE && (landed || (now && !chr.glue))) {
-			take_key(vw.due, k);
-			drama_restart();
-			vw.due = QD_NONE;
-			vw.entries++;
-		} else if (k >= sea.next) {
+	}
+	if (sea.to != NO)
+		crossing(k);
+	if (s == 0u) {
+		if (sea.to == NO && vw.due != NO && !chr.glue) {
+			arrive(k);
+			crossing(k);
+		}
+		if (k >= sea.next) {
 			chord(k, vw.chord + 1);
 			notes_now();
 		}
@@ -357,20 +483,12 @@ void sea_step(uint32_t k)
 			notes_now();
 		}
 	}
-	/* under a glue the instruments change with the rest, in its last beat, one a sixteenth; they are silent then */
-	if (chr.glue && chr.to != chr.now) {
-		const int q = (int)s - 12;
-		for (int i = 0; i < QD_QUADS && s == 12u; i++)
-			if (wanted(i) != NO && wanted(i) != vw.preset[i])
-				chr.swap |= (uint8_t)(1u << i);
-		if (q >= 0 && (chr.swap >> q) & 1)
-			swap_to(q, wanted(q));
-	} else if (s == 15u)
+	if (s == 15u && sea.to == NO)
 		swap_one(1);
 	else if (s % 4u == 2u)
 		swap_one(0);
 	time_step(k);
-	drama_step(k, vw.due != QD_NONE ? drama_wait(k) : 99u, landed);
+	drama_step(k);
 }
 
 /* ---- the coupling: every slider on every part, on top of the presets' own ---- */
@@ -402,7 +520,7 @@ void sea_patch(void)
 	pt.ch[1][CP_VERB] = clamp01(PERC[vw.preset[1]].verb + 0.30f * c);
 	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d;
 	pt.g[GP_DELAY] = 0.35f + 0.15f * b + 0.25f * d;
-	sea.hammer = (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d);
+	sea.hammer = chr.now > 3 ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d);        /* (four harbors have one) */
 	const float p = 0.6f * b * d;
 	gl_world(GW_PUMP, p > 0.02f ? p : 0.0f);
 	char_patch();
@@ -435,7 +553,10 @@ void sea_init(uint32_t seed)
 	S.home.prog = S.was.prog = NO;
 	S.fresh = 1;
 	S.spare = 0;
-	vw.due = QD_NONE;
+	S.turned = 0;
+	S.free = 1.0f;
+	sea.to = vw.to = vw.due = QD_NONE;
+	vw.turn = 0;
 	vw.lean = vw.entries = vw.swaps = 0;
 	gl_world(GW_PUMP, 0.0f);
 }
@@ -443,9 +564,12 @@ int sea_begin(void)
 {
 	if (!S.fresh)
 		return 0;
-	S.fresh = 0;
 	panel_start();
 	where(1);
+	chr.now = S.up;
+	for (int q = 0; q < QD_QUADS; q++)
+		sea.at[q] = S.up;
+	where(1);                               /* (again, seen from home) */
 	tempo(1);
 	char_start(S.up);
 	take_key(S.up, vw.step);
@@ -456,6 +580,7 @@ int sea_begin(void)
 	}
 	lens_now();
 	faders();
+	S.fresh = 0;
 	budget();
 	return 1;
 }

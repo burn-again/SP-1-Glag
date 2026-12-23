@@ -150,7 +150,7 @@ void time_step(uint32_t k)
 		patch_soon();
 	}
 	const int side = vw.stop <= -2 ? 1 : vw.stop >= 1 ? 2 : 0;
-	if (side != G.side || chr.now != G.h || chr.glue) {
+	if (side != G.side || chr.now != G.h || chr.glue || sea.to != QD_NONE) {
 		guest_leave();
 		G.side = (uint8_t)side;
 		G.h = chr.now;
@@ -178,7 +178,7 @@ void time_step(uint32_t k)
 		default: break;
 		}
 	}
-	if (s != 15u || !side || chr.glue)      /* (it is made ready a sixteenth early: a voice takes 45 ms to change) */
+	if (s != 15u || !side || chr.glue || sea.to != QD_NONE)      /* (it is made ready a sixteenth early: a voice takes 45 ms to change) */
 		return;
 	if (guest.on)
 		G.going = --G.left == 0;

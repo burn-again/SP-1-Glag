@@ -301,7 +301,8 @@ void shown(int l, int note, int vel, int ms)
 	if (qd_note_hook)
 		qd_note_hook(l, note, vel, now_ms);
 }
-float dens(int l) { return (l < QD_LANES ? guest.thin : 1.0f) * clamp01(ld(l)->dens0 + (ld(l)->dens1 - ld(l)->dens0) * fs[l / QD_LANES] + 0.35f * (vw.lane[l].lfo - 0.5f)); }
+/* (more of them towards something percussive, fewer towards anything else) */
+float dens(int l) { return (l < QD_LANES ? guest.thin : 1.0f) * clamp01(ld(l)->dens0 + (ld(l)->dens1 - ld(l)->dens0) * fs[l / QD_LANES] + 0.35f * (vw.lane[l].lfo - 0.5f) + 0.25f * sea.hard - 0.20f * sea.soft); }
 
 float loud(int l, float accent)
 {
@@ -378,6 +379,27 @@ static void arps_lead(int home)
 	on(l, note, v < 50 ? 50 : v, (int)(step_ms() * 1.6f));
 }
 
+/* the middle of a slider is a remix: the arps' bar and the kit's are cut into eighths, and the nearer the middle
+ * the more of them play out of order. Drawn again every two bars; the first eighth stays where it is */
+static uint8_t cut[2][8];
+static uint32_t scissors;
+static uint32_t snip(uint32_t n) { return ((scissors = scissors * 1664525u + 1013904223u) >> 12) % n; }
+static void recut(void)
+{
+	const int moved_ = (int)(6.0f * sea.remix + 0.4f);
+	for (int q = 0; q < 2; q++) {
+		for (int e = 0; e < 8; e++)
+			cut[q][e] = (uint8_t)e;
+		const uint32_t how = snip(4);
+		for (int i = 0; i < moved_; i++) {
+			const uint32_t e = 1u + snip(7);
+			/* the one before again, the other half's, the bar backwards, or any */
+			cut[q][e] = (uint8_t)(how == 0u ? cut[q][e - 1u] : how == 1u ? e ^ 4u : how == 2u ? 8u - e : snip(8));
+		}
+	}
+}
+static uint32_t remixed(int q, uint32_t k) { return q > 1 ? k : (k & ~15u) | (uint32_t)cut[q][(k >> 1) & 7u] << 1 | (k & 1u); }
+
 /* what each part does as a sixteenth begins, whatever its own time: one after another, 2 ms apart, each in a
  * block of its own */
 static const uint8_t AFTER[QD_QUADS] = {0, 2, 5, 4};
@@ -421,7 +443,7 @@ static void parts(void)
 				due[q] = AFTER[q] + 1;
 			}
 			if (due[q] && --due[q] == 0 && !rest_[q])
-				ps[q]->step(k);
+				ps[q]->step(remixed(q, k));
 		}
 		if (since == AFTER[q]) {
 			beat_of(q, vw.step - 1u);
@@ -440,6 +462,8 @@ static void sixteenth(void)
 	since = 0;
 	sea_step(k);
 	lens_now();
+	if (k % 32u == 0u)
+		recut();
 	if (k % 16u == 15u) {
 		uint32_t left;
 		int key;
@@ -609,7 +633,9 @@ void qd_init(uint32_t seed)
 	for (int q = 0; q < QD_QUADS; q++)
 		wear(q, 0);
 	tick = 0;
+	scissors = seed ^ 0x1F83D9ABu;
 	sea_init(seed);
+	recut();
 	panel_init();
 	vw.step = 0;
 	clock_ph = 0;

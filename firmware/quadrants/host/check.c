@@ -81,30 +81,53 @@ static void begin(uint32_t seed, int h)
 static int bad;
 #define NEED(ok, ...) do { if (!(ok)) { if (bad++ < 12) { printf("   FAIL "); printf(__VA_ARGS__); printf("\n"); } } } while (0)
 
-/* 1: all sixteen in turn, in an order that is never a neighbour's: key, chords and tempo as the table, on
- * a bar line, from the first chord, after one bar of the harbor's glue */
+/* 1: all sixteen in turn, thrown there at once from one that is never a neighbour: over four bars from a bar line,
+ * the key from the first chord at the middle of them, the tempo gliding all the way, and never a silence */
 static void enter(void)
 {
+	float most = 0.0f, still = 0.0f;
 	begin(5, 0);
 	go(3);
 	for (int n = 1; n <= 16; n++) {
-		const int h = (n * 7) & 15;
-		const uint8_t was = q->harbor;
+		const int h = (n * 7) & 15, from = q->harbor;
 		const uint32_t step = q->step;
+		const uint8_t done = q->changes;
 		harbor_to(h);
-		int k = 0;
-		for (; k < 6000 && q->harbor == was; k++)
+		uint32_t s0 = 0, key = 0, end = 0;
+		float bpm = q->bpm, x[4] = {0};
+		db();
+		longest = quiet = 0;
+		for (int k = 0; k < 20000 && !end; k++) {
+			const int was = q->harbor, to = q->to, open = q->open;
 			run();
-		const uint32_t s = q->step - 1u;
-		NEED(q->harbor == h, "%s was not entered", qd_harbor_at(h)->name);
-		NEED(s % 16u == 0u, "%s entered on step %u of a bar", qd_harbor_at(h)->name, s % 16u);
-		NEED(s - step <= 33u, "%s waited %u steps", qd_harbor_at(h)->name, s - step);
-		NEED(q->chord == 0 && q->key == qd_harbor_at(h)->key && q->prog == qd_harbor_at(h)->prog, "%s: key %d, chords %d, chord %d", qd_harbor_at(h)->name, q->key, q->prog, q->chord);
-		go(10);
+			const uint32_t s = q->step - 1u;
+			if (q->to != to && q->to != QD_NONE)
+				s0 = s;
+			if (q->harbor != was)
+				key = s;
+			if (q->changes != done)
+				end = s;
+			if (s0 && !end)
+				NEED(open == 15 || s == s0, "%s to %s: a part stopped in sixteenth %u", qd_harbor_at(from)->name, qd_harbor_at(h)->name, s - s0);
+			const float d = fabsf(q->bpm - bpm);
+			bpm = q->bpm;
+			most = d > most ? d : most;
+			if (s0 && !end && x[(s - s0) / 16u & 3u] == 0.0f)
+				x[(s - s0) / 16u & 3u] = 1.0f;
+		}
+		const float gap = (float)longest * 0.002f / (240.0f / q->bpm);
+		still = gap > still ? gap : still;
+		NEED(end && q->harbor == h && q->chr == h, "%s was not entered", qd_harbor_at(h)->name);
+		NEED(s0 % 16u == 0u && s0 - step <= 16u, "%s began on step %u of a bar, after %u", qd_harbor_at(h)->name, s0 % 16u, s0 - step);
+		NEED(key - s0 == 32u && end - s0 == 64u, "%s: its key after %u sixteenths, all of it after %u", qd_harbor_at(h)->name, key - s0, end - s0);
+		NEED(gap < 0.25f, "%s to %s: silent for %.2f bars", qd_harbor_at(from)->name, qd_harbor_at(h)->name, (double)gap);
+		go(3);
 		NEED(fabsf(q->bpm - (float)qd_harbor_at(h)->bpm) < 0.1f, "%s: %.2f BPM", qd_harbor_at(h)->name, (double)q->bpm);
-		NEED(q->harbor == h, "%s did not hold", qd_harbor_at(h)->name);
+		NEED(q->key == qd_harbor_at(h)->key && q->prog == qd_harbor_at(h)->prog, "%s: key %d, chords %d", qd_harbor_at(h)->name, q->key, q->prog);
+		for (int p = 0; p < 4; p++)
+			NEED(qd_harbor_at(h)->inst[p] == QD_NONE || q->preset[p] == qd_harbor_at(h)->inst[p], "%s: part %d plays %d", qd_harbor_at(h)->name, p, q->preset[p]);
 	}
-	printf("   sixteen harbors entered, %d instruments changed\n", q->swaps);
+	printf("   sixteen harbors entered; the tempo never moved more than %.2f BPM in 2 ms, longest silence %.2f bars\n", (double)most, (double)still);
 }
 /* 2: ten minutes at sea: the key never changes. (The notes alone, without the sound) */
 static uint32_t rnd = 7;
@@ -136,29 +159,24 @@ static void wander(void)
 	}
 	printf("   ten minutes: %u chords, all of City pop's; %d swaps\n", chords, q->swaps);
 }
-/* 3: every way between neighbours, and corner to corner: no part missing, no note stuck, one swap a bar. The
+/* 3: every way between neighbours, and corner to corner: no part missing, no note stuck. The
  * sharpest corner in the sound is printed, not judged: a drum has one too */
 static void glide_between(int from, int to, uint32_t seed, long *most)
 {
 	begin(seed, from);
 	go(6);
 	corner = 0;
-	uint32_t last = 0;
-	uint8_t was = q->swaps;
 	float a[4];
 	for (int i = 0; i < 4; i++)
 		a[i] = at[i];
-	for (int t = 0; t < 500 * 22; t++) {
+	for (int t = 0; t < 500 * 45 && !q->changes; t++) {     /* (ten seconds of slider, then four bars) */
 		const float x = t < 5000 ? (float)t / 5000.0f : 1.0f;
 		hold_to(a[0] + ((float)(to >> 3 & 1) - a[0]) * x, a[1] + ((float)(to >> 2 & 1) - a[1]) * x,
 		        a[2] + ((float)(to >> 1 & 1) - a[2]) * x, a[3] + ((float)(to & 1) - a[3]) * x);
 		run();
-		if (q->swaps != was) {
-			NEED(!last || q->step - last >= 16u, "%s to %s: two swaps in a bar", qd_harbor_at(from)->name, qd_harbor_at(to)->name);
-			last = q->step;
-			was = q->swaps;
-		}
 	}
+	go(4);
+	NEED(q->harbor == to && q->changes == 1, "%s to %s: not entered", qd_harbor_at(from)->name, qd_harbor_at(to)->name);
 	*most = corner;
 	memset(started, 0, sizeof started);
 	go(10);
@@ -181,43 +199,53 @@ static void wait_bars(float n)          /* by the clock, whatever the tempo does
 	while (q->step < to)
 		ms_(2);
 }
-/* 9: the character changes once: on the bar line after the middle one bar of glue begins, and after it the new one; the
- * key only when the harbor is entered. (The notes alone) */
-static void middle(void)
+/* 9: until another harbor is entered, home is home (but for a pad on its cheaper voice for the CPU's sake): each slider of each harbor to 0.9 of its throw and left there, then all of
+ * them anywhere: the key, the chords, the tempo and the instruments stay. In the first bar of a crossing it can be taken
+ * back. (The notes alone) */
+static void home(void)
 {
-	int glued = 0;
+	int kept = 0;
+	float hard = 0.0f, soft = 0.0f, remix = 0.0f;
 	for (int n = 0; n < 64; n++) {
-		const int from = n >> 2, to = from ^ (1 << (n & 3));
+		const int from = n >> 2, i = n & 3;
+		const qd_harbor *h = qd_harbor_at(from);
 		begin(5u + (uint32_t)n, from);
 		qd_skip(5000);
-		NEED(q->chr == from && q->changes == 0, "%s: starts as %d", qd_harbor_at(from)->name, q->chr);
-		float a[4], x = 0.0f, key_at = -1.0f;
-		uint32_t g0 = 0, half = 0;
-		int was = 0;
-		for (int i = 0; i < 4; i++)
-			a[i] = at[i];
-		for (int t = 0; t < 30000; t += 2) {
-			x = t < 16000 ? (float)t / 16000.0f : 1.0f;
-			hold_to(a[0] + ((float)(to >> 3 & 1) - a[0]) * x, a[1] + ((float)(to >> 2 & 1) - a[1]) * x,
-			        a[2] + ((float)(to >> 1 & 1) - a[2]) * x, a[3] + ((float)(to & 1) - a[3]) * x);
-			const int chr = q->chr;
-			qd_skip(2);
-			if (!half && q->near_ == to)
-				half = q->step;
-			if (q->chr != chr) {
-				NEED(half && q->step - g0 == 16u && g0 - half <= 16u, "%s to %s: %u steps of glue, %u after the middle", qd_harbor_at(from)->name, qd_harbor_at(to)->name, q->step - g0, g0 - half);
-				glued++;
-			}
-			if (q->glue && was != q->glue + (q->arc << 8))
-				g0 = q->step;
-			was = q->glue + (q->arc << 8);
-			if (key_at < 0.0f && q->harbor != from)
-				key_at = x;
+		const float bpm = q->bpm;
+		float a[4];
+		for (int j = 0; j < 4; j++)
+			a[j] = at[j];
+		for (int t = 0; t < 60000; t += 20) {
+			float x = t < 10000 ? (float)t / 10000.0f : 1.0f;
+			x *= 0.9f;
+			float y[4];
+			for (int j = 0; j < 4; j++)
+				y[j] = j == i ? a[j] + (1.0f - 2.0f * a[j]) * x : t < 40000 ? a[j] : 0.5f;
+			hold_to(y[0], y[1], y[2], y[3]);
+			qd_skip(20);
+			remix = fmaxf(remix, q->remix);
+			hard = fmaxf(hard, q->hard);
+			soft = fmaxf(soft, q->soft);
+			NEED(q->chr == from && q->harbor == from && q->to == QD_NONE && q->due == QD_NONE, "%s, F%d: left for %d", h->name, i + 1, q->to);
+			NEED(q->key == h->key && q->prog == h->prog && fabsf(q->bpm - bpm) < (q->glue ? 0.16f * bpm : 0.1f), "%s, F%d: key %d, %.2f BPM", h->name, i + 1, q->key, (double)q->bpm);
+			for (int p = 0; p < 4; p++)
+				NEED(h->inst[p] == QD_NONE || q->preset[p] == h->inst[p] || (p == 3 && q->preset[3] == 3), "%s, F%d: part %d plays %d", h->name, i + 1, p, q->preset[p]);
+			kept++;
 		}
-		NEED(q->changes == 1 && q->chr == to, "%s to %s: %d changes, now %d", qd_harbor_at(from)->name, qd_harbor_at(to)->name, q->changes, q->chr);
-		NEED(key_at > 0.96f, "%s to %s: its key at %.2f", qd_harbor_at(from)->name, qd_harbor_at(to)->name, (double)key_at);
+		/* over, and back before the bar is out */
+		hold_to(a[0], a[1], a[2], a[3]);
+		wait_bars(2.0f);
+		harbor_to(from ^ (8 >> i));
+		while (q->to == QD_NONE)
+			qd_skip(2);
+		wait_bars(0.5f);
+		hold_to(a[0], a[1], a[2], a[3]);
+		qd_skip(100);
+		NEED(q->to == QD_NONE, "%s, F%d: it was not taken back", h->name, i + 1);
+		wait_bars(3.0f);
+		NEED(q->harbor == from && q->chr == from && fabsf(q->bpm - bpm) < 0.3f, "%s, F%d: not home again", h->name, i + 1);
 	}
-	printf("   64 ways, %d changes, each after a bar of glue\n", glued);
+	printf("   64 sliders, %d looks: home stayed home; at most %.2f remixed, %.2f more percussive, %.2f softer\n", kept, (double)remix, (double)hard, (double)soft);
 }
 /* the rocker, by taps, to a stop */
 static void rock_to(int n)
@@ -490,12 +518,14 @@ static void hands(void)
 	}
 	wait_bars(0.5f);
 	NEED(q->stop == 0, "back at x1: stop %d", q->stop);
+	while (q->to != QD_NONE || q->due != QD_NONE)
+		ms_(50);
 	const int key = q->key;
 	press(QB_FN | QB_FFWD, 100); press(0, 0);
 	to_bar();
 	NEED(q->key == (key + 7) % 12, "a fifth up: %d to %d", key, q->key);
 	press(QB_FN | QB_RWD, 100); press(0, 0);
-	ms_(200);
+	ms_(400);                               /* (out of the sixteenth the bar began with) */
 	to_bar();
 	NEED(q->key == key, "and down: %d", q->key);
 	/* the next harbor sets both again */
@@ -709,7 +739,7 @@ static const struct { const char *name, *what; void (*run)(void); } T[] = {
 	{"levels", "4 loudness, 5 silences", levels},
 	{"hands", "the panel, row by row", hands}, {"mixes", "mixes, row by row", mixes}, {"drama", "breaks, the arc, the drop", drama_}, {"drift", "6 a mix keeps to the beat", drift_},
 	{"same", "7 the same again", same},
-	{"middle", "9 the character changes at the middle", middle}, {"visitors", "12 the visitors come and go", visitors},
+	{"home", "9 home is home until another harbor is entered", home}, {"visitors", "12 the visitors come and go", visitors},
 	{"ends0", "11 the drone in every harbor", ends0}, {"ends1", "11 the same", ends1}, {"ends2", "11 the rush in every harbor", ends2}, {"ends3", "11 the same", ends3},
 };
 int main(int c, char **v)

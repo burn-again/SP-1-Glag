@@ -99,6 +99,11 @@ extern struct sea_ {
 	float hammer;                   /* how much of it there is */
 	uint32_t from, next;            /* the steps this chord began on, and the next one does */
 	uint32_t swing;                 /* how late the off steps are, 2^32 a step */
+	uint8_t at[QD_QUADS];           /* whose version of each part plays: home's (chr.now); on the way into another harbor, more and more of its */
+	uint8_t to;                     /* the harbor on its way in, or QD_NONE */
+	/* the sliders away from home, 0..1: towards something percussive, or something that isn't; and how near the middle
+	 * the nearest of them is */
+	float hard, soft, remix;
 	uint8_t punch;                  /* the punch-in held, 1..4, or 0 */
 	uint8_t hold_pad;               /* the pad has let go for a while: the reverb is frozen */
 } sea;
@@ -115,16 +120,14 @@ int sea_leap(void);                     /* the arps' dice for it */
 void sea_long(void);                    /* how long a chord lasts, worked out again: the rocker has moved */
 int sea_home(int up, int prog);         /* on the next bar line, the key so many semitones up and these chords; prog -1, the harbor's own */
 int sea_wanted(int q);                  /* the preset a part should play, or QD_NONE */
-float sea_there(void);                  /* how near the nearest harbor is, 0..1 */
 void sea_fifth(int up);                 /* the key up so many semitones, on the next bar line */
 void sea_build(int on);                 /* FFWD held; let go, the drop (drama.c) */
 
-/* ---- char.c: what stays with the sound until halfway to the next harbor ---- */
+/* ---- char.c: what stays with the sound until another harbor is entered ---- */
 enum { G_WASH = 1, G_STOP, G_FILTER, G_SLOWING, G_KIT, G_STUTTER, G_THROW, G_ROOT, G_HITS, G_VAMP, G_FILL };
 extern struct chr_ {
-	uint8_t now, to;                /* whose character sounds; whose is coming, while its glue plays */
+	uint8_t now;                    /* home: the harbor whose character sounds */
 	uint8_t glue;                   /* the glue playing (G_), or 0 */
-	uint8_t swap;                   /* parts (bits) that change instrument under it */
 	uint8_t alone;                  /* the pad holds only its lowest note */
 	uint8_t head;                   /* the echo's read head, for a stutter */
 	uint8_t back;                   /* the pad starts a chord early and swells into it */
@@ -135,8 +138,7 @@ extern struct chr_ {
 } chr;
 void char_init(void);
 void char_start(int h);
-int char_bar(uint32_t k);               /* a bar line. 1: a new character has landed */
-int char_wait(void);                    /* would a key due now wait for a glue's bar? */
+void char_bar(void);                    /* a bar line */
 int char_glue(uint32_t s, int up);      /* the parts open in the glue's sixteenth s */
 void char_tick(void);                   /* 50 times a second */
 void char_ms(void);
@@ -180,8 +182,7 @@ extern struct drama_ {
 	float dry;                      /* the dry sound under a punch-in */
 } drama;
 void drama_init(uint32_t seed);
-void drama_step(uint32_t k, uint32_t entry, int landed);     /* landed: a new character begins here */
-uint32_t drama_wait(uint32_t k);
+void drama_step(uint32_t k);
 int drama_glue(void);                   /* does the arc want a bar of glue now? */
 void drama_restart(void);
 void drama_ms(void);
@@ -211,7 +212,7 @@ void perc_ring(int note, float vel, int ms);                    /* a gong on the
 void panel_init(void);
 void panel_start(void);                 /* with the hands, where the sliders are */
 void panel_ms(void);
-int panel_ahead(float *in);             /* the harbor a glide or a mix is headed for, and the sixteenths to its middle; -1: none */
+void panel_aim(float v[4]);             /* where the virtual sliders are, or where a glide is taking them */
 void tex_init(void);                    /* the textures' place in Glag's mix */
 int in_chord(int note);                  /* is it one of the chord's tones, in any octave */
 void notes_now(void);                   /* the view's notes, from the tones */

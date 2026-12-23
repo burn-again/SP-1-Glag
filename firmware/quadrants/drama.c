@@ -78,32 +78,21 @@ static void draw(float much)
 /* the pause before the return, in sixteenths */
 static uint32_t pause(void) { const float d = vw.x[3]; return d < 0.3f ? 0u : d < 0.6f ? 4u : d < 0.9f ? 8u : 16u; }
 
-/* sixteenths from step k until a new key may begin: the next bar line, or the arc's return if that is
- * under two bars off */
-uint32_t drama_wait(uint32_t k)
-{
-	const uint32_t bar = 16u - k % 16u;
-	if (chr.glue && chr.to != chr.now)
-		return bar;                     /* (after a glue everything lands together) */
-	if (char_wait())
-		return bar + 16u;
-	return pause() && (vw.arc == 5u || vw.arc == 6u) ? bar + 16u * (7u - vw.arc) : bar;
-}
 void drama_restart(void) { vw.arc = 0; }
 int drama_glue(void) { return vw.arc == 6u && pause() && !D.building && !D.landing; }
-/* a sixteenth begins; entry: how many until a new key, or 99 */
-void drama_step(uint32_t k, uint32_t entry, int landed)
+/* a sixteenth begins */
+void drama_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
 	const float d = vw.x[3];
 	drama.roll = drama.lead = drama.home = 0;
-	if (s == 0u && vw.arc % 2u == 0u)
-		draw(vw.x[1] * (0.5f + 0.5f * d));
+	if (s == 0u && vw.arc % 2u == 0u)       /* (a remix has more of them) */
+		draw(clamp01(vw.x[1] * (0.5f + 0.5f * d) + 0.35f * sea.remix));
 	const uint8_t before = vw.open;
 	int open = D.both || vw.arc % 2u ? pattern(s) : ALL, quick = 0;
 	if (vw.arc == 7u && s >= 16u - pause())
 		open = 0;
-	if (s == 0u && (landed || (vw.arc == 0u && (!before || D.landing))))
+	if (s == 0u && vw.arc == 0u && (!before || D.landing))
 		drama.home = 1;                 /* the return, on the root */
 	if (D.building) {                       /* turns of a beat, then an eighth, then each sixteenth */
 		const uint32_t at = tick - D.from, len = at < 16u ? 4u : at < 32u ? 2u : 1u;
@@ -113,8 +102,8 @@ void drama_step(uint32_t k, uint32_t entry, int landed)
 		drama.roll = at >= 32u;
 	} else
 		drama.lift = 0;
-	if (entry <= 4u && vw.v[3] > 0.3f && !guest.on) /* before a new key, a beat of nothing: the tails ring into it */
-		open = 0;
+	if (sea.to != QD_NONE && !D.building)   /* nothing stops on the way into another harbor */
+		open = ALL;
 	if (D.landing) {
 		if (drama.home)
 			D.landing = 0;

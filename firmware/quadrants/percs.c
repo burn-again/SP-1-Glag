@@ -409,7 +409,7 @@ static void kit_rolled(void)
 	kit.turned = kit.wait = 0;
 	kit.thrown = 0;
 	waiting = 0;
-	kit_groove(vw.x[2] > 0.5f && vw.x[0] < 0.5f);
+	kit_groove(sea.at[1] == 6 || sea.at[1] == 7);
 }
 /* one of the three, on whichever drum this bar gives it */
 static void drum(int l, int s, int ghost)
@@ -430,7 +430,7 @@ static void kit_step_(uint32_t k)
 {
 	const int s = (int)(k % 16u);
 	if (s == 0) {
-		const int drop = vw.x[2] > 0.5f && vw.x[0] < 0.5f, bar = (int)(k / 16u % 4u);
+		const int drop = sea.at[1] == 6 || sea.at[1] == 7, bar = (int)(k / 16u % 4u);
 		if (drop != kit.drop)
 			kit_groove(drop);
 		else {

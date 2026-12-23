@@ -161,19 +161,11 @@ static void move_sliders(void)
 	}
 }
 
-int panel_ahead(float *in)
+/* where the sliders are headed: a glide's end; in a mix, just where they are */
+void panel_aim(float v[4])
 {
-	int k = P.to, from, h = 0;
-	float len = 8.0f, u = P.u;
-	if (P.mix)
-		u = the_move(&from, &k, &len);
-	else if (u >= 1.0f)
-		return -1;
-	*in = (0.5f - u) * 4.0f * len;
 	for (int i = 0; i < 4; i++)
-		if (((P.mine >> i) & 1 ? P.real[i] : aim(k, i)) > 0.5f)
-			h |= 8 >> i;
-	return h;
+		v[i] = P.mix ? vw.v[i] : (P.mine >> i) & 1 ? P.real[i] : aim(P.to, i);
 }
 
 /* ---- mixes ---- */
