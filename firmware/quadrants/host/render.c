@@ -29,6 +29,7 @@ int main(int c, char **v)
 	qd_note_hook = hook;
 	nf = c > 7 && strcmp(v[7], "-") ? fopen(v[7], "w") : 0;
 	qd_init(c > 4 ? (uint32_t)strtoul(v[4], 0, 0) : 1u);
+	qd_sea(0);                              /* four plain sliders, a part each: see sail.c for the harbors */
 	qd_fader(0, c > 3 ? (float)atof(v[3]) : 0.45f);
 	if (c > 5)
 		qd_bpm(atoi(v[5]));

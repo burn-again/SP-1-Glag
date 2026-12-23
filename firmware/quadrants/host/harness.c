@@ -56,6 +56,7 @@ int main(void)
 {
 	static int16_t b[192];
 	qd_init(SCN_SEED);
+	qd_sea(0);
 	qd_preset(0, SCN_PRESET);
 	qd_preset(1, SCN_PERC);
 	qd_preset(2, SCN_TEX);

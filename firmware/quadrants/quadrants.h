@@ -1,22 +1,27 @@
 /* SPDX-License-Identifier: MIT
- * Quadrants: an arpeggiating instrument on Glag's voices. This file and quadrants.c decide the
- * notes; Glag makes every sound but the textures (texs.c). The notes are MIDI notes, but only
- * inside: they are made, bent and played in here, and none come in or go out over USB.
+ * Quadrants: an instrument of arps, breaks, pads and textures on Glag's voices. The files beside
+ * this one decide the notes; Glag makes every sound but the textures (texs.c) and the hammer
+ * (room.c). The notes are MIDI notes, but only inside: they are made, bent and played in here, and
+ * none come in or go out over USB.
  *
- * Four quadrants (arps, percussion, textures, punch-in effects) of four presets each, one Glag
- * channel a quadrant. So far: the arps on channel 0, percussion on 1, and the textures, which are
- * made here (texs.c) out of what Glag has just played and added to its mix. */
+ * Four sliders make one map. With every slider at an end the instrument is in one of sixteen
+ * harbors, each with its key, chords, tempo and instruments (harbor.c); anywhere else is the sea,
+ * where every slider pushes every part. Under it, four parts of up to six presets, one Glag channel
+ * a part: arps on channel 0, percussion on 1, textures (made here, out of what Glag has just
+ * played), pads on 3. HARBORS.md is the plan. */
 #ifndef QUADRANTS_H
 #define QUADRANTS_H
 #include <stdint.h>
 
-#define QD_PRESETS 4
+#define QD_PRESETS 6                    /* at most; qd_presets(q) is a part's own number */
 #define QD_LANES 3                      /* lines in a preset */
-#define QD_QUADS 3                      /* quadrants written so far */
-#define QD_ALL (QD_QUADS * QD_LANES)    /* lines: 0..2 the arps', 3..5 percussion, 6..8 textures */
+#define QD_QUADS 4                      /* the parts: arps, percussion, textures, pads */
+#define QD_ALL (QD_QUADS * QD_LANES)    /* lines: 0..2 the arps', 3..5 percussion, 6..8 textures, 9..11 pads */
+#define QD_HARBORS 16
+#define QD_NONE 255
 #define QD_MAXSTEPS 16
 #define QD_BPM_LO 40
-#define QD_BPM_HI 120                   /* (Glag's echo follows the tempo up to 120) */
+#define QD_BPM_HI 130                   /* (Glag's echo follows the tempo up to 120) */
 
 /* one line, for the lights and the page */
 typedef struct {
@@ -32,27 +37,43 @@ typedef struct {
 
 typedef struct {
 	qd_lane_view lane[QD_ALL];
-	uint32_t step;                  /* sixteenths since the start */
-	uint8_t bpm, playing, key, prog, chord;   /* key: a pitch class; chord: 0..3 of the progression */
+	uint32_t step;                  /* sixteenths since the start; a bar is 16 */
+	float bpm;
+	uint8_t playing, key, prog, chord;   /* key: a pitch class; chord: 0..3 of the progression */
 	uint8_t preset[QD_QUADS], light;
 	uint32_t seed;
+	/* the harbors */
+	uint8_t sea;                    /* 1: the sliders are the map; 0: each is one part's own, as before 0.5 */
+	uint8_t harbor, due;            /* whose key and chords sound; the one entered, waiting for the bar (QD_NONE) */
+	uint8_t near_;                  /* the nearest, whose instruments are wanted: bits F1 8, F2 4, F3 2, F4 1 */
+	uint8_t entries;                /* counts up as a harbor's key is taken */
+	uint8_t lean;                   /* what sits out for the CPU's sake: 1 the texture, 2 a pad note, 3 the pad's voice */
+	uint8_t open;                   /* bits: the parts that may start notes now */
+	uint8_t swaps;                  /* counts up as an instrument is changed for another */
+	float real[4], v[4], x[4];      /* the sliders; the virtual ones the sound follows; those with their drift */
+	float cost;                     /* the CPU's points from the table (harbor.c) */
 } qd_view;
 
 void qd_init(uint32_t seed);
 void qd_seed(uint32_t seed);            /* new loops, key and chords; the echo and reverb ring on */
 /* q 0, the arps: clashing loops, two players, bouncing, strums. q 1, percussion: ratchets and zaps,
  * tissue and clank, sparse gongs, chaotic clicks. q 2, textures: grains, tape haze, tuned rain,
- * frozen chords */
+ * frozen chords. In the sea the harbors choose, and this holds a part to one; p -1 lets it go */
 void qd_preset(int q, int p);
+int qd_presets(int q);
+void qd_sea(int on);                    /* 1 (from the start): the harbors. 0: four plain sliders, for the checks */
 void qd_light(int on);                  /* the reverb and the last stage: 1 (from the start) in integers, 0 Glag's own */
-void qd_fader(int f, float v);          /* F1..F4 as 0..3: F1 the arps, F2 percussion, F3 textures (both 0 from the start: silent) */
-void qd_bpm(int bpm);
+void qd_fader(int f, float v);          /* F1..F4 as 0..3 */
+void qd_bpm(int bpm);                   /* (outside the sea: there the harbors set it) */
+void qd_buttons(uint32_t down);         /* the buttons held now: QB_ bits */
 void qd_play(int on);
 /* n stereo frames, 48 kHz, interleaved. n a multiple of 48: the notes are placed to 1 ms */
 void qd_render(int16_t *lr, uint32_t n, float gain);
 void qd_skip(uint32_t ms);              /* the notes without the sound: the page before Start */
 const qd_view *qd_look(void);
 const char *qd_chord_name(int prog, int chord);   /* its degree and quality, "i9" */
+typedef struct { const char *name, *scale; uint8_t key, prog, bpm, bars, inst[QD_QUADS]; } qd_harbor;   /* bars: a chord's */
+const qd_harbor *qd_harbor_at(int h);   /* h: the code F1 F2 F3 F4 as a number, 0..15 */
 /* every note as it plays: the lane, the MIDI note, velocity 1..127 (0: the note ends) and the
  * time in ms. For the page's picture and the checks; the firmware leaves it unset. */
 extern void (*qd_note_hook)(int lane, int note, int vel, uint32_t ms);

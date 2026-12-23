@@ -574,8 +574,8 @@ static void held(int l, float rate, float ms, int shape, float g)
 static void tail(const float *l, const float *r, int n);
 static void ice_step(uint32_t k)
 {
-	const int n = chord_steps(), c = (int)(k % (uint32_t)n);
-	if (F > 0.02f && !fz.left && (c == 6 || (!fz.have && c > 3 && c < n - 24))) {
+	const int n = chord_steps(), c = (int)chord_at(k);
+	if (F > 0.02f && !fz.left && (c == 6 || (!fz.have && c > 3 && c < n - (n > 32 ? 24 : 16)))) {
 		fz.left = HALF;                 /* into the half not being held */
 		fz.peak = 0;
 		for (int i = 0; i < EARS; i++)
@@ -697,10 +697,12 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 	 * halfway to it. A ceiling: when a loud moment is caught by several pieces at once, the next ms
 	 * is turned down, and it comes back over fifty */
 	const float top = 0.36f * 262144.0f, k = tone_k;
-	float g = lim * (0.6f / 262144.0f);
+	static float was = 1.0f;                /* (the dropouts' gain, a ms ago) */
+	float g = lim * was * (0.6f / 262144.0f);
+	was = gain[2];
 	const float back = lim + (1.0f - lim) * 0.02f, need = peak > top ? top / peak : 1.0f;
 	lim = need < back ? need : back;
-	const float dg = (lim * (0.6f / 262144.0f) - g) * (1.0f / 12.0f);
+	const float dg = (lim * was * (0.6f / 262144.0f) - g) * (1.0f / 12.0f);
 	float m = tone_s[0], d = tone_s[1], lo = low_s, a0 = up_s[0], b0 = up_s[1], mid[12];
 	int32_t pk = 0;
 	for (int i = 0; i < 12; i++) {

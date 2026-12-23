@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MIT
- * Between quadrants.c (the clock, the chords, notes on and off, Glag's patch) and the quadrants
- * (arps.c, percs.c, texs.c, the last to come). A quadrant is four presets, one Glag channel, a fader and
- * QD_LANES lines. A line's number l runs on through the quadrants: l / QD_LANES is its quadrant. */
+ * Between quadrants.c (the clock, the chords, notes on and off, Glag's patch), harbor.c (which of
+ * it all, and how far in) and the parts (arps.c, percs.c, texs.c). A part is up to six presets, one Glag
+ * channel, a fader and QD_LANES lines. A line's number l runs on through the parts: l / QD_LANES is
+ * its part. */
 #ifndef QD_CORE_H
 #define QD_CORE_H
 #include "quadrants.h"
@@ -30,7 +31,12 @@ typedef struct {
 	void (*tick)(uint32_t inc);     /* each ms while playing, or 0; inc: the clock's, 2^32 a sixteenth */
 	void (*patch)(float *c);        /* 50 times a second: tone, length and pan from the fader and the waves */
 } preset_def;
-extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS], TEX[QD_PRESETS];
+extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS], TEX[QD_PRESETS], PAD[QD_PRESETS];
+
+/* a chord: five pitch classes above the key, and its root */
+#define QD_PROGS 12
+typedef struct { uint8_t pc[5], root; const char *name; } chord_def;
+extern const chord_def PROG[QD_PROGS][4];
 
 /* a line as rolled. The seed sets these; the presets read them */
 #define ROOT (-1)
@@ -44,8 +50,11 @@ typedef struct {
 } loop_t;
 extern loop_t lp[QD_ALL];
 extern qd_view vw;
-extern float fs[QD_QUADS];              /* each quadrant's fader, smoothed */
+extern float fader[QD_QUADS];           /* each part's fader: in the sea, worked out from all four sliders */
+extern float fs[QD_QUADS];              /* the same, smoothed */
+extern float gain[QD_QUADS];            /* a part's level under dropouts, moved once a ms: 1 all of it */
 extern uint32_t clock_ph;               /* into the sixteenth, 2^32 one */
+extern gl_patch pt;
 
 const lane_def *ld(int l);              /* a line's ranges, in the preset playing */
 float rf(void);                         /* the dice, 0..1, from the seed: each quadrant has its own */
@@ -62,7 +71,26 @@ void shown(int l, int note, int vel, int ms);   /* a hit made some other way, fo
 /* a line that is a loop of steps: the step it is on if that one plays now, else -1 */
 int turn(int l, uint32_t k);
 float loud(int l, float accent);        /* how loud, 0..1: its velocity, its fader, its wave */
+uint32_t chord_at(uint32_t k);          /* sixteenths into this chord, at step k */
 int chord_steps(void);                  /* sixteenths a chord */
+int may(int q);                         /* may this part start a note now? */
+int swap_to(int q, int p);              /* a part onto another preset, the clock running on: its lines anew */
+float exp2_(float x);
+
+/* ---- harbor.c ---- */
+extern struct sea_ {
+	float kit_tone, kit_len;        /* the kit's coupling, added to each hit's own (0 outside the sea) */
+	float leap;                     /* the arps' chance of an octave up */
+	uint32_t next;                  /* the step the next chord starts on */
+} sea;
+void sea_init(uint32_t seed);
+void sea_seed(uint32_t seed);
+int sea_begin(void);                    /* the first ms: everything where the sliders are, at once. 1 if this was it */
+void sea_tick(void);                    /* 50 times a second, before the patch */
+void sea_patch(void);                   /* and in it, after the presets' own */
+void sea_step(uint32_t k);              /* a sixteenth begins, before the parts play it */
+void sea_hold(int q, int p);            /* the page's: a part held to one preset, or let go (-1) */
+int sea_leap(void);                     /* the arps' dice for it */
 void tex_init(void);                    /* the textures' place in Glag's mix */
 int in_chord(int note);                  /* is it one of the chord's tones, in any octave */
 void notes_now(void);                   /* the view's notes, from the tones */

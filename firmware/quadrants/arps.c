@@ -123,7 +123,7 @@ static void pair_step(uint32_t k)
 	vw.lane[0].pos = vw.lane[2].pos = (uint8_t)s;
 	vw.lane[0].starts += s == 0;
 	vw.lane[2].starts += s == 0;
-	if (pair_plays(s))
+	if (pair_plays(s) && vw.lane[0].level >= 0.02f)
 		on(0, vw.lane[0].note[s], velocity(0, s == 0 ? 1.0f : 0.70f + 0.20f * lp[0].odd[s]), (int)(step_ms() * 0.6f));
 	for (int i = 0; i < 12; i++) {
 		const int j = (i + b.lead + (b.frac >= 0x80000000u)) % 12;

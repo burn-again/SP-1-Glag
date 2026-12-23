@@ -15,7 +15,7 @@ static uint8_t waiting, cool;
 enum { KIT, KNOCK, GONGS };
 static void put_off(int l, int what, gl_hit h, int ms)
 {
-	if (h.vel < 0.05f || waiting >= 6)
+	if (h.vel < 0.05f || waiting >= 6 || !may(1))
 		return;
 	if (!waiting && !cool)
 		cool = 2;
@@ -51,7 +51,7 @@ static void play_next(void)
 /* a hit on Glag's kit; a knock on its struck wood, skin or glass */
 static void hit(int l, int lane, int odd, int note, float vel, float tone, float len, float chr, int ms)
 {
-	put_off(l, KIT, (gl_hit){(uint8_t)lane, (uint8_t)(odd != 0), note, vel, clamp01(tone), clamp01(len), clamp01(chr)}, ms);
+	put_off(l, KIT, (gl_hit){(uint8_t)lane, (uint8_t)(odd != 0), note, vel, clamp01(tone + sea.kit_tone), clamp01(len + sea.kit_len), clamp01(chr)}, ms);
 }
 static void knock(int l, int note, float vel, int material, int ms)
 {
