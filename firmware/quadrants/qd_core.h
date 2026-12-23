@@ -1,17 +1,18 @@
 /* SPDX-License-Identifier: MIT
  * Between quadrants.c (the clock, the chords, notes on and off, Glag's patch) and the quadrants
- * (arps.c, percs.c, the others to come). A quadrant is four presets, one Glag channel, a fader and
+ * (arps.c, percs.c, texs.c, the last to come). A quadrant is four presets, one Glag channel, a fader and
  * QD_LANES lines. A line's number l runs on through the quadrants: l / QD_LANES is its quadrant. */
 #ifndef QD_CORE_H
 #define QD_CORE_H
 #include "quadrants.h"
-#define GL_HOST_HITS                     /* (as qd_glag.c: the percussion's calls) */
+#define GL_HOST_HITS                     /* (as qd_glag.c: the percussion's calls, the textures') */
+#define GL_HOST_TEX
 #include "../living_lfo/glag/glag_engine.h"
 
 /* a line's ranges. A preset's step() may read len and div its own way: see arps.c */
 typedef struct {
 	uint8_t len, div;               /* steps, sixteenths a step */
-	uint8_t base;                   /* the lowest note its chord tones may have */
+	uint8_t base;                   /* the lowest note its chord tones may have; 0: not notes, the preset fills its row */
 	uint8_t span;                   /* how many chord tones up it walks */
 	uint8_t cycles;                 /* its slow wave's length, in loops */
 	uint8_t gate;                   /* a note's length, in 1/16 of a step */
@@ -29,7 +30,7 @@ typedef struct {
 	void (*tick)(uint32_t inc);     /* each ms while playing, or 0; inc: the clock's, 2^32 a sixteenth */
 	void (*patch)(float *c);        /* 50 times a second: tone, length and pan from the fader and the waves */
 } preset_def;
-extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS];
+extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS], TEX[QD_PRESETS];
 
 /* a line as rolled. The seed sets these; the presets read them */
 #define ROOT (-1)
@@ -58,5 +59,11 @@ float dens(int l);                      /* the share of its steps a loop plays n
 float step_ms(void);
 void on(int l, int note, int vel, int ms);
 void shown(int l, int note, int vel, int ms);   /* a hit made some other way, for the view */
+/* a line that is a loop of steps: the step it is on if that one plays now, else -1 */
+int turn(int l, uint32_t k);
+float loud(int l, float accent);        /* how loud, 0..1: its velocity, its fader, its wave */
+int chord_steps(void);                  /* sixteenths a chord */
+void tex_init(void);                    /* the textures' place in Glag's mix */
+int in_chord(int note);                  /* is it one of the chord's tones, in any octave */
 void notes_now(void);                   /* the view's notes, from the tones */
 #endif

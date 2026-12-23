@@ -61,6 +61,10 @@ static float grain_read(uint32_t i, float f)
 	const float a = TAPE_GET(i & (TAPE_N - 1u)), b = TAPE_GET((i + 1u) & (TAPE_N - 1u));
 	return a + (b - a) * f;
 }
+#ifdef GL_HOST_TEX
+const int16_t *gl_tape_now(uint32_t *w) { *w = tp.w; return tape; }
+void (*gl_ext_tail)(const float *l, const float *r, int n) = 0;
+#endif
 /* the echo as a read head (GF_HEAD; audition): while on, the tape is not written and a third head
  * plays it: 1 the last echo-length slice round and round (its seam crossfaded), 2 a tape stop (the
  * rate falling to nothing over 0.7 s, the level with it), 3 reverse (the rate slewing through
@@ -1124,6 +1128,10 @@ static void space_block(const float *E, const float *V, float *L, float *R, int 
 	}
 	reverse_block(WL, WRr, GL_SUB / 2);
 	haze_write(WL, WRr, GL_SUB / 2);              /* (Haze: the tail kept, audition builds only) */
+#ifdef GL_HOST_TEX
+	if (gl_ext_tail)
+		gl_ext_tail(WL, WRr, GL_SUB / 2);
+#endif
 	if (dist.amt && dist.post == 2) {            /* dirty tails, clean instruments */
 		dist_block(WL, GL_SUB / 2, 4);
 		dist_block(WRr, GL_SUB / 2, 5);

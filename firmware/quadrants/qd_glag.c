@@ -8,10 +8,14 @@
  * GL_RV_FIXED, GL_OUT_FIXED: the Chamber reverb and the last stage (up to 48 kHz, the soft clip)
  * in integers. Glag's own are still here, for qd_light(0).
  * GL_HOST_HITS: the percussion's hits, each with its own note and character; the Kit without the
- * resonators and chorus Glag puts after it. */
+ * resonators and chorus Glag puts after it.
+ * GL_HOST_TEX: the echo's tape and the reverb's output, for the textures to read.
+ * GL_NO_REVERSE_RAM: no reverse reverb. It was never on here; the textures have its 32 KB. */
 #define GL_KS_FIXED
 #define KS_N 6
 #define GL_RV_FIXED
 #define GL_OUT_FIXED
 #define GL_HOST_HITS
+#define GL_HOST_TEX
+#define GL_NO_REVERSE_RAM
 #include "../living_lfo/glag/glag_engine.c"

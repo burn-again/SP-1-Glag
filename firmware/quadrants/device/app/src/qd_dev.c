@@ -6,17 +6,20 @@
  * The controls so far:
  *   F1            the arp: one sparse line .. three, then wilder
  *   F2            percussion: silent at the bottom, one line .. three, then stranger
+ *   F3            textures: silent at the bottom, then likewise
  *   "••" + T1     the next arp preset; the lights above T1-T4 show which for a second
  *   "••" + T2     the next percussion preset, the same way
+ *   "••" + T3     the next texture preset, the same way
  *   "••" + T4     the light reverb and output (one light), or Glag's own (four), to compare the load
  *   PLAY          start / stop          "••" + PLAY: roll new loops, key and chords
  *   FFWD / RWD    tempo, 4 BPM a press
  *   VOL           the output level (the shell's)
  *   T4 held       the audio load, averaged over a second, as a number on the lights (below)
  *   T3 held       the worst single block of the last five seconds, the same way
- *   F3, F4        nothing yet; T1, T2 alone neither
+ *   F4            nothing yet; T1, T2 alone neither
  *
- * The lights: above T1 the arps' notes, above T2 the percussion's hits; on the side the arps' three
+ * The lights: above T1 the arps' notes, above T2 the percussion's hits, above T3 the
+ * textures' pieces; on the side the arps' three
  * lines and the beat.
  *
  * The number: the lights above T1-T4 are the tens, worth 8, 4, 2, 1 from the left. The lights on
@@ -27,7 +30,7 @@
 #include "quadrants.h"
 
 /* ---- main writes, audio reads ---- */
-static volatile float want_f1 = 0.45f, want_f2;
+static volatile float want_f1 = 0.45f, want_f2, want_f3;
 static volatile int want_bpm = 96, want_play = 1, want_preset[QD_QUADS], want_light = 1;
 static volatile uint32_t want_seed, rolls;      /* rolls counts up after want_seed is set */
 /* ---- audio writes, main reads ---- */
@@ -60,6 +63,7 @@ void ll_dev_render(int16_t *b, int n, float fade)
 		qd_bpm(want_bpm);
 	qd_fader(0, want_f1);
 	qd_fader(1, want_f2);
+	qd_fader(2, want_f3);
 	qd_render(b, (uint32_t)n, fade);
 	for (int q = 0; q < QD_QUADS; q++) {
 		float top = 0.0f;
@@ -146,11 +150,12 @@ static int down(uint16_t b, int k) { return (b >> k) & 1; }
 void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 {
 	static uint32_t shown_at, said_at;
-	static int said;                /* a choice shown for a second: 1 the arp, 2 the percussion, 3 the reverb */
+	static int said;                /* a choice shown for a second: 1 the arp, 2 the percussion, 3 the texture, 4 the reverb */
 	static int shown = -1, num;
 	const uint16_t b = in->buttons, dn = b & (uint16_t)~was_b;
 	want_f1 = in->fader[0];
 	want_f2 = in->fader[1];
+	want_f3 = in->fader[2];
 	if (down(dn, GB_PLAY)) {
 		if (down(b, GB_FN)) {
 			roll();
@@ -158,7 +163,7 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 		} else
 			want_play = !want_play;
 	}
-	static const uint8_t KEY[QD_QUADS] = {GB_T1, GB_T2};
+	static const uint8_t KEY[QD_QUADS] = {GB_T1, GB_T2, GB_T3};
 	for (int q = 0; q < QD_QUADS; q++)
 		if (down(b, GB_FN) && down(dn, KEY[q])) {
 			want_preset[q] = (want_preset[q] + 1) % QD_PRESETS;
@@ -168,7 +173,7 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 	if (down(b, GB_FN) && down(dn, GB_T4)) {
 		want_light = !want_light;
 		said_at = now;
-		said = 3;
+		said = QD_QUADS + 1;
 	}
 	int bpm = want_bpm + 4 * (down(dn, GB_FFWD) - down(dn, GB_RWD));
 	want_bpm = bpm < QD_BPM_LO ? QD_BPM_LO : bpm > QD_BPM_HI ? QD_BPM_HI : bpm;

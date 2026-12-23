@@ -289,6 +289,12 @@ uint32_t gl_check_cost(void);             /* the last block's checks, in counter
 void gl_kit_cheap(int bits);          /* audition only: cheaper Kit (1 the Nord at the kit's rate, smoothed jumps; 2 the drum's burst drawn as read; 4 the canvas kick from a cache) */
 void gl_kit_col_half(int on);         /* audition: the Kit's chord resonators at 8 kHz (1) or 16 (0, as before) */
 void gl_kit_rotate(int always);       /* audition only: the Kit rotates on every phrase (else at full macro) */
+#ifdef GL_HOST_TEX
+/* for a host that makes textures: the echo's tape (32,768 samples at 8 kHz, each 1.0 = 49,152, in 16
+ * bits) with the place it is written at, and a call for every block of the reverb's output (24 kHz) */
+const int16_t *gl_tape_now(uint32_t *w);
+extern void (*gl_ext_tail)(const float *l, const float *r, int n);
+#endif
 #ifdef GL_HOST_HITS
 /* a hit on the Kit, its own way: lane 0 the kick, 1 the snare, 3 the clank, 4 the tissue, 5 the Nord,
  * 7 a ghost, 9 squashed, 10 a tom; odd: the sound's Lich model (a string drum, 1-bit, a shaker, a

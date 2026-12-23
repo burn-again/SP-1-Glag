@@ -1,18 +1,19 @@
 /* SPDX-License-Identifier: MIT
  * Quadrants: an arpeggiating instrument on Glag's voices. This file and quadrants.c decide the
- * notes; Glag makes every sound. Nothing here renders audio. The notes are MIDI notes, but only
+ * notes; Glag makes every sound but the textures (texs.c). The notes are MIDI notes, but only
  * inside: they are made, bent and played in here, and none come in or go out over USB.
  *
  * Four quadrants (arps, percussion, textures, punch-in effects) of four presets each, one Glag
- * channel a quadrant. So far: the arps on channel 0, percussion on 1. The others are silent. */
+ * channel a quadrant. So far: the arps on channel 0, percussion on 1, and the textures, which are
+ * made here (texs.c) out of what Glag has just played and added to its mix. */
 #ifndef QUADRANTS_H
 #define QUADRANTS_H
 #include <stdint.h>
 
 #define QD_PRESETS 4
 #define QD_LANES 3                      /* lines in a preset */
-#define QD_QUADS 2                      /* quadrants written so far */
-#define QD_ALL (QD_QUADS * QD_LANES)    /* lines: 0..2 the arps', 3..5 the percussion's */
+#define QD_QUADS 3                      /* quadrants written so far */
+#define QD_ALL (QD_QUADS * QD_LANES)    /* lines: 0..2 the arps', 3..5 percussion, 6..8 textures */
 #define QD_MAXSTEPS 16
 #define QD_BPM_LO 40
 #define QD_BPM_HI 120                   /* (Glag's echo follows the tempo up to 120) */
@@ -40,10 +41,11 @@ typedef struct {
 void qd_init(uint32_t seed);
 void qd_seed(uint32_t seed);            /* new loops, key and chords; the echo and reverb ring on */
 /* q 0, the arps: clashing loops, two players, bouncing, strums. q 1, percussion: ratchets and zaps,
- * tissue and clank, sparse gongs, chaotic clicks */
+ * tissue and clank, sparse gongs, chaotic clicks. q 2, textures: grains, tape haze, tuned rain,
+ * frozen chords */
 void qd_preset(int q, int p);
 void qd_light(int on);                  /* the reverb and the last stage: 1 (from the start) in integers, 0 Glag's own */
-void qd_fader(int f, float v);          /* F1..F4 as 0..3: F1 the arps, F2 percussion (0 from the start: silent) */
+void qd_fader(int f, float v);          /* F1..F4 as 0..3: F1 the arps, F2 percussion, F3 textures (both 0 from the start: silent) */
 void qd_bpm(int bpm);
 void qd_play(int on);
 /* n stereo frames, 48 kHz, interleaved. n a multiple of 48: the notes are placed to 1 ms */

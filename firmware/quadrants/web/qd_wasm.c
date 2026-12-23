@@ -30,7 +30,8 @@ int memcmp(const void *a, const void *b, size_t n)
 #define LANEW 39                        /* len, div, pos, wave, level, glow, on[16], note[16], starts */
 #define LOGN 256
 static int16_t pcm[2 * FRAMES];
-static float st[8 + QD_ALL * LANEW], lg[LOGN * 4];
+#define HEAD 12                         /* step, bpm, playing, key, prog, chord, three presets, 3 spare */
+static float st[HEAD + QD_ALL * LANEW], lg[LOGN * 4];
 static int ln;
 static void hook(int lane, int note, int vel, uint32_t ms)
 {
@@ -60,11 +61,11 @@ EXPORT float *qw_state(void)
 	st[3] = v->key;
 	st[4] = v->prog;
 	st[5] = v->chord;
-	st[6] = v->preset[0];
-	st[7] = v->preset[1];
+	for (int q = 0; q < QD_QUADS; q++)
+		st[6 + q] = v->preset[q];
 	for (int l = 0; l < QD_ALL; l++) {
 		const qd_lane_view *p = &v->lane[l];
-		float *o = st + 8 + l * LANEW;
+		float *o = st + HEAD + l * LANEW;
 		o[0] = p->len;
 		o[1] = p->div;
 		o[2] = p->pos;

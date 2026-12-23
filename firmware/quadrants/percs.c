@@ -8,11 +8,6 @@
 #define B 4
 #define C 5
 
-static float loud(int l, float acc)
-{
-	const qd_lane_view *v = &vw.lane[l];
-	return clamp01(ld(l)->vel * v->level * acc * (0.45f + 0.55f * v->lfo));
-}
 /* ---- hits wait their turn, one every 2 ms, the first 2 ms after the arps' notes: setting several
  * up in one block would make it a long one ---- */
 static struct { uint8_t l, what; gl_hit h; int ms; } queue[6];
@@ -62,23 +57,6 @@ static void knock(int l, int note, float vel, int material, int ms)
 {
 	put_off(l, KNOCK, (gl_hit){(uint8_t)material, 0, note, vel, 0, 0, 0}, ms);
 }
-/* a line that is a loop of steps: the step it is on if that one plays now, else -1 */
-static int turn(int l, uint32_t k)
-{
-	const lane_def *d = ld(l);
-	qd_lane_view *v = &vw.lane[l];
-	if (k % d->div)
-		return -1;
-	const int s = (int)(k / d->div % d->len);
-	v->pos = (uint8_t)s;
-	v->starts += s == 0;
-	if (s == 0 && k)
-		drift(l);
-	for (int i = 0; i < d->len; i++)
-		v->on[i] = lp[l].when[i] <= dens(l) && v->level >= 0.02f ? 1 : 2;
-	return v->on[s] == 1 ? s : -1;
-}
-
 /* ================================================================ 1: ratchets and zaps
  * A low thump on the chord's root. Over it bursts of three to eleven hits on a tuned string drum,
  * or on the snare's wires, each gap shorter than the last, some climbing or falling through the

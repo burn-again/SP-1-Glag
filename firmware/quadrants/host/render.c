@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * The instrument to a WAV file on this computer, with its levels and a note count.
- * usage: render OUT.wav [seconds] [F1 0..1] [seed] [bpm] [arp 1..4] [notes.txt|-] [F2 0..1] [percussion 1..4] */
+ * usage: render OUT.wav [seconds] [F1 0..1] [seed] [bpm] [arp 1..4] [notes.txt|-] [F2 0..1] [percussion 1..4]
+ *        [F3 0..1] [texture 1..4] */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,10 @@ int main(int c, char **v)
 		qd_fader(1, (float)atof(v[8]));
 	if (c > 9)
 		qd_preset(1, atoi(v[9]) - 1);
+	if (c > 10)
+		qd_fader(2, (float)atof(v[10]));
+	if (c > 11)
+		qd_preset(2, atoi(v[11]) - 1);
 	if (getenv("QD_HEAVY"))
 		qd_light(0);
 	const uint32_t n = (uint32_t)(secs * 500.0f);
@@ -58,8 +63,9 @@ int main(int c, char **v)
 		fwrite(b, 2, 192, f);
 	}
 	fclose(f);
-	printf("peak %.1f dB, rms %.1f dB, notes a second %.1f + %.1f + %.1f, percussion %.1f + %.1f + %.1f, most held at once %d, key %d prog %d\n",
+	printf("peak %.1f dB, rms %.1f dB, notes a second %.1f + %.1f + %.1f, percussion %.1f + %.1f + %.1f, textures %.1f + %.1f + %.1f, most held at once %d, key %d prog %d\n",
 	       20 * log10(peak / 32768.0 + 1e-9), 10 * log10(sq / (n * 192.0) / 1073741824.0 + 1e-12),
-	       notes[0] / secs, notes[1] / secs, notes[2] / secs, notes[3] / secs, notes[4] / secs, notes[5] / secs, most, qd_look()->key, qd_look()->prog);
+	       notes[0] / secs, notes[1] / secs, notes[2] / secs, notes[3] / secs, notes[4] / secs, notes[5] / secs,
+	       notes[6] / secs, notes[7] / secs, notes[8] / secs, most, qd_look()->key, qd_look()->prog);
 	return 0;
 }
