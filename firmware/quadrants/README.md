@@ -235,21 +235,33 @@ note, then the pad's own voice. It never looks at the live load, so the page and
 `sh host/measure.sh` measures the instrument itself and fails when a place goes over. Each is one run of a few
 seconds, on one seed:
 
-| Place | Average | Worst | | Place | Average | Worst |
-|---|---|---|---|---|---|---|
-| Room tone | 42.9 | 47.6 | | Clashing loops | 40.9 | 48.0 |
-| Hammer room | 40.6 | 46.3 | | Bouncing | 48.8 | 53.3 |
-| Lush synths | 54.7 | 59.6 | | Lush arps | 55.4 | 60.1 |
-| Doom | 56.0 | 63.0 | | Doom strums | 56.4 | 60.8 |
-| Rotating kit | 41.3 | 48.0 | | Two players and kit | 44.0 | 53.0 |
-| Cut-up kit | 39.3 | 49.2 | | Taking turns | 47.8 | 66.2 |
-| Dub | 48.5 | 58.6 | | City pop | 50.7 | 63.5 |
-| Heavy dub | 54.3 | 63.3 | | Everything | 54.4 | 66.7 |
-| The middle | 51.2 | 65.9 | | Eight places at sea | 48.5 to 54.7 | 59.9 to 66.8 |
-| FFWD's build | 48.2, 51.2 | 64.0, 62.0 | | The punch-ins | 49.0 to 50.4 | 60.0 to 62.2 |
+Average / worst block:
+
+| Place | x1 | 1/8, with its visitor | x4, with its visitor |
+|---|---|---|---|
+| Room tone | 43.6 / 47.4 | 49.7 / 54.0 | 45.6 / 50.1 |
+| Hammer room | 41.0 / 45.8 | 44.9 / 48.9 | 41.7 / 46.1 |
+| Lush synths | 55.6 / 60.9 | 52.5 / 59.7 | 56.2 / 59.2 |
+| Doom | 56.5 / 62.5 | 54.1 / 60.2 | 57.2 / 63.2 |
+| Rotating kit | 41.7 / 48.0 | 43.8 / 47.5 | 44.0 / 51.2 |
+| Cut-up kit | 39.2 / 45.5 | 42.0 / 52.3 | 39.3 / 49.0 |
+| Dub | 48.6 / 59.3 | 42.7 / 54.9 | 51.8 / 60.5 |
+| Heavy dub | 54.2 / 61.2 | 52.6 / 59.3 | 49.1 / 55.9 |
+| Clashing loops | 41.2 / 49.0 | 49.2 / 52.8 | 41.8 / 46.1 |
+| Bouncing | 47.6 / 56.0 | 47.7 / 54.2 | 45.9 / 56.2 |
+| Lush arps | 57.0 / 60.7 | 55.3 / 59.8 | 55.6 / 60.7 |
+| Doom strums | 56.9 / 62.4 | 56.0 / 60.2 | 54.4 / 58.8 |
+| Two players and kit | 45.6 / 52.7 | 45.8 / 51.1 | 46.8 / 53.4 |
+| Taking turns | 49.0 / 64.9 | 47.0 / 60.1 | 49.8 / 63.7 |
+| City pop | 54.1 / 63.4 | 53.5 / 64.1 | 56.6 / 64.4 |
+| Everything | 57.1 / 66.9 | 52.5 / 65.8 | 52.5 / 65.1 |
+| The middle | 45.8 / 63.5 | 39.1 / 48.6 | 48.5 / 62.8 |
+| Eight places at sea | 43.4 to 55.4 / 56.1 to 66.8 | | |
+| FFWD's build | 50.1 to 54.0 / 63.3 to 63.6 | | |
+| The punch-ins | 54.7 to 56.6 / 59.9 to 62.0 | | |
 
 To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
-chord, the kit's map and the sea are spread over the milliseconds between.
+chord, the kit's map, the sea and the patch are spread over the blocks between. At x2 and x4 only two notes of the loops ring at once.
 
 ### The work done in whole numbers
 
