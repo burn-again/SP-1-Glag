@@ -311,26 +311,28 @@ Average / worst block:
 
 | Place | x1 | 1/8, with its visitor | x4, with its visitor |
 |---|---|---|---|
-| Room tone | 43.6 / 47.4 | 49.7 / 54.0 | 45.6 / 50.1 |
-| Hammer room | 41.0 / 45.8 | 44.9 / 48.9 | 41.7 / 46.1 |
-| Lush synths | 55.6 / 60.9 | 52.5 / 59.7 | 56.2 / 59.2 |
-| Doom | 56.5 / 62.5 | 54.1 / 60.2 | 57.2 / 63.2 |
-| Rotating kit | 41.7 / 48.0 | 43.8 / 47.5 | 44.0 / 51.2 |
-| Cut-up kit | 39.2 / 45.5 | 42.0 / 52.3 | 39.3 / 49.0 |
-| Dub | 48.6 / 59.3 | 42.7 / 54.9 | 51.8 / 60.5 |
-| Heavy dub | 55.0 / 63.7 | 52.3 / 59.4 | 48.9 / 56.3 |
-| Clashing loops | 41.2 / 49.0 | 49.2 / 52.8 | 41.8 / 46.1 |
-| Bouncing | 47.6 / 56.0 | 47.7 / 54.2 | 45.9 / 56.2 |
-| Lush arps | 57.0 / 60.7 | 55.3 / 59.8 | 55.6 / 60.7 |
-| Doom strums | 56.9 / 62.4 | 56.0 / 60.2 | 54.4 / 58.8 |
-| Two players and kit | 45.6 / 52.7 | 45.8 / 51.1 | 46.8 / 53.4 |
-| Taking turns | 49.0 / 64.9 | 47.0 / 60.1 | 49.8 / 63.7 |
-| City pop | 54.1 / 63.4 | 53.5 / 64.1 | 56.6 / 64.4 |
-| Everything | 57.1 / 66.9 | 52.5 / 65.8 | 52.5 / 65.1 |
-| The middle | 45.8 / 63.5 | 39.1 / 48.6 | 48.5 / 62.8 |
-| Eight places at sea | 43.4 to 55.4 / 59.2 to 66.8 | | |
-| FFWD's build | 50.1 to 54.0 / 63.3 to 63.6 | | |
-| The punch-ins | 54.7 to 56.6 / 59.9 to 62.0 | | |
+| Room tone | 44.2 / 47.9 | 50.0 / 54.2 | 46.2 / 50.7 |
+| Hammer room | 41.0 / 45.7 | 45.2 / 49.1 | 41.8 / 46.3 |
+| Lush synths | 55.8 / 58.5 | 52.8 / 60.1 | 56.4 / 59.3 |
+| Doom | 56.5 / 62.5 | 51.3 / 57.4 | 57.1 / 63.4 |
+| Rotating kit | 42.0 / 48.4 | 43.9 / 47.6 | 44.3 / 51.5 |
+| Cut-up kit | 39.3 / 45.7 | 42.1 / 52.4 | 39.4 / 49.1 |
+| Dub | 48.7 / 61.2 | 43.6 / 56.8 | 51.9 / 62.6 |
+| Heavy dub | 54.0 / 62.5 | 51.7 / 57.5 | 52.7 / 60.5 |
+| Clashing loops | 41.5 / 49.7 | 49.5 / 53.4 | 42.1 / 47.4 |
+| Bouncing | 47.9 / 56.3 | 48.0 / 54.4 | 46.1 / 56.8 |
+| Lush arps | 57.3 / 61.0 | 55.6 / 60.3 | 52.8 / 58.3 |
+| Doom strums | 57.2 / 62.6 | 56.3 / 60.4 | 54.7 / 59.4 |
+| Bells and skins | 40.9 / 49.6 | 43.8 / 50.2 | 44.3 / 53.0 |
+| Taking turns | 46.9 / 60.4 | 45.1 / 57.3 | 47.1 / 61.4 |
+| City pop | 49.9 / 58.8 | 49.7 / 60.5 | 53.0 / 60.3 |
+| Everything | 53.2 / 62.1 | 49.7 / 59.6 | 52.9 / 65.7 |
+| The middle | 48.9 / 62.2 | 49.2 / 64.4 | 46.9 / 61.9 |
+| Eight places at sea | 47.4 to 55.2 / 56.5 to 65.4 | | |
+| Fourteen homes, a slider or two pushed | 45.5 to 54.7 / 55.5 to 66.9 | | |
+| Four ways into another harbor, over its four bars | 44.2 to 57.1 / 61.5 to 65.4 | | |
+| FFWD's build | 47.1 to 54.8 / 62.3 to 62.4 | | |
+| The punch-ins | 49.8 to 51.8 / 55.1 to 57.4 | | |
 
 To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
 chord, the kit's map, the sea and the patch are spread over the blocks between. A part that changes is dealt its new lines over
