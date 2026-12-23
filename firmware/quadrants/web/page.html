@@ -39,7 +39,7 @@ button{cursor:pointer}
 .fd::before{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:8px;margin-left:-4px;border-radius:4px;background:var(--slot);box-shadow:inset 0 2px 3px #000a,0 1px 0 #f4f6f2}
 .cap{position:absolute;left:2px;right:2px;height:26px;top:calc((1 - var(--v,0)) * (100% - 26px));border-radius:6px;background:linear-gradient(#3a4346,#1f2629);box-shadow:inset 0 1px 0 #66706f,0 4px 6px -2px #0009}
 .cap::after{content:"";position:absolute;left:6px;right:6px;top:12px;height:2px;background:#f1f3ef;border-radius:1px}
-.lp{width:14px;height:14px;border-radius:50%;background:#6f7672;box-shadow:inset 0 1px 2px #0007;margin:12px 0}
+.lp{width:14px;height:14px;border-radius:50%;background:#3b4346;box-shadow:inset 0 1px 2px #0007;margin:12px 0}
 .k{width:100%;min-height:44px;border-radius:12px;border:0;background:var(--key);color:#20282b;font-weight:600;font-size:15px;box-shadow:inset 0 -3px 0 #a9aea8,0 2px 3px #0004;padding:0}
 .k:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 #a9aea8}
 .k:disabled{opacity:.45;cursor:default}
@@ -341,7 +341,7 @@ function onState(m) {
   while (notes.length && (notes[0].e || notes[0].t) < T - 14) notes.shift();
   while (marks.length && marks[0].t < T - 14) marks.shift();
 }
-const lamp = (el, v) => { el.style.background = v > 0.02 ? `color-mix(in srgb, #ffffff ${Math.round(Math.pow(clamp(v, 0, 1), 0.6) * 100)}%, #6f7672)` : ""; };
+const lamp = (el, v) => { el.style.background = v > 0.02 ? `color-mix(in srgb, #ffffff ${Math.round(Math.pow(clamp(v, 0, 1), 0.6) * 100)}%, #3b4346)` : ""; el.style.boxShadow = v > 0.3 ? `0 0 ${Math.round(9 * v)}px ${Math.round(3 * v)}px #fffc` : ""; };
 const RESTS = ["", "the texture", "the texture and a pad note", "the texture, a pad note and the pad's own voice"];
 function where() {
   const p = S[PATH], T = "T" + (S[PLACE] + 1), mine = Q4.filter((i) => S[MINE] & (1 << i)).map((i) => "F" + (i + 1)).join(" and ");
