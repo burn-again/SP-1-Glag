@@ -6,6 +6,10 @@ faders into one instrument: sixteen harbors, a sea between them, saved places an
 The design is the user's. Points marked *(chosen)* were filled in here and are easy to change.
 CPU figures are from the repo's own cycle model, run on 2026-12-23; section 9 says how.
 
+**Second version, 2026-12-23.** New: section 3b (what sticks when you leave a harbor), section 6 (the rocker, different in every
+harbor), and the stages, cuts and checks for them in section 11. The rest is as it was, but for the lines in section 3 that
+3b takes over.
+
 ## 1. The idea
 
 - **A harbor** is all four sliders at an end, up or down. There are 16. Each has its own key, scale,
@@ -14,6 +18,7 @@ CPU figures are from the repo's own cycle model, run on 2026-12-23; section 9 sa
   harbor to the next, most of all in the middle.
 - **Entering a harbor sets the key and scale. They stay until another harbor is fully entered**, however
   far the sliders wander in between.
+- **A harbor's character sticks too, but only to the halfway mark.** There the nearest harbor's takes over (3b).
 - **T1-T4** hold saved slider positions. **Mixes** are recorded moves between them.
 - Not songs. Ambient synths, textures, breaks, pauses, swells.
 
@@ -109,24 +114,22 @@ Worked out 50 times a second, in `post()`. Values are Glag's 0 to 1 settings; "+
 | Setting | Follows |
 |---|---|
 | Arp lines and wildness | `a`, as now, but **silent below 0.04** (today one line plays with F1 down) |
-| Arp note length | + 0.30 c - 0.10 a |
+| Arp note length | the character's (3b), + 0.30 c - 0.10 a |
 | Arp tone | + 0.10 d - 0.20 c |
 | Arp octave leaps | chance + 0.25 d |
 | Kit lines and density | `b`, as now |
-| Kit loop lengths | with `a` over 0.5, the hats take the arp's 7-step loop and the ghosts its 5 |
 | Kit decay | + 0.35 c - 0.25 a |
 | Kit tone, kit reverb send | - 0.30 c, + 0.30 c |
 | Kit map (x, y) | (a, c), each drifting by 0.15 |
 | Kit rotation | none with `b` under 0.55; then one bar in four; over 0.85, two in four |
 | Pad level | in from c 0.04 to 0.30 |
-| Pad attack | 0.05 s + 2.5 s x c (1 - 0.95 b): swells alone, stabs over breaks |
-| Pad release | 1 s + 3 s x c |
+| Pad attack, release | the character's (3b), times (1 - 0.95 b) and (1 - 0.5 b): shorter over breaks |
 | Pad tone | 0.55 + 0.15 a - 0.25 d |
 | Texture level | silent until c 0.60, all in at 0.90. In Room tone the rain plays at 0.35 |
-| Reverb, echo | 0.30 + 0.20 c + 0.20 d, 0.35 + 0.15 b + 0.25 d |
+| Reverb, echo amounts | 0.30 + 0.20 c + 0.20 d, 0.35 + 0.15 b + 0.25 d. The echo's length is the character's |
 | Pump | 0.6 b d |
 | Hammer | (1 - a)(1 - b)(0.35 + 0.65 d) |
-| Dropouts D | b (0.5 + 0.5 d) |
+| Dropouts D | b (0.5 + 0.5 d): how many. Which ones is the character's |
 | The arc | `d`, below |
 
 ### Swapping instruments
@@ -147,6 +150,100 @@ and keeps the sum at **57.5** or less. When it would go over, in this order:
 
 They come back in reverse, after two bars with 2 points to spare. This is decided from the table, **never from the live
 load**, so the page and the SP-1 make the same choices. Glag's own governor should never have to act.
+
+## 3b. What sticks
+
+The user's idea: like the key, more of a harbor should stay with the sound after leaving it, and change over at the halfway mark.
+The settings and values in the tables are *(chosen)*.
+
+| Changes | What |
+|---|---|
+| When a harbor is **entered** | key, scale, chords |
+| At **halfway** to another harbor | its **character**: the table below |
+| **All the time**, with the sliders | levels, density, tone, send amounts, tempo, drift (section 3) |
+
+So between halfway and arrival the new harbor's behaviour plays in the old harbor's key. Stop there and it is a place of its own:
+Dub's stabs and echo in Doom's key.
+
+### The change-over
+
+1. Halfway is the nearest harbor changing, as for the instruments: past 0.54, below 0.46.
+2. On the next bar line comes **one bar of the new harbor's glue**. Under it the rhythm changes: steps, gate, swing, dropouts, the echo's
+   length. Parts the glue silences swap their instruments there too.
+3. The bar after, everything lands together on the one. Every line restarts there. (Entering a harbor still restarts nothing.)
+4. Envelopes and filters move to the new values over two bars, from the glue on. Notes already sounding keep theirs.
+5. For a T glide or a mix the middle is known beforehand: put the glue on the bar line nearest to it. If the key is due during the glue, it lands on
+   the bar after, with everything else.
+6. At most one change-over every eight bars, so that drifting in the middle does not become all glue.
+
+A part whose slider is up while the nearest harbor has none takes its rows from the harbor with that slider up as well, as the instruments do.
+
+### The character table
+
+| Code | Arp steps | Kit steps: kick, hat, ghosts | Swing | Envelope | Filter | Pad gate | Echo length | Thrown into it | Own dropouts | Glue |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0000 | - | - | 50 | Swell | Opens | none | bar | nothing | none | Wash |
+| 0001 | - | - | 50 | Swell | Closes | none | dotted half | a group's last knock | `* * * * - - - -` | Stop |
+| 0010 | - | - | 50 | Swell | Wave | none | half | nothing | `* * * * * * * -` | Filter |
+| 0011 | - | - | 50 | Backwards | Closes | none | half | the chord's lowest note | `* * * * * * - -` | Slowing |
+| 0100 | - | 16, 12, 7 E | 54 | Hold | Still | none | dotted eighth | the last ghost | `* * * - * * - *` | Kit alone |
+| 0101 | - | 16, 11, 7 | 50 | Stab | Snap | 3 3 2 | eighth | the zaps | `* - - * - - * -` | Stutter |
+| 0110 | - | 16, 16, 6 | 56 | Stab | Snap | none | dotted quarter | one stab in four | `dp dp - - dp - - -` | Throw |
+| 0111 | - | 16, 12, 5 | 52 | Hold | Closes | 3 3 2 | half | a snare every four bars | `d d p p - - dp -` | Root alone |
+| 1000 | 16, 7, 5 | - | 50 | Hold | Snap | none | dotted eighth | nothing | `* * * * * * * -` | Wash |
+| 1001 | every 16, 14, 20 | - | 50 | Hold | Opens | none | quarter | a ball's last bounce | `* - - * - - * -` | Stop |
+| 1010 | 12 and 12 | - | 50 | Breath | Wave | none | dotted quarter | the top line | `ap ap a a ap ap p p` | Filter |
+| 1011 | 8, 5, 5 | - | 50 | Backwards | Closes | none | dotted half | the strum's last note | `a a a a p p p p` | Slowing |
+| 1100 | 10 and 10 | 16, 10, 5 E | 50 | Stab | Snap | eighths | dotted eighth | the third line | `ad a ad d ad a ad d` | Kit alone |
+| 1101 | 16, 8, 4 | 16, 16, 8 | 50 | Stab | Snap | none | quarter | the end of a turn | `a d p a d p a d` | Hits |
+| 1110 | 16, 16, 8 | 16, 16, 16 | 58 | Stab | Snap | off-beats | eighth | a phrase's last note | `* * * * * * - *` | Vamp |
+| 1111 | 14 and 14 | 16, 7, 5 E | 50 | Breath | Wave | 5 in 16 | dotted quarter | one hit in eight | any of these | Fill |
+
+- **Steps.** When a line's length changes, keep its first notes, so the tune is still known. **E is Euclidean:** the hits are worked out again as
+  `round(density x steps)`, at least one, spread evenly: step `s` plays when `(s x hits) % steps < hits`. Without E the rolled steps stay, as now.
+- **Swing** is where the off sixteenth falls in its pair, in percent. 50 is straight.
+- **Pad gate** moves the pad's `gain[]` between 1 and 0.15, 10 ms down, 40 ms up.
+- **Own dropouts** are drawn two times in three, the ones for D in section 7 the third time. Notation as there.
+
+| Envelope | Attack | Decay | Sustain | Release |
+|---|---|---|---|---|
+| Swell | 2.5 s | - | 1 | 4 s |
+| Hold | 0.3 s | 1 s | 0.8 | 1.5 s |
+| Stab | 10 ms | 0.25 s | 0.35 | 0.25 s |
+| Breath | 1 s, then falls to 0.4 and rises again every half bar | | | 2 s |
+| Backwards | starts the next chord two beats early, rises into it | - | 0.7 | 0.2 s |
+
+| Filter | What it does on each note |
+|---|---|
+| Still | nothing |
+| Snap | open, shut in 0.15 s |
+| Closes | open, shut over 3 s |
+| Opens | shut, open over 4 s |
+| Wave | opens and shuts once every two bars, notes or not |
+
+**What Glag allows.** Pads: all of it, once `GL_HOST_PADS` (section 8) carries attack, decay, sustain, release, and the filter's start, end and time.
+`menv` already moves the filter in Super and Strings and the brightness in the others, so this is a few sums per
+control tick. **Arps: only length and tone.** The attack is fixed at a few ms, and `CP_LENGTH` sets the fall of the sound and
+of its filter together. Swell and Backwards mean `CP_LENGTH` + 0.25 there, Stab - 0.20. The kit has only its decay.
+
+### Glues, one bar each
+
+Muting and one gesture, so none costs more than what it replaces.
+
+| Glue | The bar |
+|---|---|
+| Wash | no new notes; the last one goes to the reverb, turned up |
+| Stop | everything on the one, then nothing |
+| Hits | everything together on sixteenths 0, 3 and 10 |
+| Kit alone, Root alone | the kit; or the chord's root, low and long |
+| Filter | every channel's tone sinks for three beats and opens on the fourth |
+| Slowing | the tempo leans back 15% across the bar and is right again on the one |
+| Stutter | the last beat over and over: `gl_perform(GF_HEAD, 1)` |
+| Throw | one stab and one snare into the echo, turned up, over nothing |
+| Vamp | the pad alone, short, on the last sixteenth of each beat |
+| Fill | the kit alone, filling up to a roll |
+
+A glue whose part is not sounding becomes a Wash. The arc (section 7) uses the harbor's glue as its seventh bar, in place of the kit rolls.
 
 ## 4. Sliders and T1-T4
 
@@ -200,19 +297,67 @@ The real sliders cannot be read while T1-T4 or PLAY is down. Hold their last val
 
 ## 6. The rocker is time
 
-*(The user left this open. All chosen.)* Taps bend, holds perform. The real sliders keep working while the rocker is
-held.
+The user wants the Living LFO's rocker: it slows things down to a drone, where unusual things come in, and each harbor has its own way.
+The harbors' ways below are *(chosen)*, many of them after the Living LFO's own.
 
 | Press | What happens |
 |---|---|
-| RWD / FFWD tapped (under 0.35 s) | tempo 4 BPM down or up from where the harbors put it |
-| **RWD held** | **drag**: the record slows, pitch and all. Let go and it springs back |
-| **FFWD held** | **build**: parts take turns faster, the arp climbs an octave a bar, the tempo leans up to 12%. **Let go: one beat of silence, then everything lands on the root** |
-| •• + RWD / FFWD | the key a fifth down or up, on the next bar line |
+| RWD tapped (under 0.35 s) | one stop slower: x1, 1/2, 1/4, **1/8, the drone** |
+| FFWD tapped | one stop faster: x1, x2, **x4, the rush** |
+| RWD held | **drag**: the record slows, pitch and all. Let go and it springs back |
+| FFWD held | **build**: parts take turns faster, the arp climbs an octave a bar, the tempo leans up to 12%. **Let go: one beat of silence, then everything lands on the root** |
+| •• + RWD / FFWD | the key a fifth down or up, on the next bar line. The next harbor entered sets it again |
 
-- The rule is the same for all of it: **a harbor sets, the rocker bends, the next harbor entered sets again.** The tempo
-  bend fades over two bars, the key at once.
+This replaces the 4 BPM taps.
+
+- **Time divides the parts' steps, not the beat.** Bars, chords, keys, glides, mixes and the arc stay on the beat as it was. Every stop is a power of two, so nothing
+  drifts, and a mix loops the same at any stop. The echo keeps its length.
+- A tap takes hold on the next beat. Densities and envelopes follow over a bar.
+- **Time stays where it is put**, from harbor to harbor, until it is tapped back. Travel at 1/8 and every harbor shows its slow side; the way
+  changes at halfway with the rest of the character.
+- For a second after a tap the side lights show the stop: one light for the drone, all four for the rush.
 - Drag is `gl_slow(1)`. It slows only Glag, so Quadrants' clock must be multiplied by `gl_speed` too.
+
+### In every harbor
+
+| Stop | What happens |
+|---|---|
+| 1/2 | half time. Pad attacks half as long again |
+| 1/4 | the arp thins to half its notes, long ones; the kit keeps the downbeat; the reverb + 0.15; chords last twice as long. Harbors with no pad get a Drone, two notes |
+| 1/8 | the arp and kit stop. The pad or Drone holds, opens and thickens; chords last four times as long |
+| x2 | shorter notes; the arp repeats its loop exactly |
+| x4 | shorter still; the loop shrinks to its last steps |
+
+### The visitors
+
+At each end something comes in that is heard nowhere else in that harbor. It takes a channel the rocker has emptied. It first comes one or two bars after
+reaching 1/4 or x4, stays a bar or two, and comes back after two to six bars, drawn from the seed: never on a schedule. At 1/8 it comes twice as often
+as at 1/4. At x2 it is only hinted at, one time in four.
+
+| Code | Harbor | RWD, toward the drone | FFWD, toward the rush |
+|---|---|---|---|
+| 0000 | Room tone | the room hums a slow tune of chord tones, a note a bar | a distant hammer, three against four |
+| 0001 | Hammer room | every blow leaves a gong ringing on the root | the blows bounce closer together until they blur, then one alone |
+| 0010 | Lush synths | a music box answers high up, three to five notes, never ending on the root | the chord is chopped, 5 in 16, the pattern turning every bar |
+| 0011 | Doom | a bass walks down in half steps under the held chord, through an echo tuned to the root | the chord trembles, faster and faster, then holds |
+| 0100 | Rotating kit | the kit comes apart: single drums ring as gongs, a chord tone each | it rotates every bar, its lines on 5, 7, 11 and 13 steps |
+| 0101 | Cut-up kit | the last beat comes back, backwards | the last eighth repeats two to six times, shorter each time |
+| 0110 | Dub | one hit a bar, and the echo holds itself until the echo is the drone | steppers: a kick on every beat, twice the stabs |
+| 0111 | Heavy dub | the strings sink an octave; now and then one snare, far back in the echo | hats roll in twos, threes and fours over a half-time kick |
+| 1000 | Clashing loops | three loops of 16, 13 and 11 long notes overlap, like tape loops | the loops shrink, 7, 5, 3, to a shimmer |
+| 1001 | Bouncing | each bounce rings until the next, and the stops grow to a whole bar | all the balls run backwards, out of the buzz |
+| 1010 | Lush arps | the two players come back at full speed, quiet and far off, over the slow strings | a third player joins, a chord tone above |
+| 1011 | Doom strums | one strum spread over a whole bar, until it is a tune | the strum becomes a tremolo |
+| 1100 | Two players and kit | the parts weave in and out, on 3 in 8, 5 in 13 and 4 in 11, each at its own pace | the kit takes the players' rhythm, note for note |
+| 1101 | Parts taking turns | a turn lasts two bars: each part has its solo | turns shrink to a sixteenth: the band is one arpeggio |
+| 1110 | City pop | **night**: home moves to E minor, the same seven notes, with `aeolian`'s chords and softer drums | **day**: home moves to C Lydian, the same seven notes, with `lydian`'s chords, the arp an octave up |
+| 1111 | Everything | the parts leave one at a time until the pad is alone, and return in another order | every part locks to the same five steps |
+
+- City pop's two sides keep its seven notes, so the scale still sticks. If the key it was in was not G, move them with it. Back at x1, or past halfway, home is home
+  again.
+- Glag already has what these need: `gl_gong_hit`, `GV_MBOX`, `GV_GLOW`, `GL_ECHO_STRING` (the echo tuned to the chord's root),
+  `GF_HOLD_ECHO`, `GF_HEAD` 1 and 3. `ll_synth.c` has the music box, the walk, the weave and the hammer to read from.
+- A held echo must let go when the rocker, the harbor or PLAY moves on. Echo length changes go under the glue or on a rest.
 
 ## 7. Breaks and drama
 
@@ -237,7 +382,7 @@ breakbeats. A pattern is one bar of eighth notes saying which parts sound: `a` a
 
 ### The arc
 
-`d` shapes eight-bar arcs: six bars growing (level, tone and density by up to `0.3 d`), a bar of kit rolls, then a
+`d` shapes eight-bar arcs: six bars growing (level, tone and density by up to `0.3 d`), a bar of the harbor's glue, then a
 **pause**, then the return on the root.
 
 - The pause is nothing with `d` under 0.3, then a beat, two beats from 0.6, a whole bar from 0.9.
@@ -274,7 +419,7 @@ breakbeats. A pattern is one bar of eighth notes saying which parts sound: `a` a
 
 **Pads** (`pads.c`, Glag channel 3).
 
-- Glag gives a sent note a fixed 12 ms attack, so a pad would jab. Add an option, `GL_HOST_PADS`: an attack and a release time for each
+- Glag gives a sent note a fixed 12 ms attack, so a pad would jab. Add an option, `GL_HOST_PADS`: an attack, decay, sustain and release, and the filter's start, end and time, for each
   channel in `arp_held_control`. Off by default, like the others, so the Living LFO still compiles to the same machine code.
 - Super and Strings have three notes, Pad four, Drone two. On a chord change, keep the shared notes, let the others go, and start the new ones when
   a slot is free. Never steal a sounding slot.
@@ -317,6 +462,19 @@ and GL_HOST_PADS. The kit was a throwaway groove. 1101 was measured with every p
 |---|---|---|---|---|---|---|---|---|
 | 5.4 | 7.5 | 8.1 | 8.4 | 8.6, spiky | 9.0 | 10.7 | 10.9 | 15.6 |
 
+**The rocker's ends**, measured the same way, with the notes simply sped up or slowed:
+
+| | x1 | x2 | x4 | 1/4, with a pad |
+|---|---|---|---|---|
+| Clashing loops alone | 40.1 / 48.0 | 43.1 / 49.0 | 43.4 / 49.5 | 41.7 / 51.0 (Drone) |
+| Two players and kit | 45.1 / 55.7 | 46.3 / 55.4 | 48.0 / 57.8 | 45.8 / 57.7 (Drone) |
+| Two players and Strings | - | 49.5 / 57.4 | - | - |
+| Loops, kit, Pad, pump, all at once | 56.0 / 68.1 | **60.0 / 68.5** | - | 48.6 / 60.5 |
+
+Fast is cheap because Glag limits the notes a channel sounds. Slow frees about 3 to 7 points, which is what pays for a visitor. The echo tuned to the root costs the
+same as any other length (48.5 against 48.4), and a held echo slightly less (47.8). Not measured: the visitors themselves, gates, glues, the new envelopes. In the running sum, add 4 points
+from x2 up.
+
 **Do not plan from Glag's `GL_VCOST` table.** It counts how Glag plays each voice, not held chords: it puts Glow at 1 point where
 three held notes cost 9. Guessing costs is what sank the Living LFO.
 
@@ -350,13 +508,15 @@ Finish, measure, commit and push each stage before the next. **Carry on without 
 | | Stage | Done when |
 |---|---|---|
 | 1 | **The sea**: virtual sliders, weights, drift, coupling, keys on entry, tempo glide, swaps, with stage 4's sounds | the checks below pass; the key never changes outside a harbor |
-| 2 | **The hands**: places, mixes, rocker, lights, on page and device | a script plays every row of sections 4 to 6 and each does what it says |
+| 2 | **The hands**: places, mixes, the rocker with its table "in every harbor", lights, on page and device | a script plays every row of sections 4 to 6 and each does what it says |
 | 3 | **The sounds**: rotating kit, pads, hammer | all 16 harbors and the middle within the limits |
 | 4 | **Breaks and drama**: dropouts, the arc, punch-ins, build and drop | the pauses fall on the beat; still within the limits |
-| 5 | **The polish**: levels, one page, one firmware image, README | the morning report |
+| 5 | **Character**: the table in 3b, the change-over, the glues | check 9 |
+| 6 | **The rocker's ends**: the RWD column for all 16 harbors, then the FFWD column | checks 10 to 12; still within the limits |
+| 7 | **The polish**: levels, one page, one firmware image, README | the morning report |
 
-If something will not work, leave it out, say so and go on. **Cut in this order:** the build on FFWD, freeze, kit loop lengths, the arc's
-rolls. Never cut: keys on entry, T1-T4, mixes, the CPU limit.
+If something will not work, leave it out, say so and go on. **Cut in this order:** the FFWD column of the visitors, swing, the build on FFWD, freeze,
+Breath and Backwards. Never cut: keys on entry, T1-T4, mixes, the halfway change-over, the RWD column, the CPU limit.
 
 ### Where it goes
 
@@ -384,6 +544,10 @@ rolls. Never cut: keys on entry, T1-T4, mixes, the CPU limit.
 6. A recorded mix loops for ten minutes without drifting off the beat.
 7. Same seed and same moves: the same samples.
 8. `measure.sh` gains the 16 harbors, the centre and eight random places, and fails over either limit.
+9. Glide between all 32 neighbouring pairs: the character changes once, at the middle, with one bar of glue. The key does not change until the harbor is entered.
+10. A mix at 1/8 and at x4 for ten minutes: it loops on the same beats as at x1.
+11. All 16 harbors at 1/8 and x4: inside both limits with the visitor playing, no click, no stuck note.
+12. At 1/4 every harbor's visitor is heard within four bars, and is gone two bars after the rocker is back at x1.
 
 ### Never
 
@@ -402,6 +566,7 @@ Short: what works, what was cut, one page, one image, and this test for the user
    different press: PLAY held 2 s to start, T's tapped alone, PLAY to finish.
 4. Let go of PLAY: the mix should loop. Move F4 and check that only F4 changes.
 5. Hold FFWD, then let go: silence, then the drop.
-6. All sliders to the middle for half a minute, then hold T1+T2 and T3+T4 and read the numbers. About 83 and 97 are expected at most.
+6. In Lush synths tap RWD three times and wait half a minute: a drone, then a music box. Tap T2 without touching the rocker: Dub's own drone.
+7. All sliders to the middle for half a minute, then hold T1+T2 and T3+T4 and read the numbers. About 83 and 97 are expected at most.
 
 Stage 4's own readings are still owed. If they come in higher than 81 and 96, lower both limits by the same share.
