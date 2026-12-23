@@ -31,6 +31,8 @@ int main(int c, char **v)
 		qd_bpm(atoi(v[5]));
 	if (c > 6)
 		qd_preset(atoi(v[6]) - 1);
+	if (getenv("QD_HEAVY"))
+		qd_light(0);
 	const uint32_t n = (uint32_t)(secs * 500.0f);
 	FILE *f = fopen(v[1], "wb");
 	const uint32_t bytes = n * 96u * 4u, rate = 48000, br = rate * 4, sz = 36 + bytes, sixteen = 16;

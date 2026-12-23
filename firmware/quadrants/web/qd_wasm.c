@@ -45,6 +45,7 @@ static void hook(int lane, int note, int vel, uint32_t ms)
 EXPORT void qw_init(uint32_t seed) { qd_note_hook = hook; ln = 0; qd_init(seed); }
 EXPORT void qw_seed(uint32_t seed) { qd_seed(seed); }
 EXPORT void qw_preset(int p) { qd_preset(p); }
+EXPORT void qw_light(int on) { qd_light(on); }
 EXPORT void qw_fader(int f, float v) { qd_fader(f, v); }
 EXPORT void qw_bpm(int bpm) { qd_bpm(bpm); }
 EXPORT void qw_play(int on) { qd_play(on); }

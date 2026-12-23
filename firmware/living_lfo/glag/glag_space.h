@@ -639,6 +639,236 @@ static inline __attribute__((always_inline)) void fdn8_tick(float in, float *ol,
 static const float RHB[7] = {0.62557792f, -0.18066706f, 0.08055428f, -0.03579357f,
 	0.01376638f, -0.00389876f, 0.00046081f};
 
+#ifdef GL_RV_FIXED
+/* ---- the Chamber in integers ----
+ * The same network as fdn4_tick's, in whole numbers and a sub-block at a time: every delay is
+ * longer than a sub-block's 12 ticks, so each stage runs over all 12 before the next. About a
+ * third of the cycles, most of them the float path's conversions in and out of the 16-bit ring.
+ * What differs: rounding; the lines' drift is worked out once a sub-block and drawn straight
+ * between; the level the guard watches is taken every fourth tick. Frozen, or any other reverb:
+ * the float path. The two share their state, so it can be switched while it rings.
+ * Levels: the ring's int16, and W, 4096 to a ring step. */
+enum { RVF_M = GL_SUB / 4, RVF_PRE = 96,
+	RVF_A0 = 481, RVF_A1 = RVF_A0 + 58, RVF_A2 = RVF_A1 + 44, RVF_A3 = RVF_A2 + 154,
+	RVF_L0 = RVF_A3 + 112, RVF_L1 = RVF_L0 + 1153 + FMOD_ROOM, RVF_L2 = RVF_L1 + 1399 + FMOD_ROOM,
+	RVF_L3 = RVF_L2 + 1669 + FMOD_ROOM };
+static const uint16_t RVF_L[4] = {RVF_L0, RVF_L1, RVF_L2, RVF_L3};
+static uint8_t rvf_on = 1, rvf_was;
+static int16_t rvf_u[2][13];               /* the last 12 kHz outputs, for the half-band up */
+void gl_rv_fixed(int on) { rvf_on = (uint8_t)(on != 0); }
+int gl_rv_is_fixed(void) { return rvf_on; }
+static inline int32_t rvf_hi(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 32); }
+static inline int32_t rvf_sat(int32_t v, const int sh)
+{
+#if defined(__ARM_ARCH) && defined(__ARM_FEATURE_SAT)
+	int32_t r;
+	__asm__("ssat %0, #16, %1, asr %2" : "=r"(r) : "r"(v), "I"(sh) : "cc");
+	return r;
+#else
+	v >>= sh;
+	return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+#endif
+}
+/* W into the ring, toward zero as a float's cast goes: a tail dies away to nothing */
+static inline int32_t rvf_t(int32_t w) { return rvf_sat(w + ((w >> 31) & 4095), 12); }
+/* two taps at once: x[0] and x[1] by c's low and high halves, or (x) by its high and low */
+#define RVF_TAPS(lo, hi) ((int32_t)(((uint32_t)(lo) & 0xFFFFu) | ((uint32_t)(hi) << 16)))
+static inline __attribute__((always_inline)) int32_t rvf_mad(int32_t acc, const int16_t *x, int32_t c, const int cross)
+{
+#if defined(__ARM_ARCH) && defined(__ARM_FEATURE_SIMD32)
+	uint32_t a;
+	__builtin_memcpy(&a, x, 4);
+	if (cross)
+		__asm__("smladx %0, %1, %2, %0" : "+r"(acc) : "r"(a), "r"(c) : "cc");
+	else
+		__asm__("smlad %0, %1, %2, %0" : "+r"(acc) : "r"(a), "r"(c) : "cc");
+	return acc;
+#else
+	const int32_t lo = (int16_t)(c & 0xFFFF), hi = c >> 16;
+	return acc + x[0] * (cross ? hi : lo) + x[1] * (cross ? lo : hi);
+#endif
+}
+#if defined(__ARM_ARCH)
+#define RVF_REG(x) __asm__("" : "+r"(x))   /* (kept in a register: a constant times is two instructions, a register's one) */
+#else
+#define RVF_REG(x) ((void)0)
+#endif
+/* a place in the ring: straight from p where the stretch in use doesn't cross the ring's end */
+#define RVF_AT(off) (*(wrap ? &rring[(r + (uint32_t)(off)) & RMASK] : p + (off)))
+static inline __attribute__((always_inline)) int32_t rvf_ap(int16_t *w, int32_t z, int32_t x, int32_t g)
+{
+	const int32_t v = rvf_t(x - g * z);
+	*w = (int16_t)v;
+	return z * 4096 + g * v;
+}
+/* the way in: the pre-delay, the bandwidth, four all-passes */
+static inline __attribute__((always_inline)) int32_t rvf_in(int32_t *x, int32_t bw, int32_t kbw, const int wrap)
+{
+	uint32_t r = rw;
+	int16_t *p = &rring[r & RMASK];
+	int32_t ga = 3072, gb = 2560;             /* 0.75, 0.625 */
+	RVF_REG(ga);
+	RVF_REG(gb);
+	for (int m = 0; m < RVF_M; m++, r--, p--) {
+		RVF_AT(0) = (int16_t)rvf_t(x[m]);
+		bw += rvf_hi(RVF_AT(RVF_PRE) * 4096 - bw, kbw) * 2;
+		int32_t y = bw;
+		y = rvf_ap(&RVF_AT(RVF_A0), RVF_AT(RVF_A0 + 57), y, ga);
+		y = rvf_ap(&RVF_AT(RVF_A1), RVF_AT(RVF_A1 + 43), y, ga);
+		y = rvf_ap(&RVF_AT(RVF_A2), RVF_AT(RVF_A2 + 153), y, gb);
+		y = rvf_ap(&RVF_AT(RVF_A3), RVF_AT(RVF_A3 + 111), y, gb);
+		x[m] = y;
+	}
+	return bw;
+}
+/* one line read, damped and turned down: d as it comes out, v (in W/2) for the network */
+static inline __attribute__((always_inline)) int32_t rvf_line(uint32_t at, int32_t pos, int32_t dpos, int32_t lp, int32_t kd, int32_t g,
+                                                              int16_t *d, int32_t *v, const int wrap, const int mod)
+{
+	uint32_t r = rw + at;
+	const int16_t *p = &rring[r & RMASK];
+	for (int m = 0; m < RVF_M; m++, r--, p--) {
+		int32_t x;
+		if (mod) {                                 /* pos: in 65536ths, between two samples */
+			const int32_t i = pos >> 16, a = RVF_AT(i), b = RVF_AT(i + 1);
+			x = a * 4096 + (b - a) * ((pos & 0xFFFF) >> 4);
+			d[m] = (int16_t)(x >> 12);
+			pos += dpos;
+		} else {
+			x = RVF_AT(0);
+			d[m] = (int16_t)x;
+			x *= 4096;
+		}
+		lp += rvf_hi(x - lp, kd) * 2;
+		v[m] = rvf_hi(lp, g);
+	}
+	return lp;
+}
+/* the four mixed and back in, with x */
+static inline __attribute__((always_inline)) void rvf_mix(const int32_t *x, int32_t (*v)[RVF_M], const int wrap)
+{
+	uint32_t r = rw;
+	int16_t *p0 = &rring[(r + RVF_L0) & RMASK], *p1 = &rring[(r + RVF_L1) & RMASK];
+	int16_t *p2 = &rring[(r + RVF_L2) & RMASK], *p3 = &rring[(r + RVF_L3) & RMASK];
+	for (int m = 0; m < RVF_M; m++, r--) {
+		const int32_t v0 = v[0][m], v1 = v[1][m], v2 = v[2][m], v3 = v[3][m], s = v0 + v1 + v2 + v3, xx = x[m];
+		if (wrap) {
+			p0 = &rring[(r + RVF_L0) & RMASK], p1 = &rring[(r + RVF_L1) & RMASK];
+			p2 = &rring[(r + RVF_L2) & RMASK], p3 = &rring[(r + RVF_L3) & RMASK];
+		}
+		*p0-- = (int16_t)rvf_t(xx - s + v0 * 2);
+		*p1-- = (int16_t)rvf_t(xx - s + v1 * 2);
+		*p2-- = (int16_t)rvf_t(-xx - s + v2 * 2);
+		*p3-- = (int16_t)rvf_t(-xx - s + v3 * 2);
+	}
+}
+static int rvf_takes(void)
+{
+	const int yes = rvf_on && !rv_hold && !rv_fx && rv.cur == GR_CHAMBER && rv.d->alg == ALG_FDN4_12 && !rv.d->twoband &&
+	                rv.o_l[0] == RVF_L0 && rv.o_l[3] == RVF_L3 && rv.pre == RVF_PRE;
+	if (yes != rvf_was) {                          /* the half-band's memory goes along */
+		const float k = 2.0f * rv.mix * (1.0f / 16384.0f), ik = 1.0f / k;
+		for (int i = 0; i < 13; i++)
+			if (yes) {
+				rvf_u[0][i] = (int16_t)rvf_sat((int32_t)(rv.ul[i] * ik), 0);
+				rvf_u[1][i] = (int16_t)rvf_sat((int32_t)(rv.ur[i] * ik), 0);
+			} else {
+				rv.ul[i] = (float)rvf_u[0][i] * k;
+				rv.ur[i] = (float)rvf_u[1][i] * k;
+			}
+		rvf_was = (uint8_t)yes;
+	}
+	return yes;
+}
+#define RVF_Q31 2147483648.0f
+#define RVF_W (16384.0f * 4096.0f)
+static __attribute__((noinline)) void rvf_block(float *X, float *WL, float *WR)
+{
+	int32_t x[RVF_M], v[4][RVF_M];
+	int16_t d[4][RVF_M], u[2][13 + RVF_M];
+	/* the reverbs' tone, as in rv_block */
+	float t0 = rv.tz[0], t1 = rv.tz[1];
+	for (int m = 0; m < RVF_M; m++) {
+		const float in = X[2 * m + 1];
+		t0 += 0.68f * (0.5f * (in + t1) - t0);
+		t1 = in;
+		x[m] = (int32_t)(t0 * RVF_W);
+	}
+	rv.tz[0] = t0; rv.tz[1] = t1;
+
+	const uint32_t at = rw & RMASK;
+	const int32_t bw = (int32_t)(rv.bw * RVF_W), kbw = (int32_t)(rv.kbw * RVF_Q31), kd = (int32_t)(rv.kd * RVF_Q31);
+	rv.bw = (float)(at >= RVF_M && at + RVF_L0 <= RMASK ? rvf_in(x, bw, kbw, 0) : rvf_in(x, bw, kbw, 1)) * (1.0f / RVF_W);
+
+	/* the drift of lines 1 and 3, from this sub-block's start to the next's */
+	const float f = rv.fmod * 32768.0f;
+	const uint32_t l1 = rv.lfo + (uint32_t)RVF_M * rv.lfo_inc;
+	const int32_t s0 = (int32_t)(f + f * sin_u(rv.lfo)), s1 = (int32_t)(f + f * sin_u(l1));
+	const int32_t c0 = (int32_t)(f + f * sin_u(rv.lfo + 0x40000000u)), c1 = (int32_t)(f + f * sin_u(l1 + 0x40000000u));
+	rv.lfo = l1;
+	for (int k = 0; k < 4; k++) {
+		const uint32_t o = (uint32_t)RVF_L[k] + rv.len[k], i = (rw + o) & RMASK;
+		const int32_t lp = (int32_t)(rv.lp[k] * RVF_W), g = (int32_t)(rv.g[k] * RVF_Q31);
+		const int32_t pos = k == 1 ? s0 : c0, dp = (k == 1 ? s1 - s0 : c1 - c0) / RVF_M;
+		const int wrap = i < RVF_M || i + FMOD_ROOM > RMASK;
+		const int32_t e = k & 1 ? (wrap ? rvf_line(o, pos, dp, lp, kd, g, d[k], v[k], 1, 1) : rvf_line(o, pos, dp, lp, kd, g, d[k], v[k], 0, 1))
+		                        : (wrap ? rvf_line(o, 0, 0, lp, kd, g, d[k], v[k], 1, 0) : rvf_line(o, 0, 0, lp, kd, g, d[k], v[k], 0, 0));
+		rv.lp[k] = (float)e * (1.0f / RVF_W);
+	}
+	int wrap = 0;
+	for (int k = 0; k < 4; k++)
+		wrap |= ((rw + RVF_L[k]) & RMASK) < RVF_M;
+	if (wrap)
+		rvf_mix(x, v, 1);
+	else
+		rvf_mix(x, v, 0);
+	rw -= RVF_M;
+
+	/* the lines' level, for the guard (rv_servo's, a tick in four) */
+	for (int m = 3; m < RVF_M; m += 4) {
+		const float a = (float)d[0][m], b = (float)d[1][m], c = (float)d[2][m], q = (float)d[3][m];
+		rv.agc_env += 0.0016f * ((a * a + b * b + c * c + q * q) * (1.0f / (16384.0f * 16384.0f)) - rv.agc_env);
+	}
+	rv.agc_target = rv.agc_env;
+	rv.ag = 1.0f;
+
+	/* the two sides, at half, then up to 24 kHz through the half-band */
+	for (int k = 0; k < 13; k++) {
+		u[0][k] = rvf_u[0][k];
+		u[1][k] = rvf_u[1][k];
+	}
+	for (int m = 0; m < RVF_M; m++) {
+		const int32_t d0 = d[0][m], d1 = d[1][m], d2 = d[2][m], d3 = d[3][m];
+		u[0][13 + m] = (int16_t)rvf_sat((d0 - d2) * 16384 + d1 * 9830 - d3 * 4915 + 16384, 15);
+		u[1][13 + m] = (int16_t)rvf_sat((d1 - d3) * 16384 + d2 * 9830 - d0 * 4915 + 16384, 15);
+	}
+	const float k = 2.0f * rv.mix * (1.0f / 16384.0f), k15 = k * (1.0f / 32768.0f);
+	int32_t h0 = RVF_TAPS(15, -128), h1 = RVF_TAPS(451, -1173), h2 = RVF_TAPS(2640, -5920), h3 = RVF_TAPS(20499, 20499);   /* RHB, in 32768ths */
+	RVF_REG(h0);
+	RVF_REG(h1);
+	RVF_REG(h2);
+	RVF_REG(h3);
+	for (int c = 0; c < 2; c++) {
+		float *o = c ? WR : WL;
+		const int16_t *q = u[c];
+		for (int m = 0; m < RVF_M; m++, q++) {
+			int32_t s = rvf_mad(0, q, h0, 0);      /* 14 taps, the same from either end */
+			s = rvf_mad(s, q + 2, h1, 0);
+			s = rvf_mad(s, q + 4, h2, 0);
+			s = rvf_mad(s, q + 6, h3, 0);
+			s = rvf_mad(s, q + 8, h2, 1);
+			s = rvf_mad(s, q + 10, h1, 1);
+			s = rvf_mad(s, q + 12, h0, 1);
+			*o++ = (float)q[6] * k;
+			*o++ = (float)s * k15;
+		}
+		for (int j = 0; j < 13; j++)
+			rvf_u[c][j] = u[c][RVF_M + j];
+	}
+}
+#undef RVF_AT
+#endif
+
 /* one sub-block of the reverb: X, the send at 24 kHz (used up), into WL and WR at 24 kHz */
 static void rv_block(float *X, float *WL, float *WR)
 {
@@ -656,6 +886,7 @@ static void rv_block(float *X, float *WL, float *WR)
 	 * note's upper harmonics fold back down as off-pitch tones (a 2093 Hz note's third
 	 * harmonic came back at 5721 Hz): a faint hiss on every hit above ~C4 */
 	float z0 = rv.ez[0], z1 = rv.ez[1], z2 = rv.ez[2], z3 = rv.ez[3], z4 = rv.ez[4], z5 = rv.ez[5];
+	GL_UNROLL4
 	for (uint32_t j = 0; j < N; j++) {
 		float in = X[j] * g;
 		float y = 0.013726642f * in + z0;
@@ -670,6 +901,12 @@ static void rv_block(float *X, float *WL, float *WR)
 		X[j] = d;
 	}
 	rv.ez[0] = z0; rv.ez[1] = z1; rv.ez[2] = z2; rv.ez[3] = z3; rv.ez[4] = z4; rv.ez[5] = z5;
+#ifdef GL_RV_FIXED
+	if (rvf_takes()) {
+		rvf_block(X, WL, WR);
+		return;
+	}
+#endif
 	float A[13 + M], B[13 + M];
 	for (uint32_t k = 0; k < 13; k++) {          /* (not memcpy: the M4's is byte by byte) */
 		A[k] = rv.ul[k];
@@ -782,6 +1019,7 @@ static float sp_lp[12];                           /* the filters around the tape
 static void tb4(float *out, const float *x, float k, float *z, uint32_t n)
 {
 	float z0 = z[0], z1 = z[1], z2 = z[2], z3 = z[3];
+	GL_UNROLL4
 	for (uint32_t j = 0; j < n; j++) {
 		float in = x[j];
 		float y = 0.00863182f * in + z0;
@@ -872,6 +1110,7 @@ static void space_block(const float *E, const float *V, float *L, float *R, int 
 	tape_block(X, EL, ER, GL_SUB / 2);
 	tb4(EL, EL, 1.0f, sp_lp + 4, GL_SUB / 2);
 	tb4(ER, ER, 1.0f, sp_lp + 8, GL_SUB / 2);
+	GL_UNROLL4
 	for (uint32_t j = 0; j < GL_SUB / 2; j++)
 		X[j] = (0.5f * V[j] + (EL[j] + ER[j]) * 0.25f) * fi;
 	{
@@ -891,6 +1130,7 @@ static void space_block(const float *E, const float *V, float *L, float *R, int 
 	}
 	const float emix = (rhd.xf > 0.0f && tp.mix < 0.55f ? tp.mix + (0.55f - tp.mix) * rhd.xf : tp.mix) * sp_duck;   /* (the read head heard even on a quiet echo) */
 	if (at24) {
+		GL_UNROLL4
 		for (uint32_t j = 0; j < GL_SUB / 2; j++) {
 			L[j] += EL[j] * emix + WL[j] * fade;
 			R[j] += ER[j] * emix + WRr[j] * fade;

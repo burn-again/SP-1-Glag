@@ -56,6 +56,9 @@ int main(void)
 	static int16_t b[192];
 	qd_init(SCN_SEED);
 	qd_preset(SCN_PRESET);
+#ifdef SCN_HEAVY
+	qd_light(0);
+#endif
 	qd_fader(0, SCN_F1);
 	qd_play(SCN_PLAY);
 	for (int i = 0; i < WARM; i++)

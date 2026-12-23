@@ -238,6 +238,7 @@ void qd_init(uint32_t seed)
 	now_ms = 0;
 	vw.bpm = 96;
 	vw.playing = 1;
+	qd_light(1);
 	for (int l = 0; l < QD_LANES; l++)
 		lp[l].off_ms = 0;
 	wear(0);
@@ -263,6 +264,14 @@ void qd_preset(int p)
 	roll(vw.seed);                          /* the same key and chords, the new preset's lines */
 	post();
 	wait_ms = 45;                           /* Glag fades the old voice out over 30 ms */
+}
+void gl_rv_fixed(int on);               /* (glag_space.h, with GL_RV_FIXED) */
+void gl_out_fixed(int on);              /* (glag_engine.c, with GL_OUT_FIXED) */
+void qd_light(int on_)
+{
+	vw.light = (uint8_t)(on_ != 0);
+	gl_rv_fixed(on_);
+	gl_out_fixed(on_);
 }
 void qd_fader(int f, float v)
 {

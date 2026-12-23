@@ -31,13 +31,14 @@ typedef struct {
 	qd_lane_view lane[QD_LANES];
 	uint32_t step;                  /* sixteenths since the start */
 	uint8_t bpm, playing, key, prog, chord;   /* key: a pitch class; chord: 0..3 of the progression */
-	uint8_t preset;
+	uint8_t preset, light;
 	uint32_t seed;
 } qd_view;
 
 void qd_init(uint32_t seed);
 void qd_seed(uint32_t seed);            /* new loops, key and chords; the echo and reverb ring on */
 void qd_preset(int p);                  /* 0..3: clashing loops, two players, bouncing, strums */
+void qd_light(int on);                  /* the reverb and the last stage: 1 (from the start) in integers, 0 Glag's own */
 void qd_fader(int f, float v);          /* F1..F4 as 0..3; only F1 does anything yet */
 void qd_bpm(int bpm);
 void qd_play(int on);

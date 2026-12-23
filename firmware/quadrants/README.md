@@ -49,6 +49,7 @@ Three loops run on one clock:
 |---|---|
 | F1 | the arp: one sparse line, then two, then three, then wilder |
 | •• + T1 | the next arp preset; the lights above T1-T4 show which for a second |
+| •• + T4 | the light reverb and output (one light comes on) or Glag's own (four), to compare |
 | PLAY | start / stop |
 | •• + PLAY | roll new lines, key and chords |
 | FFWD / RWD | tempo, 4 BPM a press, 40-120 |
@@ -77,42 +78,51 @@ Glag or Wakes back. Never run any eMMC format script.
 
 ## The CPU budget
 
-A point is 1% of the 64 MHz CPU on the cycle model. Glag keeps itself to 68. The shares are in
-`host/budget.json`, and `host/measure.sh` fails when a preset goes over its own.
+A point is 1% of the 64 MHz CPU on the cycle model. The total is **60**: at the 1.46 below, that is 88%
+on the device, where Glag starts dropping notes. The shares are in `host/budget.json`, and
+`host/measure.sh` fails when a preset goes over its own.
 
 | | Share | Measured |
 |---|---|---|
-| Space, output and the composer | 40 | 39.5 |
+| Space, output and the composer | 32 | 31.6 |
 | Arps | 12 | Clashing loops 8.1, Two players 5.9, Bouncing 9.3, Slow strums 11.1 |
 | Percussion | 7 | |
 | Textures | 5 | |
 | Effects | 4 | |
 
-Stage 2 moved 4 points from the first row to the arps. The total is still 68. The first row had 44,
-guessed before anything was built, and needs 39.5. Ringing strings could not fit in the 8 the arps
-had: about 4.9 points go to the channel's own mixing whatever it plays.
-
 Each arp's figure is the highest of three runs of 10 s: F1 at half, and two rolls at full. The whole
-instrument averages 45 to 51 points, and its worst 2 ms block is 62.5.
+instrument averages 38 to 43 points, and its worst 2 ms block is 54.6. Tempo hardly matters: Slow
+strums cost the same at 40 and 120 BPM, Clashing loops 4 points more at 120.
 
-**The strings.** A string costs the same however softly it rings, and Glag frees it at -70 dB.
-`GL_KS_FIXED` in `glag_engine.c` renders the harp's and the koto's strings in integers. The strum went
-from 16.0 points to 13.5, and the sound differs from the float version by about -80 dB. The harp also
-has six strings here instead of eight (`KS_N`). Both are off by default: the Living LFO's Glag
-compiles to the same machine code as before.
-
-**On hardware.** T4's average, F1 at full:
+**On hardware.** T4's average on an SP-1, before the light reverb:
 
 | Preset | Model | SP-1 | Ratio |
 |---|---|---|---|
-| Slow strums (stage 2) | 50.6 | 74 | 1.46 |
+| Slow strums, F1 at full, 120 BPM | 50.6 | 74 | 1.46 |
 | Clashing loops (stage 1; tens only, F1 not confirmed) | 47.6 | 50-59 | 1.05-1.24 |
 
-At 1.46 the full 68 points would take 99%, and Glag starts dropping notes at 88%, so the total has to
-come down to about 60 points, or the code has to run closer to the model. Which part runs over is not
-known yet: a reading with PLAY stopped gives the space and output alone (39.5 on the model).
+The light version has not been read on a device yet. At the same ratio Slow strums would read about 62.
 
-Firmware: 380 KB of flash (42%), 234,476 of 262,144 B of RAM (89%).
+### The work done in whole numbers
+
+Three pieces of Glag spent much of their time turning 16-bit memory into floats and back. Here they
+run in integers, with the Cortex-M4's two-at-once multiplies:
+
+| Option | What | Before | After |
+|---|---|---|---|
+| `GL_KS_FIXED` | the harp's and koto's ringing strings | 16.0 (Slow strums) | 13.5, then 11.1 with six strings (`KS_N`) |
+| `GL_RV_FIXED` | the Chamber reverb: the same network and filters | 39.5 at rest, | |
+| `GL_OUT_FIXED` | the DC blocker, up to 48 kHz, the soft clip; the busiest loops unrolled | with both | 31.6 |
+
+Against Glag's own, the finished mix differs by about -84 dB, and switching while it plays moves no
+sample by more than 9 steps of 32,768. `qd_light(0)` puts Glag's own back: •• + T4, or the page's switch.
+Glag's float path still runs the other reverbs, a frozen Chamber, the DJ filter, the glue and
+distortion after the effects.
+
+All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same
+machine code as before.
+
+Firmware: 387 KB of flash (42%), 234,604 of 262,144 B of RAM (89%).
 
 ## Files
 
@@ -121,7 +131,7 @@ Firmware: 380 KB of flash (42%), 234,476 of 262,144 B of RAM (89%).
 | `quadrants.c`, `.h` | the core: the clock, chords, waves, notes on and off, presets |
 | `arps.c` | the four arp presets |
 | `qd_core.h` | what the core gives a quadrant |
-| `qd_glag.c` | Glag, with this instrument's two options. The page, the cycle count and the firmware all compile this file |
+| `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |
 | `host/measure.sh` | the cycle count against the budget, 70 s for all four presets on 4 cores |
 | `host/render.c` | a WAV file and its levels |

@@ -56,6 +56,9 @@ button{cursor:pointer}
 .pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
 @media(max-width:560px){.pre{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pb{min-height:44px;border-radius:12px;border:2px solid var(--sea3);background:var(--sea2);padding:6px 12px;font-weight:600;line-height:1.2}
+.cmp{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--sea3)}
+.cmp span{font-weight:600;margin-right:6px}
+.cmp p{flex:1 0 100%;margin:0}
 .pb[aria-pressed=true]{background:var(--foam);border-color:var(--foam);color:var(--sea)}
 #what{max-width:68ch;margin-bottom:22px}
 /* the loops */
@@ -96,7 +99,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>stage 2</small></h1>
+  <div><h1>Quadrants <small>stage 2, lighter</small></h1>
   <p>The first quadrant: four arp presets that write their own notes. F1 morphs whichever one is playing. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
@@ -126,6 +129,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
     <div class="now" id="chord">–</div>
     <p id="sub"></p>
     <div id="loops"></div>
+    <div class="cmp" role="group" aria-label="Reverb and output"><span>Reverb and output</span><button class="pb" type="button" id="lt1">Light</button><button class="pb" type="button" id="lt0">Glag's own</button><p class="note">The light one does the same sums in whole numbers for a fifth less work. The two should sound alike: switch while it plays.</p></div>
     <div class="pcr"><label for="code">This roll's code</label><input id="code" type="text" spellcheck="false" autocomplete="off"><button class="btn" id="copy" type="button">Copy</button><button class="btn" id="load" type="button">Load</button><div id="msg" role="status"></div></div>
   </div>
 </div></main>
@@ -144,6 +148,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
       <li>Hold •• and press T1 for the next arp preset. The lights above T1–T4 show which of the four is playing.</li>
       <li>Pick Slow strums, the heaviest, and push F1 all the way up. After half a minute hold T4. The lights turn into a number: how much of its time the audio is using.</li>
       <li>Tap the same lights here. The lights above T1–T4 count tens. The side lights, which usually show the battery, count single percents.</li>
+      <li>Hold •• and press T4 for Glag's own reverb and output: all four lights above T1–T4 come on for a second. Wait a few seconds and hold T4 again. The difference is what the light one saves. •• with T4 goes back to it, and one light comes on.</li>
       <li>Hold T3 for the worst single moment in the last five seconds.</li>
     </ol>
     <p class="note">F1 is the arp, FFWD and RWD the tempo, PLAY starts and stops. •• with PLAY rolls new lines, key and chords. Hold •• for no more than a second or two: at three it powers off.</p>
@@ -171,8 +176,8 @@ const ARPS = [
   { n: "Slow strums", w: "A harp, one chord rolled string by string, then a second hand answering higher up. F1 makes the strums closer together and adds a loop of five high notes over them.",
     f: "A tick is a strum beginning, or the high loop starting again.", l: [["First hand", 8, 43], ["Second hand", 8, 62], ["Five high notes", 5, 79]] },
 ];
-const LW = 39, MODEL = 50.6;        /* host/measure.sh: Slow strums, F1 at full, in points */
-let f1 = 0.45, bpm = 96, vol = 0.8, seed = 7, arp = 0, playing = true;
+const LW = 39, MODEL = 42.7, PLAN = 60;        /* host/measure.sh: Slow strums, F1 at full, in points; budget.json's total */
+let f1 = 0.45, bpm = 96, vol = 0.8, seed = 7, arp = 0, light = 1, playing = true;
 try {
   const s = JSON.parse(localStorage.getItem("quadrants-1") || "null");
   if (s) { f1 = clamp(+s.f1 || 0, 0, 1); bpm = clamp(s.bpm | 0, 40, 120); vol = clamp(+s.vol || 0, 0, 1); seed = (s.seed >>> 0) || 7; arp = (s.arp & 3) || 0; }
@@ -190,7 +195,7 @@ class QDCore {
   cmd(m) {
     const w = this.w;
     if (m.t === "f") w.qw_fader(m.i, m.v); else if (m.t === "bpm") w.qw_bpm(m.v); else if (m.t === "play") w.qw_play(m.v);
-    else if (m.t === "seed") w.qw_seed(m.v >>> 0); else if (m.t === "arp") w.qw_preset(m.v); else if (m.t === "vol") this.vol = m.v;
+    else if (m.t === "seed") w.qw_seed(m.v >>> 0); else if (m.t === "arp") w.qw_preset(m.v); else if (m.t === "light") w.qw_light(m.v); else if (m.t === "vol") this.vol = m.v;
   }
   look() {
     const w = this.w, n = w.qw_log_take();
@@ -222,7 +227,7 @@ registerProcessor("quadrants", class extends AudioWorkletProcessor {
   process(_, o) { const m = this.c.run(o[0][0], o[0][1]); if (m) this.port.postMessage(m); return true; }
 });`;
 const wasm = Uint8Array.from(atob("@@WASM@@"), (c) => c.charCodeAt(0));
-const first = () => [{ t: "arp", v: arp }, { t: "f", i: 0, v: f1 }, { t: "bpm", v: bpm }, { t: "play", v: playing ? 1 : 0 }];
+const first = () => [{ t: "arp", v: arp }, { t: "light", v: light }, { t: "f", i: 0, v: f1 }, { t: "bpm", v: bpm }, { t: "play", v: playing ? 1 : 0 }];
 let pre = new QDCore({ wasm, seed, first: first(), rate: 48000, vol });
 let ctx = null, sink = null, S = null, notes = [], marks = [], T = 0, arpAt = -1e4, starts = [-1, -1, -1], lastChord = "", tAt = 0;
 const send = (m) => { if (sink) sink(m); else if (pre) pre.cmd(m); };
@@ -327,6 +332,7 @@ function show() {
   $("play").classList.toggle("lit", playing); $("play").setAttribute("aria-pressed", playing);
   if (document.activeElement !== $("code")) $("code").value = code();
   for (let i = 0; i < 4; i++) $("pb" + i).setAttribute("aria-pressed", i === arp);
+  for (const v of [0, 1]) $("lt" + v).setAttribute("aria-pressed", v === light);
   save();
 }
 const setF = (v) => { f1 = clamp(v, 0, 1); send({ t: "f", i: 0, v: f1 }); show(); };
@@ -345,6 +351,7 @@ const setSeed = (s) => { seed = (s >>> 0) || 1; if (!playing) { playing = true; 
 const setArp = (p) => { arp = p & 3; arpAt = performance.now(); send({ t: "arp", v: arp }); show(); };
 for (let i = 0; i < 4; i++) $("pb" + i).addEventListener("click", () => setArp(i));
 $("t1").addEventListener("click", () => setArp(arp + 1));
+for (const v of [0, 1]) $("lt" + v).addEventListener("click", () => { light = v; send({ t: "light", v }); show(); });
 $("roll").addEventListener("click", () => setSeed(Math.random() * 4294967296));
 $("copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(code()); $("msg").textContent = "Copied. Paste it into a request to say which roll you mean."; }
@@ -368,10 +375,10 @@ $("lamps").innerHTML = "<span></span>" + [8, 4, 2, 1].map((v) => `<span>${v}</sp
   ["Above T1–T4: tens", "Side lights: ones"].map((n, r) => `<span class="t">${n}</span>` + [8, 4, 2, 1].map((v, i) => `<button class="lm" type="button" id="lm${r * 4 + i}" aria-pressed="false" aria-label="${n}, the light worth ${v}"></button>`).join("")).join("");
 function number() {
   const v = (r) => [8, 4, 2, 1].reduce((a, w, i) => a + (bits[r * 4 + i] ? w : 0), 0), n = v(0) * 10 + v(1);
-  if (!n) { $("num").textContent = "–"; $("say").textContent = "Tap the lights that are on while you hold T4, with Slow strums playing and F1 all the way up. On the side, 8 is the •• end and 1 is next to PLAY. The model says 51."; return; }
+  if (!n) { $("num").textContent = "–"; $("say").textContent = "Tap the lights that are on while you hold T4, with Slow strums playing and F1 all the way up. On the side, 8 is the •• end and 1 is next to PLAY. The model says 43."; return; }
   $("num").textContent = n + "%";
   if (v(1) > 9) { $("say").textContent = "The side lights never add up to more than 9, so check those again."; return; }
-  const k = n / MODEL, full = Math.round(68 * k);
+  const k = n / MODEL, full = Math.round(PLAN * k);
   $("say").textContent = `That is ${k.toFixed(2)} times the model's ${MODEL}. With all four quadrants playing at their full share, the audio would then use about ${full}%. ` +
     (full <= 88 ? "Glag starts dropping notes at 88%, so the plan fits." : `Glag starts dropping notes at 88%, so the shares have to shrink to about ${Math.floor(88 / k)} points in total.`);
 }

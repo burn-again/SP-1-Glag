@@ -92,6 +92,11 @@ static float mtof(float m)
 #define GL_SPACE24_DEF GL_SPACE24
 #endif
 #define VSUB (GL_SUB >> VOICE_HALF)
+#ifdef GL_OUT_FIXED                      /* the busiest loops four at a time (the same sums, fewer branches) */
+#define GL_UNROLL4 _Pragma("GCC unroll 4")
+#else
+#define GL_UNROLL4
+#endif
 /* (runtime, so a test build can switch them while it plays: the control layer's period in
  * sub-blocks and its ramps' reciprocal length; and the space mixed in at 24 kHz) */
 static uint8_t opt_ctl_n = GL_CTL_N, opt_space24 = GL_SPACE24_DEF;
@@ -5715,6 +5720,84 @@ static void __attribute__((noinline)) chk_block(const int16_t *lr, uint32_t n)
 	chk.cyc += chk_last_cyc;
 }
 #endif
+#ifdef GL_OUT_FIXED
+/* ---- the last stage in integers ----
+ * gl_render's own, at half the cycles, while nothing works on the 48 kHz mix: no DJ filter, glue,
+ * distortion after the effects, or Pulse. The DC blocker, the volume, then 16 bits; the half-band's
+ * midpoints, two taps at a time; the same soft clip. What differs: rounding (about -90 dB), and a
+ * mix past full scale is clamped before the half-band as well as after it. */
+static uint8_t outf_on = 1, outf_was;
+static int16_t outf_h[2][11];                    /* the half-band's memory, with the volume in it */
+void gl_out_fixed(int on) { outf_on = (uint8_t)(on != 0); }
+static int outf_takes(int dc24, int pulse, float gain)
+{
+	const int yes = outf_on && dc24 && !pulse && gain > 1e-6f && svf_mode == 0.0f && svf_mix == 0.0f && filt_v == filt_tgt &&
+	                comp_amt == 0.0f && comp_g == 1.0f;
+	if (yes != outf_was) {
+		const float k = gain * 32768.0f, ik = gain > 1e-6f ? 1.0f / k : 0.0f;
+		for (int i = 0; i < 11; i++)
+			if (yes) {
+				outf_h[0][i] = (int16_t)rvf_sat((int32_t)(hb_l[i] * k), 0);
+				outf_h[1][i] = (int16_t)rvf_sat((int32_t)(hb_r[i] * k), 0);
+			} else {
+				hb_l[i] = (float)outf_h[0][i] * ik;
+				hb_r[i] = (float)outf_h[1][i] * ik;
+			}
+		outf_was = (uint8_t)yes;
+	}
+	return yes;
+}
+/* l (1.5 - l^2 / 2), 32000 at full scale */
+static inline int16_t outf_clip(int32_t l) { return (int16_t)((l * (48000 - rvf_hi(l * l, 64000))) >> 15); }
+static __attribute__((noinline)) void outf_block(const float *HL, const float *HR, float gain, int16_t *o, float *peak)
+{
+	int16_t w[2][11 + VSUB];
+	const float g = gain * 32768.0f;
+	int32_t top = 0;
+	int32_t h0 = RVF_TAPS(-11, 159), h1 = RVF_TAPS(-689, 2062), h2 = RVF_TAPS(-5440, 20304);   /* HB, in 32768ths */
+	RVF_REG(h0);
+	RVF_REG(h1);
+	RVF_REG(h2);
+	for (int c = 0; c < 2; c++) {
+		const float *H = c ? HR : HL;
+		int16_t *q = w[c], *p = o + c;
+		float x = dc24_s[2 * c], y = dc24_s[2 * c + 1];
+		for (int k = 0; k < 11; k++)
+			q[k] = outf_h[c][k];
+		GL_UNROLL4
+		for (uint32_t i = 0; i < VSUB; i++) {
+			const float l = H[i];
+			y = l - x + 0.99740f * y;
+			x = l;
+			q[11 + i] = (int16_t)rvf_sat((int32_t)(y * g), 0);
+		}
+		dc24_s[2 * c] = x;
+		dc24_s[2 * c + 1] = y;
+		GL_UNROLL4
+		for (uint32_t i = 0; i < VSUB; i++, q++, p += 4) {
+			int32_t s = rvf_mad(16384, q, h0, 0);
+			s = rvf_mad(s, q + 2, h1, 0);
+			s = rvf_mad(s, q + 4, h2, 0);
+			s = rvf_mad(s, q + 6, h2, 1);
+			s = rvf_mad(s, q + 8, h1, 1);
+			s = rvf_mad(s, q + 10, h0, 1);
+			p[0] = outf_clip(rvf_sat(s, 15));
+			p[2] = outf_clip(q[6]);
+		}
+		for (int k = 0; k < 11; k++)
+			outf_h[c][k] = w[c][VSUB + k];
+		if (c == 0)
+			for (uint32_t i = 11; i < 11 + VSUB; i += 4) {      /* a peak for the LEDs, sampled */
+				const int32_t a = w[0][i] < 0 ? -w[0][i] : w[0][i];
+				top = a > top ? a : top;
+			}
+	}
+	const float t = (float)top * (1.0f / 32768.0f);
+	if (t > *peak)
+		*peak = t;
+}
+#endif
+
 void gl_render(int16_t *lr, uint32_t n, float gain)
 {
 	const float dt = (float)GL_SUB / GL_SR;
@@ -5933,6 +6016,14 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 		{	/* the dark send: 12 dB an octave from 1.5 kHz */
 			const float k = 0.3245f;              /* 1 - exp(-2 pi 1500 / 24000) */
 			float d1 = vd_s[0], d2 = vd_s[1];
+#ifdef GL_OUT_FIXED
+			float in = d1 * d1 + d2 * d2;            /* (nothing held, and its filter run down: nothing to send) */
+			for (uint32_t i = 0; i < GL_SUB / 2; i += 2)
+				in += VD[i] * VD[i];
+			if (in < 1e-12f)
+				d1 = d2 = 0.0f;
+			else
+#endif
 			for (uint32_t i = 0; i < GL_SUB / 2; i++) {
 				d1 += k * (VD[i] - d1);
 				d2 += k * (d1 - d2);
@@ -5975,6 +6066,12 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			R[i] = HR[i];
 		}
 #else
+#ifdef GL_OUT_FIXED
+		if (outf_takes(dc24, pu_on, gain)) {
+			outf_block(HL, HR, gain, lr + 2u * base, &peak);
+			continue;
+		}
+#endif
 		{	/* the last 11 samples and this block's 24, one window: no shifting */
 			float wl[11 + VSUB], wr[11 + VSUB];
 			for (int k = 0; k < 11; k++) {
