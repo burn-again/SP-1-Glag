@@ -29,7 +29,7 @@ static const row R[QD_HARBORS] = {
 	{{0}, {16, 7, 12}, 1, 54, HOLD, STILL, UNGATED, E8D, G_KIT, {S_, S_, S_, 0, S_, S_, 0, S_}},
 	{{0}, {16, 11, 7}, 0, 50, STAB, SNAP, THREES, E8, G_STUTTER, {S_, 0, 0, S_, 0, 0, S_, 0}},
 	{{0}, {16, 6, 16}, 0, 56, STAB, SNAP, UNGATED, E4D, G_THROW, {D | P, D | P, 0, 0, D | P, 0, 0, 0}},
-	{{0}, {16, 5, 12}, 0, 52, HOLD, CLOSES, THREES, E2, G_ROOT, {D, D, P, P, 0, 0, D | P, 0}},
+	{{0}, {16, 5, 12}, 0, 52, HOLD, CLOSES, THREES, E2, G_ROOT, {P, P, 0, 0, D, D, D | P, 0}},
 	{{16, 7, 5}, {0}, 0, 50, HOLD, SNAP, UNGATED, E8D, G_WASH, {S_, S_, S_, S_, S_, S_, S_, 0}},
 	{{0}, {0}, 0, 50, HOLD, OPENS, UNGATED, E4, G_STOP, {S_, 0, 0, S_, 0, 0, S_, 0}},
 	{{12, 12, 12}, {0}, 0, 50, BREATH, WAVE, UNGATED, E4D, G_FILTER, {A | P, A | P, A, A, A | P, A | P, P, P}},

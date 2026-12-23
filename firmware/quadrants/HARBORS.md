@@ -189,7 +189,7 @@ A part whose slider is up while the nearest harbor has none takes its rows from 
 | 0100 | - | 16, 12, 7 E | 54 | Hold | Still | none | dotted eighth | the last ghost | `* * * - * * - *` | Kit alone |
 | 0101 | - | 16, 11, 7 | 50 | Stab | Snap | 3 3 2 | eighth | the zaps | `* - - * - - * -` | Stutter |
 | 0110 | - | 16, 16, 6 | 56 | Stab | Snap | none | dotted quarter | one stab in four | `dp dp - - dp - - -` | Throw |
-| 0111 | - | 16, 12, 5 | 52 | Hold | Closes | 3 3 2 | half | a snare every four bars | `d d p p - - dp -` | Root alone |
+| 0111 | - | 16, 12, 5 | 52 | Hold | Closes | 3 3 2 | half | a snare every four bars | `p p - - d d dp -` | Root alone |
 | 1000 | 16, 7, 5 | - | 50 | Hold | Snap | none | dotted eighth | nothing | `* * * * * * * -` | Wash |
 | 1001 | every 16, 14, 20 | - | 50 | Hold | Opens | none | quarter | a ball's last bounce | `* - - * - - * -` | Stop |
 | 1010 | 12 and 12 | - | 50 | Breath | Wave | none | dotted quarter | the top line | `ap ap a a ap ap p p` | Filter |

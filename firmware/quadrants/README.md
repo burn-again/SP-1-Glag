@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.6, "the rocker"; the plan it was built from is [HARBORS.md](HARBORS.md).
+name. Version 0.6.1, "the rocker"; the plan it was built from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. Everywhere else is the **sea**, where every slider pushes every
@@ -38,12 +38,8 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 What each harbor does, what inspired it and where it came from is on the page, under the map, and in
 [web/notes.js](web/notes.js).
 
-**As built, two harbors fall short of this table:**
-
-- **Heavy dub.** Its one-drop puts kick and snare on beat 3, and its own rests mute the drums there, two times in three.
-  Counted over six seeds of four minutes, 17% of its kicks land on beat 3 and 65% on beat 1. The snare it should throw into the echo every four bars
-  never goes: `percs.c` looks for one on step 12, and the one-drop has its snare on step 8.
-- **Room tone.** Only the gusts and the close drops of Tuned rain play. The tuned drips need more F3 than the 0.35 it has there.
+**As built, one harbor falls short of this table.** In Room tone only the gusts and the close drops of Tuned rain play. The
+tuned drips need more F3 than the 0.35 it has there.
 
 Three rows of the character table have a gate nothing plays through: 0101 and 1100 have no pad, and the Rhodes of 1110 is
 struck, not held. In 1111 the gate takes the place of the breath.
@@ -195,7 +191,7 @@ after another, and the upper half makes them stranger. The percussion has its ow
 | 2 | Tissue and clank | Kit | a struck pipe in seven eighths; tissue paper stroked over a microphone for 1 to 6 sixteenths; a soft tuned skin in five. High up, a shaker between the strokes and one-bit pipes |
 | 3 | Sparse gongs | Gong | a low gong at most once a bar, a higher one at most every dotted half; the pair repeats every 60 bars. High up, mallet rolls that swell into the low one |
 | 4 | Chaotic clicks | Perc | the rhythm is x = r x (1 - x), once a sixteenth, and F2 is r: two values low down, chaos past two fifths. Wood follows one number, a tabla a second, and glass rings where they come close |
-| 5 | Rotating kit | Kit | kick on the chord's root, snare with ghosts, hats. High up they trade places for a bar: the kick's rhythm on the snare, the snare's on the hat. F1 and F3 slide the kit between Glag's four. A straight groove, or a one-drop where F1 is down and F3 up |
+| 5 | Rotating kit | Kit | kick on the chord's root, snare with ghosts, hats. High up they trade places for a bar: the kick's rhythm on the snare, the snare's on the hat. F1 and F3 slide the kit between Glag's four. A straight groove, or a one-drop where F1 is down and F3 up. In Heavy dub the drums come in on beat 3 out of a beat of nothing, and a snare goes into the echo every four bars at most (0.6.1: in 0.6.0 its own rests muted them there, and no snare was thrown) |
 
 Hits wait their turn, one every 2 ms, because setting several up in one block would make it a long one.
 

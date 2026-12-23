@@ -392,7 +392,7 @@ static const lane_def KITS[QD_LANES] = {
 static const uint8_t GROOVE[2][3][16] = {
 	{{0, 99, 99, 60, 99, 99, 42, 99, 50, 99, 20, 99, 99, 70, 85, 99}, {99, 90, 60, 99, 0, 99, 88, 35, 99, 50, 99, 80, 0, 99, 72, 45}, {0, 70, 0, 60, 10, 80, 0, 55, 0, 70, 0, 60, 10, 75, 0, 50}},
 	{{80, 99, 99, 99, 99, 99, 70, 99, 0, 99, 99, 60, 99, 99, 45, 99}, {99, 99, 75, 50, 99, 99, 85, 60, 0, 99, 99, 40, 99, 90, 99, 70}, {5, 99, 0, 60, 5, 99, 0, 45, 5, 99, 0, 65, 5, 90, 0, 50}}};
-static struct { uint8_t drop, turned, wait; float x, y; } kit;
+static struct { uint8_t drop, turned, wait; float x, y; uint32_t thrown; } kit;   /* thrown: the step of the last snare into the echo */
 static void kit_weights(int l, int s) { lp[l].when[s] = 0.01f * (float)GROOVE[kit.drop][l - A][s] + (GROOVE[kit.drop][l - A][s] ? 0.22f * (rf() - 0.5f) : 0.0f); }
 static void kit_groove(int drop)
 {
@@ -407,6 +407,7 @@ static void kit_rolled(void)
 		for (int s = 0; s < 16; s++)
 			lp[l].tone[s] = ROOT;
 	kit.turned = kit.wait = 0;
+	kit.thrown = 0;
 	waiting = 0;
 	kit_groove(vw.x[2] > 0.5f && vw.x[0] < 0.5f);
 }
@@ -455,8 +456,10 @@ static void kit_step_(uint32_t k)
 			drum(l, own ? s : t, l == B && !own);
 			if (l == B && !own && s >= 12)
 				cast(4, 1, 150);
-			if (own && s == 12 && k % 64u >= 48u)
+			if (own && chr.now == 7 && !kit.turned && may(1) && k - kit.thrown >= 48u) {
+				kit.thrown = k;         /* (a turned bar has another drum there) */
 				cast(7, 1, 300);
+			}
 			if (rf() < 0.125f)
 				cast(15, 1, 150);
 		}

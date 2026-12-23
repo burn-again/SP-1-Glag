@@ -122,11 +122,11 @@ const NOTES = [
       ["Here before, left behind", "Glass, vibes in Japanese scales."]] },
   { sum: "Dub with the drama up: strings in place of stabs, and most of the drums taken away.",
     does: [
-      ["Breaks", "The one-drop of Dub, kick and snare on beat 3. But the harbor's own rests usually mute the drums right there, so you mostly hear hats and a few hits on beat 1. That is a fault, not the plan."],
+      ["Breaks", "The one-drop of Dub, kick and snare on beat 3. With the harbor's own rests the drums come in right there, out of a beat of nothing, so beat 1 belongs to the strings."],
       ["Pads", "Strings: three slow voices, gated 3 3 2, the filter closing over three seconds."],
       ["Texture", "Tape haze, the thickest of any harbor."],
-      ["Echo", "A half note long. A snare every four bars should go into it; as built, it never does."],
-      ["Rests", "Two times in three: a beat of drums, a beat of strings, a beat of nothing, then one eighth of both. Every part is muted more than two fifths of the time."]],
+      ["Echo", "A half note long. A snare on beat 3 goes into it, every four bars at most: about three a minute."],
+      ["Rests", "Two times in three: a beat of strings, a beat of nothing, a beat of drums, then one eighth of both. Every part is muted more than two fifths of the time."]],
     why: [
       ["Request for Quadrants", "“the dub nature”, and “impactful pauses and dramatic envelopes”"],
       ["Request for Living LFO v18", "“make it more dubby and weird”"],
