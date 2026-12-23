@@ -8,8 +8,7 @@ the whole arps quadrant**: four presets, switched with •• + T1.
 
 Notes are made, bent and played inside the instrument. No MIDI comes in or goes out over USB.
 
-Stage 1 ran on an SP-1. Presets 2-4 and the switching have not been run on a device, and nobody
-has reported how they sound.
+Stages 1 and 2 have run on an SP-1. Nobody has reported how the presets sound.
 
 ## The arp presets
 
@@ -102,9 +101,16 @@ from 16.0 points to 13.5, and the sound differs from the float version by about 
 has six strings here instead of eight (`KS_N`). Both are off by default: the Living LFO's Glag
 compiles to the same machine code as before.
 
-**On hardware.** The first reading (stage 1, Clashing loops) gave the tens only: 50-59% on average and
-60-69% at worst, where the model says 47 and 61 at F1 full. That is 1.05 to 1.25 times the model on
-average if F1 was at full, so all 68 points would take 72-85%. Glag starts dropping notes at 88%.
+**On hardware.** T4's average, F1 at full:
+
+| Preset | Model | SP-1 | Ratio |
+|---|---|---|---|
+| Slow strums (stage 2) | 50.6 | 74 | 1.46 |
+| Clashing loops (stage 1; tens only, F1 not confirmed) | 47.6 | 50-59 | 1.05-1.24 |
+
+At 1.46 the full 68 points would take 99%, and Glag starts dropping notes at 88%, so the total has to
+come down to about 60 points, or the code has to run closer to the model. Which part runs over is not
+known yet: a reading with PLAY stopped gives the space and output alone (39.5 on the model).
 
 Firmware: 380 KB of flash (42%), 234,476 of 262,144 B of RAM (89%).
 
