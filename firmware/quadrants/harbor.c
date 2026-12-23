@@ -52,7 +52,8 @@ struct sea_ sea;
 static struct {
 	uint32_t ph[4], rng;            /* the drift's waves; the dice for small things */
 	float w[4], wt[QD_HARBORS];     /* each slider's wildness; each harbor's weight */
-	float tempo, bend;              /* log2 of the tempo, smoothed; the rocker's BPM */
+	float tempo, bend, fade;        /* log2 of the tempo, smoothed; the rocker's BPM, and what is left of its fade */
+	uint8_t shift;                  /* semitones the key goes up at the next bar line */
 	uint32_t spare;                 /* the step since which there has been room to bring something back */
 	uint8_t fresh, up;              /* up: which sliders count as up, for the instruments */
 	uint8_t held[QD_QUADS];         /* the page's choice for a part, or NO */
@@ -181,6 +182,12 @@ static void tempo(int at_once)
 	for (int h = 0; h < QD_HARBORS; h++)
 		t += S.wt[h] * LOG_BPM[h];
 	S.tempo += (t - S.tempo) * (at_once ? 1.0f : 0.02f);
+	/* (the rocker's share fades over two bars once a harbor has been entered) */
+	if (S.fade > 0.0f) {
+		const float was = S.fade;
+		S.fade = clamp01(was - vw.bpm * gl_speed * (0.02f / 60.0f * 0.125f));
+		S.bend *= S.fade / was;
+	}
 	const float b = exp2_(S.tempo) + S.bend;
 	vw.bpm = b < (float)QD_BPM_LO ? (float)QD_BPM_LO : b > (float)QD_BPM_HI ? (float)QD_BPM_HI : b;
 }
@@ -224,8 +231,6 @@ void sea_tick(void)
 {
 	if (S.fresh)
 		return;
-	for (int i = 0; i < 4; i++)
-		vw.v[i] = vw.real[i];
 	where(0);
 	entered();
 	tempo(0);
@@ -241,8 +246,18 @@ static void take_key(int h, uint32_t k)
 	vw.prog = H[h].prog;
 	vw.chord = 0;
 	sea.next = k + H[h].bars * 16u;
+	S.shift = 0;
+	S.fade = S.bend != 0.0f ? 1.0f : 0.0f;
 	notes_now();
 }
+void sea_bend(float bpm)
+{
+	S.bend += bpm;
+	S.bend = S.bend > 24.0f ? 24.0f : S.bend < -24.0f ? -24.0f : S.bend;
+	S.fade = 0.0f;
+}
+void sea_fifth(int up) { S.shift = (uint8_t)((S.shift + up) % 12); }
+void sea_build(int on_) { (void)on_; }
 void sea_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
@@ -254,6 +269,11 @@ void sea_step(uint32_t k)
 		} else if (k >= sea.next) {
 			vw.chord = (uint8_t)((vw.chord + 1u) % 4u);
 			sea.next = k + H[vw.harbor].bars * 16u;
+			notes_now();
+		}
+		if (S.shift) {
+			vw.key = (uint8_t)((vw.key + S.shift) % 12u);
+			S.shift = 0;
 			notes_now();
 		}
 	}
@@ -308,7 +328,8 @@ void sea_init(uint32_t seed)
 		S.held[q] = NO;
 		S.still[q] = 100;
 	}
-	S.bend = 0.0f;
+	S.bend = S.fade = 0.0f;
+	S.shift = 0;
 	S.fresh = 1;
 	S.spare = 0;
 	vw.due = QD_NONE;
@@ -320,8 +341,7 @@ int sea_begin(void)
 	if (!S.fresh)
 		return 0;
 	S.fresh = 0;
-	for (int i = 0; i < 4; i++)
-		vw.v[i] = vw.real[i];
+	panel_start();
 	where(1);
 	tempo(1);
 	take_key(S.up, vw.step);

@@ -27,7 +27,7 @@ const chord_def PROG[QD_PROGS][4] = {
 loop_t lp[QD_ALL];
 qd_view vw;
 float fader[QD_QUADS], fs[QD_QUADS], gain[QD_QUADS];
-uint32_t clock_ph;
+uint32_t clock_ph, tick;
 static uint32_t whole;                  /* the clock's speed outside the sea */
 static uint32_t rng[QD_QUADS], now_ms, last_hit;
 static uint8_t qn;                      /* the quadrant at work: whose dice */
@@ -276,6 +276,7 @@ static void sixteenth(void)
 			rest_[qn] = 0;
 	tex_wait = 5;
 	vw.step = k + 1u;
+	tick++;
 }
 
 /* the patch, 50 times a second */
@@ -295,6 +296,8 @@ static void post(void)
 
 static void ms(void)
 {
+	if (vw.sea)
+		panel_ms();
 	for (int q = 0; q < QD_QUADS; q++) {
 		const float was = fs[q];
 		fs[q] += (fader[q] - was) * 0.01f;
@@ -414,7 +417,9 @@ void qd_init(uint32_t seed)
 	last_hit = 0u - 60000u;
 	for (int q = 0; q < QD_QUADS; q++)
 		wear(q, 0);
+	tick = 0;
 	sea_init(seed);
+	panel_init();
 	roll(seed, 1);
 	post();
 	gl_play(1);
@@ -433,6 +438,13 @@ void qd_seed(uint32_t seed)
 		roll_one(q, seed);
 	notes_now();
 	sea_seed(seed);
+}
+void qd_wake(uint32_t seed)
+{
+	qd_seed(seed);
+	gl_slow(0);
+	sea_init(seed);
+	qd_play(1);
 }
 int swap_to(int q, int p)
 {

@@ -54,6 +54,7 @@ extern float fader[QD_QUADS];           /* each part's fader: in the sea, worked
 extern float fs[QD_QUADS];              /* the same, smoothed */
 extern float gain[QD_QUADS];            /* a part's level under dropouts, moved once a ms: 1 all of it */
 extern uint32_t clock_ph;               /* into the sixteenth, 2^32 one */
+extern uint32_t tick;                   /* sixteenths played since power-on: the step after this one */
 extern gl_patch pt;
 
 const lane_def *ld(int l);              /* a line's ranges, in the preset playing */
@@ -82,6 +83,7 @@ extern struct sea_ {
 	float kit_tone, kit_len;        /* the kit's coupling, added to each hit's own (0 outside the sea) */
 	float leap;                     /* the arps' chance of an octave up */
 	uint32_t next;                  /* the step the next chord starts on */
+	uint8_t punch;                  /* the punch-in held, 1..4, or 0 */
 } sea;
 void sea_init(uint32_t seed);
 void sea_seed(uint32_t seed);
@@ -91,6 +93,14 @@ void sea_patch(void);                   /* and in it, after the presets' own */
 void sea_step(uint32_t k);              /* a sixteenth begins, before the parts play it */
 void sea_hold(int q, int p);            /* the page's: a part held to one preset, or let go (-1) */
 int sea_leap(void);                     /* the arps' dice for it */
+void sea_bend(float bpm);               /* the rocker's: the tempo off the harbors' own, until the next one */
+void sea_fifth(int up);                 /* the key up so many semitones, on the next bar line */
+void sea_build(int on);                 /* FFWD held; let go, the drop */
+
+/* ---- panel.c ---- */
+void panel_init(void);
+void panel_start(void);                 /* with the hands, where the sliders are */
+void panel_ms(void);
 void tex_init(void);                    /* the textures' place in Glag's mix */
 int in_chord(int note);                  /* is it one of the chord's tones, in any octave */
 void notes_now(void);                   /* the view's notes, from the tones */

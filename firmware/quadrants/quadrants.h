@@ -35,6 +35,10 @@ typedef struct {
 	float glow;                     /* 1 on a note, falling */
 } qd_lane_view;
 
+enum qd_path { QP_HANDS, QP_GLIDE, QP_PLACE, QP_MIX };
+/* the buttons, for qd_buttons() */
+enum { QB_T1 = 1, QB_T2 = 2, QB_T3 = 4, QB_T4 = 8, QB_PLAY = 16, QB_FFWD = 32, QB_RWD = 64, QB_FN = 128 };
+
 typedef struct {
 	qd_lane_view lane[QD_ALL];
 	uint32_t step;                  /* sixteenths since the start; a bar is 16 */
@@ -52,6 +56,13 @@ typedef struct {
 	uint8_t swaps;                  /* counts up as an instrument is changed for another */
 	float real[4], v[4], x[4];      /* the sliders; the virtual ones the sound follows; those with their drift */
 	float cost;                     /* the CPU's points from the table (harbor.c) */
+	/* the panel */
+	uint8_t path;                   /* what moves the virtual sliders: enum qd_path */
+	uint8_t place;                  /* the place they are at or on the way to, 0..3, or QD_NONE */
+	uint8_t mine;                   /* bits, F1 1: the sliders a hand has taken back */
+	uint8_t recording, moves;       /* a mix is being made; how many moves it, or the last one, has */
+	uint8_t ask;                    /* 1: T1 + T2 held, the average load wanted on the lights; 2: T3 + T4, the worst */
+	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
 } qd_view;
 
 void qd_init(uint32_t seed);
@@ -65,8 +76,10 @@ void qd_sea(int on);                    /* 1 (from the start): the harbors. 0: f
 void qd_light(int on);                  /* the reverb and the last stage: 1 (from the start) in integers, 0 Glag's own */
 void qd_fader(int f, float v);          /* F1..F4 as 0..3 */
 void qd_bpm(int bpm);                   /* (outside the sea: there the harbors set it) */
-void qd_buttons(uint32_t down);         /* the buttons held now: QB_ bits */
-void qd_play(int on);
+void qd_buttons(uint32_t down);         /* the buttons held now: QB_ bits. What they do is in panel.c */
+float qd_place(int k, int i);           /* where T1..T4's (k 0..3) saved place has slider i */
+void qd_wake(uint32_t seed);            /* on again after standby: new lines, from where the sliders are; the places stay */
+void qd_play(int on);                   /* (in the sea, PLAY does it) */
 /* n stereo frames, 48 kHz, interleaved. n a multiple of 48: the notes are placed to 1 ms */
 void qd_render(int16_t *lr, uint32_t n, float gain);
 void qd_skip(uint32_t ms);              /* the notes without the sound: the page before Start */

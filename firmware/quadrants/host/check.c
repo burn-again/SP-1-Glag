@@ -252,6 +252,200 @@ static void levels(void)
 		NEED(hush[h] <= 1.0f, "%s is silent for %.2f bars", n, (double)hush[h]);
 	}
 }
+/* the panel: each row of sections 4 to 6 (the notes alone, but for the drag) */
+static void ms_(int ms) { qd_skip((uint32_t)ms); }
+static void press(uint32_t down, int ms) { qd_buttons(down); ms_(ms); }
+static int at_code(int h) { for (int i = 0; i < 4; i++) if (fabsf(q->v[i] - (float)(h >> (3 - i) & 1)) > 0.02f) return 0; return 1; }
+static void to_bar(void) { while (q->step % 16u != 1u) ms_(1); }
+static void wait_bars(float n)          /* by the clock, whatever the tempo does */
+{
+	const uint32_t to = q->step + (uint32_t)(16.0f * n);
+	while (q->step < to)
+		ms_(2);
+}
+static void hands(void)
+{
+	begin(4, 0);
+	ms_(3000);
+	/* T tapped: there in two bars, half way after one */
+	press(QB_T1, 100); press(0, 10);
+	NEED(q->path == QP_GLIDE && q->place == 0, "T1 tapped: no glide");
+	wait_bars(1.0f);
+	NEED(fabsf(q->v[2] - 0.5f) < 0.12f, "half way at %.2f", (double)q->v[2]);
+	wait_bars(1.2f);
+	NEED(q->path == QP_PLACE && at_code(2), "T1 did not arrive at Lush synths");
+	ms_(6000);
+	NEED(q->harbor == 2, "Lush synths was not entered by a glide");
+	/* again: back to the real sliders */
+	press(QB_T1, 100); press(0, 10);
+	wait_bars(2.2f);
+	NEED(q->path == QP_HANDS && at_code(0), "T1 again: not back with the hands");
+	/* during its glide: it turns round, in as long as it took */
+	press(QB_T4, 100); press(0, 10);
+	wait_bars(0.75f);
+	const float there = q->v[0];
+	press(QB_T4, 100); press(0, 10);
+	NEED(fabsf(q->v[0] - there) < 0.1f, "turning round it jumped from %.2f to %.2f", (double)there, (double)q->v[0]);
+	wait_bars(1.0f);
+	NEED(at_code(0) && q->path == QP_HANDS, "it did not turn round");
+	/* another T, from wherever it is */
+	press(QB_T4, 100); press(0, 10);
+	wait_bars(1.0f);
+	press(QB_T3, 100); press(0, 10);
+	wait_bars(2.2f);
+	NEED(q->place == 2 && at_code(3), "T3 from part way to T4 did not arrive");
+	/* a real slider moved: that one is the hand's, within a beat; the others stay */
+	hold_to(0, 0.7f, 0, 0);
+	ms_(20);
+	NEED(q->mine == 2 && q->v[1] < 0.3f, "F2 jumped");
+	wait_bars(0.4f);
+	NEED(fabsf(q->v[1] - 0.7f) < 0.01f && q->v[2] > 0.99f && q->v[3] > 0.99f, "F2 at %.2f, F3 %.2f, F4 %.2f", (double)q->v[1], (double)q->v[2], (double)q->v[3]);
+	/* held 1.5 s: saved, and not a tap; the sliders hold still under a finger */
+	press(QB_T2, 1000);
+	hold_to(1, 1, 1, 1);
+	press(QB_T2, 700); press(0, 0);
+	NEED(fabsf(qd_place(1, 1) - 0.7f) < 0.01f && qd_place(1, 2) > 0.99f && qd_place(1, 0) < 0.01f, "T2 did not save");
+	NEED(q->place == 2, "holding T2 was taken for a tap");
+	/* two T's: neither a tap nor a save, and the load is asked for */
+	hold_to(0, 0.7f, 0, 0);
+	press(QB_T1, 60); press(QB_T1 | QB_T2, 60);
+	NEED(q->ask == 1, "T1 + T2 did not ask for the load");
+	press(QB_T2, 60); press(0, 20);
+	NEED(q->place == 2 && !q->ask, "T1 + T2 let go was taken for a tap");
+	press(QB_T3 | QB_T4, 100);
+	NEED(q->ask == 2, "T3 + T4 did not ask for the worst load");
+	press(0, 20);
+	/* PLAY tapped: stop, start */
+	press(QB_PLAY, 100); press(0, 20);
+	NEED(!q->playing, "PLAY did not stop it");
+	press(QB_PLAY, 100); press(0, 20);
+	NEED(q->playing, "PLAY did not start it");
+	/* the rocker */
+	ms_(4000);
+	const float bpm = q->bpm;
+	press(QB_FFWD, 100); press(0, 100); press(QB_FFWD, 100); press(0, 100);
+	ms_(100);
+	NEED(fabsf(q->bpm - bpm - 8.0f) < 1.0f, "FFWD twice: %.1f to %.1f BPM", (double)bpm, (double)q->bpm);
+	press(QB_RWD, 100); press(0, 100);
+	ms_(100);
+	NEED(fabsf(q->bpm - bpm - 4.0f) < 1.0f, "RWD: %.1f to %.1f BPM", (double)bpm, (double)q->bpm);
+	const int key = q->key;
+	press(QB_FN | QB_FFWD, 100); press(0, 0);
+	to_bar();
+	NEED(q->key == (key + 7) % 12, "a fifth up: %d to %d", key, q->key);
+	press(QB_FN | QB_RWD, 100); press(0, 0);
+	ms_(200);
+	to_bar();
+	NEED(q->key == key, "and down: %d", q->key);
+	/* the next harbor sets both again */
+	press(QB_FN | QB_FFWD, 100); press(0, 0);
+	press(QB_T4, 100); press(0, 0);
+	wait_bars(7.0f);
+	NEED(q->harbor == 14 && q->key == 7 && fabsf(q->bpm - 108.0f) < 0.2f, "City pop in key %d at %.2f BPM", q->key, (double)q->bpm);
+	/* "••" + PLAY: new lines; the key and the places stay */
+	const uint32_t seed = q->seed;
+	press(QB_FN | QB_PLAY, 100); press(0, 0);
+	NEED(q->seed != seed && q->playing && q->key == 7 && q->harbor == 14 && qd_place(1, 1) > 0.69f, "new lines");
+	printf("   places, glides, the hand, two T's, PLAY and the rocker\n");
+}
+/* mixes: made, looped, a slider taken out of it, off and on, left for a place */
+static void mixes(void)
+{
+	begin(4, 0);
+	ms_(2000);
+	press(QB_PLAY, 100); press(0, 20);                      /* (stopped: PLAY held starts it, so a mix can begin from nothing) */
+	ms_(3000);
+	press(QB_PLAY, 300);
+	NEED(q->playing, "PLAY held did not start it");
+	/* T1, T2, T3, T4, four beats or so apart, badly timed */
+	static const uint32_t T_[4] = {QB_T1, QB_T2, QB_T3, QB_T4};
+	const uint32_t first = q->step;
+	for (int i = 0; i < 4; i++) {
+		press(QB_PLAY | T_[i], 200);
+		NEED(q->recording && q->moves == i + 1 && q->place == i, "press %d of a mix", i + 1);
+		press(QB_PLAY, 0);
+		wait_bars(1.0f);
+	}
+	press(0, 20);
+	NEED(q->path == QP_MIX && q->moves == 4 && !q->recording, "letting go did not loop it");
+	/* the loop: at each press's beat it is at that press's place */
+	(void)first;
+	ms_(5000);
+	int seen[4] = {0};
+	const uint32_t from = q->step;
+	while (q->step < from + 16u * 12u) {
+		ms_(2);
+		static const uint8_t AT[4] = {2, 6, 3, 14};
+		for (int i = 0; i < 4; i++)
+			seen[i] += at_code(AT[i]) != 0;
+	}
+	NEED(seen[0] && seen[1] && seen[2] && seen[3], "the loop reached %d %d %d %d", seen[0], seen[1], seen[2], seen[3]);
+	/* F4 moved: only F4 is taken */
+	hold_to(0, 0, 0, 0.4f);
+	wait_bars(1.0f);
+	float lo = 1, hi = 0, d0 = 1, d1 = 0;
+	for (int i = 0; i < 20000; i += 5) {
+		ms_(5);
+		lo = fminf(lo, q->v[1]); hi = fmaxf(hi, q->v[1]);
+		d0 = fminf(d0, q->v[3]); d1 = fmaxf(d1, q->v[3]);
+	}
+	NEED(q->mine == 8 && hi - lo > 0.9f && d1 - d0 < 0.001f && fabsf(d0 - 0.4f) < 0.001f, "F4 in the mix: %.2f to %.2f, mine %d", (double)d0, (double)d1, q->mine);
+	/* off: with the hands in two bars. On: the slider is given back */
+	press(QB_PLAY, 700); press(0, 20);
+	NEED(q->path == QP_GLIDE && q->place == QD_NONE && q->playing, "PLAY held did not turn the mix off");
+	wait_bars(2.2f);
+	NEED(q->path == QP_HANDS, "not back with the hands");
+	press(QB_PLAY, 700); press(0, 20);
+	NEED(q->path == QP_MIX && !q->mine, "PLAY held did not turn the mix on");
+	/* a T leaves it */
+	press(QB_T2, 100); press(0, 20);
+	wait_bars(2.2f);
+	NEED(q->path == QP_PLACE && q->place == 1, "T2 did not leave the mix");
+	printf("   a mix made from silence, looped, a slider taken, off, on, left\n");
+}
+/* 6: a mix loops for ten minutes without drifting off the beat: at each press's beat it is at that press's
+ * place, on every turn, whatever the tempo has been */
+static void drift_(void)
+{
+	begin(8, 1);
+	ms_(2000);
+	to_bar();
+	press(QB_PLAY, 50);
+	press(QB_PLAY | QB_T4, 100); press(QB_PLAY, 0);
+	wait_bars(2.0f);
+	press(QB_PLAY | QB_T1, 100); press(QB_PLAY, 0);
+	wait_bars(1.0f);
+	press(QB_PLAY | QB_T3, 100); press(QB_PLAY, 0);
+	wait_bars(1.0f);
+	press(0, 20);
+	NEED(q->path == QP_MIX, "no mix");
+	/* the loop is 4 bars, or as many as the first press's rounding makes it: find the turn's own length and hold it to that */
+	wait_bars(8.0f);
+	uint32_t was = 0, len = 0, turns = 0;
+	float before = q->v[0];
+	int rising = 0;
+	for (int ms = 0; ms < 600000; ms++) {
+		ms_(1);
+		/* F1 is up only at T4's place: its top is the beat T4 was pressed on */
+		if (q->v[0] > before)
+			rising = 1;
+		else if (q->v[0] < before && rising && before > 0.99f) {
+			const uint32_t s = q->step - 1u;
+			if (was) {
+				if (!len)
+					len = s - was;
+				NEED(s - was == len, "turn %u is %u sixteenths, the first was %u", turns, s - was, len);
+				NEED(s % 4u == 0u, "turn %u is off the beat", turns);
+			}
+			was = s;
+			turns++;
+			rising = 0;
+		}
+		before = q->v[0];
+	}
+	NEED(turns > 20, "only %u turns", turns);
+	printf("   %u turns of %u sixteenths, all on the beat\n", turns, len);
+}
 /* 7: the same seed and the same moves, the same samples */
 static uint64_t voyage(void)
 {
@@ -291,6 +485,7 @@ static const struct { const char *name, *what; void (*run)(void); } T[] = {
 	{"wander", "2 the key holds at sea", wander},
 	{"glides0", "3 gliding between neighbours", glides0}, {"glides1", "3 the same", glides1}, {"glides2", "3 the same", glides2}, {"glides3", "3 the same", glides3},
 	{"levels", "4 loudness, 5 silences", levels},
+	{"hands", "the panel, row by row", hands}, {"mixes", "mixes, row by row", mixes}, {"drift", "6 a mix keeps to the beat", drift_},
 	{"same", "7 the same again", same},
 };
 int main(int c, char **v)
