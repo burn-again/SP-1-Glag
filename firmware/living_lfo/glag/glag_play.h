@@ -564,6 +564,14 @@ static nvoice *voice_note(chan *c, int ch, int note, float vel, float gate)
 			make_room(v);
 		nv_trigger(v, (float)note, vel, 1.0f, c->vnext++);
 		break;
+#ifdef GL_HOST_PADS
+	case GV_GUITAR:                         /* (as its own player would: the low strings under the palm, the high ones ringing) */
+		for (int i = 0; i < 4; i++)             /* (a string struck again stops first) */
+			if (sounding(&c->v[i]) && c->v[i].sfade <= 0.0f && (int)c->v[i].note == note)
+				c->v[i].sfade = 1.0f;
+		guitar_pluck(c, note, 1.6f * vel, gate, note < 60);
+		break;
+#endif
 	case GV_RHODES:
 #ifdef GL_HOST_PADS
 		v = alloc(c, held[ch & 3].n);

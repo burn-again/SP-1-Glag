@@ -39,7 +39,7 @@ static uint8_t since, jobs;             /* ms since a sixteenth began; due: 1 an
 static uint8_t moved = 1;               /* new lines: how far in each is, worked out again */
 gl_patch pt;
 static const preset_def *const QUAD[QD_QUADS] = {ARP, PERC, TEX, PAD};
-static const uint8_t COUNT[QD_QUADS] = {13, QD_HEAVY + QD_LIGHT, 4, 6};
+static const uint8_t COUNT[QD_QUADS] = {16, QD_HEAVY + QD_LIGHT, 4, 17};
 static const preset_def *ps[QD_QUADS] = {ARP, PERC, TEX, PAD};
 int qd_presets(int q) { return COUNT[q & 3]; }
 const lane_def *ld(int l) { return &ps[l / QD_LANES]->lane[l % QD_LANES]; }
@@ -269,7 +269,9 @@ static void off(int l)
 	if (!lp[l].off_ms)
 		return;
 	lp[l].off_ms = 0;
-	if (lp[l].sent)
+	if (l >= 3 * QD_LANES && pad_air())
+		air_end(l - 3 * QD_LANES);
+	else if (lp[l].sent)
 		gl_midi_note(l / QD_LANES, lp[l].off_note, 0);
 	if (qd_note_hook)
 		qd_note_hook(l, lp[l].off_note, 0, now_ms);
@@ -314,7 +316,10 @@ void on(int l, int note, int vel, int ms)
 		perc_tap(l, (float)vel * (1.0f / 127.0f));
 	}
 	off(l);
-	gl_midi_note(l / QD_LANES, note, vel);
+	if (l >= 3 * QD_LANES && pad_air())
+		air_note(l - 3 * QD_LANES, note, vel);
+	else
+		gl_midi_note(l / QD_LANES, note, vel);
 	shown(l, note, vel, ms);
 	lp[l].sent = 1;
 }
@@ -623,6 +628,8 @@ static void wear(int q, int p)
 	pt.ch[q][CP_CHAR] = d->chr;
 	pt.ch[q][CP_ECHO] = d->echo;
 	pt.ch[q][CP_VERB] = d->verb;
+	if (q == 3)
+		pads_worn();
 	moved = 1;
 }
 void qd_init(uint32_t seed)
@@ -659,6 +666,7 @@ void qd_init(uint32_t seed)
 	tex_init();
 	room_init(seed);
 	drums_init(seed);
+	airs_init(seed);
 	for (int c = 0; c < GL_NCH; c++)
 		gl_ch_gain(c, 1.0f);
 	for (int l = 0; l < QD_ALL; l++)

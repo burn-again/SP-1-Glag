@@ -6,39 +6,39 @@
 #include "qd_core.h"
 
 /* the parts' presets, as their files number them */
-enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, NOTES_, DEEP_, EVEN_, RUNS_, ORGAN_, BASS_ };
+enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, NOTES_, DEEP_, EVEN_, RUNS_, ORGAN_, BASS_, RELAY_, GUITAR_, ADDING_ };
 enum { RATCHETS_, TISSUE_, GONGS_, CLICKS_, TURNING_, SKINS_, RUNGLED_, NOISES_, CELLS_, HANDS_, MACHINE_, DRIPS_, IRON_, BREATHS_, SLOW_, TICKS_, LANDINGS_, BELLS_, RAKES_ };
 enum { GRAINS_, HAZE_, RAIN_, FROZEN_ };
-enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_ };
+enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_, HUM_, IRONS_, CHOIR_, WIND_, WAVES_, REED_, FLUTES_, BOWS_, GLASS_, TONES_, TURNS_ };
 enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL };
 #define NO QD_NONE
 
 static const qd_harbor H[QD_HARBORS] = {
 	/* name, scale, key, chords, BPM, bars a chord, {arp, kit, texture, pad} */
-	{"Room tone", "Dorian", 2, VAMP, 60, 4, {NO, NO, RAIN_, DRONE_}},
-	{"Hammer room", "Phrygian", 4, PHRYGIAN, 52, 2, {NO, NO, NO, DRONE_}},
+	{"Room tone", "Dorian", 2, VAMP, 60, 4, {NO, NO, RAIN_, HUM_}},
+	{"Hammer room", "Phrygian", 4, PHRYGIAN, 52, 2, {NO, NO, NO, IRONS_}},
 	{"Lush synths", "Lydian", 0, LYDIAN, 60, 2, {NO, NO, HAZE_, SUPER_}},
-	{"Doom", "Aeolian", 4, DOOM, 48, 2, {NO, NO, FROZEN_, SUPER_}},
+	{"Doom", "Aeolian", 4, DOOM, 48, 2, {NO, NO, FROZEN_, CHOIR_}},
 	{"Rotating kit", "Dorian", 7, VAMP, 92, 4, {NO, TURNING_, NO, NO}},
 	{"Cut-up kit", "Phrygian", 2, PHRYGIAN, 96, 4, {NO, RATCHETS_, NO, NO}},
 	{"Dub", "minor pentatonic", 9, DUB, 74, 2, {NO, HANDS_, HAZE_, STABS_}},
-	{"Heavy dub", "Aeolian", 2, DARKDUB, 70, 2, {NO, NOISES_, HAZE_, STRINGS_}},
+	{"Heavy dub", "Aeolian", 2, DARKDUB, 70, 2, {NO, NOISES_, HAZE_, REED_}},
 	{"Clashing loops", "Dorian", 9, VAMP, 96, 4, {LOOPS_, NO, NO, NO}},
 	{"Bouncing, with stops", "harmonic minor", 4, HARMONIC, 88, 4, {BALLS_, NO, NO, DRONE_}},
 	{"Lush arps", "Ionian", 2, IONIAN, 76, 4, {PAIR_, NO, FROZEN_, STRINGS_}},
-	{"Doom strums", "Aeolian", 11, DOOM, 54, 2, {STRUMS_, NO, NO, STRINGS_}},
+	{"Doom strums", "Aeolian", 11, DOOM, 54, 2, {STRUMS_, NO, NO, BOWS_}},
 	{"Bells and skins", "Aeolian", 4, BERLIN, 96, 4, {THUMBS_, SKINS_, NO, NO}},
-	{"Parts taking turns", "Aeolian", 9, AEOLIAN, 104, 4, {LOOPS_, RUNGLED_, NO, PADV_}},
-	{"City pop", "Ionian", 7, ROYAL, 108, 2, {LOOPS_, MACHINE_, NO, COMP_}},
-	{"Everything", "Ionian", 0, FALL, 100, 2, {PAIR_, CELLS_, GRAINS_, PADV_}},
+	{"Parts taking turns", "Aeolian", 9, AEOLIAN, 104, 4, {RELAY_, RUNGLED_, NO, TURNS_}},
+	{"City pop", "Ionian", 7, ROYAL, 108, 2, {GUITAR_, MACHINE_, NO, COMP_}},
+	{"Everything", "Ionian", 0, FALL, 100, 2, {ADDING_, CELLS_, GRAINS_, TONES_}},
 };
 /* where a harbor leaves a part out, its own version of one: what a slider brings up there. Nothing borrowed from the
  * harbor the slider points to. (Lush synths, Doom and the rest have no other pad or texture to bring) */
 static const uint8_t OWN[QD_HARBORS][QD_QUADS] = {
 	{DROPS_, DRIPS_, NO, NO}, {PIANO_, IRON_, GRAINS_, NO}, {NOTES_, BREATHS_, NO, NO}, {DEEP_, SLOW_, NO, NO},
-	{EVEN_, NO, GRAINS_, PADV_}, {RUNS_, NO, GRAINS_, STRINGS_}, {ORGAN_, NO, NO, NO}, {BASS_, NO, NO, NO},
-	{NO, TICKS_, HAZE_, DRONE_}, {NO, LANDINGS_, NO, NO}, {NO, BELLS_, NO, NO}, {NO, RAKES_, NO, NO},
-	{NO, NO, HAZE_, PADV_}, {NO, NO, HAZE_, NO}, {NO, NO, NO, NO}, {NO, NO, NO, NO}};
+	{EVEN_, NO, GRAINS_, WIND_}, {RUNS_, NO, GRAINS_, WAVES_}, {ORGAN_, NO, NO, NO}, {BASS_, NO, NO, NO},
+	{NO, TICKS_, HAZE_, FLUTES_}, {NO, LANDINGS_, NO, NO}, {NO, BELLS_, NO, NO}, {NO, RAKES_, NO, NO},
+	{NO, NO, HAZE_, GLASS_}, {NO, NO, HAZE_, NO}, {NO, NO, NO, NO}, {NO, NO, NO, NO}};
 const qd_harbor *qd_harbor_at(int h) { return &H[h & 15]; }
 static const float LOG_BPM[QD_HARBORS] = {      /* log2 of each tempo */
 	5.906891f, 5.700440f, 5.906891f, 5.584963f, 6.523562f, 6.584963f, 6.209453f, 6.129283f,
@@ -61,9 +61,9 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
 #define SPACE 33.0f
 #define C_GUEST 7.0f                    /* a slow visitor's voice, or room for it; Doom's bass is more */
 #define C_FAST 4.0f                     /* x2 and x4: more notes */
-static const float C_ARP[13] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 8.4f, 5.6f, 6.4f, 3.6f, 5.8f, 5.6f}, C_TEX = 5.0f;
+static const float C_ARP[16] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 8.9f, 9.2f, 9.7f, 3.6f, 5.8f, 5.6f, 8.7f, 12.0f, 6.9f}, C_TEX = 5.0f;
 static const float C_KIT[QD_HEAVY + QD_LIGHT] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f, 5.0f, 6.8f, 6.0f, 4.3f, 5.7f, 4.4f, 4.2f, 7.6f, 6.8f, 7.1f, 5.0f, 5.0f, 6.7f, 7.7f};
-static const float C_PAD[6] = {5.4f, 15.6f, 10.9f, 7.5f, 4.5f, 5.2f}, C_PAD2[6] = {5.4f, 10.4f, 7.3f, 5.0f, 3.5f, 5.2f};      /* all its notes; two */
+static const float C_PAD[17] = {5.4f, 15.6f, 10.9f, 7.5f, 6.6f, 5.2f, 7.2f, 6.8f, 8.4f, 6.9f, 7.8f, 8.3f, 8.4f, 8.4f, 8.3f, 8.6f, 8.6f}, C_PAD2[17] = {5.4f, 10.4f, 7.3f, 5.0f, 5.2f, 5.2f, 5.8f, 6.8f, 7.0f, 5.5f, 6.4f, 6.9f, 7.0f, 7.0f, 6.9f, 7.2f, 6.1f};      /* all its notes; two */
 
 struct sea_ sea;
 static struct {
@@ -110,7 +110,7 @@ static int wanted(int q)
 	if (S.held[q] != NO)
 		return S.held[q];
 	if (q == 3 && vw.stop <= -2) {          /* slow, something always holds */
-		if (H[sea.at[3]].inst[3] == NO)
+		if (p == NO)
 			return DRONE_;
 		if (p == COMP_ && vw.stop == -3)
 			return PADV_;

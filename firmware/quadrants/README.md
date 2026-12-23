@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.7, "home"; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.8, "sixteen of each"; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -9,8 +9,10 @@ sliders: they remix it. Only when all four are at another harbor does that one c
 
 Notes are made, bent and played inside the instrument. No MIDI comes in or goes out over USB.
 
-Nobody has heard 0.7 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The arps
-and the first four drum instruments have run on one, in earlier stages.
+Every harbor has an arp and a pad that no other has, on a voice that no other has.
+
+Nobody has heard 0.8 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
+arps and drum instruments have run on one, in earlier stages.
 
 ## The harbors
 
@@ -18,22 +20,22 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 
 | Code | Harbor | Key | BPM | Arp | Kit | Pad | Texture |
 |---|---|---|---|---|---|---|---|
-| 0000 | Room tone | D Dorian | 60 | | the hammer | Drone | Tuned rain |
-| 0001 | Hammer room | E Phrygian | 52 | | the hammer | Drone | |
+| 0000 | Room tone | D Dorian | 60 | | the hammer | Hum | Tuned rain |
+| 0001 | Hammer room | E Phrygian | 52 | | the hammer | Bowed iron | |
 | 0010 | Lush synths | C Lydian | 60 | | | Super | Tape haze |
-| 0011 | Doom | E Aeolian | 48 | | | Super, low | Frozen chords |
+| 0011 | Doom | E Aeolian | 48 | | | Choir, low | Frozen chords |
 | 0100 | Rotating kit | G Dorian | 92 | | Rotating kit | | |
 | 0101 | Cut-up kit | D Phrygian | 96 | | Ratchets and zaps | | |
-| 0110 | Dub | A minor pentatonic | 74 | | Hands on skins | Rhodes stabs | Tape haze |
-| 0111 | Heavy dub | D Aeolian | 70 | | Shaped noise, a one-drop | Strings | Tape haze |
+| 0110 | Dub | A minor pentatonic | 74 | | Hands on skins | Dub chords | Tape haze |
+| 0111 | Heavy dub | D Aeolian | 70 | | Shaped noise, a one-drop | Melodica | Tape haze |
 | 1000 | Clashing loops | A Dorian | 96 | Clashing loops | | | |
 | 1001 | Bouncing, with stops | E harmonic minor | 88 | Bouncing | | Drone | |
 | 1010 | Lush arps | D Ionian | 76 | Two players | | Strings | Frozen chords |
-| 1011 | Doom strums | B Aeolian | 54 | Slow strums | | Strings | |
+| 1011 | Doom strums | B Aeolian | 54 | Slow strums | | Low bows | |
 | 1100 | Bells and skins | E Aeolian | 96 | Thumb pianos | Skins between bells | | |
-| 1101 | Parts taking turns | A Aeolian | 104 | Clashing loops | Rungler | Pad | |
-| 1110 | City pop | G Ionian | 108 | Clashing loops | Clean machine | Rhodes | |
-| 1111 | Everything | C Ionian | 100 | Two players | Cells | Pad | Grains |
+| 1101 | Parts taking turns | A Aeolian | 104 | Handed on | Rungler | Pad in turns | |
+| 1110 | City pop | G Ionian | 108 | Guitar | Clean machine | Rhodes | |
+| 1111 | Everything | C Ionian | 100 | Adding up | Cells | Overtones | Grains |
 
 What each harbor does, what inspired it and where it came from is on the page, under the map, and in
 [web/notes.js](web/notes.js).
@@ -41,8 +43,8 @@ What each harbor does, what inspired it and where it came from is on the page, u
 **As built, one harbor falls short of this table.** In Room tone only the gusts and the close drops of Tuned rain play. The
 tuned drips need more F3 than the 0.35 it has there.
 
-Three rows of the character table have a gate nothing plays through at home: 0101 and 1100 have no pad there, and the Rhodes of 1110 is
-struck, not held. In 1111 the gate takes the place of the breath.
+Three rows of the character table have a gate nothing plays through at home: 0101 and 1100 have a pad only when F3 comes up, and the
+Rhodes of 1110 is struck, not held. In 1111 the gate takes the place of the breath.
 
 A chord lasts two bars or four. Tissue and clank,
 Sparse gongs and Chaotic clicks are in the build for later: the page can hold a part to any instrument.
@@ -58,25 +60,25 @@ in the meantime is made of three things (`harbor.c`, `where()`):
   borrowed from the harbor the slider points to.
 - **Which way it bends.** Each slider points to a neighbour. The nearer the sliders are to percussive ones, the harder everything
   gets: shorter and brighter notes, more hits, a chopped pad. Nearer to calm ones it softens: darker, longer, slower to start,
-  fewer hits. How percussive each harbor counts as is `HARD` in `harbor.c`.
+  fewer hits. The light pads slide from chord to chord. How percussive each harbor counts as is `HARD` in `harbor.c`.
 - **The middle is a remix.** Around the middle of a slider the notes' and the drums' bar is cut into eighths that play out of order,
   dealt again every two bars. At both ends they are in order again.
 
 | Code | F1 brings | F2 brings | F3 brings | F4 brings |
 |---|---|---|---|---|
 | 0000 | Music box drops | Drops of water | more of its own | the pauses and the arc |
-| 0001 | Low piano | Iron | Grains | |
+| 0001 | Upright bass | Iron | Grains | |
 | 0010 | The chord in pieces | Breath | | the pauses and the arc |
-| 0011 | Deep bass | One low drum | | |
-| 0100 | Even notes | | Pad, Grains | the pauses and the arc |
-| 0101 | Plucked ratchets | | Strings, Grains | |
+| 0011 | Far trumpet | One low drum | | |
+| 0100 | Even notes | | Turning wind, Grains | the pauses and the arc |
+| 0101 | Plucked ratchets | | Wandering wave, Grains | |
 | 0110 | Organ off the beat | | | the pauses and the arc |
 | 0111 | Dub bass | | | |
-| 1000 | | Ticks | Drone, Tape haze | the pauses and the arc |
+| 1000 | | Ticks | Tape flutes, Tape haze | the pauses and the arc |
 | 1001 | | Landings | more of its own | |
 | 1010 | | Bells and tambourine | | the pauses and the arc |
 | 1011 | | Raked strings | | |
-| 1100 | | | Pad, Tape haze | the pauses and the arc |
+| 1100 | | | Rubbed glass, Tape haze | the pauses and the arc |
 | 1101 | | | more of its own, Tape haze | |
 | 1110 | | | | the pauses and the arc |
 
@@ -104,13 +106,13 @@ steps a line, swing, envelope, filter, gate, echo length and rests.
 
 - Lines keep their first notes when their length changes. In 0100 the kit's hits are spread evenly over its steps; the kick takes a
   little under half as many as the others, or it would play on nearly every step.
-- The gate and the breath act on held pads. The Rhodes is played, not held.
+- The gate and the breath act on held pads. The dub chords, the Rhodes and the pad of 1101 are played, not held.
 
 ## The rocker is time
 
 | Stop | What happens |
 |---|---|
-| 1/8, the drone | arp and kit stop; the pad holds, or a Drone comes in where there is none; chords last four times as long |
+| 1/8, the drone | arp and kit stop; the pad holds, or home's own comes in where it has none up; chords last four times as long |
 | 1/4 | half the arp's notes, long ones; the kit keeps the downbeat; chords last twice as long |
 | 1/2 | half time |
 | x1 | |
@@ -132,7 +134,7 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 | 0100 | single drums ring as gongs | lines of 13, 11 and 7 steps, turning every bar |
 | 0101 | the last beat comes back backwards | the last eighth repeats, shorter each time |
 | 0110 | one hit a bar into an echo that holds itself | steppers, and twice the stabs |
-| 0111 | the strings sink an octave; one far snare a bar | hats in twos, threes and fours over half time |
+| 0111 | the melodica sinks an octave; one far snare a bar | hats in twos, threes and fours over half time |
 | 1000 | long notes in loops of 16, 13 and 11 | the loops shrink to 7, 5 and 3, then 5, 3 and 3 |
 | 1001 | each bounce rings into the next, from a bar apart | every ball runs backwards |
 | 1010 | the two players at full speed, quiet and far off | a third player, a chord tone above |
@@ -187,7 +189,8 @@ recording a mix needs another press.
 
 ## The arps
 
-Every preset is three lines on one Glag channel, walking the same chords. F1 brings the lines in
+Sixteen, one for each harbor, each on a Glag voice no other uses. (The Bass plays in one harbor now, not two; so do the Seq and the
+Marimba.) Every preset is three lines on one channel, walking the same chords. F1 brings the lines in
 one after another, then makes them wilder. A slow wave on each line moves its loudness and, by
 preset, how many notes it plays, how high it goes or how slowly it strums. Changing instrument keeps
 the key and the chords, and brings new lines.
@@ -200,13 +203,16 @@ the key and the chords, and brings new lines.
 | 4 | Slow strums | Harp | a chord rolled over 5 to 8 notes, a second hand answering halfway, often the other way, and a loop of five high dotted eighths over them |
 | 5 | Thumb pianos | Kalimba | twelve steps a bar. Two hands, one low and one high, share seven of them and leave five to the skins of 1100. Every other bar backwards; every eight bars one of the seven moves |
 | 6 | Music box drops | Music box | 0000: a few notes in loops of 13, 22 and 21 steps |
-| 7 | Low piano | Upright | 0001: a note every half bar, then two lines over it |
-| 8 | The chord in pieces | Seq | 0010: the chord one note a beat, the filter nearly shut |
-| 9 | Deep bass | Bass | 0011: the root every half bar, a slower line above |
-| 10 | Even notes | Marimba | 0100: hits spread evenly over 16, 7 and 12 steps, more of them with F1 |
+| 7 | Upright bass | Upright | 0001: a note every half bar, then two lines over it |
+| 8 | The chord in pieces | Tails | 0010: the chord one note a beat, its overtones rising and falling as it rings |
+| 9 | Far trumpet | Trumpet | 0011: long notes and long gaps, a second one under the first |
+| 10 | Even notes | Vibes | 0100: hits spread evenly over 16, 7 and 12 steps, more of them with F1 |
 | 11 | Plucked ratchets | Pizz | 0101: each note plays 4 to 6 times, every gap 0.8 of the last |
 | 12 | Organ off the beat | Organ | 0110: short notes on the off-beats |
 | 13 | Dub bass | Bass | 0111: nothing on the first beat, the root on the third |
+| 14 | Handed on | EP | 1101: a tune of eight tones, handed from line to line, below |
+| 15 | Guitar | Guitar | 1110: a low line under the palm, and chops of two strings between the beats, on the same two for half a bar |
+| 16 | Adding up | Piano | 1111: a figure that takes in one more tone each time it has been played twice, below |
 
 ### Clashing loops
 
@@ -226,6 +232,18 @@ Three loops run on one clock, here at their own lengths; a harbor or a visitor m
 - When a loop turns over, one of its steps sometimes moves, so it slowly changes.
 - At most two loops start a note on the same sixteenth; the quietest of three waits.
 - Glag's Seq plays all three, into its dotted-eighth echo and Chamber reverb.
+
+### Handed on
+
+In each eighth one line has the tune, for two notes. The next line begins on the tone it stopped at, an octave higher or two octaves
+lower. At 1101 the parts take turns by the eighth, so there it comes to one line a bar. When the eight tones have gone round, one of
+them may change, for all three lines. F1 brings in the second and third line, then notes that hit twice.
+
+### Adding up
+
+The figure starts as three tones and grows to four, or with F1 up to twelve, then gives them back one by one. Where it begins therefore
+moves against the bar. The second line plays it half as fast, an octave up; the third marks each new beginning. The chord's change
+starts all of it over.
 
 ## The breaks
 
@@ -263,9 +281,35 @@ three, four or six, almost all of it in the reverb.
 
 ## The pads
 
-Six instruments on Glag channel 3. Drone (two notes), Super, Strings and Pad hold: a note two chords share stays,
-the others go to the nearest. A note that has to go is let go before the chord changes, so Glag never cuts one.
-Rhodes stabs play off the beat, one in four into the echo. The Rhodes comps for City pop.
+Sixteen, one for each harbor. Most hold: a note two chords share stays, the others go to the nearest, and a note that has to go is let go
+before the chord changes. Three are struck: the dub chords off the beat, one in four into the echo; the Rhodes, which comps; and the
+pad of 1101, in its own two eighths of a bar.
+
+**Five on Glag's voices:** Super (0010), Drone (1001), Strings (1010), Pad (1101, struck) and Rhodes (1110). A held Pad also stands in when the
+processor is full, and for the Rhodes at 1/8.
+
+**Eleven made in `airs.c`,** at 24 kHz, for about half of what the Super costs. They follow each harbor's envelope, filter, gate and dropouts;
+Glag's own Choir and Cello keep to envelopes of their own, which is why those two are not used.
+
+| Pad | Code | How it is made |
+|---|---|---|
+| Hum | 0000 | one tone and a few overtones; two oscillators a third of a hertz apart; the upper notes come and go |
+| Bowed iron | 0001 | an iron bar's partials, 1, 1.51, 2.42 and 3.76, each with a loudness that wanders |
+| Choir | 0011 | overtones shaped as oo and as ah, a vibrato that comes in late |
+| Turning wind | 0100 | white noise through resonances on the chord, each loudest in turn, once a bar |
+| Wandering wave | 0101 | a wave through twelve points that each take a small step five times a second |
+| Dub chords | 0110 | a saw, and one that rings at its fifth and sixth overtone; the filter goes from the second to the first |
+| Melodica | 0111 | a reed's overtones, two reeds 0.9 Hz apart, a shallow vibrato, a little breath |
+| Tape flutes | 1000 | a flute's overtones, breath, and a pitch that wavers as a tape's does |
+| Low bows | 1011 | a bowed string's overtones, a late vibrato, a bow that leans in and eases off |
+| Rubbed glass | 1100 | nearly sines, 1.1 Hz apart, high up |
+| Overtones | 1111 | twelve overtones less two, each swelling and going in its own time |
+
+- **One wave, two columns.** An oscillator reads its wave from a table with the filter shut in one column and open in the other. How far
+  it reads between them is the filter, so a filter costs nothing. The table is drawn from the overtones in 32 ms, while the part is silent.
+- **Two that never repeat.** The wandering wave and the overtones draw one column while the other plays, then cross over.
+- **Two sides.** Each voice's two oscillators are apart, one more to the left, one more to the right.
+- **Gliding.** When a remix is soft, their notes slide from the last chord's.
 
 ## The textures
 

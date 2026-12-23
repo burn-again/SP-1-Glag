@@ -228,7 +228,20 @@ uint32_t weave(void);                   /* the twelve steps of Bells and skins: 
 int twelfth(int q);                     /* and the one part q is on */
 int remix_beat(int q, int b);           /* the beat of the bar a remix has put at beat b */
 
+/* ---- airs.c: the light pads ---- */
+enum { AIR_HUM = 1, AIR_IRON, AIR_CHOIR, AIR_WIND, AIR_WAVE, AIR_CHORD, AIR_REED, AIR_FLUTES, AIR_BOWS, AIR_GLASS, AIR_TONES, AIRS };
+void airs_init(uint32_t seed);
+void air_wear(int kind);                /* from now on this one; 0: none of them */
+void air_shape(float r);                /* its notes' shape: home's (chr), but r seconds to nothing */
+void air_note(int i, int note, int vel);
+void air_end(int i);
+int airs_busy(void);
+void airs_mix(float *hl, float *hr, float *e, float *v);
+
 /* ---- pads.c ---- */
+int pad_air(void);                      /* the light pad that plays (AIR_), or 0: one on Glag's voices */
+int pad_holds(void);                    /* it holds its notes, and does not strike them */
+void pads_worn(void);                   /* another pad has been put on */
 void pads_beat(uint32_t k);             /* a sixteenth of the clock's: the chords */
 void pads_lead(void);                   /* a stab, now (the held ones have none) */
 

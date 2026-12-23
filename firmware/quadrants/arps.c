@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
- * Quadrant 1, the arps. Presets of three lines on one Glag channel, all walking the core's chords: five
- * for the harbors that have arps, and one of its own for each that hasn't, for when F1 comes up there. F1 brings the lines in one after another, then makes them wilder. */
+ * Quadrant 1, the arps. Presets of three lines on one Glag channel, all walking the core's chords: one for each
+ * harbor, on an instrument no other has. (The first eight harbors have theirs only when F1 comes up there.) F1 brings the lines in one after another, then makes them wilder. */
 #include "qd_core.h"
 #define f1s fs[0]
 
@@ -68,8 +68,6 @@ static void loops_step(uint32_t k)
 			note += 12;
 		note = note > 100 ? note - 12 : note;
 		on(l, note, cv[i], (int)(step_ms() * (float)(LOOPS[l].div * LOOPS[l].gate) * (guest.on == SLOW(8) ? 0.25f : 1.0f / 16.0f)));
-		if (l == 0 && k % 64u >= 60u)
-			cast(14, 0, 200);       /* (a phrase's last note) */
 		/* and others hit twice */
 		if (odd > 1.0f - 0.30f * wild) {
 			lp[l].again_ms = (int)(step_ms() * 0.5f * (float)LOOPS[l].div);
@@ -150,7 +148,6 @@ static void pair_step(uint32_t k)
 	} else if (vw.lane[2].on[s] == 1) {
 		on(2, vw.lane[2].note[s], velocity(2, 0.9f), (int)(step_ms() * 0.6f));
 		cast(10, 0, 150);
-		cast(12, 0, 150);
 	}
 }
 static void pair_tick(uint32_t inc)
@@ -399,35 +396,40 @@ static void thumbs_patch(float *c)
 
 /* ================================================================ 6 to 13: notes of their own
  * What F1 brings up in each harbor that has no arps, made out of what that harbor is: 0000 the drops sing, a music box;
- * 0001 a low piano, a note every half bar; 0010 the chord one note at a time, on a saw nearly shut; 0011 a bass on the
- * root, slow; 0100 lines as long as the kit's three, spread as evenly; 0101 each note a ratchet; 0110 an organ off the
- * beat; 0111 a bass that leaves the bar's first beat alone. */
+ * 0001 an upright bass, a note every half bar; 0010 the chord one note at a time, each one opening slowly; 0011 a muted
+ * trumpet, far off; 0100 lines as long as the kit's three, spread as evenly; 0101 each note a ratchet; 0110 an organ off the
+ * beat; 0111 a bass that leaves the bar's first beat alone. And City pop's guitar, 1110, made the same way. */
 typedef struct { uint8_t groove[QD_LANES][16], even, hits; float tone, more, len; } own_def;
-static const lane_def OWN_LINES[8][QD_LANES] = {
+static const lane_def OWN_LINES[9][QD_LANES] = {
 	{{13, 1, 62, 6, 5, 40, 0.04f, 0.20f, 0.85f, 0.04f, 0.28f}, {11, 2, 74, 6, 6, 30, 0.20f, 0.55f, 0.75f, 0.08f, 0.40f}, { 7, 3, 81, 5, 7, 24, 0.50f, 0.85f, 0.60f, 0.10f, 0.50f}},
 	{{ 4, 8, 40, 3, 4, 14, 0.04f, 0.20f, 0.95f, 0.15f, 0.80f}, { 3, 8, 52, 5, 5, 12, 0.20f, 0.55f, 0.80f, 0.20f, 0.90f}, { 5, 4, 64, 6, 4, 14, 0.50f, 0.85f, 0.65f, 0.15f, 0.70f}},
 	{{ 8, 4, 60, 6, 3, 22, 0.04f, 0.20f, 0.80f, 0.35f, 0.95f}, { 6, 4, 72, 6, 5, 20, 0.20f, 0.55f, 0.65f, 0.30f, 0.80f}, { 5, 6, 79, 5, 4, 18, 0.50f, 0.85f, 0.50f, 0.25f, 0.80f}},
-	{{ 4, 8, 28, 2, 3, 15, 0.04f, 0.20f, 1.00f, 0.20f, 0.80f}, { 3, 16, 40, 5, 4, 14, 0.30f, 0.60f, 0.70f, 0.20f, 0.80f}, { 5, 8, 52, 5, 4, 14, 0.55f, 0.85f, 0.55f, 0.15f, 0.60f}},
+	{{ 5, 8, 59, 5, 3, 13, 0.04f, 0.20f, 1.00f, 0.25f, 0.70f}, { 3, 16, 54, 4, 4, 12, 0.30f, 0.60f, 0.75f, 0.20f, 0.75f}, { 7, 4, 64, 5, 4, 13, 0.55f, 0.85f, 0.60f, 0.06f, 0.35f}},
 	{{16, 1, 55, 7, 5, 9, 0.04f, 0.20f, 0.85f, 0.15f, 0.50f}, { 7, 1, 67, 6, 7, 9, 0.20f, 0.55f, 0.75f, 0.20f, 0.60f}, {12, 1, 79, 5, 6, 9, 0.50f, 0.85f, 0.60f, 0.15f, 0.45f}},
-	{{16, 1, 50, 6, 5, 6, 0.04f, 0.20f, 0.90f, 0.03f, 0.25f}, {11, 2, 62, 6, 6, 5, 0.20f, 0.55f, 0.80f, 0.05f, 0.40f}, { 7, 3, 74, 5, 5, 5, 0.50f, 0.85f, 0.65f, 0.10f, 0.50f}},
+	{{16, 1, 50, 6, 5, 6, 0.04f, 0.20f, 1.00f, 0.06f, 0.35f}, {11, 2, 62, 6, 6, 5, 0.20f, 0.55f, 0.95f, 0.08f, 0.45f}, { 7, 3, 74, 5, 5, 5, 0.50f, 0.85f, 0.80f, 0.10f, 0.50f}},
 	{{16, 1, 57, 3, 5, 9, 0.04f, 0.20f, 0.85f, 0.15f, 0.80f}, {16, 1, 64, 4, 6, 7, 0.15f, 0.50f, 0.75f, 0.15f, 0.90f}, {16, 1, 76, 6, 4, 22, 0.55f, 0.85f, 0.60f, 0.05f, 0.60f}},
 	{{16, 1, 33, 1, 5, 28, 0.04f, 0.20f, 1.00f, 0.15f, 0.85f}, {16, 1, 45, 4, 6, 14, 0.25f, 0.60f, 0.75f, 0.10f, 0.70f}, { 5, 3, 57, 5, 4, 12, 0.60f, 0.90f, 0.50f, 0.15f, 0.60f}},
+	{{16, 1, 45, 5, 5, 6, 0.00f, 0.00f, 1.00f, 0.25f, 0.95f}, {16, 1, 62, 4, 7, 14, 0.06f, 0.24f, 1.00f, 0.25f, 0.95f}, {16, 1, 62, 6, 6, 14, 0.12f, 0.34f, 1.00f, 0.25f, 0.95f}},
 };
-static const own_def OWN[8] = {
+static const own_def OWN[9] = {
 	{{{0}}, 0, 1, 0.45f, 0.15f, 0.60f},
 	{{{0}}, 0, 1, 0.35f, 0.15f, 0.65f},
-	{{{0}}, 0, 1, 0.10f, 0.25f, 0.70f},
-	{{{0}}, 0, 1, 0.30f, 0.20f, 0.55f},
+	{{{0}}, 0, 1, 0.25f, 0.30f, 0.45f},
+	{{{0}}, 0, 1, 0.40f, 0.30f, 0.45f},
 	{{{0}}, 1, 1, 0.45f, 0.20f, 0.40f},
 	{{{0}}, 0, 4, 0.40f, 0.25f, 0.25f},
 	{{{99, 99, 0, 99, 99, 99, 10, 99, 99, 99, 0, 99, 99, 99, 10, 99}, {99, 99, 99, 15, 99, 99, 99, 30, 99, 99, 99, 15, 99, 99, 99, 30}, {99, 99, 99, 99, 99, 99, 99, 99, 99, 40, 99, 20, 0, 99, 99, 35}}, 0, 1, 0.40f, 0.20f, 0.30f},
 	{{{99, 99, 99, 99, 35, 99, 10, 99, 0, 99, 99, 45, 99, 99, 20, 60}, {99, 99, 99, 30, 99, 50, 99, 99, 99, 99, 10, 99, 30, 99, 99, 99}, {0}}, 0, 1, 0.35f, 0.25f, 0.55f},
+	/* the guitar: a muted line, and chops of two strings between the beats */
+	{{{5, 99, 35, 60, 99, 45, 10, 99, 5, 99, 70, 25, 99, 50, 15, 80}, {99, 99, 20, 65, 99, 99, 5, 99, 99, 40, 99, 10, 99, 75, 30, 99}, {99, 99, 20, 65, 99, 99, 5, 99, 99, 40, 99, 10, 99, 75, 30, 99}}, 0, 1, 0.45f, 0.25f, 0.35f},
 };
 #define OWN0 5
+enum { RELAY_ = 13, GUITAR_, ADDING_ };
+#define OWN_N (vw.preset[0] == GUITAR_ ? 8 : vw.preset[0] - OWN0)
 static struct { uint8_t left, l; int note, vel, ms; float gap, wait; } run;
 static void own_rolled(void)
 {
-	const own_def *d = &OWN[vw.preset[0] - OWN0];
+	const own_def *d = &OWN[OWN_N];
 	for (int l = 0; l < QD_LANES; l++)
 		for (int s = 0; s < 16; s++) {
 			if (ld(l)->span == 1)
@@ -437,10 +439,15 @@ static void own_rolled(void)
 		}
 	lp[0].tone[0] = ROOT;
 	run.left = 0;
+	if (vw.preset[0] == GUITAR_)            /* its chops: the same two strings for half a bar, two tones apart */
+		for (int s = 0; s < 16; s++) {
+			lp[1].tone[s] = lp[1].tone[s & 8];
+			lp[2].tone[s] = (int8_t)(lp[1].tone[s & 8] + 2);
+		}
 }
 static void own_step(uint32_t k)
 {
-	const own_def *d = &OWN[vw.preset[0] - OWN0];
+	const own_def *d = &OWN[OWN_N];
 	for (int l = 0; l < QD_LANES; l++) {
 		int s = turn(l, k);
 		if (d->even) {                          /* spread evenly, as many as the line is dense */
@@ -455,6 +462,8 @@ static void own_step(uint32_t k)
 		const int ms_ = (int)(step_ms() * (float)(ld(l)->div * ld(l)->gate) * (1.0f / 16.0f)), v = velocity(l, s == 0 ? 1.0f : 0.70f + 0.25f * lp[l].odd[s]);
 		if (v < 5)
 			continue;
+		if (l == 0 && vw.preset[0] == GUITAR_ && k % 64u >= 60u)
+			cast(14, 0, 200);               /* (a phrase's last notes) */
 		on(l, vw.lane[l].note[s], v, ms_);
 		if (d->hits > 1 && !run.left) {         /* the same note again, each time sooner */
 			run.left = (uint8_t)(d->hits - 1 + (int)(3.0f * lp[l].odd[s]));
@@ -478,12 +487,134 @@ static void own_tick(uint32_t inc)
 }
 static void own_patch(float *c)
 {
-	const own_def *d = &OWN[vw.preset[0] - OWN0];
+	const own_def *d = &OWN[OWN_N];
 	c[CP_TONE] = clamp01(d->tone + d->more * f1s + 0.20f * (vw.lane[1].lfo - 0.5f));
 	c[CP_LENGTH] = clamp01(d->len + 0.15f * (vw.lane[2].lfo - 0.5f));
 	c[CP_PAN] = 0.5f + 0.18f * (vw.lane[0].lfo - 0.5f);
 	if (ARP[vw.preset[0]].voice == GV_SEQ)
 		gl_held(0, 0.05f, 0.8f, 0.6f, 2.0f, pace[0] > 0 ? 2 : 3);
+}
+
+/* ================================================================ 14: handed on
+ * One tune of eight tones, handed from line to line. In each eighth one line has it, for two notes: it begins on the tone
+ * the last line stopped at, an octave higher or two octaves lower, and stops on the next. Where the harbor's parts take
+ * turns, that is one line a bar. When all eight have gone round, one of them may change, for all three.
+ * F1: one line, two, three; then notes that hit twice. Glag's electric piano. */
+static const lane_def RELAY[QD_LANES] = {
+	{8, 1, 48, 7, 9, 14, 0.00f, 0.00f, 0.90f, 0.45f, 1.00f},
+	{8, 1, 60, 7, 7, 14, 0.08f, 0.30f, 0.82f, 0.45f, 1.00f},
+	{8, 1, 72, 7, 8, 14, 0.38f, 0.68f, 0.68f, 0.45f, 1.00f},
+};
+static void relay_rolled(void)
+{
+	for (int l = 1; l < QD_LANES; l++)
+		for (int s = 0; s < QD_MAXSTEPS; s++) {
+			lp[l].tone[s] = lp[0].tone[s];
+			lp[l].when[s] = lp[0].when[s];
+		}
+}
+static void relay_step(uint32_t k)
+{
+	const uint32_t e = k >> 1;
+	const int n = len_of(0), s = (int)((e + (k & 1u)) % (uint32_t)n);
+	const int lines = vw.lane[2].level > 0.05f ? 3 : vw.lane[1].level > 0.05f ? 2 : 1, l = (int)(e % (uint32_t)lines);
+	if (s == 0 && !(k & 1u)) {
+		drift(0);
+		relay_rolled();
+		notes_now();
+	}
+	for (int i = 0; i < QD_LANES; i++) {
+		qd_lane_view *v = &vw.lane[i];
+		v->pos = (uint8_t)s;
+		v->starts += s == 0 && !(k & 1u);
+		for (int j = 0; j < n; j++)
+			v->on[j] = i < lines && lp[0].when[j] <= dens(i) + 0.15f ? 1 : 2;
+	}
+	const int v = velocity(l, (k & 1u) ? 0.72f + 0.20f * lp[0].odd[s] : 1.0f);
+	if (lp[0].when[s] > dens(l) + 0.15f || v < 6)
+		return;
+	const int note = vw.lane[l].note[s];
+	on(l, note, v, (int)(step_ms() * ((k & 1u) ? 1.7f : 0.9f)));
+	if (lp[0].odd[s] > 1.0f - 0.35f * ramp01(f1s, 0.60f, 1.0f)) {
+		lp[l].again_ms = (int)(step_ms() * 0.5f);
+		lp[l].again_note = note;
+		lp[l].again_vel = v * 5 / 8;
+	}
+}
+static void relay_patch(float *c)
+{
+	c[CP_TONE] = clamp01(0.34f + 0.28f * f1s + 0.20f * (vw.lane[1].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(0.36f - 0.14f * f1s + 0.15f * (vw.lane[0].lfo - 0.5f));
+	c[CP_PAN] = 0.5f + 0.20f * (vw.lane[0].lfo - vw.lane[2].lfo);
+}
+
+/* ================================================================ 16: adding up
+ * One figure of up to twelve tones. It begins as its first three; each time it has been played twice it takes in the next
+ * one, up to four or, with F1 up, twelve, and then gives them back. So where it begins moves against the bar. The second
+ * line plays the same figure half as fast, an octave up, and the third only marks where the first begins again. All start
+ * over with the chord. Glag's piano. */
+static const lane_def ADDING[QD_LANES] = {
+	{12, 1, 57, 9, 5, 12, 0.00f, 0.00f, 0.85f, 1.00f, 1.00f},
+	{12, 2, 69, 9, 4, 14, 0.10f, 0.35f, 0.70f, 1.00f, 1.00f},
+	{12, 1, 81, 4, 7, 24, 0.40f, 0.70f, 0.60f, 1.00f, 1.00f},
+};
+static struct { uint8_t n, at, slow, twice, chord; int8_t by; } add_;
+static void adding_rolled(void)
+{
+	/* (a figure that goes somewhere: no tone twice running) */
+	for (int s = 1; s < 12; s++)
+		if (lp[0].tone[s] == lp[0].tone[s - 1])
+			lp[0].tone[s] = (int8_t)(lp[0].tone[s] + (lp[0].odd[s] < 0.5f && lp[0].tone[s] > 0 ? -1 : 1));
+	for (int l = 1; l < QD_LANES; l++)
+		for (int s = 0; s < QD_MAXSTEPS; s++)
+			lp[l].tone[s] = l == 1 ? lp[0].tone[s] : (int8_t)(s % 4);
+	add_.n = 3;
+	add_.at = add_.slow = add_.twice = 0;
+	add_.by = 1;
+	add_.chord = 9;
+}
+static void adding_step(uint32_t k)
+{
+	const int most = guest.len[0] ? guest.len[0] : 4 + (int)(8.0f * f1s + 0.3f);
+	if (add_.chord != vw.chord) {
+		add_.chord = vw.chord;
+		add_.at = add_.slow = add_.twice = 0;
+	}
+	if (guest.len[0])
+		add_.n = guest.len[0];
+	const int s = add_.at < add_.n ? add_.at : 0, marks = s == 0 && lp[2].odd[k / 8u % 16u] < 0.35f + 0.6f * f1s;
+	for (int l = 0; l < QD_LANES; l++) {
+		qd_lane_view *v = &vw.lane[l];
+		v->pos = (uint8_t)(l == 1 ? add_.slow : s);
+		v->starts += v->pos == 0 && (l != 1 || !(k & 1u));
+		for (int j = 0; j < 12; j++)
+			v->on[j] = v->level >= 0.02f && (l == 2 ? j == 0 : j < add_.n) ? 1 : 2;
+	}
+	const float thin = guest.thin * (0.75f + 0.25f * f1s) - 0.25f * sea.soft;
+	if (s == 0 || lp[0].when[s] < thin)
+		on(0, vw.lane[0].note[s], velocity(0, s == 0 ? 1.0f : 0.66f + 0.18f * lp[0].odd[s]), (int)(step_ms() * 0.8f));
+	if (!(k & 1u)) {
+		const int j = add_.slow < add_.n ? add_.slow : 0;
+		if (vw.lane[1].level >= 0.02f && s != 0)
+			on(1, vw.lane[1].note[j], velocity(1, j == 0 ? 1.0f : 0.75f), (int)(step_ms() * 1.8f));
+		add_.slow = (uint8_t)(j + 1 < add_.n ? j + 1 : 0);
+	}
+	if (marks && vw.lane[2].level >= 0.02f)
+		on(2, tone_note(81, lp[0].tone[0] < 0 ? 0 : lp[0].tone[0] % 5), velocity(2, 1.0f), (int)(step_ms() * 3.0f));
+	add_.at = (uint8_t)(s + 1);
+	if (add_.at < add_.n)
+		return;
+	add_.at = 0;
+	if ((add_.twice ^= 1) || guest.len[0])
+		return;
+	add_.by = add_.n >= most ? -1 : add_.n <= 3 ? 1 : add_.by;
+	add_.n = (uint8_t)(add_.n + add_.by);
+}
+static void adding_patch(float *c)
+{
+	c[CP_TONE] = clamp01(0.36f + 0.24f * f1s + 0.20f * (vw.lane[1].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(0.34f - 0.12f * f1s + 0.15f * (vw.lane[0].lfo - 0.5f));
+	c[CP_PAN] = 0.5f + 0.20f * (vw.lane[0].lfo - vw.lane[1].lfo);
 }
 
 #define OWN_OF(n, voice, level, chr, echo, verb) {voice, level, chr, echo, verb, OWN_LINES[n], own_rolled, own_step, own_tick, own_patch}
@@ -493,6 +624,9 @@ const preset_def ARP[QD_PRESETS] = {
 	{GV_KOTO, 0.98f, 0.3f, 0.40f, 0.45f, BALLS, balls_rolled, balls_step, balls_tick, balls_patch},
 	{GV_HARP, 0.74f, 0.5f, 0.42f, 0.55f, HANDS, hands_rolled, hands_step, hands_tick, hands_patch},
 	{GV_KALIMBA, 1.0f, 0.5f, 0.28f, 0.40f, THUMBS, thumbs_rolled, thumbs_step, thumbs_tick, thumbs_patch},
-	OWN_OF(0, GV_MBOX, 0.60f, 0.4f, 0.50f, 0.60f), OWN_OF(1, GV_UPRIGHT, 0.75f, 0.4f, 0.45f, 0.45f), OWN_OF(2, GV_SEQ, 0.70f, 0.5f, 0.40f, 0.55f), OWN_OF(3, GV_BASS, 0.60f, 0.25f, 0.10f, 0.20f),
-	OWN_OF(4, GV_MARIMBA, 0.70f, 0.3f, 0.30f, 0.35f), OWN_OF(5, GV_PIZZ, 0.70f, 0.4f, 0.35f, 0.30f), OWN_OF(6, GV_ORGAN, 0.55f, 0.4f, 0.40f, 0.35f), OWN_OF(7, GV_BASS, 0.65f, 0.05f, 0.08f, 0.10f),
+	OWN_OF(0, GV_MBOX, 0.60f, 0.4f, 0.50f, 0.60f), OWN_OF(1, GV_UPRIGHT, 0.75f, 0.4f, 0.45f, 0.45f), OWN_OF(2, GV_TAILS, 0.45f, 0.5f, 0.40f, 0.55f), OWN_OF(3, GV_TRUMPET, 0.70f, 0.35f, 0.40f, 0.60f),
+	OWN_OF(4, GV_VIBES, 0.90f, 0.3f, 0.30f, 0.35f), OWN_OF(5, GV_PIZZ, 1.00f, 0.4f, 0.35f, 0.30f), OWN_OF(6, GV_ORGAN, 0.95f, 0.4f, 0.40f, 0.35f), OWN_OF(7, GV_BASS, 0.65f, 0.05f, 0.08f, 0.10f),
+	{GV_EP, 0.62f, 0.6f, 0.40f, 0.35f, RELAY, relay_rolled, relay_step, 0, relay_patch},
+	OWN_OF(8, GV_GUITAR, 0.88f, 0.4f, 0.25f, 0.25f),
+	{GV_PIANO, 0.70f, 0.4f, 0.35f, 0.40f, ADDING, adding_rolled, adding_step, 0, adding_patch},
 };

@@ -33,9 +33,9 @@ static const row R[QD_HARBORS] = {
 	{{12, 12, 12}, {0}, 0, 50, BREATH, WAVE, UNGATED, E4D, G_FILTER, {A | P, A | P, A, A, A | P, A | P, P, P}},
 	{{8, 5, 5}, {0}, 0, 50, BACKWARDS, CLOSES, UNGATED, E2D, G_SLOWING, {A, A, A, A, P, P, P, P}},
 	{{12, 12, 12}, {12, 12, 12}, 0, 50, STAB, SNAP, EIGHTHS, E8D, G_KIT, {A | D, A | D, A, A, A | D, A | D, D, D}},
-	{{16, 8, 4}, {16, 16, 16}, 0, 50, STAB, SNAP, UNGATED, E4, G_HITS, {A, D, P, A, D, P, A, D}},
-	{{16, 16, 8}, {16, 16, 16}, 0, 58, STAB, SNAP, OFFBEATS, E8, G_VAMP, {S_, S_, S_, S_, S_, S_, 0, S_}},
-	{{14, 14, 14}, {16, 16, 16}, 0, 50, BREATH, WAVE, FIVES, E4D, G_FILL, {S_, S_, S_, S_, S_, S_, S_, 0}},
+	{{8, 8, 8}, {16, 16, 16}, 0, 50, STAB, SNAP, UNGATED, E4, G_HITS, {A, D, P, A, D, P, A, D}},
+	{{16, 16, 16}, {16, 16, 16}, 0, 58, STAB, SNAP, OFFBEATS, E8, G_VAMP, {S_, S_, S_, S_, S_, S_, 0, S_}},
+	{{12, 12, 12}, {16, 16, 16}, 0, 50, BREATH, WAVE, FIVES, E4D, G_FILL, {S_, S_, S_, S_, S_, S_, S_, 0}},
 };
 /* a held note: seconds up, down, the level it stays at, seconds to nothing; its filter: 0 shut to 1 open, at its
  * start and later, and how long between */
@@ -109,7 +109,7 @@ void char_bar(void)
  * missing is a wash */
 int char_glue(uint32_t s, int up)
 {
-	const int held = vw.preset[3] < 4;      /* (the pad holds its notes; the others are the Rhodes') */
+	const int held = pad_holds();
 	int g = chr.glue, open = 0;
 	if (((g == G_KIT || g == G_FILL) && !(up & D)) || (g == G_VAMP && !(up & P)) || (g == G_ROOT && !(up & (P | A))))
 		g = chr.glue = G_WASH;
@@ -213,7 +213,7 @@ static void level(void)
 	} else if (guest.gate >= 0.0f) {
 		to = guest.gate;
 		in = out = 1.0f / 12.0f;
-	} else if (vw.preset[3] < 4 && vw.stop > -2 && !chr.glue) {
+	} else if (pad_holds() && vw.stop > -2 && !chr.glue) {
 		/* gated as home is, or towards something percussive as the harbor's own guess at it; towards anything else, less */
 		static const uint8_t OWN[4] = {THREES, OFFBEATS, EIGHTHS, FIVES};
 		const float deep = r->gate ? 1.0f - sea.soft : ramp01(sea.hard, 0.15f, 0.8f);

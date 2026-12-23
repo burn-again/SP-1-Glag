@@ -6,9 +6,9 @@
  * Proposed: a choice made in the design of Quadrants, not asked for. Likeness: seen afterwards; nothing says one came from
  * the other. Here before, left behind: what the Living LFO had at this corner. */
 const NOTES = [
-  { sum: "Two low notes that barely move, rain, and someone hammering far away.",
+  { sum: "A low hum that barely moves, rain, and someone hammering far away.",
     does: [
-      ["Pads", "Drone: the chord's root and the fifth above it. Each note takes 2.5 seconds to arrive, and its filter opens over four."],
+      ["Pads", "Hum: a sine at the bottom, on the chord's root, and two of its other notes, much quieter, that come and go by themselves every few seconds. Each note takes 2.5 seconds to arrive, and its overtones open over four."],
       ["Texture", "Tuned rain, quiet: gusts on the beat and drops close by. Its tuned drips need F3 higher than it is here, so they don't play."],
       ["Hammer", "Soft. Groups of three, four or six knocks, three of them in the time of four beats, tuned to the chord's root and nearly all reverb."],
       ["Rests", "None. It is the only harbor without a rest pattern."]],
@@ -19,12 +19,12 @@ const NOTES = [
     from: [
       ["Living LFO", "The same corner, the same name and the same key, D Dorian."],
       ["Living LFO v8", "The hammer: “3, 4 or 6 knocks a third slower than the grid, in 3 against the 4, mostly in the reverb”. Its code was carried over, and tuned to the chord."],
-      ["Glag", "The Drone voice: “two FM pairs on root and fifth, index swelling over ~40 s”."],
+      ["Quadrants 0.8", "The hum is new. Glag's Drone played here until then, as it did in Hammer room and does in Bouncing."],
       ["Quadrants stage 4", "The rain, one of the four textures made for F3."],
       ["Proposed", "The four chords, 60 BPM, and the rain in this room."]] },
-  { sum: "The hammer close up, over a dark drone, with holes cut in both.",
+  { sum: "The hammer close up, over iron that groans under a bow, with holes cut in both.",
     does: [
-      ["Pads", "Drone: the root and its fifth, swelling in over 2.5 seconds while the filter closes over three."],
+      ["Pads", "Bowed iron: the first four partials of an iron bar, on the chord's root. Each gets louder and softer on its own, as a bow presses more or less. It swells in over 2.5 seconds, then darkens over three."],
       ["Hammer", "Full. Three knocks half the time, otherwise four or six, and the third may come late. The last of a group goes into the echo."],
       ["Echo", "A dotted half long."],
       ["Rests", "Two times in three, beats 3 and 4 of every second bar are silent. With the pauses of the arc, every part is muted a third of the time."]],
@@ -34,8 +34,8 @@ const NOTES = [
       ["Request for Living LFO v8", "“picture a man in a distant room, hammering once in a while”"]],
     from: [
       ["Living LFO v8", "The hammer again. There it was a detail of room tone; here it has a harbor of its own, one slider up."],
-      ["Glag", "The Drone voice, as in Room tone."],
-      ["Proposed", "E Phrygian, 52 BPM, the hard stop, and both visitors."],
+      ["Quadrants 0.7", "The four partials are those of the iron that F2 brings up here."],
+      ["Proposed", "The bowed iron, E Phrygian, 52 BPM, the hard stop, and both visitors."],
       ["Here before, left behind", "Embers, crackle under a noir sax, and Lesnoto Brass, which took its place in v19."]] },
   { sum: "Three voices of detuned saws, breathing through a slow filter with a ghost of themselves behind.",
     does: [
@@ -54,9 +54,9 @@ const NOTES = [
       ["Living LFO", "Wind was in Lydian as well, on E. Its noise and gusts were not carried over."],
       ["Quadrants stage 4", "Tape haze, one of the four textures."],
       ["Proposed", "C, the four chords, 60 BPM, and the fast visitor."]] },
-  { sum: "Low chords that turn over like pages, a frozen reverb under them, and the hammer at full weight.",
+  { sum: "A low choir whose chords turn over like pages, a frozen reverb under them, and the hammer at full weight.",
     does: [
-      ["Pads", "Super again, voiced low. Each chord starts two beats early and rises into its place, as if played backwards; then the filter closes over three seconds."],
+      ["Pads", "Choir: three low voices on one vowel. Each chord starts two beats early and rises from oo to ah into its place, as if played backwards; then the mouth closes over three seconds."],
       ["Texture", "Frozen chords: a second of the reverb is caught early in each chord and held as a drone."],
       ["Hammer", "Full: threes, fours and sixes, tuned to the chord's root."],
       ["Echo", "A half note long. Four or five times a minute the chord's lowest note is thrown into it."],
@@ -71,7 +71,8 @@ const NOTES = [
       ["Living LFO v8", "The bass that walks down in half steps, the slow visitor: monolith “walks the cliché line down”. That line is Glag's too, “its inner line falling a semitone at a time”."],
       ["Glag", "That bass's echo, “the echo as a plucked string: one cycle of the chord's root”."],
       ["Likeness", "Glag's Supernova has “the supersaw low and slow”, and its Velvet Doom is also in E."],
-      ["Proposed", "E Aeolian at 48 BPM, the chords that rise backwards, and the fast visitor."],
+      ["Quadrants 0.8", "The choir is new, and lighter than the five saws that played here until then."],
+      ["Proposed", "The choir, E Aeolian at 48 BPM, the chords that rise backwards, and the fast visitor. The muted trumpet F1 brings up is for the Chet Baker in the request above."],
       ["Here before, left behind", "Geiger."]] },
   { sum: "A drum kit alone, whose drums trade places.",
     does: [
@@ -103,10 +104,10 @@ const NOTES = [
       ["Glag", "The kit's string drum and zap, and the echo tape heads that play the last beat backwards or repeat it."],
       ["Proposed", "D Phrygian at 96 BPM, the 3 3 2 cut, the stutter."],
       ["Here before, left behind", "Dripping sat here. Its dub moved to 0110."]] },
-  { sum: "A heartbeat played by hand, Rhodes stabs and a long echo, in A minor pentatonic at 74.",
+  { sum: "A heartbeat played by hand, short dub chords and a long echo, in A minor pentatonic at 74.",
     does: [
       ["Breaks", "Hands on skins, swung 56%: a low drum on beats 1 and 3, each with a softer beat just before it; a hand drum that talks over it, open and slapped; and maracas, loud off the beat. No snare and no hats."],
-      ["Pads", "Rhodes stabs: three notes, short, on the off-beats of 2 and 4 and sometimes of 1 and 3."],
+      ["Pads", "Dub chords: three notes of saw, with a ringing filter that snaps shut, short, on the off-beats of 2 and 4 and sometimes of 1 and 3."],
       ["Texture", "Tape haze."],
       ["Echo", "A dotted quarter long. One stab in four goes into it."],
       ["Rests", "Two times in three, every second bar keeps only its first beat and the start of beat 3."]],
@@ -121,15 +122,15 @@ const NOTES = [
       ["Likeness", "Glag's Dub Stabs, “thrown into ping-pong echoes”."],
       ["Quadrants stage 4", "Tape haze."],
       ["TINY for Lich", "Its Shakers and its struck membrane showed how to make the maracas and the skins. The code is new."],
-      ["Proposed", "The heartbeat, in place of the shared kit, and the Rhodes for the stabs, four bars on one chord and four on the next, and the echo that holds itself."],
-      ["Here before, left behind", "Glass, vibes in Japanese scales."]] },
-  { sum: "A one-drop made of nothing but filtered noise, with strings and long holes.",
+      ["Proposed", "The heartbeat, in place of the shared kit, the sound of the stabs, four bars on one chord and four on the next, and the echo that holds itself."],
+      ["Here before, left behind", "The Rhodes, which played the stabs until Quadrants 0.8. In the Living LFO, glass, vibes in Japanese scales."]] },
+  { sum: "A one-drop made of nothing but filtered noise, with a melodica and long holes.",
     does: [
       ["Breaks", "White noise, shaped and filtered: a thump, a snare held open and cut off short, and hats, some of them backwards. It is a one-drop, kick and snare on beat 3. With the harbor's own rests the drums come in right there, out of a beat of nothing."],
-      ["Pads", "Strings: three slow voices, gated 3 3 2, the filter closing over three seconds."],
+      ["Pads", "Melodica: three reeds, chopped 3 3 2, growing duller over three seconds."],
       ["Texture", "Tape haze, the thickest of any harbor."],
       ["Echo", "A half note long. A snare on beat 3 goes into it, every three bars at most: about four a minute."],
-      ["Rests", "Two times in three: a beat of strings, a beat of nothing, a beat of drums, then one eighth of both. Every part is muted more than two fifths of the time."]],
+      ["Rests", "Two times in three: a beat of melodica, a beat of nothing, a beat of drums, then one eighth of both. Every part is muted more than two fifths of the time."]],
     why: [
       ["Request for Quadrants 0.7", "“making drum kits out of shaped and filtered noise is thought to be cheap”"],
       ["Request for Quadrants", "“the dub nature”, and “impactful pauses and dramatic envelopes”"],
@@ -137,9 +138,9 @@ const NOTES = [
       ["Request for Living LFO v8", "“more dub and delays”"]],
     from: [
       ["Living LFO", "Dripping once more, one slider further than Dub."],
-      ["Glag", "The Strings voice."],
+      ["Likeness", "The melodica is a dub instrument: Augustus Pablo played one."],
       ["Likeness", "The fast visitor's hats in twos, threes and fours: in submerged “the crackles play trap hats, eighths with rolls of 2, 3 or 4 in a step”."],
-      ["Proposed", "Noise alone for the whole kit, D Aeolian at 70 BPM, its chords, the gate, the root alone, and both visitors."],
+      ["Proposed", "Noise alone for the whole kit, the melodica (strings until Quadrants 0.8), D Aeolian at 70 BPM, its chords, the gate, the root alone, and both visitors."],
       ["Here before, left behind", "Aurora."]] },
   { sum: "Three sequences of 16, 7 and 5 steps, in step again only every 35 bars.",
     does: [
@@ -155,6 +156,7 @@ const NOTES = [
       ["Glag", "The Seq voice. Rubycon, after Tangerine Dream, has “the Seq bouncing octaves low in sixteenths”."],
       ["Quadrants stage 1", "The first thing built for this instrument, and the first to run on an SP-1."],
       ["AMB-1", "By way of Glag, whose source calls this “AMB-1's way: loops of unequal lengths”."],
+      ["Likeness", "Tangerine Dream had a Mellotron, whose keys play tapes. The flutes F3 brings up here waver as such tapes do."],
       ["Proposed", "A Dorian, and the visitors: longer loops when slow, shorter when fast."],
       ["Here before, left behind", "Monolith."]] },
   { sum: "Koto notes that fall like dropped balls, cut off by silence.",
@@ -191,21 +193,22 @@ const NOTES = [
       ["Quadrants stage 2", "Two players, the second arp."],
       ["Likeness", "Tide, at this corner, was also chords under a moving filter. The first brief: “pad with LP->BP->HP sweep over minutes”."],
       ["Proposed", "D Ionian, 76 BPM, the breathing strings, and both visitors."]] },
-  { sum: "Doom's chords on a harp, strummed slowly, with strings rising into each one.",
+  { sum: "Doom's chords on a harp, strummed slowly, with low bows rising into each one.",
     does: [
       ["Notes", "A harp rolls the chord over five to eight strings every half bar, and a second hand answers higher up, the other way. Over them, a loop of five high notes in dotted eighths."],
-      ["Pads", "Strings that start two beats before each chord and rise into it, then close over three seconds."],
+      ["Pads", "Low bows: cellos, more or less, down to their lowest C. They start two beats before each chord and rise into it, then darken over three seconds."],
       ["Echo", "A dotted half long. The last note of each strum goes into it."],
-      ["Rests", "Two times in three, every second bar is split: harp for the first half, strings for the second."]],
+      ["Rests", "Two times in three, every second bar is split: harp for the first half, bows for the second."]],
     why: [
       ["Request for Quadrants", "“doom nature”, here with F1 up as well"],
       ["Glag", "The same progression as Doom: “a few minor chords turning over like pages, each moving to a distant minor”"]],
     from: [
       ["Quadrants stage 2", "Slow strums, the fourth arp. It was offered as slow harp or koto strums."],
-      ["Glag", "The Harp and Strings voices."],
+      ["Glag", "The Harp voice."],
+      ["Quadrants 0.8", "The bows are new. Glag's Strings played here until then, as they do in Lush arps."],
       ["Likeness", "The bar that slows down: City Pop II has “the band slowing down” between its sections."],
       ["Likeness", "Off-world, at this corner, was on B too, but in Lydian."],
-      ["Proposed", "B Aeolian at 54 BPM, and both visitors. No request asks for this pairing of harp and doom."]] },
+      ["Proposed", "The bows, B Aeolian at 54 BPM, and both visitors. No request asks for this pairing of harp and doom."]] },
   { sum: "Thumb pianos and tuned skins sharing one bar of twelve, never on the same step.",
     does: [
       ["Notes", "Two hands on a kalimba, one low and one high, share seven steps of twelve, turn about. Every second bar the tune runs backwards. Every eight bars one of the seven moves, and after ninety-six they are all back."],
@@ -226,9 +229,9 @@ const NOTES = [
       ["Here before, left behind", "Two players and kit, in Quadrants 0.5 and 0.6. In the Living LFO, bells over pad, and lamplight, which took its place."]] },
   { sum: "Notes, a stray machine and a pad, one after another, as if the band were an arpeggio.",
     does: [
-      ["Notes", "The clashing loops, here 16, 8 and 4 steps, so they line up every bar."],
+      ["Notes", "One tune of eight tones, handed from line to line on an electric piano. A line has it for two notes: it begins on the tone the last one stopped at, an octave higher or two octaves lower. Where the parts take turns, that is one line a bar. Each time the eight have gone round, one may change."],
       ["Breaks", "A rungler: two oscillators and a shift register, each deciding the other's next move, through a filter. It runs on between hits, so no two sound alike. A short hard kick under it and a sizzle over it."],
-      ["Pads", "A soft pad of three voices, short notes, the filter snapping shut."],
+      ["Pads", "A soft pad, struck afresh in each of its own eighths: three notes, the third and the sixth eighth of a bar."],
       ["Echo", "A quarter long. The last note or hit of a turn goes into it."],
       ["Rests", "Two times in three the parts take an eighth each, round and round: notes, drums, pad. With the pauses of the arc, every part is muted a third of the time."]],
     why: [
@@ -237,16 +240,16 @@ const NOTES = [
     from: [
       ["Quadrants", "New here, made for that request."],
       ["Likeness", "Glag's City Pop II has “the lead and the comping voice trading phrases”, as the slow visitor does, and “the band hitting the hook's rhythm with the lead”, as the seventh bar of its eight does."],
-      ["Quadrants stage 1", "The clashing loops."],
+      ["Glag", "The EP and Pad voices."],
       ["TINY for Lich", "It has a Rungler among its models; the circuit is Rob Hordijk's. The code here is new."],
-      ["Proposed", "The rungler for this harbor, A Aeolian at 104 BPM, the order of the turns, and both visitors."],
-      ["Here before, left behind", "Submerged."]] },
-  { sum: "The royal road at 108, with a clean drum machine and a comping Rhodes.",
+      ["Proposed", "The tune handed on, the rungler for this harbor, A Aeolian at 104 BPM, the order of the turns, and both visitors."],
+      ["Here before, left behind", "The clashing loops, until Quadrants 0.8. In the Living LFO, submerged."]] },
+  { sum: "The royal road at 108: a clean drum machine, a guitar chopping and a comping Rhodes.",
     does: [
-      ["Notes", "The clashing loops, here 16, 16 and 8 steps, so they repeat every bar."],
+      ["Notes", "A clean electric guitar: a low line under the palm, and chops of two strings between the beats, which stay on the same two for half a bar."],
       ["Breaks", "A clean machine, swung 58%: a short kick on beat 1, just before beat 3 and half a beat after it, a snare of noise cut off clean on 2 and 4, hats in sixteenths, and a tambourine on the off-beats."],
       ["Pads", "A comping Rhodes, two notes. Each bar deals one of four rhythms."],
-      ["Echo", "An eighth long. The low loop's last notes of every four bars go into it."],
+      ["Echo", "An eighth long. The low line's last notes of every four bars go into it."],
       ["Rests", "Two times in three, the seventh eighth of every second bar is silent."]],
     why: [
       ["Request for Quadrants", "“city pop nature”"],
@@ -258,13 +261,14 @@ const NOTES = [
       ["Glag", "The royal road. Its piece Shibuya, 5 PM is “a Friday walk at dusk” on the same four chords, with a Rhodes."],
       ["Living LFO", "The sequencer, at this corner, had the same turn: “IV-V-iii-vi for the sequencer”."],
       ["Living LFO v6", "The bar of short Rhodes chords that F4 brings: the sequencer at x8 had “the comping vamping on the a of each beat”."],
-      ["Proposed", "The machine, in place of the shared kit. G Ionian at 108 BPM. Night goes to E minor and day to C Lydian."]] },
+      ["Glag", "The Guitar voice: “a clean electric guitar, as city pop's session players used it”."],
+      ["Proposed", "The guitar's part, and the machine, in place of the shared kit. G Ionian at 108 BPM. Night goes to E minor and day to C Lydian."]] },
   { sum: "All four parts at once, on chords that keep falling by fifths.",
     does: [
-      ["Notes", "The two marimbas, on 14 steps."],
+      ["Notes", "A figure on a piano that adds up: three tones, played twice, then four, then five, up to twelve, and back. So where it begins moves against the bar. A second line plays it half as fast, an octave up, and a third marks each new beginning. All start over with the chord."],
       ["Breaks", "Sixteen cells in a ring, one a step, with a new generation every bar. A cell and its two neighbours pick what plays: a kick, a crack, wood, a string drum, beads, a high skin, or nothing. The rule changes every eight bars, among four."],
-      ["Pads", "A soft pad of two notes, gated five in sixteen, the filter opening and shutting every two bars."],
-      ["Texture", "Grains at their fullest: crumbs of what the marimbas and drums have just played, an octave up and backwards."],
+      ["Pads", "Overtones: three notes whose own overtones swell and go one by one, each in its own time, 5 to 17 seconds. Gated five in sixteen."],
+      ["Texture", "Grains at their fullest: crumbs of what the piano and drums have just played, an octave up and backwards."],
       ["Echo", "A dotted quarter long. One drum hit in eight goes into it."],
       ["Rests", "Two times in three, the last eighth of every bar is silent. With the pauses of the arc, every part is muted three tenths of the time."]],
     why: [
@@ -277,7 +281,9 @@ const NOTES = [
       ["Living LFO", "Full bloom, at the same corner."],
       ["Glag", "Its progression called the fall, “each pulled to the next by a fifth”. Four of its six are here, with the VI made minor."],
       ["Glag", "The voice Grains, “the tape echo's own memory read back in short windows”, is the model. The crumbs are new code, from Quadrants stage 4."],
-      ["Quadrants stage 2", "The two players."],
+      ["Glag", "The Piano voice."],
+      ["Likeness", "Philip Glass wrote music that grows by adding a note at a time."],
       ["TINY for Lich", "It has an Automaton, a KS drum and Shakers among its models. The code here is new."],
-      ["Proposed", "The cells, C Ionian at 100 BPM, and the gate."]] },
+      ["Proposed", "The figure that adds up, the overtones, the cells, C Ionian at 100 BPM, and the gate."],
+      ["Here before, left behind", "The two marimbas, on 14 steps, and a soft pad, until Quadrants 0.8."]] },
 ];

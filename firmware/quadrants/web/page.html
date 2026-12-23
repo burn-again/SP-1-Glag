@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.7</title>
-<meta name="claude:search" content="Quadrants 0.7: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo and instruments. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.8</title>
+<meta name="claude:search" content="Quadrants 0.8: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -134,8 +134,8 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.7</small></h1>
-  <p>Sixteen harbors, each with its own key, chords, tempo and instruments. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. The page runs the same C files as the SP-1 firmware.</p></div>
+  <div><h1>Quadrants <small>0.8</small></h1>
+  <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
 
@@ -242,13 +242,13 @@ const ARPS = [
     l: [["One hand", 12, 47], ["The other", 12, 59], ["Two of them an octave up", 12, 71]] },
   { n: "Music box drops", w: "A few notes on a music box, far apart, in loops of 13, 22 and 21 steps.",
     l: [["Drops", 13, 62], ["Higher", 11, 74], ["Highest", 7, 81]] },
-  { n: "Low piano", w: "An upright piano, a note every half bar, then a second and a third line over it.",
+  { n: "Upright bass", w: "A plucked double bass, a note every half bar, then a second and a third line over it.",
     l: [["Low", 4, 40], ["Middle", 3, 52], ["High", 5, 64]] },
-  { n: "The chord in pieces", w: "The pad's chord one note at a time, a quarter each, on a sequencer with its filter nearly shut.",
+  { n: "The chord in pieces", w: "The pad's chord one note at a time, a quarter each, every note's overtones rising and falling as it rings.",
     l: [["Pieces", 8, 60], ["Higher", 6, 72], ["Highest", 5, 79]] },
-  { n: "Deep bass", w: "A bass on the chord's root every half bar, then a slower line above it.",
-    l: [["Bass", 4, 28], ["Above it", 3, 40], ["Higher", 5, 52]] },
-  { n: "Even notes", w: "A marimba whose notes are spread as evenly as the bar allows; more of them the higher F1 is.",
+  { n: "Far trumpet", w: "A muted trumpet, long notes and long gaps, then a second one under it.",
+    l: [["Trumpet", 5, 59], ["Under it", 3, 54], ["Higher", 7, 64]] },
+  { n: "Even notes", w: "Vibes whose notes are spread as evenly as the bar allows; more of them the higher F1 is.",
     l: [["Low, of 16", 16, 55], ["Middle, of 7", 7, 67], ["High, of 12", 12, 79]] },
   { n: "Plucked ratchets", w: "Plucked strings where each note repeats, every gap shorter than the last.",
     l: [["Low", 16, 50], ["Middle", 11, 62], ["High", 7, 74]] },
@@ -256,6 +256,12 @@ const ARPS = [
     l: [["On the off-beats", 16, 57], ["Just after them", 16, 64], ["An answer", 16, 76]] },
   { n: "Dub bass", w: "A bass that leaves the bar's first beat alone and lands on the third, with the drums.",
     l: [["Bass", 16, 33], ["Answers", 16, 45], ["Higher", 5, 57]] },
+  { n: "Handed on", w: "One tune of eight tones on an electric piano, handed from line to line, two notes at a time. Each line begins on the tone the last one stopped at.",
+    l: [["Low", 8, 48], ["Middle", 8, 60], ["High", 8, 72]] },
+  { n: "Guitar", w: "A clean electric guitar: a low line under the palm, and chops of two strings between the beats.",
+    l: [["Under the palm", 16, 45], ["Chops", 16, 62], ["Their second string", 16, 62]] },
+  { n: "Adding up", w: "A figure on a piano: three tones, played twice, then four, then five, and back. The higher F1, the longer it gets.",
+    l: [["The figure", 12, 57], ["Half as fast, an octave up", 12, 69], ["Where it begins again", 12, 81]] },
 ];
 const PERCS = [
   { n: "Ratchets and zaps", w: "A low thump on the chord's root, bursts on a tuned string drum with each gap shorter than the last, and saws sweeping down.",
@@ -313,8 +319,19 @@ const PADS = [
   { n: "Super", w: "Three voices of slightly detuned saws. Notes two chords share are held; the others go to the nearest.", l: held },
   { n: "Strings", w: "Three voices of slow strings. Notes two chords share are held; the others go to the nearest.", l: held },
   { n: "Pad", w: "A soft pad. Notes two chords share are held; the others go to the nearest.", l: held },
-  { n: "Rhodes stabs", w: "Short chords off the beat, one in four thrown into the echo.", l: struck },
+  { n: "Dub chords", w: "Three notes of saw, short, off the beat, one in four thrown into the echo.", l: struck },
   { n: "Rhodes", w: "A comping hand. Each bar deals one of four rhythms.", l: struck },
+  { n: "Hum", w: "A sine at the bottom, and two other notes of the chord, much quieter, that come and go by themselves.", l: held },
+  { n: "Bowed iron", w: "The four partials of an iron bar on the chord's root, each pressed harder and softer on its own.", l: [held[0], ["Two more of its partials", 4, 26], ["Iron has no third voice", 4, 45]] },
+  { n: "Choir", w: "Three low voices whose vowel goes between oo and ah.", l: held },
+  { n: "Turning wind", w: "Nothing but noise, through resonances on the chord. Once a bar each note has its turn to be loudest.", l: held },
+  { n: "Wandering wave", w: "A wave drawn between twelve points that never stop wandering, so its sound is never the same twice.", l: held },
+  { n: "Melodica", w: "Three reeds, a little out of tune with themselves.", l: held },
+  { n: "Tape flutes", w: "Flutes with some breath in them, wavering as an old tape does.", l: held },
+  { n: "Low bows", w: "Three low bowed strings, each leaning into its note and easing off by itself.", l: held },
+  { n: "Rubbed glass", w: "High, pure notes that beat slowly against themselves.", l: held },
+  { n: "Overtones", w: "Three notes whose own overtones swell and go one by one.", l: held },
+  { n: "Pad in turns", w: "The soft pad, struck afresh in its own two eighths of every bar.", l: struck },
 ];
 @@NOTES@@
 /* char.c's glues, in words; and rocker.c's visitors, slow and fast, a harbor a row */
@@ -329,7 +346,7 @@ const GUESTS = [
   ["Single drums ring as gongs.", "It turns every bar, on 5, 7, 11 and 13 steps."],
   ["The last beat comes back backwards.", "The last eighth repeats, shorter each time."],
   ["One hit a bar, until the echo is the drone.", "Steppers: a kick on every beat, twice the stabs."],
-  ["The strings sink an octave, with one far snare.", "Hats roll in twos, threes and fours over half time."],
+  ["The melodica sinks an octave, with one far snare.", "Hats roll in twos, threes and fours over half time."],
   ["Three loops of long notes overlap, 16, 13 and 11 steps.", "The loops shrink to 7, 5 and 3."],
   ["Each bounce rings into the next, up to a bar apart.", "All the balls run backwards."],
   ["The two players come back, quiet and far off.", "A third player joins, a chord tone above."],
@@ -421,7 +438,7 @@ function chordsOf(a) {
 }
 /* what each slider does while this harbor is home: the engine's own parts, and which way the harbor on that slider's far side bends it */
 function slides(h) {
-  const a = H[h], and = (x) => x.join(" and "), NEW = { Drone: "a drone", Pad: "a soft pad" };
+  const a = H[h], and = (x) => x.join(" and "), NEW = { "Turning wind": "a turning wind", "Wandering wave": "a wandering wave" };
   return Q4.map((i) => {
     const up = !a.at[i], y = H[h ^ (8 >> i)].hard, pp = [3, 2].filter((q) => a.own[q] >= 0), old = pp.filter((q) => a.home[q]).map((q) => q === 3 ? "the pad" : "the texture");
     const fresh = pp.filter((q) => !a.home[q]).map((q) => { const n = QUADS[q][a.own[q]].n; return NEW[n] || n.toLowerCase(); }), Cap = (x) => x ? x[0].toUpperCase() + x.slice(1) + "." : "";

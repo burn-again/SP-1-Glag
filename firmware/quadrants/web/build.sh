@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 mkdir -p build && rm -f build/*.o
 W="clang --target=wasm32 -O2 -nostdlib -ffreestanding -fno-builtin -I../../living_lfo/web/include"
 $W -w -c -o build/g.o ../qd_glag.c &
-SRC="quadrants harbor char rocker panel drama arps percs texs pads room drums kits"
+SRC="quadrants harbor char rocker panel drama arps percs texs pads room drums kits airs"
 for f in $SRC; do $W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/$f.o ../$f.c & done
 $W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/glue.o qd_wasm.c &
 wait

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
- * Part 4, the pads, on Glag channel 3. Four that hold their notes (a drone, five saws, strings, a soft
- * pad) and two on the Rhodes that strike them: a dub stab off the beat, and a comp.
+ * Part 4, the pads: one for each harbor. Four are held and one is struck on Glag's voices, on its channel 3 (a drone,
+ * five saws, strings, a soft pad; the Rhodes). Eleven are made in airs.c.
  *
  * One line is one voice. The first holds the chord's root, low; the others the chord's colours (its
  * third, seventh, ninth: not the bare fifth), each going to the nearest one there is, so a note two
@@ -8,9 +8,20 @@
  * new one starts from the bar line: Glag has only as many voices as there are notes, and none is cut. */
 #include "qd_core.h"
 #define A 9
-enum { DRONE, SUPER, STRINGS, SOFT, STABS, COMP };
+enum { DRONE, SUPER, STRINGS, SOFT, STABS, COMP, HUM, IRON, CHOIR, WIND, WAVES, REED, FLUTES, BOWS, GLASS, TONES, TURNS, KINDS };
 #define KIND (vw.preset[3])
-#define HELD (KIND <= SOFT)
+#define HELD (KIND != STABS && KIND != COMP && KIND != TURNS)
+/* its voices; the lowest note its root may have (0: no voice for the root) and the others; a harbor with F4 up and F1
+ * down has some of them lower */
+static const struct { uint8_t n, root, lo, air, deep; } RANGE[KINDS] = {
+	[DRONE] = {2, 36, 55, 0, 0}, [SUPER] = {3, 41, 55, 0, 1}, [STRINGS] = {3, 41, 55, 0, 1}, [SOFT] = {3, 41, 55, 0, 1},
+	[STABS] = {3, 0, 57, AIR_CHORD, 0}, [COMP] = {2, 0, 57, 0, 0},
+	[HUM] = {3, 36, 62, AIR_HUM, 0}, [IRON] = {2, 36, 55, AIR_IRON, 0}, [CHOIR] = {3, 41, 55, AIR_CHOIR, 1}, [WIND] = {3, 48, 62, AIR_WIND, 0},
+	[WAVES] = {3, 41, 55, AIR_WAVE, 0}, [REED] = {3, 53, 62, AIR_REED, 0}, [FLUTES] = {3, 48, 60, AIR_FLUTES, 0}, [BOWS] = {3, 36, 48, AIR_BOWS, 0},
+	[GLASS] = {3, 55, 67, AIR_GLASS, 0}, [TONES] = {3, 41, 55, AIR_TONES, 0}, [TURNS] = {3, 0, 57, 0, 0}};
+int pad_air(void) { return RANGE[KIND].air; }
+int pad_holds(void) { return HELD; }
+void pads_worn(void) { air_wear(RANGE[KIND].air); }
 
 static struct {
 	int want[QD_LANES], plan[QD_LANES];     /* each voice's note, 0 none; the next chord's */
@@ -25,9 +36,8 @@ static struct {
 static uint32_t sig(int key, const chord_def *c) { return (uint32_t)(c - &PROG[0][0]) * 12u + (uint32_t)key + 1u; }
 static int count(void)
 {
-	static const uint8_t N[6] = {2, 3, 3, 3, 3, 2};
 	/* (with F3 on its way down, a chord thins) */
-	const int n = (KIND == SOFT && sea.at[3] == 15) || (N[KIND] > 2 && vw.x[2] < 0.35f && qd_harbor_at(sea.at[3])->inst[3] != QD_NONE && (sea.at[3] & 2)) ? 2 : N[KIND];
+	const int n = RANGE[KIND].n > 2 && vw.x[2] < 0.35f && qd_harbor_at(sea.at[3])->inst[3] != QD_NONE && (sea.at[3] & 2) ? 2 : RANGE[KIND].n;
 	return vw.lean >= 2 && n > 2 ? 2 : n;
 }
 /* the note of pitch class pc nearest to m, from lo to lo + 23 */
@@ -39,7 +49,7 @@ static int nearest(int pc, int m, int lo)
 /* the chord in the voices, from where they are */
 static void voicing(int key, const chord_def *c, const int *was, int *out)
 {
-	const int root = (key + c->root) % 12, n = count(), low = vw.x[3] > 0.5f && vw.x[0] < 0.5f && HELD;
+	const int root = (key + c->root) % 12, n = count(), low = RANGE[KIND].deep && vw.x[3] > 0.5f && vw.x[0] < 0.5f;
 	int pc[5], np = 0, up = 0;
 	for (int i = 0; i < 5; i++) {
 		const int x = (key + c->pc[i]) % 12;
@@ -48,14 +58,14 @@ static void voicing(int key, const chord_def *c, const int *was, int *out)
 	}
 	out[0] = out[1] = out[2] = 0;
 	if (HELD) {
-		const int b = KIND == DRONE || low ? 36 : 41;
+		const int b = low ? 36 : RANGE[KIND].root;
 		out[up++] = b + ((root - b) % 12 + 12) % 12;
 	}
-	if (KIND == DRONE) {
+	if (KIND == DRONE || KIND == IRON) {
 		out[1] = out[0] + 7;
 		return;
 	}
-	const int lo = HELD ? (low ? 50 : 55) : 57;
+	const int lo = low ? 50 : RANGE[KIND].lo;
 	static const int HOME[2][3] = {{0, 5, 11}, {5, 10, 15}};        /* over lo, for a voice with nothing before it */
 	int best = 1 << 20;
 	const int m = n - up;                   /* two or three of them, or one */
@@ -188,7 +198,7 @@ static void held_tick(uint32_t inc)
 		}
 	}
 }
-/* ---- the Rhodes ---- */
+/* ---- the ones that are struck ---- */
 static void struck(uint32_t k, float vel, float sixteenths)
 {
 	(void)k;
@@ -242,6 +252,15 @@ static void stab_step(uint32_t k)
 		if (go && rf() < 0.25f)
 			cast(6, 3, 230);
 	}
+	row(k, go);
+}
+/* the pad's own two eighths of each bar where the parts take turns, struck anew in each */
+static void turns_step(uint32_t k)
+{
+	const uint32_t s = k % 16u;
+	const int go = s == 4u || s == 10u;
+	if (go)
+		struck(k, s == 4u ? 0.78f : 0.68f, 1.8f);
 	row(k, go);
 }
 static void comp_step(uint32_t k)
@@ -303,7 +322,7 @@ static void patch(float *c)
 	if (out != P.parked) {
 		P.parked = (uint8_t)out;
 		if (!out) {
-			pt.voice[3] = PAD[KIND].voice;
+			pt.voice[3] = PAD[KIND].voice;  /* (a light one leaves the channel to a voice that costs nothing) */
 			if (HELD)
 				P.woke = 45;
 		}
@@ -311,8 +330,13 @@ static void patch(float *c)
 	if (out && lp[A].off_ms + lp[A + 1].off_ms + lp[A + 2].off_ms == 0)
 		pt.voice[3] = GV_MARIMBA;
 	/* the character's envelope and filter (char.c) */
-	gl_held(3, chr.a, chr.d, chr.s, P.shape == 0 ? chr.r : P.shape == 1 ? change_s() : 0.25f, count());
-	gl_held_tone(3, chr.f0, chr.f1, chr.ft);
+	const float r = P.shape == 0 ? chr.r : P.shape == 1 ? change_s() : 0.25f;
+	if (pad_air())
+		air_shape(r);
+	else {
+		gl_held(3, chr.a, chr.d, chr.s, r, count());
+		gl_held_tone(3, chr.f0, chr.f1, chr.ft);
+	}
 	c[CP_LEVEL] = PAD[KIND].level * fs[3];
 	c[CP_TONE] = clamp01((HELD ? 0.55f : 0.45f) + 0.15f * a - 0.25f * d);
 	c[CP_LENGTH] = KIND == STABS ? 0.25f : 0.5f;
@@ -323,8 +347,20 @@ static void patch(float *c)
 const preset_def PAD[QD_PRESETS] = {
 	{GV_DRONE, 0.32f, 0.4f, 0.30f, 0.55f, HOLD, rolled, nothing, held_tick, patch},
 	{GV_SUPER, 0.27f, 0.5f, 0.40f, 0.60f, HOLD, rolled, nothing, held_tick, patch},
-	{GV_STRINGS, 0.32f, 0.5f, 0.35f, 0.55f, HOLD, rolled, nothing, held_tick, patch},
+	{GV_STRINGS, 0.45f, 0.5f, 0.35f, 0.55f, HOLD, rolled, nothing, held_tick, patch},
 	{GV_PAD, 0.32f, 0.3f, 0.35f, 0.50f, HOLD, rolled, nothing, held_tick, patch},
-	{GV_RHODES, 0.62f, 0.4f, 0.25f, 0.40f, STRIKE, rolled, stab_step, rhodes_tick, patch},
+	{GV_MARIMBA, 0.50f, 0.4f, 0.30f, 0.40f, STRIKE, rolled, stab_step, rhodes_tick, patch},
 	{GV_RHODES, 0.50f, 0.5f, 0.20f, 0.30f, STRIKE, rolled, comp_step, rhodes_tick, patch},
+#define AIR(level, echo, verb) {GV_MARIMBA, level, 0.5f, echo, verb, HOLD, rolled, nothing, held_tick, patch}
+	AIR(0.32f, 0.20f, 0.45f),               /* the hum */
+	AIR(0.42f, 0.25f, 0.60f),               /* bowed iron */
+	AIR(0.29f, 0.30f, 0.60f),               /* the choir */
+	AIR(0.24f, 0.30f, 0.45f),               /* the turning wind */
+	AIR(0.95f, 0.30f, 0.35f),               /* the wandering wave */
+	AIR(0.26f, 0.35f, 0.30f),               /* the melodica */
+	AIR(0.21f, 0.30f, 0.50f),               /* tape flutes */
+	AIR(0.30f, 0.30f, 0.50f),               /* low bows */
+	AIR(0.62f, 0.30f, 0.60f),               /* rubbed glass */
+	AIR(0.22f, 0.35f, 0.50f),               /* overtones */
+	{GV_PAD, 1.00f, 0.3f, 0.35f, 0.50f, STRIKE, rolled, turns_step, rhodes_tick, patch},
 };

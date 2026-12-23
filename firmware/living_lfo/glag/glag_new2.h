@@ -4197,6 +4197,22 @@ static void guitar_control(chan *c, int ch, float dt)
 			v->amp = v->ainc = 0.0f;
 	}
 }
+#ifdef GL_HOST_PADS
+/* nb_saw of one less nb_saw of the other: whole numbers but at the corners, where each is smoothed */
+static inline float guitar_saws(uint32_t p, uint32_t inc, float per, uint32_t q, uint32_t inc2, float per2)
+{
+	float s = (float)(((int32_t)(p ^ 0x80000000u) >> 1) - ((int32_t)(q ^ 0x80000000u) >> 1)) * (1.0f / 1073741824.0f);
+	if (p + inc < 2u * inc) {
+		const float x = (float)(int32_t)p * per;
+		s -= x >= 0.0f ? x + x - x * x - 1.0f : x * x + x + x + 1.0f;
+	}
+	if (q + inc2 < 2u * inc2) {
+		const float x = (float)(int32_t)q * per2;
+		s += x >= 0.0f ? x + x - x * x - 1.0f : x * x + x + x + 1.0f;
+	}
+	return s;
+}
+#endif
 static int guitar_render(chan *c, float *A, float *B)
 {
 	int any = 0;
@@ -4210,6 +4226,33 @@ static int guitar_render(chan *c, float *A, float *B)
 		float amp = v->amp, y1 = v->f1, y2 = v->f2;
 		const float k = v->fk, ai = v->ainc, nz = v->idx;
 		const float gl = v->side ? 0.55f : 0.9f, gr = v->side ? 0.9f : 0.55f;
+#ifdef GL_HOST_PADS
+		const float per = 1.0f / (float)ic, per2 = 1.0f / (float)ic2, agl = 0.6f * gl, agr = 0.6f * gr, nz6 = nz * (1.0f / 0.6f);
+		if (nz <= 0.0005f) {
+			for (uint32_t j = 0; j < VSUB; j++) {
+				const float s = guitar_saws(pc, ic, per, pc2 + 0x60000000u, ic2, per2);
+				y1 += k * (s - y1);
+				y2 += k * (y1 - y2);
+				const float y = y2 * amp;
+				A[j] += y * agl;
+				B[j] += y * agr;
+				pc += ic;
+				pc2 += ic2;
+				amp += ai;
+			}
+		} else
+			for (uint32_t j = 0; j < VSUB; j++) {
+				const float s = guitar_saws(pc, ic, per, pc2 + 0x60000000u, ic2, per2) + nz6 * nb_noise(&v->pm);
+				y1 += k * (s - y1);
+				y2 += k * (y1 - y2);
+				const float y = y2 * amp;
+				A[j] += y * agl;
+				B[j] += y * agr;
+				pc += ic;
+				pc2 += ic2;
+				amp += ai;
+			}
+#else
 		if (nz > 0.0005f)                              /* (the pick's click, only while it lasts) */
 			for (uint32_t j = 0; j < VSUB; j++) {
 				const float s = 0.6f * (nb_saw(pc, ic) - nb_saw(pc2 + 0x60000000u, ic2)) + nz * nb_noise(&v->pm);
@@ -4232,6 +4275,7 @@ static int guitar_render(chan *c, float *A, float *B)
 				pc2 += ic2;
 				amp += ai;
 			}
+#endif
 		v->pc = pc;
 		v->pc2 = pc2;
 		v->amp = amp;

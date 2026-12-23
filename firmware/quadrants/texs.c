@@ -660,6 +660,8 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 	room_mix(hl, hr, e, v);
 	if (drums_busy())
 		drums_mix(hl, hr, e, v);
+	if (airs_busy())
+		airs_mix(hl, hr, e, v);
 	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
 		had = 0;
 		return;
