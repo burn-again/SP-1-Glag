@@ -614,7 +614,7 @@ static void ice_tick(uint32_t inc)
 	live[1] = fz.norm * fz.hold * loud(A, 1.0f) * (1.0f - chop * (1.0f - g));
 	live[2] = fz.norm * fz.hold * loud(B, 1.0f);
 	live[3] = fz.norm * (fz.hold < 0.25f ? 4.0f * fz.hold : 1.0f);
-	if (fz.have && --fz.wait <= 0) {
+	if (fz.have && F > 0.004f && --fz.wait <= 0) {
 		held(A, flip ? 1.002f : 0.998f, 520.0f, ARCH, 1.0f);
 		fz.wait = 260;
 	}

@@ -16,8 +16,8 @@
 
 #define SR 24000.0f
 #define N 24                            /* a ms */
-#define VOICES 7
-#define STRINGS 5
+#define VOICES 5
+#define STRINGS 3
 #define LONG 256
 
 typedef struct {
@@ -65,8 +65,7 @@ void drum_bus(int l, float left, float right, float echo, float verb)
 	to[l].e = echo;
 	to[l].v = verb;
 }
-/* a hit: a sound (kits.c), its MIDI note, how loud, its ring and its brightness against the sound's own */
-void drum_hit(int l, const drum_def *d, float note, float vel, float ring, float bright)
+static void start(int l, const drum_def *d, float note, float vel, float ring, float bright)
 {
 	int best = 0;
 	for (int i = 0; i < VOICES; i++) {
@@ -305,43 +304,65 @@ static void shaker(voice *v, float *o)
 }
 static void string(voice *v, float *o)
 {
-	int16_t *b = string_[v->buf];
+	int16_t *const b = string_[v->buf];
+	const int m = v->m;
 	int i0 = v->hold;                       /* (a string has no use for its shape: this is where it is) */
-	float env = v->env, x = v->s[0], z = v->s[1];
-	const float a = v->amp * (1.0f / 20000.0f), dec = v->dec;
-	const uint32_t p = v->bend >= 1.0f ? 0xFFFFFFFFu : (uint32_t)(v->bend * 4294967040.0f);
 	if (v->late > 0) {                      /* its first time round it is plucked: noise, as bright as the hit */
-		for (int i = 0; i < N; i++) {
+		float z = v->s[1];
+		for (int i = 0, j = i0; i < N; i++) {
 			z += v->q * (white() - z);
-			b[i0 + i < v->m ? i0 + i : i0 + i - v->m] = (int16_t)(20000.0f * z);
+			b[j] = (int16_t)(20000.0f * z);
+			j = j + 1 < m ? j + 1 : 0;
 		}
 		v->late -= N;
 		v->s[1] = z;
 	}
-	for (int i = 0; i < N; i++) {
-		const float y = b[i0];
-		float w = 0.4985f * (y + x);
-		x = y;
-		rn = rn * 1664525u + 1013904223u;
-		if (rn > p)
-			w = -w;
-		b[i0] = (int16_t)w;
-		if (++i0 >= v->m)
-			i0 = 0;
-		env *= dec;
-		o[i] += a * env * y;
+	const float dec = v->dec, dec2 = dec * dec;
+	float env = v->env * v->amp * (1.0f / 20000.0f);
+	const float env0 = env;
+	const uint32_t p = v->bend >= 1.0f ? 0xFFFFu : (uint32_t)(v->bend * 65535.0f);
+	uint32_t r = rn;
+	int32_t x = (int32_t)v->s[0];
+	for (int left = N; left;) {             /* (to the end of the string, then from its start) */
+		int n = m - i0 < left ? m - i0 : left;
+		int16_t *a = b + i0;
+		left -= n;
+		i0 += n;
+		i0 = i0 == m ? 0 : i0;
+		for (; n > 1; n -= 2) {         /* (two samples to a throw of the dice) */
+			const int32_t y = a[0], z = a[1], w = ((x + y) * 16335 + 16384) >> 15, w2 = ((y + z) * 16335 + 16384) >> 15;
+			x = z;
+			r = r * 1664525u + 1013904223u;
+			a[0] = (int16_t)(r >> 16 > p ? -w : w);
+			a[1] = (int16_t)((r & 0xFFFFu) > p ? -w2 : w2);
+			a += 2;
+			o[0] += env * (float)y;
+			o[1] += env * dec * (float)z;
+			o += 2;
+			env *= dec2;
+		}
+		if (n) {
+			const int32_t y = *a, w = ((x + y) * 16335 + 16384) >> 15;
+			x = y;
+			r = r * 1664525u + 1013904223u;
+			*a = (int16_t)(r >> 16 > p ? -w : w);
+			*o++ += env * (float)y;
+			env *= dec;
+		}
 	}
+	rn = r;
 	v->hold = i0;
-	v->s[0] = x;
-	v->env = env;
+	v->s[0] = (float)x;
+	v->env *= env0 > 0.0f ? env / env0 : 0.0f;
 }
 static void rungler(voice *v, float *o)
 {
 	float pa = rung.pa, pb = rung.pb, lo = v->s[0], ba = v->s[1], env = v->env;
-	const float a = v->amp;
+	const float a = v->amp, dec = v->dec, q = v->q;
+	float ia = v->f * (0.6f + 1.6f * rung.dac), ib = v->f * v->bend * (1.3f - 0.8f * rung.dac), c = v->c[0];
 	for (int i = 0; i < N; i++) {
-		pa += v->f * (0.6f + 1.6f * rung.dac);
-		pb += v->f * v->bend * (1.3f - 0.8f * rung.dac);
+		pa += ia;
+		pb += ib;
 		if (pb >= 1.0f)
 			pb -= 1.0f;
 		if (pa >= 1.0f) {               /* the first one's turn takes in a bit of the second */
@@ -349,14 +370,17 @@ static void rungler(voice *v, float *o)
 			rung.reg = (uint8_t)(rung.reg << 1 | ((pb > 0.5f) ^ (rung.reg >> 7)));
 			rung.dac = (float)(rung.reg & 7u) * (1.0f / 7.0f);
 			const float x = v->f * SR * v->soft * (0.5f + 1.5f * rung.dac) * (0.4f + 0.6f * env);
-			v->c[0] = 2.0f * sin_(3.14159265f * (x > 5000.0f ? 5000.0f : x) * (1.0f / SR));
+			c = 2.0f * sin_(3.14159265f * (x > 5000.0f ? 5000.0f : x) * (1.0f / SR));
+			ia = v->f * (0.6f + 1.6f * rung.dac);
+			ib = v->f * v->bend * (1.3f - 0.8f * rung.dac);
 		}
-		const float ta = pa < 0.5f ? 4.0f * pa - 1.0f : 3.0f - 4.0f * pa, tb = pb < 0.5f ? 4.0f * pb - 1.0f : 3.0f - 4.0f * pb;
-		env *= v->dec;
-		lo += v->c[0] * ba;
-		ba += v->c[0] * (ta * tb * env - lo - v->q * ba);
+		const float ta = 1.0f - 4.0f * __builtin_fabsf(pa - 0.5f), tb = 1.0f - 4.0f * __builtin_fabsf(pb - 0.5f);
+		env *= dec;
+		lo += c * ba;
+		ba += c * (ta * tb * env - lo - q * ba);
 		o[i] += a * (0.7f * lo + ba);
 	}
+	v->c[0] = c;
 	rung.pa = pa;
 	rung.pb = pb;
 	v->s[0] = lo;
@@ -388,45 +412,94 @@ static void gendyn(voice *v, float *o)
 	v->s[0] = lo;
 	v->env = env;
 }
-/* into Glag's mix, a ms at 24 kHz; the echo and the reverb take every other sample */
-int drums_busy(void) { return used; }
+/* a hit: a sound (kits.c), its MIDI note, how loud, its ring and its brightness against the sound's own. What is struck
+ * together starts 2 ms apart, as a hit's sums are the dearest moment of a drum */
+#define LINE 6
+static struct { const drum_def *d; float note, vel, ring, bright; uint8_t l; } line[LINE];
+static uint8_t first, waiting, odd;
+void drum_hit(int l, const drum_def *d, float note, float vel, float ring, float bright)
+{
+	if (waiting == LINE)
+		return;
+	const int i = (first + waiting++) % LINE;
+	line[i].d = d;
+	line[i].l = (uint8_t)l;
+	line[i].note = note;
+	line[i].vel = vel;
+	line[i].ring = ring;
+	line[i].bright = bright;
+}
+/* one, two or three lanes into the sides and, every other sample, the echo and the reverb */
+__attribute__((always_inline)) static inline void lanes(const uint8_t *w, const int n, float *hl, float *hr, float *e, float *v)
+{
+	const float *b[3] = {bus[w[0]], bus[w[1]], bus[w[2]]};
+	const float l0 = to[w[0]].l, l1 = to[w[1]].l, l2 = to[w[2]].l, r0 = to[w[0]].r, r1 = to[w[1]].r, r2 = to[w[2]].r;
+	const float e0 = 2.0f * to[w[0]].e, e1 = 2.0f * to[w[1]].e, e2 = 2.0f * to[w[2]].e;
+	const float v0 = 2.0f * to[w[0]].v, v1 = 2.0f * to[w[1]].v, v2 = 2.0f * to[w[2]].v;
+	for (int i = 0; i < N; i += 2) {
+		const float x = b[0][i], y = n > 1 ? b[1][i] : 0.0f, z = n > 2 ? b[2][i] : 0.0f;
+		const float x2 = b[0][i + 1], y2 = n > 1 ? b[1][i + 1] : 0.0f, z2 = n > 2 ? b[2][i + 1] : 0.0f;
+#define INTO(to, k, x, y, z) \
+		do { \
+			float a = to + k##0 * x; \
+			if (n > 1) \
+				a += k##1 * y; \
+			if (n > 2) \
+				a += k##2 * z; \
+			to = a; \
+		} while (0)
+		INTO(hl[i], l, x, y, z);
+		INTO(hr[i], r, x, y, z);
+		INTO(e[i], e, x, y, z);
+		INTO(v[i], v, x, y, z);
+		INTO(hl[i + 1], l, x2, y2, z2);
+		INTO(hr[i + 1], r, x2, y2, z2);
+	}
+}
+int drums_busy(void) { return used || waiting; }
+/* into Glag's mix, a ms at 24 kHz */
 void drums_mix(float *hl, float *hr, float *e, float *v)
 {
 	static void (*const RUN[8])(voice *, float *) = {0, body, noise, modes, shaker, string, rungler, gendyn};
+	odd ^= 1;
+	if (waiting && odd) {
+		start(line[first].l, line[first].d, line[first].note, line[first].vel, line[first].ring, line[first].bright);
+		first = (uint8_t)((first + 1) % LINE);
+		waiting--;
+	}
 	if (!used)
 		return;
-	for (int i = 0; i < N; i++)
-		bus[0][i] = bus[1][i] = bus[2][i] = 0.0f;
-	for (int i = 0; i < VOICES && used; i++) {
+	uint8_t w[QD_LANES] = {0}, heard = 0;
+	int n = 0;
+	for (int i = 0; i < VOICES; i++) {
 		voice *p = &V[i];
 		if (!p->kind)
 			continue;
+		if (!((heard >> p->bus) & 1)) {
+			heard |= (uint8_t)(1u << p->bus);
+			w[n++] = p->bus;
+			for (float *b = bus[p->bus], *end = b + N; b < end; b += 6)
+				b[0] = b[1] = b[2] = b[3] = b[4] = b[5] = 0.0f;
+		}
 		RUN[p->kind](p, bus[p->bus]);
 		if ((p->left -= N) <= 0) {
 			p->kind = 0;
 			used--;
 		}
 	}
-	/* the three lanes together: each sample is fetched once */
-	const float l0 = to[0].l, l1 = to[1].l, l2 = to[2].l, r0 = to[0].r, r1 = to[1].r, r2 = to[2].r;
-	const float e0 = 2.0f * to[0].e, e1 = 2.0f * to[1].e, e2 = 2.0f * to[2].e, v0 = 2.0f * to[0].v, v1 = 2.0f * to[1].v, v2 = 2.0f * to[2].v;
-	const float *b0 = bus[0], *b1 = bus[1], *b2 = bus[2];
-	for (int i = 0; i < N; i += 2) {
-		float x = b0[i], y = b1[i], z = b2[i];
-		hl[i] += l0 * x + l1 * y + l2 * z;
-		hr[i] += r0 * x + r1 * y + r2 * z;
-		e[i] += e0 * x + e1 * y + e2 * z;
-		v[i] += v0 * x + v1 * y + v2 * z;
-		x = b0[i + 1], y = b1[i + 1], z = b2[i + 1];
-		hl[i + 1] += l0 * x + l1 * y + l2 * z;
-		hr[i + 1] += r0 * x + r1 * y + r2 * z;
-	}
+	if (n == 1)
+		lanes(w, 1, hl, hr, e, v);
+	else if (n == 2)
+		lanes(w, 2, hl, hr, e, v);
+	else
+		lanes(w, 3, hl, hr, e, v);
 }
+
 void drums_init(uint32_t seed)
 {
 	for (int i = 0; i < VOICES; i++)
 		V[i].kind = 0;
-	used = 0;
+	used = first = waiting = odd = 0;
 	rn = seed ^ 0xA54FF53Au;
 	rung.reg = (uint8_t)(1u + (seed & 0x7Fu));
 	rung.pa = rung.pb = 0.0f;

@@ -157,43 +157,68 @@ int walk(int t, int span)
 	t = t < 0 ? -t : t >= span ? 2 * span - 2 - t : t;
 	return span < 2 || t < ROOT ? 0 : t;    /* (a step wider than the line) */
 }
-/* a quadrant's three lines from its dice */
+/* a line from its part's dice (qn) */
+static uint32_t one_line(int l, uint32_t more)
+{
+	const int n = ld(l)->len;
+	int t = ri(3);
+	for (int i = 0; i < n; i++) {
+		t = walk(t, ld(l)->span);
+		lp[l].tone[i] = (int8_t)t;
+		/* steps on the beat come in first, then the eighths, then the rest */
+		lp[l].when[i] = clamp01((i % 4 == 0 ? 0.0f : i % 2 == 0 ? 0.2f : 0.4f) + 0.55f * rf());
+		lp[l].odd[i] = rf();
+	}
+	/* a harbor may give the line more steps than its own: from other dice, so that these stay as they were */
+	const uint32_t mine = rng[qn];
+	rng[qn] = more | 1u;
+	for (int i = n; i < QD_MAXSTEPS; i++) {
+		t = walk(t, ld(l)->span);
+		lp[l].tone[i] = (int8_t)t;
+		lp[l].when[i] = clamp01((i % 4 == 0 ? 0.0f : i % 2 == 0 ? 0.2f : 0.4f) + 0.55f * rf());
+		lp[l].odd[i] = rf();
+	}
+	more = rng[qn];
+	rng[qn] = mine;
+	lp[l].when[0] = 0.0f;           /* the first step always: it is what shows the length */
+	lp[l].phase = 0x40000000u + (uint32_t)(l % QD_LANES) * 0x55555555u;   /* the first loop's wave starts at its top */
+	lp[l].again_ms = 0;
+	for (int i = 0; i < QD_MAXSTEPS; i++)
+		vw.lane[l].on[i] = 2;
+	vw.lane[l].len = (uint8_t)(l < 2 * QD_LANES ? len_now(l) : ld(l)->len);
+	vw.lane[l].div = ld(l)->div;
+	vw.lane[l].pos = 0;
+	return more;
+}
+/* a quadrant's three lines, all at once; or a ms each, for a part that changes while the others play */
+static struct { uint8_t at, q; uint32_t more; } deal;
 static void lines(int q, uint32_t seed_)
 {
 	qn = (uint8_t)q;
 	uint32_t more = seed_ * 2654435761u + (uint32_t)q;
-	for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++) {
-		const int n = ld(l)->len;
-		int t = ri(3);
-		for (int i = 0; i < n; i++) {
-			t = walk(t, ld(l)->span);
-			lp[l].tone[i] = (int8_t)t;
-			/* steps on the beat come in first, then the eighths, then the rest */
-			lp[l].when[i] = clamp01((i % 4 == 0 ? 0.0f : i % 2 == 0 ? 0.2f : 0.4f) + 0.55f * rf());
-			lp[l].odd[i] = rf();
-		}
-		/* a harbor may give the line more steps than its own: from other dice, so that these stay as they were */
-		const uint32_t mine = rng[q];
-		rng[q] = more | 1u;
-		for (int i = n; i < QD_MAXSTEPS; i++) {
-			t = walk(t, ld(l)->span);
-			lp[l].tone[i] = (int8_t)t;
-			lp[l].when[i] = clamp01((i % 4 == 0 ? 0.0f : i % 2 == 0 ? 0.2f : 0.4f) + 0.55f * rf());
-			lp[l].odd[i] = rf();
-		}
-		more = rng[q];
-		rng[q] = mine;
-		lp[l].when[0] = 0.0f;           /* the first step always: it is what shows the length */
-		lp[l].phase = 0x40000000u + (uint32_t)(l % QD_LANES) * 0x55555555u;   /* the first loop's wave starts at its top */
-		lp[l].again_ms = 0;
-		for (int i = 0; i < QD_MAXSTEPS; i++)
-			vw.lane[l].on[i] = 2;
-		vw.lane[l].len = (uint8_t)(l < 2 * QD_LANES ? len_now(l) : ld(l)->len);
-		vw.lane[l].div = ld(l)->div;
-		vw.lane[l].pos = 0;
-	}
+	for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++)
+		more = one_line(l, more);
 	if (ps[q]->rolled)
 		ps[q]->rolled();
+}
+static void deal_one(void)
+{
+	const uint8_t was = qn;
+	qn = deal.q;
+	if (deal.at <= QD_LANES)
+		deal.more = one_line(deal.q * QD_LANES + deal.at - 1, deal.more);
+	else if (deal.at == QD_LANES + 1) {
+		if (ps[qn]->rolled)
+			ps[qn]->rolled();
+	} else
+		part_notes(qn);
+	deal.at = deal.at < QD_LANES + 2 ? deal.at + 1 : 0;
+	qn = was;
+}
+void deal_all(void)
+{
+	while (deal.at)
+		deal_one();
 }
 static void dice(int q, uint32_t seed)
 {
@@ -202,10 +227,10 @@ static void dice(int q, uint32_t seed)
 	for (int i = 0; i < 8; i++)
 		r32();
 }
-/* a part's lines, from the seed. The arps' dice first draw a key and a progression: the sea has its
+/* a part's dice, from the seed. The arps' first draw a key and a progression: the sea has its
  * own, but without the draws every seed's arps would be others. The other parts' dice start
  * elsewhere */
-static void roll_one(int q, uint32_t seed)
+static void ready(int q, uint32_t seed)
 {
 	static const uint32_t FROM[QD_QUADS] = {0, 0x51ED270Bu, 0x2C1B3C6Du, 0x7A3D11E5u};
 	dice(q, q ? seed * 2654435761u + FROM[q] : seed);
@@ -213,13 +238,15 @@ static void roll_one(int q, uint32_t seed)
 		ri(12);
 		ri(4);
 	}
-	lines(q, seed);
 }
 static void roll(uint32_t seed)
 {
 	vw.seed = seed;
-	for (int q = 0; q < QD_QUADS; q++)
-		roll_one(q, seed);
+	deal.at = 0;
+	for (int q = 0; q < QD_QUADS; q++) {
+		ready(q, seed);
+		lines(q, seed);
+	}
 	notes_now();
 }
 /* as a loop turns over, now and then one of its steps moves on: it is never the same for long */
@@ -558,7 +585,7 @@ static void ms(void)
 			const uint32_t own = pace[qn] == REST ? inc >> 2 : pace[qn] < 0 ? inc >> -pace[qn] : inc << pace[qn];
 			for (int l = qn * QD_LANES; l < (qn + 1) * QD_LANES && qn != 3 && (qn != 2 || slow); l++)
 				lp[l].phase += (qn < 2 ? own : 4u * own) / (uint32_t)(ld(l)->len * ld(l)->div * ld(l)->cycles);
-			if (ps[qn]->tick && !(qn == 0 && pace[0] == REST))
+			if (ps[qn]->tick && !(qn == 0 && pace[0] == REST) && !(deal.at && deal.q == qn))
 				ps[qn]->tick(own);
 		}
 		guest_ms();
@@ -581,6 +608,8 @@ static void ms(void)
 			gl_post_patch(&pt);
 	}
 	soon_ms();
+	if (deal.at)
+		deal_one();
 	now_ms++;
 }
 
@@ -669,11 +698,16 @@ int swap_to(int q, int p)
 {
 	if (p >= COUNT[q] || p == vw.preset[q])
 		return 0;
+	deal_all();
 	for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++)
 		off(l);
 	wear(q, p);
-	roll_one(q, vw.seed);
-	part_notes(q);
+	const uint8_t was = qn;
+	ready(q, vw.seed);
+	qn = was;
+	deal.q = (uint8_t)q;
+	deal.more = vw.seed * 2654435761u + (uint32_t)q;
+	deal.at = 1;                            /* (its lines in the next five ms, while it is hushed) */
 	hush[q] = 45;                           /* Glag fades the old voice out over 30 ms */
 	rest_[q] = 1;
 	return 1;

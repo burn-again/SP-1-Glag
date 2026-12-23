@@ -121,9 +121,11 @@ static void held_step(uint32_t k)
 		now_as(key, next);
 	else if (left > early && P.sig != sig(vw.key, c))
 		now_as(vw.key, c);
-	if (count() < 3)
+	if (count() < 3) {
+		if (P.want[2] && vw.lean >= 2)          /* (the processor is full: at once) */
+			P.shape = 2;
 		P.want[2] = 0;
-	else if (!P.want[2] && !P.planned) {
+	} else if (!P.want[2] && !P.planned) {
 		int o[3];
 		voicing(vw.key, c, P.want, o);          /* (room for three again) */
 		P.want[2] = o[2];

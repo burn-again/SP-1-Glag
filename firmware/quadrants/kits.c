@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * The kits made of light drums (drums.c): one for each of six harbors with drums, and one for each harbor without, for
  * when F2 comes up there. A kit is a preset of the percussion's like any other (percs.c has the rest): three lines, F2
- * bringing them in one after another. No two share a sound and a rhythm.
+ * bringing them in one after another. No two share a rhythm, and hardly any a sound.
  *
  * A groove's numbers say how full the bar must be before a step plays: 0 always and hard, 1 to 98, 99 never; 100 more,
  * the same with the line's softer sound. */
@@ -159,7 +159,7 @@ static struct {
 	uint8_t twelfth;                /* the step of twelve it is on */
 	uint32_t thrown;                /* the step of the last hit into the echo */
 	uint16_t row;                   /* the automaton's cells, and its rule */
-	uint8_t rule, n;
+	uint8_t rule, n, lean;          /* (lean: the next lane whose steps wait for their dice) */
 	struct { uint8_t left, l; float gap, wait, v; int t; } rake;
 } K;
 
@@ -226,7 +226,8 @@ static void groove(int s, uint32_t k)
 		const float most = v->level >= 0.02f ? dens(l) : -1.0f;
 		v->pos = (uint8_t)t;
 		v->starts += t == 0;
-		for (int i = 0; i < n; i++)
+		const int all = (t % 3) == l - A;       /* (this step; and all of one line, the lines in turn: they are only to look at) */
+		for (int i = all ? 0 : t; i < (all ? n : t + 1); i++)
 			v->on[i] = lp[l].when[i] > 1.5f ? 0 : lp[l].when[i] <= most ? 1 : 2;
 		if (v->on[t] != 1)
 			continue;
@@ -301,7 +302,9 @@ static void cells(uint32_t k)
 		v->pos = (uint8_t)s;
 		v->starts += s == 0;
 		int soft = 0;
-		for (int i = 0; i < 16; i++) {
+		/* (this step; and all sixteen of one line, the lines in turn: they are only to look at) */
+		const int all = (s % 3) == l - A;
+		for (int i = all ? 0 : s; i < (all ? 16 : s + 1); i++) {
 			const int n = (K.row >> ((i + 15) & 15) & 1) << 2 | (K.row >> i & 1) << 1 | (K.row >> ((i + 1) & 15) & 1);
 			const int one = i == 0 && l == A, me = one || (WHAT[n].l == l - A && !(i == 0));
 			v->on[i] = !me ? 0 : one ? (most >= 0.0f ? 1 : 2) : lp[l].when[i] <= most ? 1 : 2;
@@ -326,9 +329,8 @@ void light_rolled(void)
 		for (int s = 0; s < 16; s++) {
 			if (ld(l)->span == 1)
 				lp[l].tone[s] = ROOT;
-			if (KD->how == GROOVE_)
-				leaning(l, s);
 		}
+	K.lean = KD->how == GROOVE_ ? A : 0;    /* (in the next three ms, a lane in each) */
 }
 void light_step(uint32_t k)
 {
@@ -352,6 +354,11 @@ int twelfth(int q)
 void light_tick(uint32_t inc)
 {
 	(void)inc;
+	if (K.lean) {
+		for (int s = 0; s < 16; s++)
+			leaning(K.lean, s);
+		K.lean = K.lean < A + 2 ? K.lean + 1 : 0;
+	}
 	if (KD->bar == 12 && pace[1] != REST && F > 0.01f) {
 		const int s = twelfth(1);
 		if (s != K.twelfth) {
@@ -392,12 +399,12 @@ void perc_tap(int l, float vel)
 	if (LIGHT < 0)
 		return;
 	const int mine = KD->how == FOLLOW_ && F > 0.02f;
-	const float v = mine ? loud(A + l, 0.5f + 0.5f * vel) : 0.0f, w = qd_harbor_at(chr.now)->inst[1] == QD_NONE ? 0.8f * ramp01(sea.hard, 0.15f, 0.8f) * vel : 0.0f;
+	const float v = mine ? loud(A + l, 0.5f + 0.5f * vel) : 0.0f, w = qd_harbor_at(chr.now)->inst[1] == QD_NONE && vw.lean < 2 ? 0.8f * ramp01(sea.hard, 0.15f, 0.8f) * vel : 0.0f;
 	qd_lane_view *to = &vw.lane[A + l];
 	const qd_lane_view *from = &vw.lane[l];
 	if (KD->how == FOLLOW_) {
 		to->pos = (uint8_t)(from->pos % ld(A + l)->len);
-		for (int i = 0; i < ld(A + l)->len; i++)
+		for (int i = 0, n = from->pos % 4 == 0 ? ld(A + l)->len : 0; i < n; i++)
 			to->on[i] = i < from->len ? from->on[i] : 0;
 	}
 	if (v > w ? lp[A + l].odd[from->pos & 15] <= dens(A + l) : w > 0.03f)

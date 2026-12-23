@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # measure.sh [OUTDIR] [places|ends|parts]: the instrument's cycles on a model of the SP-1's Cortex-M4F.
-#   places (by default): the 16 harbors, the centre, eight places at sea, and Everything with each
+#   places (by default): the 16 harbors, the centre, eight places at sea, 14 homes with a slider or two pushed, four
+#          ways into another harbor, and Everything with each
 #          punch-in and two places with FFWD held; and the 16 harbors and the centre at the rocker's two ends, from
 #          the visitor's first note on; against the two limits.
 #          Exits 1 when one is over: then it is not done.
@@ -52,6 +53,27 @@ arm-none-eabi-gcc $F -w -c -o "$OUT/glag.o" "$HERE/../qd_glag.c"
 		for t in 1 2 4 8; do echo "punch$t 1,1,1,1 -1,-1,-1,-1 3 4000 2500 -DSCN_HOLD=(128|$t)"; done
 		echo "build 1,1,1,0 -1,-1,-1,-1 3 4000 4000 -DSCN_HOLD=32"
 		echo "build2 0.6f,0.6f,0.6f,0.6f -1,-1,-1,-1 3 4000 4000 -DSCN_HOLD=32"
+		# home with one slider or two pushed: its own parts; and the four bars into another harbor
+		own() { echo "own$1 $2 -1,-1,-1,-1 3 4000 4000 -DSCN_TO=$3 -DSCN_SETTLE=1500"; }
+		own 0 0,0,0,0 0.9f,0.9f,0,0
+		own 1 0,0,0,1 0.9f,0.9f,0,1
+		own 2 0,0,1,0 0.9f,0.9f,1,0
+		own 3 0,0,1,1 0.9f,0.9f,1,1
+		own 4 0,1,0,0 0.9f,1,0.9f,0
+		own 5 0,1,0,1 0.9f,1,0.9f,1
+		own 6 0,1,1,0 0.9f,1,1,0.9f
+		own 7 0,1,1,1 0.9f,1,1,1
+		own 8 1,0,0,0 1,0.9f,0.9f,0
+		own 9 1,0,0,1 1,0.9f,0.9f,1
+		own 10 1,0,1,0 1,0.9f,1,0
+		own 11 1,0,1,1 1,0.9f,1,1
+		own 12 1,1,0,0 1,1,0.9f,0.9f
+		own 13 1,1,0,1 1,1,0.9f,1
+		into() { echo "into$1 $2 -1,-1,-1,-1 3 3000 5000 -DSCN_TO=$3 -DSCN_SETTLE=0"; }
+		into 1 1,0,1,0 0,1,1,1
+		into 2 0,1,1,1 1,1,1,0
+		into 3 1,1,1,0 1,0,1,0
+		into 4 0,1,0,1 1,1,1,1
 		i=0
 		for at in 0.8f,0.6f,0.7f,0.4f 0.3f,0.9f,0.8f,0.7f 0.6f,0.6f,0.9f,0.9f 0.9f,0.3f,0.6f,0.6f 0.55f,0.8f,0.45f,1.0f 0.2f,0.4f,0.7f,0.3f 0.7f,0.7f,0.3f,0.8f 0.45f,0.55f,1.0f,0.55f; do
 			i=$((i + 1))

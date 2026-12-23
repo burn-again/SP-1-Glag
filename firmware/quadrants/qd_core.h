@@ -90,6 +90,7 @@ void patch_soon(void);                  /* the patch, as soon as there is a quie
 int may(int q);                         /* may this part start a note now? */
 void let_go(int l);                     /* a held note's end */
 int swap_to(int q, int p);              /* a part onto another preset, the clock running on: its lines anew */
+void deal_all(void);                    /* those lines at once, not over the next five ms */
 float exp2_(float x);
 
 /* ---- harbor.c ---- */

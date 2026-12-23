@@ -2,6 +2,7 @@
  * Bare-metal harness for the cycle count: the instrument on a Cortex-M4F, run under
  * ../../living_lfo/host/cpu/dev_cpu.py. One scenario a build: SCN_AT the four sliders, SCN_PINS a preset for each
  * part or -1 (the nearest harbor's), SCN_SEED, SCN_STOP, SCN_HOLD the buttons held,
+ * SCN_TO where the sliders go next, weighed SCN_SETTLE blocks later,
  * SCN_ROCK the rocker's stop, -3 to 2: then the weighing starts when that end's visitor comes. WARM blocks unweighed, then MEAS blocks of 96 frames
  * (2 ms, as the firmware renders), each between writes of 1 and 2 to `mark`; 3 is the end. */
 #include <stddef.h>
@@ -80,6 +81,13 @@ int main(void)
 			qd_render(b, 96, 1.0f);
 	}
 	for (int i = 0; i < 12000 && !qd_look()->guest; i++)
+		qd_render(b, 96, 1.0f);
+#endif
+#ifdef SCN_TO
+	static const float to[4] = {SCN_TO};
+	for (int i = 0; i < 4; i++)
+		qd_fader(i, to[i]);
+	for (int i = 0; i < SCN_SETTLE; i++)
 		qd_render(b, 96, 1.0f);
 #endif
 #ifdef SCN_HOLD

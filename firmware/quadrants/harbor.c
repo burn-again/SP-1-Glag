@@ -61,8 +61,8 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
 #define SPACE 33.0f
 #define C_GUEST 7.0f                    /* a slow visitor's voice, or room for it; Doom's bass is more */
 #define C_FAST 4.0f                     /* x2 and x4: more notes */
-static const float C_ARP[13] = {8.4f, 6.7f, 10.2f, 12.0f, 8.0f, 6.0f, 8.0f, 8.4f, 6.0f, 6.7f, 7.0f, 6.0f, 6.0f}, C_TEX = 5.0f;
-static const float C_KIT[QD_HEAVY + QD_LIGHT] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f, 4.0f};
+static const float C_ARP[13] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 8.4f, 5.6f, 6.4f, 3.6f, 5.8f, 5.6f}, C_TEX = 5.0f;
+static const float C_KIT[QD_HEAVY + QD_LIGHT] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f, 5.0f, 6.8f, 6.0f, 4.3f, 5.7f, 4.4f, 4.2f, 7.6f, 6.8f, 7.1f, 5.0f, 5.0f, 6.7f, 7.7f};
 static const float C_PAD[6] = {5.4f, 15.6f, 10.9f, 7.5f, 4.5f, 5.2f}, C_PAD2[6] = {5.4f, 10.4f, 7.3f, 5.0f, 3.5f, 5.2f};      /* all its notes; two */
 
 struct sea_ sea;
@@ -585,6 +585,7 @@ int sea_begin(void)
 		if (p != NO)
 			swap_to(q, p);
 	}
+	deal_all();
 	lens_now();
 	faders();
 	S.fresh = 0;
