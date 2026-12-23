@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants stage 4</title>
-<meta name="claude:search" content="Quadrants stage 4: a playable browser version of a generative instrument for the SP-1. Four arp presets (clashing loops, two players drifting apart, bouncing notes, slow harp strums), four percussion presets (ratchets and zaps, tissue and clank, sparse gongs, chaotic clicks) and four textures (grains, tape haze, tuned rain, frozen chords), a fader for each. Shows each line as a step row, a scrolling piano roll, a drawn device with faders and buttons, and a decoder that turns the device's lights into an audio load figure. Dark sea colours. Also: arp, drums, sequencer, synth, emulator.">
+<title>Quadrants harbors</title>
+<meta name="claude:search" content="Quadrants harbors: a playable browser version of a generative instrument for the SP-1. Four sliders sail between sixteen harbors, each with its own key, chords, tempo and instruments: arps, broken drums, pads and textures. Shows a map of the harbors, the drawn device with sliders, buttons and lights, a scrolling piano roll and each line as a step row. Saved places on T1 to T4, recorded mixes, punch-in effects, a build and a drop. Dark sea colours. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -28,16 +28,14 @@ button{cursor:pointer}
 #start{min-height:52px;padding:0 26px;border:0;border-radius:26px;background:var(--coral);color:#1d0d09;font-weight:700;font-size:18px}
 #start.on{background:var(--ink)}
 #status{font-size:14px;color:var(--mute);min-height:1.5em}
-.main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start;padding-top:0}
+.main{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start;padding-top:0}
 .main>*{max-width:100%}
 @media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}.go{align-items:flex-start}}
 /* the device */
 .dev{justify-self:center;width:min(100%,340px);background:linear-gradient(170deg,var(--metal),var(--metal2));border-radius:28px;padding:18px 18px 20px;color:#20282b;box-shadow:inset 0 2px 0 #fbfcfa,inset 0 -3px 0 #8f958f,0 24px 40px -18px #000c}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;justify-items:center}
 .nm{font-size:13px;font-weight:600;text-align:center;line-height:1.2;margin-bottom:8px;color:#2b3437}
-.off{opacity:.45}
 .fd{position:relative;width:44px;height:clamp(150px,26vh,200px);touch-action:none;border-radius:10px}
-#f1,#f2,#f3{cursor:ns-resize}
 .fd::before{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:8px;margin-left:-4px;border-radius:4px;background:var(--slot);box-shadow:inset 0 2px 3px #000a,0 1px 0 #f4f6f2}
 .cap{position:absolute;left:2px;right:2px;height:26px;top:calc((1 - var(--v,0)) * (100% - 26px));border-radius:6px;background:linear-gradient(#3a4346,#1f2629);box-shadow:inset 0 1px 0 #66706f,0 4px 6px -2px #0009}
 .cap::after{content:"";position:absolute;left:6px;right:6px;top:12px;height:2px;background:#f1f3ef;border-radius:1px}
@@ -52,21 +50,37 @@ button{cursor:pointer}
 .side.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sl{display:flex;justify-content:space-around;align-items:center;min-height:44px}
 .sl .lp{margin:0}
-/* the presets */
-.pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.k{touch-action:none;user-select:none;-webkit-user-select:none}
+.k.dn{transform:translateY(2px);background:var(--sand);box-shadow:inset 0 -1px 0 #a9aea8}
+.fd{cursor:ns-resize}
+.vm{position:absolute;right:-5px;width:12px;height:12px;top:calc((1 - var(--w,0)) * (100% - 26px) + 7px);background:var(--coral);clip-path:polygon(100% 0,100% 100%,0 50%)}
+.keep{display:flex;gap:8px;margin-top:14px}.keep .pb{flex:1;font-size:14px;background:#0000;border-color:#8f958f;color:#20282b}
+.pairs{margin:0 0 14px}.pairs .pb{color:var(--ink);border-color:var(--sea3)}
+.keep .pb[aria-pressed=true]{background:var(--sand);border-color:var(--sand);color:#20282b}
 .pb{min-height:44px;border-radius:12px;border:2px solid var(--sea3);background:var(--sea2);padding:6px 12px;font-weight:600;line-height:1.2}
-.cmp{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--sea3)}
-.cmp span{font-weight:600;margin-right:6px}
-.cmp p{flex:1 0 100%;margin:0}
 .pb[aria-pressed=true]{background:var(--foam);border-color:var(--foam);color:var(--sea)}
-.what{max-width:68ch;color:var(--mute);min-height:7.8em;margin-bottom:8px}
-/* the quadrants side by side */
-.quads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,44px)}
-.quads .pre{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}
-@media(max-width:1080px){.quads{grid-template-columns:minmax(0,1fr)}.what{min-height:0}}
+/* the map: each harbor as bright as the sea is near it */
+.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:18px 0 10px}
+.hb{position:relative;min-height:88px;border:0;border-radius:10px;padding:10px 10px 9px;text-align:left;line-height:1.2;display:flex;flex-direction:column;gap:4px;color:var(--ink);background:color-mix(in srgb,var(--foam) calc(var(--w,0)*100%),var(--sea2))}
+.hb b{font-size:15px;font-weight:600}.hb span{font-size:13px;color:var(--mute);margin-top:auto}
+.hb.lit,.hb.lit span{color:var(--sea)}
+.hb.key{box-shadow:inset 0 0 0 3px var(--sand)}.hb.due{outline:3px dashed var(--sand);outline-offset:-3px}
+.mk{display:flex;gap:3px;align-items:end;height:14px}.mk i{width:5px;height:4px;border-radius:1px;background:currentColor;opacity:.55}.mk i.u{height:14px;opacity:1}
+#where{font-weight:600}
+@media(max-width:560px){.nb{display:none}.map{grid-template-columns:repeat(2,minmax(0,1fr))}.hb{min-height:74px}}
+/* the parts */
+.quads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(24px,3vw,40px)}
+@media(max-width:1080px){.quads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.quads{grid-template-columns:minmax(0,1fr)}}
+.quads h2{margin:0}.pt{color:var(--mute);font-size:14px;margin-bottom:4px}
+.what{color:var(--mute);margin:10px 0 12px;font-size:15px;min-height:9.6em}
+@media(max-width:620px){.what{min-height:0}}
+.pin{display:block;font-size:14px;color:var(--mute);margin-top:14px}
+select{width:100%;min-height:44px;border-radius:12px;border:2px solid var(--sea3);background:var(--deep);color:var(--ink);font:inherit;font-size:16px;padding:0 10px;margin-top:4px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:10px;font-size:15px}.leg b{font-weight:600}.leg span{color:var(--mute)}
 /* the loops */
 .now{font-size:clamp(30px,4.2vw,44px);line-height:1.05;font-weight:700}
-#sub{color:var(--mute);margin:6px 0 18px}
+#sub{color:var(--mute);margin:6px 0 0}
 .loop{padding:14px 0;border-top:1px solid var(--sea3)}
 .lh{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;margin-bottom:8px}
 .lh b{font-weight:600}
@@ -80,7 +94,10 @@ button{cursor:pointer}
 .wv{height:6px;border-radius:3px;background:var(--sea2);margin-top:8px;overflow:hidden}
 .wv i{display:block;height:100%;width:100%;background:var(--c);transform-origin:0 50%;transform:scaleX(0)}
 .rollw{background:var(--sea2)}
-canvas{display:block;width:100%;height:430px;border-radius:12px;background:var(--deep)}
+.keys{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:0 20px;margin:0}
+.keys dt{font-weight:600;padding:9px 0;border-top:1px solid var(--sea3)}.keys dd{margin:0;padding:9px 0;border-top:1px solid var(--sea3);color:var(--mute)}
+@media(max-width:560px){.keys{grid-template-columns:minmax(0,1fr)}.keys dd{border:0;padding-top:0}}
+canvas{display:block;width:100%;height:460px;border-radius:12px;background:var(--deep)}
 .note{font-size:14px;color:var(--mute);margin-top:8px}
 /* the code */
 .pcr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--sea3)}
@@ -102,67 +119,74 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>stage 4</small></h1>
-  <p>Three quadrants of four: arps that write their own notes, percussion tuned to the same chords, and textures made mostly from the sound of the other two. F1, F2 and F3 morph whichever presets are playing. The page runs the same C files as the SP-1 firmware.</p></div>
+  <div><h1>Quadrants <small>0.5</small></h1>
+  <p>Sixteen harbors and a sea between them. With every slider at an end you are in a harbor, with its own key, chords, tempo and instruments. Anywhere else, every slider pushes every part. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
 
-<main class="band"><div class="wrap main" style="padding-top:0">
+<main class="band" style="padding-top:0"><div class="wrap main">
   <div class="dev" aria-label="The SP-1">
     <div class="row">
-      <div class="nm">Arp</div><div class="nm">Perc</div><div class="nm">Texture</div><div class="nm off">Effects</div>
-      <div class="fd" id="f1" role="slider" tabindex="0" aria-label="F1: the arp" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div>
-      <div class="fd" id="f2" role="slider" tabindex="0" aria-label="F2: percussion" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div>
-      <div class="fd" id="f3" role="slider" tabindex="0" aria-label="F3: the texture" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="fd off" style="--v:.5"><div class="cap"></div></div>
-      <div class="lp" id="t0"></div><div class="lp" id="ta"></div><div class="lp" id="tb"></div><div class="lp" id="tc"></div>
-      <button class="k" id="t1" type="button" aria-label="T1: the next arp preset">T1</button><button class="k" id="t2" type="button" aria-label="T2: the next percussion preset">T2</button><button class="k" id="t3" type="button" aria-label="T3: the next texture preset">T3</button><button class="k" type="button" disabled>T4</button>
+      <div class="nm">Notes</div><div class="nm">Breaks</div><div class="nm">Pads</div><div class="nm">Drama</div>
+      <div class="fd" id="f1" role="slider" tabindex="0" aria-label="F1: notes" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div><div class="vm"></div></div>
+      <div class="fd" id="f2" role="slider" tabindex="0" aria-label="F2: breaks" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div><div class="vm"></div></div>
+      <div class="fd" id="f3" role="slider" tabindex="0" aria-label="F3: pads" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div><div class="vm"></div></div>
+      <div class="fd" id="f4" role="slider" tabindex="0" aria-label="F4: drama" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div><div class="vm"></div></div>
+      <div class="lp" id="t0"></div><div class="lp" id="t1"></div><div class="lp" id="t2"></div><div class="lp" id="t3"></div>
+      <button class="k" id="b1" type="button">T1</button><button class="k" id="b2" type="button">T2</button><button class="k" id="b4" type="button">T3</button><button class="k" id="b8" type="button">T4</button>
     </div>
     <div class="side">
-      <div><button class="k" id="roll" type="button" aria-label="Roll new lines, key and chords">••</button><div class="lab">new roll</div></div>
-      <div><div class="sl"><div class="lp" id="p0"></div><div class="lp" id="p1"></div><div class="lp" id="p2"></div><div class="lp" id="p3"></div></div><div class="lab">side lights</div></div>
-      <div><button class="k" id="play" type="button">play</button><div class="lab">start, stop</div></div>
+      <div><button class="k" id="b128" type="button" aria-label="Shift, the two dots">••</button><div class="lab">shift</div></div>
+      <div><div class="sl"><div class="lp" id="t4"></div><div class="lp" id="t5"></div><div class="lp" id="t6"></div><div class="lp" id="t7"></div></div><div class="lab">side lights</div></div>
+      <div><button class="k" id="b16" type="button">play</button><div class="lab" id="pl"></div></div>
     </div>
     <div class="side two">
-      <div><div class="pair"><button class="k" id="rw" type="button" aria-label="Slower">−</button><button class="k" id="ff" type="button" aria-label="Faster">+</button></div><div class="lab" id="bl"></div></div>
+      <div><div class="pair"><button class="k" id="b64" type="button" aria-label="RWD: slower; held, the record drags">RWD</button><button class="k" id="b32" type="button" aria-label="FFWD: faster; held, a build">FFWD</button></div><div class="lab" id="bl"></div></div>
       <div><div class="pair"><button class="k" id="vd" type="button" aria-label="Quieter">−</button><button class="k" id="vu" type="button" aria-label="Louder">+</button></div><div class="lab" id="vl"></div></div>
     </div>
+    <div class="keep"><button class="pb" id="k16" type="button" aria-pressed="false">Keep PLAY down</button><button class="pb" id="k128" type="button" aria-pressed="false">Keep •• down</button></div>
+    <div class="lab">for a mouse, which can hold only one button. Red marks: where the sound is.</div>
   </div>
   <div>
     <div class="now" id="chord">–</div>
     <p id="sub"></p>
-    <canvas id="pr" aria-label="Piano roll of the last twelve seconds: the arp's notes, a tick each time an arp line starts again, the percussion's hits, and the textures' pieces as bars along the foot"></canvas>
-    <p class="note" id="foot"></p>
+    <div class="map" id="map" role="group" aria-label="The sixteen harbors: press one to sail there"></div>
+    <p id="where" role="status"></p>
+    <p class="note" id="cpu"></p>
+    <p class="note">The brighter a harbor, the nearer you are. The sand border is the harbor whose key you hear, and it stays until you fully enter another. The four marks are its sliders, up or down<span class="nb">: neighbours on the map are one slider apart</span>. Press a harbor to sail there in four seconds.</p>
   </div>
 </div></main>
 
 <section class="band" style="padding-top:0"><div class="wrap">
-  <div class="quads">
-    <section><h2>Arp, on F1</h2><div class="pre" id="pre0" role="group" aria-label="Arp preset"></div><p class="what" id="what0"></p><div id="loops0"></div></section>
-    <section><h2>Percussion, on F2</h2><div class="pre" id="pre1" role="group" aria-label="Percussion preset"></div><p class="what" id="what1"></p><div id="loops1"></div></section>
-    <section><h2>Texture, on F3</h2><div class="pre" id="pre2" role="group" aria-label="Texture preset"></div><p class="what" id="what2"></p><div id="loops2"></div></section>
-  </div>
-  <div class="cmp" role="group" aria-label="Reverb and output"><span>Reverb and output</span><button class="pb" type="button" id="lt1">Light</button><button class="pb" type="button" id="lt0">Glag's own</button><p class="note">The light one does the same sums in whole numbers for a fifth less work. The two should sound alike: switch while it plays.</p></div>
-  <div class="pcr"><label for="code">This roll's code</label><input id="code" type="text" spellcheck="false" autocomplete="off"><button class="btn" id="copy" type="button">Copy</button><button class="btn" id="load" type="button">Load</button><div id="msg" role="status"></div></div>
+  <canvas id="pr" aria-label="Piano roll of the last twelve seconds: the arp's notes and the pad's, the drum hits, and the textures' pieces as bars along the foot"></canvas>
+  <div class="leg" id="leg"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="quads" id="quads"></div>
+  <div class="pcr"><label for="code">This place's code</label><input id="code" type="text" spellcheck="false" autocomplete="off"><button class="btn" id="copy" type="button">Copy</button><button class="btn" id="load" type="button">Load</button><div id="msg" role="status"></div></div>
 </div></section>
 
 <section class="band rollw"><div class="wrap cols">
   <div>
-    <h2>Try it on the SP-1</h2>
-    <ol>
-      <li>Open solderless.engineering in Chrome or Edge. Hold T1 and T4 while you plug in USB-C, then flash <b>quadrants-sp1.bin</b>.</li>
-      <li>Hold •• and press T1 for the next arp preset, T2 for the next percussion preset, T3 for the next texture. The lights above T1–T4 show which of the four is playing.</li>
-      <li>F2 and F3 all the way down are silence. Bring them up and the percussion and the texture come in, line by line.</li>
-      <li>Grains, Tape haze and Frozen chords are made from what the arp and the percussion play, so keep F1 or F2 up. Tuned rain plays on its own.</li>
-      <li>For the heaviest load, pick Slow strums, Ratchets and zaps, and Frozen chords, and push F1, F2 and F3 all the way up. After half a minute hold T4. The lights turn into a number: how much of its time the audio is using.</li>
-      <li>Tap the same lights here. The lights above T1–T4 count tens. The side lights, which usually show the battery, count single percents.</li>
-      <li>Hold •• and press T4 for Glag's own reverb and output: all four lights above T1–T4 come on for a second. Wait a few seconds and hold T4 again. The difference is what the light one saves. •• with T4 goes back to it, and one light comes on.</li>
-      <li>Hold T3 for the worst single moment in the last five seconds.</li>
-    </ol>
-    <p class="note">F1 is the arp, F2 the percussion, F3 the texture, FFWD and RWD the tempo, PLAY starts and stops. •• with PLAY rolls new lines, key and chords. Hold •• for no more than a second or two: at three it powers off.</p>
+    <h2>What the controls do</h2>
+    <dl class="keys" id="keys"></dl>
+    <p class="note">On a keyboard: 1 to 4 are T1 to T4, P is PLAY, comma and full stop are RWD and FFWD, and Shift is ••.</p>
   </div>
   <div>
-    <h2>What the lights say</h2>
+    <h2>Try it on the SP-1</h2>
+    <p class="note" style="margin:0 0 10px">Flash <b>quadrants-sp1.bin</b> at solderless.engineering in Chrome or Edge, holding T1 and T4 while you plug in USB-C.</p>
+    <ol>
+      <li>All sliders down, then F3 up. It should drift from Room tone to Lush synths.</li>
+      <li>Tap T2, wait two bars, tap T2 again.</li>
+      <li><b>Hold PLAY and press T1, T2, T3, T4 in turn.</b> Does each light come on and pulse? T2 and T3 with PLAY have never been measured on an SP-1.</li>
+      <li>Let go of PLAY: the mix should loop. Move F4, and check that only F4 changes.</li>
+      <li>Hold FFWD, then let go: silence, then the drop.</li>
+      <li>All sliders to the middle for half a minute. Hold T1 and T2 together, then T3 and T4 together, and read the two numbers.</li>
+    </ol>
+    <h2 style="margin-top:28px">What the lights say</h2>
     <div class="lamps" id="lamps"></div>
+    <div class="keep pairs" role="group" aria-label="Which pair was held"><button class="pb" id="m0" type="button">T1 and T2: average</button><button class="pb" id="m1" type="button">T3 and T4: worst</button></div>
     <div id="num">–</div>
     <p id="say" class="note"></p>
   </div>
@@ -170,66 +194,79 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 
 <script>
 {
-const $ = (id) => document.getElementById(id), clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const KEYS = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"], COL = ["#ff6f59", "#f2d091", "#b8a5f2", "#8fd3c7", "#f09cc3", "#9cc4ff", "#b4e35f", "#ff9f43", "#dfe6e4"];
-/* the presets, as arps.c has them: each line's name, its row's steps and lowest note */
+const $ = (id) => document.getElementById(id), clamp = (x, a, b) => x < a ? a : x > b ? b : x, up = (n) => [...Array(n).keys()];
+const KEYS = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+const COL = ["#ff6f59", "#f2d091", "#ffa98c", "#8fd3c7", "#f09cc3", "#9cc4ff", "#b4e35f", "#ff9f43", "#dfe6e4", "#b8a5f2", "#9d86ea", "#d3c6ff"];
+/* the instruments: a name, what it does, and each line's name, its row's steps and lowest note. As arps.c, percs.c, texs.c and pads.c have them */
 const ARPS = [
-  { n: "Clashing loops", w: "Three loops of different lengths on one clock, on Glag's Seq voice. F1 brings them in one by one, then adds octave leaps and double hits.",
-    f: "All three loops line up only every 35 bars.", l: [["16 steps, low", 16, 38], ["7 steps, middle", 7, 57], ["5 steps at half speed, high", 5, 69]] },
-  { n: "Two players", w: "Two marimbas on the same twelve-step pattern. The second slowly pulls ahead, locks one step further on, waits, and moves again. F1 brings the second player in, then a third line where the two land on the same note.",
-    f: "The first two rows of ticks drift apart as the second player pulls ahead.", l: [["First player", 12, 48], ["Second player", 12, 55], ["Where they meet, an octave up", 12, 67]] },
-  { n: "Bouncing", w: "Koto notes that bounce like a dropped ball, each gap shorter than the last. F1 brings in up to three balls, then runs some of them backwards, from a buzz to slow steps.",
-    f: "A tick is a ball being dropped.", l: [["Low ball", 14, 38], ["Middle ball", 14, 50], ["High ball", 14, 62]] },
-  { n: "Slow strums", w: "A harp, one chord rolled string by string, then a second hand answering higher up. F1 makes the strums closer together and adds a loop of five high notes over them.",
-    f: "A tick is a strum beginning, or the high loop starting again.", l: [["First hand", 8, 43], ["Second hand", 8, 62], ["Five high notes", 5, 79]] },
+  { n: "Clashing loops", w: "Three loops of different lengths on one clock. F1 brings them in one by one, then adds octave leaps and double hits. They line up again only every 35 bars.",
+    l: [["16 steps, low", 16, 38], ["7 steps, middle", 7, 57], ["5 at half speed, high", 5, 69]] },
+  { n: "Two players", w: "Two marimbas on the same twelve steps. The second slowly pulls ahead, locks one step further on, waits, and moves again. F1 brings it in, then a third line where the two meet.",
+    l: [["First player", 12, 48], ["Second player", 12, 55], ["Where they meet, an octave up", 12, 67]] },
+  { n: "Bouncing", w: "Koto notes that bounce like a dropped ball, each gap shorter than the last. High on F1 some run backwards.",
+    l: [["Low ball", 14, 38], ["Middle ball", 14, 50], ["High ball", 14, 62]] },
+  { n: "Slow strums", w: "A harp, one chord rolled string by string, then a second hand answering higher up. High on F1, a loop of five high notes over them.",
+    l: [["First hand", 8, 43], ["Second hand", 8, 62], ["Five high notes", 5, 79]] },
 ];
-/* as percs.c has them */
 const PERCS = [
-  { n: "Ratchets and zaps", w: "A low thump on the chord's root, bursts on a tuned string drum with each gap shorter than the last, and saws sweeping down. High on F2 some bursts slow down instead, and some zaps break up into noise.",
+  { n: "Ratchets and zaps", w: "A low thump on the chord's root, bursts on a tuned string drum with each gap shorter than the last, and saws sweeping down.",
     l: [["Thump, 16 steps", 16, 33], ["Ratchets, 11 at half speed", 11, 50], ["Zaps, 7 at a third", 7, 38]] },
-  { n: "Tissue and clank", w: "A struck pipe in seven, tissue paper stroked over a microphone, and a soft tuned skin in five. High on F2 a shaker fills in between the strokes, and some of the pipe turns to a one-bit buzz.",
+  { n: "Tissue and clank", w: "A struck pipe in seven, tissue paper stroked over a microphone, and a soft tuned skin in five.",
     l: [["Pipe, 7 at half speed", 7, 48], ["Paper, 16 steps", 16, 60], ["Skin, 5 at a third", 5, 43]] },
-  { n: "Sparse gongs", w: "A low gong on the chord's root and a higher one, in loops of four and five that line up only every 60 bars. High on F2, rolls with soft mallets swell into the low gong.",
+  { n: "Sparse gongs", w: "A low gong on the chord's root and a higher one, in loops that line up only every 60 bars.",
     l: [["Low gong, a step a bar", 4, 33], ["High gong, 5 longer steps", 5, 50], ["Mallet roll, 12 hits", 12, 33]] },
-  { n: "Chaotic clicks", w: "The rhythm is one number fed back into itself. Low on F2 it swings between two values, a steady pulse. Past two fifths it stops repeating. A second number plays a tabla, and glass rings where the two come close.",
+  { n: "Chaotic clicks", w: "The rhythm is one number fed back into itself: a steady pulse low on F2, and past two fifths it never repeats.",
     l: [["Wood, the number itself", 16, 60], ["Tabla, the second number", 16, 48], ["Glass, where they meet", 16, 64]] },
+  { n: "Rotating kit", w: "Kick, snare and hats. High on F2 they trade places for a bar: the kick's rhythm on the snare, the snare's on the hat. F1 and F3 slide the whole kit between four sets of drums.",
+    l: [["Kick, on the chord's root", 16, 28], ["Snare and its ghosts", 16, 48], ["Hats", 16, 56]] },
 ];
-/* as texs.c has them. A row that isn't notes stands for how far back a piece was taken, or how loud it is */
 const TEXS = [
-  { n: "Grains", w: "Crumbs of what the arp and percussion have just played, thrown back in rhythm. F3 adds bursts an octave up, then pieces backwards, then stutters. It needs F1 or F2 up.",
+  { n: "Grains", w: "Crumbs of what the arp and the drums have just played, thrown back in rhythm, an octave up and backwards.",
     l: [["Crumbs, 16 steps", 16, 60], ["Octave bursts, 7 at half speed", 7, 60], ["Backwards, 5 at a third", 5, 60]] },
-  { n: "Tape haze", w: "The echo's own tape read slowly, an octave down, then backwards, then two octaves down, with a wow that deepens. High on F3 the haze goes back onto the tape. It needs F1 or F2 up.",
+  { n: "Tape haze", w: "The echo's own tape read slowly, an octave down, then backwards, then two octaves down.",
     l: [["Half speed, 8 beats", 8, 60], ["Backwards, 6 beats", 6, 60], ["Quarter speed, 3 long steps", 3, 60]] },
-  { n: "Tuned rain", w: "Rain in gusts. F3 adds drops close by, then drips that each rise into a note of the chord. High up it is a downpour and the drips double. It plays on its own.",
+  { n: "Tuned rain", w: "Rain in gusts, drops close by, and drips that each rise into a note of the chord.",
     l: [["Rain, a gust a beat", 8, 60], ["Drops, 16 steps", 16, 60], ["Drips, 11 at half speed", 11, 72]] },
-  { n: "Frozen chords", w: "It catches a second of the reverb early in each chord and holds it as a drone. If the catch is out of tune with the chord it tries again, so a drone can come in late. F3 adds a low octave and bright pieces, then chops the drone into a rhythm. It needs F1 or F2 up.",
-    l: [["The drone and its chop, 16 steps", 16, 60], ["An octave down, 4 beats", 4, 60], ["An octave up, 7 at half speed", 7, 60]] },
+  { n: "Frozen chords", w: "It catches a second of the reverb early in each chord and holds it as a drone.",
+    l: [["The drone and its chop", 16, 60], ["An octave down, 4 beats", 4, 60], ["An octave up, 7 at half speed", 7, 60]] },
 ];
-const QUADS = [ARPS, PERCS, TEXS], Q3 = [0, 1, 2], L9 = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-const HD = 12, LW = 39, MODEL = 55.7, PLAN = 60;        /* web/qd_wasm.c's HEAD and LANEW; host/measure.sh: the heaviest three, faders at full, in points; budget.json's total */
-let f = [0.45, 0.45, 0.45], bpm = 96, vol = 0.8, seed = 7, pick = [0, 0, 0], light = 1, playing = true;
+const held = [["The root, a step a chord", 4, 26], ["A colour of the chord", 4, 45], ["Another, higher", 4, 45]], struck = [["The root", 16, 45], ["A colour of the chord", 16, 48], ["Another, higher", 16, 48]];
+const PADS = [
+  { n: "Drone", w: "Two long notes: the chord's root and one colour.", l: held },
+  { n: "Super", w: "Three voices of slightly detuned saws. Notes two chords share are held; the others go to the nearest.", l: held },
+  { n: "Strings", w: "Three voices of slow strings. Notes two chords share are held; the others go to the nearest.", l: held },
+  { n: "Pad", w: "A soft pad. Notes two chords share are held; the others go to the nearest.", l: held },
+  { n: "Rhodes stabs", w: "Short chords off the beat, one in four thrown into the echo.", l: struck },
+  { n: "Rhodes", w: "A comping hand. Each bar deals one of four rhythms.", l: struck },
+];
+const QUADS = [ARPS, PERCS, TEXS, PADS], PART = ["Arp", "Breaks", "Texture", "Pad"], ORDER = [0, 1, 3, 2], Q4 = up(4), L12 = up(12);
+/* web/qd_wasm.c's state: where each number is */
+const HD = 66, LW = 39, BPM = 1, ON = 2, KEY = 3, PROG = 4, CHORD = 5, INST = 6, HARBOR = 10, DUE = 11, LEAN = 14, OPEN = 15, V = 20, X = 24, COST = 28, PATH = 29, PLACE = 30, MINE = 31, REC = 32, MOVES = 33, ARC = 35, BUILD = 36, LED = 37, TIME = 45, SEED = 46, NONE = 255;
+let f = [1, 1, 1, 0], vol = 0.8, seed = 7, pins = [-1, -1, -1, -1];
 try {
-  const s = JSON.parse(localStorage.getItem("quadrants-1") || "null");
-  if (s) { f = [clamp(+s.f1 || 0, 0, 1), clamp(+(s.f2 ?? 0.45) || 0, 0, 1), clamp(+(s.f3 ?? 0.45) || 0, 0, 1)]; bpm = clamp(s.bpm | 0, 40, 120); vol = clamp(+s.vol || 0, 0, 1); seed = (s.seed >>> 0) || 7; pick = [s.arp & 3, s.perc & 3, s.tex & 3]; }
+  const s = JSON.parse(localStorage.getItem("quadrants-5") || "null");
+  if (s) { f = Q4.map((i) => clamp(+s.f[i] || 0, 0, 1)); vol = clamp(+s.vol || 0, 0, 1); seed = (s.seed >>> 0) || 7; pins = Q4.map((q) => clamp(s.pins[q] | 0, -1, QUADS[q].length - 1)); }
 } catch (e) {}
-const save = () => { try { localStorage.setItem("quadrants-1", JSON.stringify({ f1: f[0], f2: f[1], f3: f[2], bpm, vol, seed, arp: pick[0], perc: pick[1], tex: pick[2] })); } catch (e) {} };
+const save = () => { try { localStorage.setItem("quadrants-5", JSON.stringify({ f, vol, seed, pins })); } catch (e) {} };
 
 /* the instrument: in an AudioWorklet where there is one, on the page where not */
 class QDCore {
   constructor(o) {
     this.w = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), {}).exports;
-    this.w.qw_init(o.seed);
-    for (const m of o.first) this.cmd(m);
     this.ratio = 48000 / o.rate; this.f = new Float32Array(16384); this.r = 0; this.n = 0; this.pos = 0; this.since = 0; this.vol = this.g = o.vol;
+    this.cmd(o.first);
   }
   cmd(m) {
     const w = this.w;
-    if (m.t === "f") w.qw_fader(m.i, m.v); else if (m.t === "bpm") w.qw_bpm(m.v); else if (m.t === "play") w.qw_play(m.v);
-    else if (m.t === "seed") w.qw_seed(m.v >>> 0); else if (m.t === "pick") w.qw_preset(m.i, m.v); else if (m.t === "light") w.qw_light(m.v); else if (m.t === "vol") this.vol = m.v;
+    if (m.t === "f") w.qw_fader(m.i, m.v); else if (m.t === "b") w.qw_buttons(m.v); else if (m.t === "pin") w.qw_preset(m.i, m.v);
+    else if (m.t === "hands") w.qw_hands(); else if (m.t === "vol") this.vol = m.v;
+    else if (m.t === "go") {              /* from the start: the sliders first, as on the SP-1 */
+      w.qw_init(m.seed); m.f.forEach((v, i) => w.qw_fader(i, v)); w.qw_wake(m.seed); m.pins.forEach((p, q) => { if (p >= 0) w.qw_preset(q, p); });
+    }
   }
   look() {
     const w = this.w, n = w.qw_log_take();
-    return { st: new Float32Array(w.memory.buffer, w.qw_state(), 12 + 9 * 39).slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice() };
+    return { st: new Float32Array(w.memory.buffer, w.qw_state(), 66 + 12 * 39).slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice() };
   }
   run(L, R) {
     const f = this.f, w = this.w, need = Math.ceil(this.pos + L.length * this.ratio) + 2;
@@ -257,180 +294,204 @@ registerProcessor("quadrants", class extends AudioWorkletProcessor {
   process(_, o) { const m = this.c.run(o[0][0], o[0][1]); if (m) this.port.postMessage(m); return true; }
 });`;
 const wasm = Uint8Array.from(atob("@@WASM@@"), (c) => c.charCodeAt(0));
-const first = () => [...Q3.map((i) => ({ t: "pick", i, v: pick[i] })), { t: "light", v: light }, ...Q3.map((i) => ({ t: "f", i, v: f[i] })), { t: "bpm", v: bpm }, { t: "play", v: playing ? 1 : 0 }];
-let pre = new QDCore({ wasm, seed, first: first(), rate: 48000, vol });
-let ctx = null, sink = null, S = null, notes = [], marks = [], T = 0, saidAt = -1e4, said = 0, starts = Array(9).fill(-1), lastChord = "", tAt = 0;
-const send = (m) => { if (sink) sink(m); else if (pre) pre.cmd(m); };
+const first = () => ({ t: "go", seed, f, pins });
+const pre = new QDCore({ wasm, first: first(), rate: 48000, vol });
+let ctx = null, sink = null, S = null, notes = [], marks = [], lastChord = "", seen = 0;
+const send = (m) => { if (sink) sink(m); else pre.cmd(m); };
 
-/* the lines' rows */
-const rows = [], shown = [-1, -1, -1];
+/* the names, as the instrument has them */
+const dec = new TextDecoder(), text = (a) => { const u = new Uint8Array(pre.w.memory.buffer); let e = a; while (u[e]) e++; return dec.decode(u.slice(a, e)); };
+const chordName = (p, c) => text(pre.w.qw_chord(p, c));
+const H = up(16).map((h) => { const n = (k) => pre.w.qw_harbor_number(h, k); return { n: text(pre.w.qw_harbor(h, 0)), s: text(pre.w.qw_harbor(h, 1)), key: n(0), bars: n(3), at: [8, 4, 2, 1].map((b) => h & b ? 1 : 0) }; });
+
+/* the map: across F1 and F2, down F3 and F4, each step one slider */
+const GRAY = [0, 1, 3, 2];
+$("map").innerHTML = GRAY.flatMap((r) => GRAY.map((c) => { const h = c * 4 + r, a = H[h];
+  return `<button class="hb" type="button" id="h${h}"><div class="mk" aria-hidden="true">${a.at.map((v) => `<i${v ? ' class="u"' : ""}></i>`).join("")}</div><b>${a.n}</b><span>${KEYS[a.key]} ${a.s}</span></button>`; })).join("");
+let sail = null;
+for (const h of up(16)) $("h" + h).addEventListener("click", () => { send({ t: "hands" }); sail = { t: performance.now(), from: [...f], to: H[h].at }; });
+
+/* the parts */
+$("quads").innerHTML = ORDER.map((q) => `<section><h2 id="nm${q}"></h2><div class="pt">${PART[q]}, <span id="lv${q}"></span></div><p class="what" id="what${q}"></p><div id="loops${q}"></div>
+  <label class="pin" for="pin${q}">Hold this part to one instrument, to test it<select id="pin${q}"><option value="-1">The harbor chooses</option>${QUADS[q].map((a, i) => `<option value="${i}">${a.n}</option>`).join("")}</select></label></section>`).join("");
+const rows = [], shown = [-1, -1, -1, -1];
 function build(q, p) {
-  shown[q] = p;
-  $("what" + q).textContent = QUADS[q][p].w;
-  if (q === 0) $("foot").textContent = "The last 12 seconds. Under the notes: a tick each time an arp line starts again, the percussion's hits, and the textures' pieces as bars. " + ARPS[p].f;
-  $("loops" + q).innerHTML = QUADS[q][p].l.map(([n, k], i) => { const l = q * 3 + i; return `<div class="loop" style="--c:${COL[l]}"><div class="lh"><b style="color:${COL[l]}">${n}</b><span id="ls${l}"></span></div>
+  shown[q] = p; $("nm" + q).textContent = QUADS[q][p].n; $("what" + q).textContent = QUADS[q][p].w;
+  $("loops" + q).innerHTML = QUADS[q][p].l.map(([n, k], i) => { const l = q * 3 + i; return `<div class="loop" style="--c:${COL[l]}"><div class="lh"><b style="color:${COL[l]}">${n}</b></div>
   <div class="steps" id="sr${l}">${`<div class="s"><i></i></div>`.repeat(k)}</div><div class="wv"><i id="wv${l}"></i></div></div>`; }).join("");
   for (let l = q * 3; l < q * 3 + 3; l++) rows[l] = [...$("sr" + l).children];
 }
-QUADS.forEach((Q, q) => { $("pre" + q).innerHTML = Q.map((a, i) => `<button class="pb" type="button" id="pb${q}${i}">${a.n}</button>`).join(""); });
+const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+window.qd = () => ({ S, notes, f });
 
-const dec = new TextDecoder();
-const names = {};
-function chordName(p, c) {
-  const k = p + "." + c;
-  if (!(k in names)) { const w = nameCore.w, u = new Uint8Array(w.memory.buffer), a = w.qw_chord(p, c); let e = a; while (u[e]) e++; names[k] = dec.decode(u.slice(a, e)); }
-  return names[k];
-}
-const nameCore = pre;
-window.qdNotes = () => notes;
+/* the engine's clock, between its messages */
+let t0 = 0;
+const clockT = () => (S && S[ON] ? Math.min(performance.now() / 1000 + t0, seen + 0.3) : seen);
 function onState(m) {
-  S = m.st; tAt = performance.now();
+  S = m.st; const T = S[TIME], n = performance.now() / 1000;
+  if (Math.abs(n + t0 - T) > 0.15) t0 = T - n; else t0 += (T - n - t0) * 0.05;
+  seen = T;
   for (let i = 0; i < m.lg.length; i += 4) {
     const [t, l, n, v] = m.lg.slice(i, i + 4);
     if (v > 0) notes.push({ t, l, n, v, e: 0 });
     else for (let k = notes.length - 1; k >= 0; k--) if (notes[k].l === l && !notes[k].e) { notes[k].e = t; break; }
-    T = Math.max(T, t);
   }
-  for (const l of L9) {
-    const n = S[HD + l * LW + 38];
-    if (l < 3 && starts[l] >= 0 && n !== starts[l]) marks.push({ t: clockT(), l });
-    starts[l] = n;
-  }
-  const c = `${chordName(S[4], S[5])}`, name = c + " in " + KEYS[S[3]];
-  if (name !== lastChord) { lastChord = name; $("chord").textContent = name; marks.push({ t: clockT(), l: -1, c }); }
-  const line = [0, 1, 2, 3].map((i) => chordName(S[4], i)).join(", ");
-  const sub = `${S[1]} BPM, ${S[6] === 1 ? "six" : "four"} bars a chord: ${line}.`;
-  if ($("sub").textContent !== sub) $("sub").textContent = sub;
-  while (notes.length && notes[0].t < T - 14) notes.shift();
+  const c = chordName(S[PROG], S[CHORD]), name = `${c} in ${KEYS[S[KEY]]}`;
+  if (name !== lastChord) { lastChord = name; put("chord", name); marks.push({ t: T, c, k: S[HARBOR] }); }
+  while (notes.length && (notes[0].e || notes[0].t) < T - 14) notes.shift();
   while (marks.length && marks[0].t < T - 14) marks.shift();
 }
-/* the time now, between messages: the engine's clock is only seen when a note lands */
-let t0 = null;
-const clockT = () => { const n = performance.now() / 1000; if (t0 === null) t0 = T - n; if (T > n + t0 || T < n + t0 - 6) t0 = T - n; return n + t0; };
-
-const lamp = (el, v, c) => { el.style.background = v > 0.02 ? `color-mix(in srgb, ${c} ${Math.round(clamp(v, 0, 1) * 100)}%, #6f7672)` : ""; };
+const lamp = (el, v) => { el.style.background = v > 0.02 ? `color-mix(in srgb, #ffffff ${Math.round(Math.pow(clamp(v, 0, 1), 0.6) * 100)}%, #6f7672)` : ""; };
+const RESTS = ["", "the texture", "the texture and a pad note", "the texture, a pad note and the pad's own voice"];
+function where() {
+  const p = S[PATH], T = "T" + (S[PLACE] + 1), mine = Q4.filter((i) => S[MINE] & (1 << i)).map((i) => "F" + (i + 1)).join(" and ");
+  let t = S[REC] ? `Recording a mix: ${S[MOVES]} move${S[MOVES] === 1 ? "" : "s"}. Let go of PLAY to loop it.` : p === 3 ? `Going round a mix of ${S[MOVES]} moves.` : p === 2 ? `At ${T}'s place. Tap ${T} again to go back to the sliders.` : p === 1 ? (S[PLACE] === NONE ? "Gliding back to the sliders." : `Gliding to ${T}'s place over two bars.`) : "Following the sliders.";
+  if (p && mine) t += ` ${mine} ${mine.includes("and") ? "are" : "is"} in your hand.`;
+  if (S[DUE] !== NONE) t += ` Entering ${H[S[DUE]].n}.`;
+  if (S[BUILD]) t += " Building: let go for the drop."; else if (S[X + 3] >= 0.3 && S[ON]) t += ` Bar ${S[ARC] + 1} of 8${S[ARC] === 6 ? ", rolls" : S[ARC] === 7 ? ", then a pause" : ""}.`;
+  return S[ON] ? t : "Stopped. " + t;
+}
 function draw() {
   requestAnimationFrame(draw);
-  if (pre && !sink) {                    /* before Start: the notes alone, in real time */
+  if (sail) {
+    const u = clamp((performance.now() - sail.t) / 4000, 0, 1), s = u * u * (3 - 2 * u);
+    for (const i of Q4) setF(i, sail.from[i] + (sail.to[i] - sail.from[i]) * s);
+    if (u >= 1) sail = null;
+  }
+  if (!sink) {                           /* before Start: the notes alone, in real time */
     const n = performance.now(), d = clamp(Math.floor(n - (draw.at || n)), 0, 100);
     if (!draw.at || d) { draw.at = n; pre.w.qw_skip(d); onState(pre.look()); }
   }
   if (!S) return;
-  for (const q of Q3) if (S[6 + q] !== shown[q]) build(q, S[6 + q]);
-  const top = [0, 0, 0];
-  for (const l of L9) {
-    const q = Math.floor(l / 3), o = HD + l * LW, lv = S[o + 4], w = S[o + 3], g = S[o + 5];
-    top[q] = Math.max(top[q], g * lv);
+  for (const q of Q4) if (S[INST + q] !== shown[q]) build(q, S[INST + q]);
+  const h = H[S[HARBOR]], x = [...S.slice(X, X + 4)];
+  put("sub", `${h.n}'s key, ${KEYS[S[KEY]]} ${h.s}, ${h.bars === 4 ? "four" : "two"} bars a chord: ${Q4.map((i) => chordName(S[PROG], i)).join(", ")}.`);
+  put("bl", Math.round(S[BPM]) + " BPM"); put("pl", S[ON] ? "playing" : "stopped"); put("where", where());
+  put("cpu", `About ${S[COST].toFixed(0)} of the 57.5 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
+  H.forEach((a, i) => {
+    const w = a.at.reduce((p, v, k) => p * (v ? x[k] : 1 - x[k]), 1), y = Math.sqrt(w), e = $("h" + i);
+    e.style.setProperty("--w", y.toFixed(3)); e.className = "hb" + (y > 0.55 ? " lit" : "") + (i === S[HARBOR] ? " key" : "") + (i === S[DUE] ? " due" : "");
+  });
+  for (const i of Q4) $("f" + (i + 1)).style.setProperty("--w", S[V + i]);
+  const loud = [0, 0, 0, 0];
+  for (const l of L12) {
+    const q = Math.floor(l / 3), o = HD + l * LW, lv = S[o + 4], g = S[o + 5];
+    loud[q] = Math.max(loud[q], lv);
     rows[l].forEach((el, s) => {
-      el.className = "s" + (S[o + 6 + s] === 1 ? " on" : "") + (s === S[o + 2] ? " at" : "") + (s === S[o + 2] && g > 0.5 && playing ? " hit" : "");
-      el.firstChild.style.setProperty("--y", clamp((S[o + 22 + s] - QUADS[q][shown[q]].l[l % 3][2]) / 26, 0, 1) * 37 + "px");
+      el.className = "s" + (S[o + 6 + s] === 1 ? " on" : "") + (s === S[o + 2] ? " at" : "") + (s === S[o + 2] && g > 0.5 && S[ON] ? " hit" : "");
+      el.firstChild.style.setProperty("--y", clamp((S[o + 22 + s] - QUADS[q][shown[q]].l[l % 3][2]) / 28, 0, 1) * 37 + "px");
     });
-    $("wv" + l).style.transform = `scaleX(${w * lv})`;
-    const gap = (S[HD + LW + 2] - S[HD + 2] + 12) % 12;
-    const t = lv < 0.02 ? "waiting for F" + (q + 1) : `${Math.round(lv * 100)}% in` + (shown[0] === 1 && l === 1 ? (gap ? `, ${gap} step${gap > 1 ? "s" : ""} ahead` : ", together with the first") : "");
-    if ($("ls" + l).textContent !== t) $("ls" + l).textContent = t;
-    if (l < 3) lamp($("p" + l), playing ? lv * (0.1 + 0.25 * w + 0.65 * g) : 0, COL[l]);
+    $("wv" + l).style.transform = `scaleX(${q === 3 ? (rows[l].some((e) => e.classList.contains("on")) || S[o + 5] > 0 ? lv : 0) : S[o + 3] * lv})`;
   }
-  const tell = performance.now() - saidAt < 1000;      /* as on the device: which preset, for a second */
-  for (let i = 0; i < 4; i++) lamp($("t" + "0abc"[i]), tell ? (i === pick[said] ? 1 : 0) : i < 3 && playing ? top[i] : 0, "#ffffff");
-  lamp($("p3"), playing && (S[0] + 3) % 4 === 0 ? 0.5 : 0, "#ffffff");
+  for (const q of Q4) put("lv" + q, loud[q] < 0.03 ? "silent here" : (S[OPEN] >> q) & 1 ? "playing" : "in a break");
+  const leg = ORDER.map((q) => `<div><b style="color:${COL[q * 3]}">${PART[q]}</b> <span>${loud[q] < 0.03 ? "silent" : QUADS[q][shown[q]].n}</span></div>`).join("");
+  if (draw.leg !== leg) $("leg").innerHTML = draw.leg = leg;
+  for (let i = 0; i < 8; i++) lamp($("t" + i), S[LED + i] / 255);
+  const sd = S[SEED] * 65536 + S[SEED + 1];
+  if (sd !== seed) { seed = sd; show(); }
   roll();
 }
 const cv = $("pr"), g2 = cv.getContext("2d");
 function roll() {
-  const W = cv.clientWidth, H = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
-  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
-  g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, H);
-  const now = clockT(), tex = 58, hits = 60, foot = 42 + hits + tex, top = 26, x = (t) => W - (now - t) / 12 * W, y = (n) => top + (1 - (n - 38) / 64) * (H - foot - top - 8);
+  const W = cv.clientWidth, HH = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(HH * d)) { cv.width = Math.round(W * d); cv.height = Math.round(HH * d); }
+  g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, HH);
+  const now = clockT(), tex = 62, hits = 64, foot = hits + tex, top = 26, x = (t) => W - (now - t) / 12 * W, y = (n) => top + (1 - (n - 24) / 78) * (HH - foot - top - 8);
+  g2.fillStyle = "#123940"; g2.fillRect(0, HH - foot, W, 1); g2.fillRect(0, HH - tex, W, 1);
   g2.font = "600 13px Archivo, system-ui, sans-serif";
-  for (const m of marks) {
-    if (m.l < 0) { g2.fillStyle = "#1b4a52"; g2.fillRect(x(m.t), 0, 1, H - foot); g2.fillStyle = "#a6c0bb"; g2.fillText(m.c, x(m.t) + 6, 17); }
-    else { g2.fillStyle = COL[m.l]; g2.fillRect(x(m.t), H - foot + 6 + m.l * 11, 2, 8); }
-  }
-  for (const n of notes) {
-    if (n.l > 5) {                       /* the textures: a bar as long as the piece */
-      const a = x(n.t), e = x(n.e || Math.min(now, n.t + 3));
-      g2.globalAlpha = 0.2 + 0.6 * n.v / 127; g2.fillStyle = COL[n.l]; g2.fillRect(a, H - tex + 6 + (n.l - 6) * 17, Math.max(3, e - a), 10);
-      continue;
-    }
-    if (n.l > 2) {                       /* the percussion: a dot, as big as it is loud */
-      g2.globalAlpha = 0.45 + 0.55 * n.v / 127; g2.fillStyle = COL[n.l];
-      g2.beginPath(); g2.arc(x(n.t), H - tex - hits + 12 + (n.l - 3) * 18, 2 + 5 * n.v / 127, 0, 7); g2.fill();
-      continue;
-    }
-    const a = x(n.t), e = x(n.e || Math.min(now, n.t + 3));
-    g2.globalAlpha = 0.35 + 0.65 * n.v / 110; g2.fillStyle = COL[n.l];
-    g2.fillRect(a, y(n.n) - 3, Math.max(3, e - a), 6);
+  for (const m of marks) { g2.fillStyle = "#1b4a52"; g2.fillRect(x(m.t), 0, 1, HH - foot); g2.fillStyle = "#a6c0bb"; g2.fillText(m.c, x(m.t) + 6, 17); }
+  for (const n of [...notes].sort((a, b) => (b.l > 8) - (a.l > 8))) {
+    const a = x(n.t), e = x(n.e || now); g2.fillStyle = COL[n.l];
+    if (n.l > 8) { g2.globalAlpha = 0.3 + 0.4 * n.v / 127; g2.fillRect(a, y(n.n) - 5, Math.max(3, e - a), 10); }                              /* the pads */
+    else if (n.l > 5) { g2.globalAlpha = 0.2 + 0.6 * n.v / 127; g2.fillRect(a, HH - tex + 8 + (n.l - 6) * 17, Math.max(3, e - a), 10); }    /* the textures: as long as the piece */
+    else if (n.l > 2) { g2.globalAlpha = 0.45 + 0.55 * n.v / 127; g2.beginPath(); g2.arc(a, HH - foot + 13 + (n.l - 3) * 18, 2 + 5 * n.v / 127, 0, 7); g2.fill(); }   /* hits: as big as they are loud */
+    else { g2.globalAlpha = 0.35 + 0.65 * n.v / 110; g2.fillRect(a, y(n.n) - 3, Math.max(3, e - a), 6); }
   }
   g2.globalAlpha = 1;
 }
 
 /* the controls */
-const code = () => `QD1 ${seed.toString(16).padStart(8, "0")} arp=${pick[0] + 1} f1=${Math.round(f[0] * 100)} perc=${pick[1] + 1} f2=${Math.round(f[1] * 100)} tex=${pick[2] + 1} f3=${Math.round(f[2] * 100)} bpm=${bpm}`;
+const code = () => `QD5 ${seed.toString(16).padStart(8, "0")} f=${f.map((v) => Math.round(v * 100)).join(",")} pin=${pins.map((p) => p + 1).join(",")}`;
 function show() {
   f.forEach((v, q) => { $("f" + (q + 1)).style.setProperty("--v", v); $("f" + (q + 1)).setAttribute("aria-valuenow", Math.round(v * 100)); });
-  $("bl").textContent = bpm + " BPM"; $("vl").textContent = "vol " + Math.round(vol * 100);
-  $("play").classList.toggle("lit", playing); $("play").setAttribute("aria-pressed", playing);
+  $("vl").textContent = "vol " + Math.round(vol * 100);
   if (document.activeElement !== $("code")) $("code").value = code();
-  for (const q of Q3) for (let i = 0; i < 4; i++) $("pb" + q + i).setAttribute("aria-pressed", i === pick[q]);
-  for (const v of [0, 1]) $("lt" + v).setAttribute("aria-pressed", v === light);
+  for (const q of Q4) $("pin" + q).value = pins[q];
   save();
 }
 const setF = (q, v) => { f[q] = clamp(v, 0, 1); send({ t: "f", i: q, v: f[q] }); show(); };
-for (const q of Q3) {
+for (const q of Q4) {
   const el = $("f" + (q + 1)), drag = (e) => { const r = el.getBoundingClientRect(); setF(q, 1 - (e.clientY - r.top - 13) / (r.height - 26)); };
-  el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); drag(e); });
+  el.addEventListener("pointerdown", (e) => { sail = null; el.setPointerCapture(e.pointerId); drag(e); });
   el.addEventListener("pointermove", (e) => { if (el.hasPointerCapture(e.pointerId)) drag(e); });
-  el.addEventListener("keydown", (e) => { const d = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1, Home: -1, End: 1 }[e.key]; if (d) { e.preventDefault(); setF(q, f[q] + d); } });
+  el.addEventListener("keydown", (e) => { const d = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1, Home: -1, End: 1 }[e.key]; if (d) { e.preventDefault(); sail = null; setF(q, f[q] + d); } });
+  $("pin" + q).addEventListener("change", (e) => { pins[q] = +e.target.value; send({ t: "pin", i: q, v: pins[q] }); show(); });
 }
-const setBpm = (v) => { bpm = clamp(v, 40, 120); send({ t: "bpm", v: bpm }); show(); };
-$("ff").addEventListener("click", () => setBpm(bpm + 4));
-$("rw").addEventListener("click", () => setBpm(bpm - 4));
+/* the buttons, as bits held down: by fingers, by keys, and kept down for a mouse */
+const BITS = [1, 2, 4, 8, 16, 32, 64, 128], CODE = { Digit1: 1, Digit2: 2, Digit3: 4, Digit4: 8, KeyP: 16, Period: 32, Comma: 64, ShiftLeft: 128, ShiftRight: 128 };
+let finger = 0, keys = 0, kept = 0, was = 0;
+function press() {
+  const b = finger | keys | kept;
+  if (b !== was) { was = b; send({ t: "b", v: b }); }
+  for (const i of BITS) $("b" + i).classList.toggle("dn", !!(b & i));
+  for (const i of [16, 128]) $("k" + i).setAttribute("aria-pressed", !!(kept & i));
+}
+for (const i of BITS) {
+  const el = $("b" + i), up_ = () => { finger &= ~i; press(); };
+  el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); finger |= i; press(); });
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(n, up_);
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); finger |= i; press(); } });
+  el.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); up_(); } });
+}
+for (const i of [16, 128]) $("k" + i).addEventListener("click", () => { kept ^= i; press(); });
+const typing = (e) => /INPUT|SELECT/.test(e.target.tagName);
+addEventListener("keydown", (e) => { const b = CODE[e.code]; if (b && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey) { keys |= b; press(); } });
+addEventListener("keyup", (e) => { const b = CODE[e.code]; if (b) { keys &= ~b; press(); } });
+addEventListener("blur", () => { finger = keys = 0; press(); });
 const setVol = (v) => { vol = clamp(Math.round(v * 10) / 10, 0, 1); send({ t: "vol", v: vol }); show(); };
 $("vu").addEventListener("click", () => setVol(vol + 0.1));
 $("vd").addEventListener("click", () => setVol(vol - 0.1));
-$("play").addEventListener("click", () => { playing = !playing; send({ t: "play", v: playing ? 1 : 0 }); show(); });
-const setSeed = (s) => { seed = (s >>> 0) || 1; if (!playing) { playing = true; send({ t: "play", v: 1 }); } send({ t: "seed", v: seed }); show(); };
-const setPick = (q, p) => { pick[q] = p & 3; said = q; saidAt = performance.now(); send({ t: "pick", i: q, v: pick[q] }); show(); };
-for (const q of Q3) {
-  for (let i = 0; i < 4; i++) $("pb" + q + i).addEventListener("click", () => setPick(q, i));
-  $("t" + (q + 1)).addEventListener("click", () => setPick(q, pick[q] + 1));
-}
-for (const v of [0, 1]) $("lt" + v).addEventListener("click", () => { light = v; send({ t: "light", v }); show(); });
-$("roll").addEventListener("click", () => setSeed(Math.random() * 4294967296));
 $("copy").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(code()); $("msg").textContent = "Copied. Paste it into a request to say which roll you mean."; }
+  try { await navigator.clipboard.writeText(code()); $("msg").textContent = "Copied. Paste it into a request to say which place you mean."; }
   catch (e) { $("code").focus(); $("code").select(); $("msg").textContent = "Copying isn't allowed here: the code is selected, copy it by hand."; }
 });
+const clear = () => { notes = []; marks = []; lastChord = ""; seen = 0; };
 const load = () => {
-  const text = $("code").value, m = /QD1\s+([0-9a-f]{1,8})\b/i.exec(text), has = (k) => { const x = new RegExp("\\b" + k + "=(\\d+)", "i").exec(text); return x ? +x[1] : null; };
-  if (!m) { $("msg").textContent = "That isn't a Quadrants code. It starts with QD1."; return; }
-  $("code").blur();
-  setPick(2, (has("tex") || 1) - 1);
-  setPick(1, (has("perc") || 1) - 1);
-  setPick(0, (has("arp") || 1) - 1);    /* (a stage 1 code has no arp: it was the first) */
-  if (has("f1") !== null) setF(0, has("f1") / 100);
-  setF(1, (has("f2") || 0) / 100);      /* (an older code has no percussion or texture: it had none) */
-  setF(2, (has("f3") || 0) / 100);
-  if (has("bpm")) setBpm(has("bpm"));
-  setSeed(parseInt(m[1], 16)); $("msg").textContent = "Loaded.";
+  const c = $("code").value, m = /QD5\s+([0-9a-f]{1,8})\b/i.exec(c), four = (k) => { const x = new RegExp("\\b" + k + "=(-?\\d+),(-?\\d+),(-?\\d+),(-?\\d+)", "i").exec(c); return x ? x.slice(1).map(Number) : null; };
+  if (!m) { $("msg").textContent = "That isn't a code from this version. Those start with QD5."; return; }
+  $("code").blur(); sail = null;
+  seed = parseInt(m[1], 16) || 1; f = (four("f") || [0, 0, 0, 0]).map((v) => clamp(v / 100, 0, 1)); pins = (four("pin") || [0, 0, 0, 0]).map((p, q) => clamp(p - 1, -1, QUADS[q].length - 1));
+  clear(); send(first()); show(); $("msg").textContent = "Loaded, from the start.";
 };
 $("load").addEventListener("click", load);
 $("code").addEventListener("keydown", (e) => { if (e.key === "Enter") load(); });
+$("keys").innerHTML = [
+  ["T1 to T4, tapped", "The sound glides to a saved place over two bars. Tap again and it glides back to the sliders."],
+  ["T1 to T4, held 1.5 s", "Saves where the sound is now. They begin as Lush synths, Dub, Doom and City pop."],
+  ["PLAY held, then T's", "Records a mix: each T is a move. Let go of PLAY and it loops. Move a slider and only that one is yours."],
+  ["PLAY tapped", "Start and stop."], ["PLAY held 0.6 s", "The last mix off or on."],
+  ["RWD, FFWD tapped", "4 BPM slower or faster."], ["RWD held", "The record drags, pitch and all."], ["FFWD held, let go", "A build, then a beat of silence, then everything lands."],
+  ["•• and T, held", "T1 repeats the echo, T2 stops the tape, T3 runs it backwards, T4 freezes the reverb."],
+  ["•• and RWD, FFWD", "The key a fifth down or up, from the next bar."], ["•• and PLAY", "New lines. The key, the places and the mix stay."],
+].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
 
 /* the lights' number */
-const bits = Array(8).fill(false);
+const bits = Array(8).fill(false), MODEL = [51.2, 65.9], MOST = [56.4, 66.8];     /* host/measure.sh: the middle's average and worst block, and the highest anywhere */
+let which = 0;
 $("lamps").innerHTML = "<span></span>" + [8, 4, 2, 1].map((v) => `<span>${v}</span>`).join("") +
   ["Above T1–T4: tens", "Side lights: ones"].map((n, r) => `<span class="t">${n}</span>` + [8, 4, 2, 1].map((v, i) => `<button class="lm" type="button" id="lm${r * 4 + i}" aria-pressed="false" aria-label="${n}, the light worth ${v}"></button>`).join("")).join("");
 function number() {
-  const v = (r) => [8, 4, 2, 1].reduce((a, w, i) => a + (bits[r * 4 + i] ? w : 0), 0), n = v(0) * 10 + v(1);
-  if (!n) { $("num").textContent = "–"; $("say").textContent = "Tap the lights that are on while you hold T4, with Slow strums, Ratchets and Frozen chords playing and F1, F2 and F3 all the way up. On the side, 8 is the •• end and 1 is next to PLAY. I expect about 81."; return; }
+  for (const i of [0, 1]) $("m" + i).setAttribute("aria-pressed", i === which);
+  const v = (r) => [8, 4, 2, 1].reduce((a, w, i) => a + (bits[r * 4 + i] ? w : 0), 0), n = v(0) * 10 + v(1), at = (x) => Math.round(x * 1.44);
+  if (!n) { $("num").textContent = "–"; $("say").textContent = `Hold the two T's with all four sliders in the middle, then tap the lights that are on. On the side, 8 is the •• end and 1 is next to PLAY. I expect about ${at(MODEL[which])}.`; return; }
   $("num").textContent = n + "%";
   if (v(1) > 9) { $("say").textContent = "The side lights never add up to more than 9, so check those again."; return; }
-  const k = n / MODEL, full = Math.round(PLAN * k);
-  $("say").textContent = `That is ${k.toFixed(2)} times the model's ${MODEL}. With all four quadrants playing at their full share, the audio would then use about ${full}%. ` +
-    (full <= 88 ? "Glag starts dropping notes at 88%, so the plan fits." : `Glag starts dropping notes at 88%, so the shares have to shrink to about ${Math.floor(88 / k)} points in total.`);
+  const k = n / MODEL[which], full = Math.round(MOST[which] * k);
+  $("say").textContent = `That is ${k.toFixed(2)} times the model's ${MODEL[which]} for the middle. ` + (which ? `The worst moment anywhere would then be about ${full}%. ` + (full <= 100 ? "Under 100, nothing breaks up." : "Over 100 the sound breaks up, so the limits have to come down.")
+    : `The fullest harbor would then average about ${full}%. ` + (full <= 88 ? "Glag starts dropping notes at 88%, so it fits." : "Glag starts dropping notes at 88%, so the limits have to come down."));
 }
+for (const i of [0, 1]) $("m" + i).addEventListener("click", () => { which = i; number(); });
 for (let i = 0; i < 8; i++) $("lm" + i).addEventListener("click", () => { bits[i] = !bits[i]; $("lm" + i).setAttribute("aria-pressed", bits[i]); number(); });
 
 $("start").addEventListener("click", async () => {
@@ -440,7 +501,7 @@ $("start").addEventListener("click", async () => {
     return;
   }
   try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: "playback" }); } catch (e) { ctx = new AudioContext(); }
-  const opt = { wasm, seed, first: first(), rate: ctx.sampleRate, vol };
+  const opt = { wasm, first: first(), rate: ctx.sampleRate, vol };
   try {
     await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
     const n = new AudioWorkletNode(ctx, "quadrants", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: opt });
@@ -453,8 +514,8 @@ $("start").addEventListener("click", async () => {
     sp.connect(ctx.destination);
     sink = (m) => c.cmd(m);
   }
-  notes = []; marks = []; T = 0; t0 = null; starts = Array(9).fill(-1); lastChord = "";   /* (the preview's picture ends here) */
-  for (const m of first()) send(m);     /* (whatever moved while it was starting) */
+  clear();                              /* (the preview's picture ends here) */
+  send(first());                        /* (whatever moved while it was starting) */
   await ctx.resume();
   $("start").textContent = "Stop sound"; $("start").classList.add("on"); $("status").textContent = "Playing.";
 });

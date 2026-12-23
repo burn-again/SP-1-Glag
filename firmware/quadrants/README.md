@@ -1,22 +1,95 @@
 # Quadrants
 
-An arpeggiating instrument for the SP-1 on Glag's voices. "Quadrants" is a working name.
+An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
+name. Version 0.5, "the harbors"; the plan it was built from is [HARBORS.md](HARBORS.md).
 
-The plan is four quadrants of four presets: arps, unusual percussion, manipulated textures and
-punch-in effects. Each quadrant is one Glag channel with a fader and a fixed share of the CPU.
-**Stage 4 has three of them**: the arps on F1, percussion on F2 and textures on F3.
+With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
+scale, chords, tempo and instruments. Everywhere else is the **sea**, where every slider pushes every
+part. Entering a harbor sets the key, and it stays until you fully enter another.
 
 Notes are made, bent and played inside the instrument. No MIDI comes in or goes out over USB.
 
-Stages 1 to 3 have run on an SP-1. Stage 4 has not yet, and its textures have not been heard by
-anyone: their levels were set by measuring them.
+Nobody has heard 0.5 yet, and it has not run on an SP-1: levels and CPU load come from measuring. The arps
+and the first four drum instruments have run on one, in earlier stages.
 
-## The arp presets
+## The harbors
+
+F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
+
+| Code | Harbor | Key | BPM | Arp | Kit | Pad | Texture |
+|---|---|---|---|---|---|---|---|
+| 0000 | Room tone | D Dorian | 60 | | the hammer | Drone | Tuned rain |
+| 0001 | Hammer room | E Phrygian | 52 | | the hammer | Drone | |
+| 0010 | Lush synths | C Lydian | 60 | | | Super | Tape haze |
+| 0011 | Doom | E Aeolian | 48 | | | Super, low | Frozen chords |
+| 0100 | Rotating kit | G Dorian | 92 | | Rotating kit | | |
+| 0101 | Cut-up kit | D Phrygian | 96 | | Ratchets and zaps | | |
+| 0110 | Dub | A minor pentatonic | 74 | | Rotating kit, one-drop | Rhodes stabs | Tape haze |
+| 0111 | Heavy dub | D Aeolian | 70 | | Rotating kit, one-drop | Strings | Tape haze |
+| 1000 | Clashing loops | A Dorian | 96 | Clashing loops | | | |
+| 1001 | Bouncing, with stops | E harmonic minor | 88 | Bouncing | | Drone | |
+| 1010 | Lush arps | D Ionian | 76 | Two players | | Strings | Frozen chords |
+| 1011 | Doom strums | B Aeolian | 54 | Slow strums | | Strings | |
+| 1100 | Two players and kit | E Aeolian | 96 | Two players | Rotating kit | | |
+| 1101 | Parts taking turns | A Aeolian | 104 | Clashing loops | Rotating kit | Pad | |
+| 1110 | City pop | G Ionian | 108 | Clashing loops | Rotating kit | Rhodes | |
+| 1111 | Everything | C Ionian | 100 | Two players | Rotating kit | Pad | Grains |
+
+A chord lasts two bars or four. Tissue and clank,
+Sparse gongs and Chaotic clicks are in the build for later: the page can hold a part to any instrument.
+
+In the sea each slider drifts by itself, most of all near its middle. A part takes the instrument of the
+nearest harbor, one part a bar. The tempo glides.
+
+## Controls
+
+| Control | What it does |
+|---|---|
+| T1-T4 tapped | the sound glides to that saved place over two bars; tapped again, back to the sliders |
+| T1-T4 held 1.5 s | saves where the sound is. At power-on: Lush synths, Dub, Doom, City pop |
+| PLAY held, T's pressed | records a mix, a move for each T; let go of PLAY and it loops |
+| a slider moved during a mix or at a place | takes over that slider only |
+| PLAY tapped | start / stop |
+| PLAY held 0.6 s | the last mix off or on |
+| RWD / FFWD tapped | 4 BPM down or up |
+| RWD held | the record drags, pitch and all |
+| FFWD held, let go | a build, then about a beat of silence, then everything lands on the root |
+| •• + T held | T1 the echo repeats, T2 the tape stops, T3 the echo runs backwards, T4 the reverb freezes |
+| •• + RWD / FFWD | the key a fifth down or up, on the next bar line |
+| •• + PLAY | new lines; the key, the places and the mix stay |
+| T1 + T2 held | the average audio load, as a number on the lights |
+| T3 + T4 held | the worst 2 ms block of the last five seconds |
+| VOL | output level |
+| •• held 3 s | power (the shell's gesture) |
+
+Places and mixes last until power-off. The sliders cannot be read while a T or PLAY is down: they hold still
+then.
+
+**The lights.** Above T1-T4: dim, a place is saved; bright, you are there; pulsing, on the way. All four flash
+as a harbor is entered. On the side, from the •• end: where the four sliders of the sound are, with a dip on
+each beat; all pulsing while a mix is recorded.
+
+**Reading the number.** The lights above T1-T4 are the tens, worth 8, 4, 2 and 1 from the left. The side
+lights are the ones: 8 at the •• end, 1 next to PLAY. 0110 above and 0011 on the side is 63%. The page has
+a decoder.
+
+**PLAY with T2 or T3** has never been measured on an SP-1, only modelled. If a light does not answer there,
+recording a mix needs another press.
+
+## Breaks and drama
+
+- **Dropouts** follow F2, and F4 doubles them: from an eighth missing now and then to the parts taking turns.
+  A pattern lasts two bars.
+- **The arc** follows F4: six bars growing, a bar of rolls, then a pause of a beat, two beats or a bar, then
+  the return on the root, with a kick, or the hammer where F2 is down.
+- All of it is muting, so it costs nothing.
+
+## The arps
 
 Every preset is three lines on one Glag channel, walking the same chords. F1 brings the lines in
 one after another, then makes them wilder. A slow wave on each line moves its loudness and, by
-preset, how many notes it plays, how high it goes or how slowly it strums. Changing preset keeps
-the roll: the same key and chords, new lines.
+preset, how many notes it plays, how high it goes or how slowly it strums. Changing instrument keeps
+the key and the chords, and brings new lines.
 
 | | Preset | Voice | What it does |
 |---|---|---|---|
@@ -44,11 +117,10 @@ Three loops run on one clock:
 - At most two loops start a note on the same sixteenth; the quietest of three waits.
 - Glag's Seq plays all three, into its dotted-eighth echo and Chamber reverb.
 
-## The percussion presets
+## The breaks
 
-Three lines each, tuned to the chords the arps play. F2 at the bottom is silence. Then the lines come
-in one after another, and the upper half makes them stranger. The percussion has its own dice, so a
-seed gives the same arps as it did before there was any.
+Three lines each, tuned to the chords the arps play. F2 at the bottom is silence, then the lines come in one
+after another, and the upper half makes them stranger. The percussion has its own dice.
 
 | | Preset | Voice | What it does |
 |---|---|---|---|
@@ -56,14 +128,22 @@ seed gives the same arps as it did before there was any.
 | 2 | Tissue and clank | Kit | a struck pipe in seven eighths; tissue paper stroked over a microphone for 1 to 6 sixteenths; a soft tuned skin in five. High up, a shaker between the strokes and one-bit pipes |
 | 3 | Sparse gongs | Gong | a low gong at most once a bar, a higher one at most every dotted half; the pair repeats every 60 bars. High up, mallet rolls that swell into the low one |
 | 4 | Chaotic clicks | Perc | the rhythm is x = r x (1 - x), once a sixteenth, and F2 is r: two values low down, chaos past two fifths. Wood follows one number, a tabla a second, and glass rings where they come close |
+| 5 | Rotating kit | Kit | kick on the chord's root, snare with ghosts, hats. High up they trade places for a bar: the kick's rhythm on the snare, the snare's on the hat. F1 and F3 slide the kit between Glag's four. A straight groove, or a one-drop where F1 is down and F3 up |
 
 Hits wait their turn, one every 2 ms, because setting several up in one block would make it a long one.
 
-## The texture presets
+**The hammer** (`room.c`) plays where F1 and F2 are both down: soft knocks tuned to the chord's root, in groups of
+three, four or six, almost all of it in the reverb.
 
-Three lines each. F3 at the bottom is silence. They have their own dice too, and with F3 down the arps and
-the percussion sound the same to the bit as in stage 3. The first, second and fourth are made from what the
-arps and the percussion play, so they need F1 or F2 up.
+## The pads
+
+Six instruments on Glag channel 3. Drone (two notes), Super, Strings and Pad hold: a note two chords share stays,
+the others go to the nearest. A note that has to go is let go before the chord changes, so Glag never cuts one.
+Rhodes stabs play off the beat, one in four into the echo. The Rhodes comps for City pop.
+
+## The textures
+
+Three lines each, with their own dice. All but the rain are made from what the other parts play.
 
 | | Preset | Made from | What it does |
 |---|---|---|---|
@@ -81,34 +161,6 @@ arps and the percussion play, so they need F1 or F2 up.
 - **Their step** comes 5 ms after the others', so that no 2 ms block has to start everything.
 - **Their memory** is the 32 KB Glag keeps for a reverse reverb, which this instrument does not use.
 
-## Controls
-
-| Control | What it does |
-|---|---|
-| F1 | the arp: one sparse line, then two, then three, then wilder |
-| F2 | the percussion: silent, then one line, two, three, then stranger |
-| F3 | the texture: silent, then one line, two, three, then stranger |
-| •• + T1 | the next arp preset; the lights above T1-T4 show which for a second |
-| •• + T2 | the next percussion preset, the same way |
-| •• + T3 | the next texture preset, the same way |
-| •• + T4 | the light reverb and output (one light comes on) or Glag's own (four), to compare |
-| PLAY | start / stop |
-| •• + PLAY | roll new lines, key and chords |
-| FFWD / RWD | tempo, 4 BPM a press, 40-120 |
-| VOL | output level |
-| T4 held | the audio load, averaged over a second, as a number on the lights |
-| T3 held | the worst 2 ms block of the last five seconds, the same way |
-| •• held 3 s | power (the shell's gesture) |
-
-F4 does nothing yet, nor do T1 and T2 on their own.
-
-**Reading the number.** The lights above T1-T4 are the tens, worth 8, 4, 2 and 1 from the left.
-The side lights, which usually show the battery, are the ones: 8 at the •• end, 1 next to PLAY.
-0110 above and 0011 on the side is 63%. The page has a decoder.
-
-**The other lights.** T1's light flashes with the arp, T2's with the percussion, T3's with the texture. From the •• end, the first three side lights
-are the arp's three lines, each brighter with its wave. The fourth is the beat.
-
 ## Flashing
 
 1. Open <https://solderless.engineering> in Chrome or Edge.
@@ -118,39 +170,32 @@ are the arp's three lines, each brighter with its wave. The fourth is the beat.
 The image never writes to the bootloader (`check_image.py` checks this), so the same steps put
 Glag or Wakes back. Never run any eMMC format script.
 
-## The CPU budget
+## The CPU
 
-A point is 1% of the 64 MHz CPU on the cycle model. The total is **60**: at the 1.46 below, that is 88%
-on the device, where Glag starts dropping notes. The shares are in `host/budget.json`, and
-`host/measure.sh` fails when a preset goes over its own.
+A point is 1% of the 64 MHz CPU on the cycle model. An SP-1 has read 1.42 to 1.46 times that. **The limits
+are 57.5 on average and 67 for the worst 2 ms block**: about 83% and 97% on the device.
 
-| | Share | Measured |
-|---|---|---|
-| Space, output and the composer | 32 | 31.8 |
-| Arps | 12 | Clashing loops 8.7, Two players 6.4, Bouncing 9.9, Slow strums 11.6 |
-| Percussion | 7 | Ratchets and zaps 6.8, Tissue and clank 5.9, Sparse gongs 5.9, Chaotic clicks 3.5 |
-| Textures | 5 | Grains 4.6, Tape haze 4.9, Tuned rain 5.0, Frozen chords 4.7 |
-| Effects | 4 | |
+`harbor.c` adds up what is about to play from a measured table. Over 57.5 the texture sits out, then the pad's third
+note, then the pad's own voice. It never looks at the live load, so the page and the SP-1 make the same choices.
 
-Each figure is the highest of three runs of 10 s: the fader at half, and two rolls at full. The arps
-are measured with F2 and F3 down; they cost 0.5 more than in stage 2, which is the silent percussion and
-textures. The percussion's figure is what it adds to Slow strums with F1 up, the textures' what they add
-to that and Ratchets. Those two with Frozen chords, the heaviest three, average 55.7 points, and their
-worst 2 ms block is 66.0. At the 1.45 below that should read about 81 on an SP-1 (T4) and 96 for the worst
-block (T3). With Glag's own reverb and output it would be about 90, past the 88 where notes are dropped. Tempo hardly matters: Slow
-strums cost the same at 40 and 120 BPM, Clashing loops 4 points more at 120.
+`sh host/measure.sh` measures the instrument itself and fails when a place goes over. Each is one run of a few
+seconds, on one seed:
 
-**On hardware.** T4's average on an SP-1:
+| Place | Average | Worst | | Place | Average | Worst |
+|---|---|---|---|---|---|---|
+| Room tone | 42.9 | 47.6 | | Clashing loops | 40.9 | 48.0 |
+| Hammer room | 40.6 | 46.3 | | Bouncing | 48.8 | 53.3 |
+| Lush synths | 54.7 | 59.6 | | Lush arps | 55.4 | 60.1 |
+| Doom | 56.0 | 63.0 | | Doom strums | 56.4 | 60.8 |
+| Rotating kit | 41.3 | 48.0 | | Two players and kit | 44.0 | 53.0 |
+| Cut-up kit | 39.3 | 49.2 | | Taking turns | 47.8 | 66.2 |
+| Dub | 48.5 | 58.6 | | City pop | 50.7 | 63.5 |
+| Heavy dub | 54.3 | 63.3 | | Everything | 54.4 | 66.7 |
+| The middle | 51.2 | 65.9 | | Eight places at sea | 48.5 to 54.7 | 59.9 to 66.8 |
+| FFWD's build | 48.2, 51.2 | 64.0, 62.0 | | The punch-ins | 49.0 to 50.4 | 60.0 to 62.2 |
 
-| Preset | Model | SP-1 | Ratio |
-|---|---|---|---|
-| Slow strums, F1 at full, light reverb and output | 42.7 | 62 | 1.45 |
-| The same with Glag's own | 50.6 | 72 and 74 | 1.42 to 1.46 |
-| Slow strums and Ratchets, F1 and F2 at full, light reverb and output | 49.8 | 72 | 1.45 |
-| The same with Glag's own | 57.7 | about 82 | 1.42 |
-| Clashing loops (stage 1; tens only, F1 not confirmed) | 47.6 | 50-59 | 1.05-1.24 |
-
-The model had put the light version at 62, so it holds for this instrument.
+To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
+chord, the kit's map and the sea are spread over the milliseconds between.
 
 ### The work done in whole numbers
 
@@ -184,25 +229,40 @@ the same ones in Glag.
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same
 machine code as before.
 
-Firmware: 397 KB of flash (43%), 237,164 of 262,144 B of RAM (90%).
+### Glag's options
+
+`GL_HOST_HITS` lets the instrument strike Glag's Kit, Perc and Gong itself, each hit with its own note, tone, length
+and character. The Kit then leaves out the resonators, envelopes and chorus Glag puts after it, and plays in mono,
+so these drums are drier than Glag's and a hit costs 2.5 to 5.9 points where it cost 5.5 to 8.5. It also lets the kit
+move about Glag's map of four a little at a time (`gl_kit_map`).
+
+`GL_HOST_PADS` gives the held voices an attack and a release of the instrument's choosing (`gl_held`), each channel
+a level the breaks can move (`gl_ch_gain`), and unrolls three busy loops.
+
+`GL_HOST_TEX` lets the instrument read the echo's tape and the reverb's output. `GL_NO_REVERSE_RAM` leaves out the
+reverse reverb's memory.
+
+All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
+before.
+
+Firmware: 413 KB of flash (46%), 238,956 of 262,144 B of RAM (91%).
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `quadrants.c`, `.h` | the core: the clock, chords, waves, notes on and off, presets |
-| `arps.c` | the four arp presets |
-| `percs.c` | the four percussion presets |
-| `texs.c` | the four texture presets |
-| `qd_core.h` | what the core gives a quadrant |
+| `quadrants.c`, `.h` | the core: the clock, chords, waves, notes on and off |
+| `harbor.c` | the harbors, the sea between them, keys, swaps and the CPU sum |
+| `panel.c` | every gesture and light. The page, the checks and the firmware all go through it |
+| `drama.c` | dropouts, the arc, punch-ins, the build and the drop |
+| `arps.c`, `percs.c`, `pads.c`, `texs.c`, `room.c` | the instruments, and the hammer |
+| `qd_core.h` | what the files give each other |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |
-| `host/measure.sh` | the cycle count against the budget: about 85 s for the arps, 100 s each for the percussion and the textures, on 4 cores. `measure.sh OUT "4" "" ""` does one preset |
-| `host/render.c` | a WAV file and its levels |
-| `device/app/` | the firmware's controls and lights. The board, power, USB and audio come from `../living_lfo/device`, used in place |
-
-`quadrants.c`, `arps.c`, `percs.c` and `texs.c` are new. The Living LFO's composer is built around its 16 harbors, which this
-instrument does not have.
+| `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, loudness, every gesture, pauses and drops, mixes, the same moves giving the same samples |
+| `host/measure.sh` | the cycle count against the limits, about seven minutes on 4 cores; `measure.sh OUT parts` for the table's figures |
+| `host/render.c`, `host/sail.c` | WAV files: of one set of presets, and of a voyage |
+| `device/app/` | the firmware's reading of the controls. The board, power, USB and audio come from `../living_lfo/device`, used in place |
 
 ## Building the firmware
 

@@ -66,7 +66,8 @@ static void run(void)
 		y1 = b[i];
 	}
 	for (int l = 0; l < QD_ALL; l++)
-		stuck |= sounding[l] && blocks * 2u - since[l] > 60000u;
+		if (sounding[l] && blocks * 2u - since[l] > (l < 9 ? 15000u : 60000u))
+			stuck = 1 + l;          /* (a pad holds a note over the chords that share it) */
 }
 static void go(float secs) { for (int i = 0; i < (int)(secs * 500.0f); i++) run(); }
 static float db(void) { const double x = 10.0 * log10(sq / frames / 1073741824.0 + 1e-12) - 0.691; sq = 0; frames = 0; return (float)x; }
@@ -135,7 +136,8 @@ static void wander(void)
 	}
 	printf("   ten minutes: %u chords, all of City pop's; %d swaps\n", chords, q->swaps);
 }
-/* 3: every way between neighbours, and corner to corner: no click, no part missing or stuck, one swap a bar */
+/* 3: every way between neighbours, and corner to corner: no part missing, no note stuck, one swap a bar. The
+ * sharpest corner in the sound is printed, not judged: a drum has one too */
 static void glide_between(int from, int to, uint32_t seed, long *most)
 {
 	begin(seed, from);
@@ -167,7 +169,10 @@ static void glide_between(int from, int to, uint32_t seed, long *most)
 		NEED(started[3 * p] + started[3 * p + 1] + started[3 * p + 2] > 0, "%s to %s: part %d plays nothing", qd_harbor_at(from)->name, qd_harbor_at(to)->name, p);
 		NEED(q->preset[p] == (in < qd_presets(p) ? in : 0), "%s to %s: part %d plays %d", qd_harbor_at(from)->name, qd_harbor_at(to)->name, p, q->preset[p]);
 	}
-	NEED(!stuck, "%s to %s: a stuck note", qd_harbor_at(from)->name, qd_harbor_at(to)->name);
+	NEED(!stuck, "%s to %s: a stuck note on line %d", qd_harbor_at(from)->name, qd_harbor_at(to)->name, stuck - 1);
+	for (int l = 0; l < QD_ALL; l++)        /* (and a part that has gone has let go of everything) */
+		if (q->lane[l].level < 0.02f)
+			NEED(!sounding[l], "%s to %s: line %d is silent and still holds a note", qd_harbor_at(from)->name, qd_harbor_at(to)->name, l);
 }
 static void glides(int part)
 {

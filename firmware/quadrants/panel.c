@@ -425,4 +425,5 @@ void panel_start(void)
 	P.entries = vw.entries;
 	P.flash = P.now - 1000u;
 }
+void qd_hands(void) { if (P.mix || P.to != HANDS) glide_to(HANDS); }
 float qd_place(int k, int i) { return P.place[k & 3][i & 3]; }

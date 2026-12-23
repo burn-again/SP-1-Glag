@@ -80,6 +80,7 @@ void qd_fader(int f, float v);          /* F1..F4 as 0..3 */
 void qd_bpm(int bpm);                   /* (outside the sea: there the harbors set it) */
 void qd_buttons(uint32_t down);         /* the buttons held now: QB_ bits. What they do is in panel.c */
 float qd_place(int k, int i);           /* where T1..T4's (k 0..3) saved place has slider i */
+void qd_hands(void);                    /* back to the real sliders over two bars, as a second tap does (the page's map) */
 void qd_wake(uint32_t seed);            /* on again after standby: new lines, from where the sliders are; the places stay */
 void qd_play(int on);                   /* (in the sea, PLAY does it) */
 /* n stereo frames, 48 kHz, interleaved. n a multiple of 48: the notes are placed to 1 ms */

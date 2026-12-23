@@ -5,16 +5,15 @@
 # Needs clang with the wasm32 target, and wasm-ld.
 set -e
 cd "$(dirname "$0")"
-mkdir -p build
+mkdir -p build && rm -f build/*.o
 W="clang --target=wasm32 -O2 -nostdlib -ffreestanding -fno-builtin -I../../living_lfo/web/include"
 $W -w -c -o build/g.o ../qd_glag.c &
-$W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/q.o ../quadrants.c &
-$W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/a.o ../arps.c &
-$W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/p.o ../percs.c &
-$W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/t.o ../texs.c &
-$W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/w.o qd_wasm.c &
+SRC="quadrants harbor panel drama arps percs texs pads room"
+for f in $SRC; do $W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/$f.o ../$f.c & done
+$W -Wall -Wextra -Wdouble-promotion -Werror -c -o build/glue.o qd_wasm.c &
 wait
-$W -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -o build/quadrants.wasm build/g.o build/q.o build/a.o build/p.o build/t.o build/w.o
+O=; for f in $SRC; do O="$O build/$f.o"; done
+$W -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -o build/quadrants.wasm build/g.o build/glue.o $O
 python3 - <<'P'
 import base64
 page = open("page.html").read()
