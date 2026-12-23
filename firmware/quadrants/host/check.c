@@ -30,7 +30,17 @@ static void hold_to(float A, float B, float C, float D)
 }
 static void harbor_to(int h) { hold_to((float)(h >> 3 & 1), (float)(h >> 2 & 1), (float)(h >> 1 & 1), (float)(h & 1)); }
 /* the sound's loudness, and its sharpest corner: a click is a corner nothing played explains */
-static double sq;
+static double sq, kw[2][4];              /* (loudness as BS.1770 weighs it: a low drone is less loud than its size) */
+static double weigh(double x, double *z)
+{
+	const double y = 1.53512485958697 * x + z[0];
+	z[0] = -2.69169618940638 * x + 1.69065929318241 * y + z[1];
+	z[1] = 1.19839281085285 * x - 0.73248077421585 * y;
+	const double o = y + z[2];
+	z[2] = -2.0 * y + 1.99004745483398 * o + z[3];
+	z[3] = y - 0.99007225036621 * o;
+	return o;
+}
 static uint32_t frames;
 static long corner;
 static int y1, y2, quiet, longest;      /* 2 ms blocks of silence in a row */
@@ -41,7 +51,8 @@ static void run(void)
 	blocks++;
 	int loud = 0;
 	for (int i = 0; i < 192; i++) {
-		sq += (double)b[i] * b[i];
+		const double w = weigh((double)b[i], kw[i & 1]);
+		sq += w * w;
 		loud |= abs(b[i]) > 16;
 		sum = (sum ^ (uint16_t)b[i]) * 1099511628211u;
 	}
@@ -58,7 +69,7 @@ static void run(void)
 		stuck |= sounding[l] && blocks * 2u - since[l] > 60000u;
 }
 static void go(float secs) { for (int i = 0; i < (int)(secs * 500.0f); i++) run(); }
-static float db(void) { const double x = 10.0 * log10(sq / frames / 2.0 / 1073741824.0 + 1e-12); sq = 0; frames = 0; return (float)x; }
+static float db(void) { const double x = 10.0 * log10(sq / frames / 1073741824.0 + 1e-12) - 0.691; sq = 0; frames = 0; return (float)x; }
 static void begin(uint32_t seed, int h)
 {
 	qd_note_hook = hook;
@@ -247,7 +258,7 @@ static void levels(void)
 	for (int h = 0; h < 17; h++) {
 		const char *n = h == 16 ? "the centre" : qd_harbor_at(h)->name;
 		const int low = h < 4;          /* F1 and F2 down */
-		printf("   %-22s %6.1f dB, %+5.1f from the middle one; longest silence %.2f bars\n", n, (double)l[h], (double)(l[h] - mid), (double)hush[h]);
+		printf("   %-22s %6.1f LUFS, %+5.1f from the middle one; longest silence %.2f bars\n", n, (double)l[h], (double)(l[h] - mid), (double)hush[h]);
 		NEED(l[h] - mid < 6.0f && l[h] - mid > (low ? -10.0f : -6.0f), "%s is %+.1f dB from the middle one", n, (double)(l[h] - mid));
 		NEED(hush[h] <= 1.0f, "%s is silent for %.2f bars", n, (double)hush[h]);
 	}
@@ -403,6 +414,66 @@ static void mixes(void)
 	NEED(q->path == QP_PLACE && q->place == 1, "T2 did not leave the mix");
 	printf("   a mix made from silence, looped, a slider taken, off, on, left\n");
 }
+/* the drama: with F4 up a pause at the end of every eight bars, as long as it should be, from a beat to
+ * a bar line, and the return on the root; FFWD held and let go: a silence, then everything on a bar line, the
+ * first chord, the arc begun again */
+static void drama_(void)
+{
+	static const struct { float d; uint32_t len; } P_[3] = {{0.45f, 4}, {0.75f, 8}, {1.0f, 16}};
+	for (int c = 0; c < 3; c++) {
+		begin(4, 12);
+		ms_(500);
+		hold_to(1, 1, 0, P_[c].d);
+		wait_bars(9.0f);
+		uint32_t s0 = 0, pauses = 0, was = q->step;
+		uint8_t open = q->open;
+		const uint32_t end = q->step + 16u * 24u;
+		while (q->step < end) {
+			ms_(1);
+			if (q->step == was)
+				continue;
+			was = q->step;
+			const uint32_t s = q->step - 1u;        /* the sixteenth that just began */
+			if (q->arc == 7u && !q->open && open)
+				s0 = s;
+			if (s % 16u == 0u && q->arc == 0u && s0) {
+				/* (d drifts with the slider off its ends: a pause may be one size up or down) */
+				NEED(s - s0 == P_[c].len || (P_[c].d < 1.0f && (s - s0) % 4u == 0u && s > s0), "F4 at %.2f: a pause of %u sixteenths", (double)P_[c].d, s - s0);
+				NEED(q->open == 15, "the return leaves %d out", 15 ^ q->open);
+				pauses++;
+				s0 = 0;
+			}
+			open = q->open;
+		}
+		NEED(pauses >= 2, "F4 at %.2f: %u pauses in 24 bars", (double)P_[c].d, pauses);
+	}
+	begin(4, 14);
+	ms_(6000);
+	for (int n = 0; n < 6; n++) {
+		press(QB_FFWD, 2000 + 777 * n);
+		NEED(q->build, "FFWD held: no build");
+		press(0, 0);
+		int quiet_ms = 0;
+		const uint32_t s0 = q->step;
+		while (quiet_ms < 5000 && !(q->arc == 0 && q->open == 15 && quiet_ms > 100)) {
+			ms_(1);
+			quiet_ms++;
+		}
+		const float beat = 60000.0f / q->bpm;
+		NEED((float)quiet_ms > 0.6f * beat && (float)quiet_ms < 2.1f * beat, "the drop came after %d ms, a beat is %.0f", quiet_ms, (double)beat);
+		NEED((q->step - 1u) % 16u == 0u && q->chord == 0 && q->step > s0, "the drop: step %u, chord %d", (q->step - 1u) % 16u, q->chord);
+		ms_(3000);
+	}
+	/* the punch-ins hold and let go, and the pad comes back after the freeze */
+	begin(4, 3);
+	ms_(4000);
+	press(QB_FN | QB_T4, 1500);
+	NEED(!sounding[9] && !sounding[10], "the pad plays on under the freeze");
+	press(0, 1500);
+	NEED(sounding[9] && sounding[10], "the pad did not come back");
+	NEED(q->path == QP_HANDS, "a punch-in was taken for a tap");
+	printf("   pauses, returns, six drops, the freeze\n");
+}
 /* 6: a mix loops for ten minutes without drifting off the beat: at each press's beat it is at that press's
  * place, on every turn, whatever the tempo has been */
 static void drift_(void)
@@ -485,7 +556,7 @@ static const struct { const char *name, *what; void (*run)(void); } T[] = {
 	{"wander", "2 the key holds at sea", wander},
 	{"glides0", "3 gliding between neighbours", glides0}, {"glides1", "3 the same", glides1}, {"glides2", "3 the same", glides2}, {"glides3", "3 the same", glides3},
 	{"levels", "4 loudness, 5 silences", levels},
-	{"hands", "the panel, row by row", hands}, {"mixes", "mixes, row by row", mixes}, {"drift", "6 a mix keeps to the beat", drift_},
+	{"hands", "the panel, row by row", hands}, {"mixes", "mixes, row by row", mixes}, {"drama", "breaks, the arc, the drop", drama_}, {"drift", "6 a mix keeps to the beat", drift_},
 	{"same", "7 the same again", same},
 };
 int main(int c, char **v)

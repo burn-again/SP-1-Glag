@@ -3344,6 +3344,7 @@ static int rhodes_render(chan *c, float *A, float *B)
 		const uint32_t ic = v->ic;
 		float amp = v->amp;
 		const float ai = v->ainc, I = v->fk * 683565275.6f;
+		GL_UNROLL_H
 		for (uint32_t j = 0; j < VSUB; j++) {
 			const float x = sin_u(pc + (uint32_t)(int32_t)(I * sin_u(pc))) + 0.06f * sin_u(2u * pc);
 			A[j] += x * amp * gl;

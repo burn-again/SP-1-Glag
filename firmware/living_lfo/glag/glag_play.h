@@ -439,6 +439,19 @@ static void arp_bar(void)
 	}
 }
 /* one note on a channel, now, in its own voice: what arp mode (and MIDI, later) plays with */
+#ifdef GL_HOST_PADS
+static float held_att[4] = {0.012f, 0.012f, 0.012f, 0.012f}, held_rel[4] = {1.5f, 1.5f, 1.5f, 1.5f};
+static uint8_t held_max[4] = {4, 4, 4, 4};
+void gl_held(int ch, float attack, float release, int notes)
+{
+	held_max[ch & 3] = (uint8_t)(notes < 1 ? 1 : notes > 4 ? 4 : notes);
+	held_att[ch & 3] = attack > 0.004f ? attack : 0.004f;
+	held_rel[ch & 3] = release > 0.05f ? release : 0.05f;
+}
+#define HP(own, was) (own)
+#else
+#define HP(own, was) (was)
+#endif
 static nvoice *voice_note(chan *c, int ch, int note, float vel, float gate)
 {
 	nvoice *v = 0;
@@ -541,7 +554,11 @@ static nvoice *voice_note(chan *c, int ch, int note, float vel, float gate)
 		nv_trigger(v, (float)note, vel, 1.0f, c->vnext++);
 		break;
 	case GV_RHODES:
+#ifdef GL_HOST_PADS
+		v = alloc(c, held_max[ch & 3]);
+#else
 		v = alloc(c, 4);
+#endif
 		if (!sounding(v))
 			make_room(v);
 		nv_trigger(v, (float)note, vel, 1.0f, c->vnext++);
@@ -780,7 +797,7 @@ static void arp_held_control(chan *c, int ch, float dt, float tone, float len)
 		}
 		if (midi_live(ch) && !arp_live(ch)) {
 			if (v->stage == ST_ATT) {
-				v->env += dt / 0.012f;
+				v->env += dt / HP(held_att[ch], 0.012f);
 				if (v->env >= 1.0f) {
 					v->env = 1.0f;
 					v->stage = ST_DEC;
@@ -788,13 +805,17 @@ static void arp_held_control(chan *c, int ch, float dt, float tone, float len)
 			} else if (v->stage == ST_DEC)
 				v->env += (0.75f - v->env) * (1.0f - dcoef(0.5f, dt));
 			else {
-				v->env *= dcoef(0.3f + 2.5f * len, dt);
+				v->env *= dcoef(HP(held_rel[ch], 0.3f + 2.5f * len), dt);
 				if (v->env < 0.0005f) {
 					v->env = 0.0f;
 					v->stage = ST_IDLE;
 				}
 			}
+#ifdef GL_HOST_PADS
+			v->menv = v->env;
+#else
 			v->menv *= dcoef(0.5f, dt);
+#endif
 			ramp(v, v->env * v->vel, clampf((0.3f + 1.5f * tone) * (0.3f + 0.7f * v->menv), 0.0f, 3.0f) * IDX_SCALE);
 		} else
 			nv_perc(v, 0.004f, dec / speed, 0.15f / speed, 0.3f + 1.5f * tone, dt);

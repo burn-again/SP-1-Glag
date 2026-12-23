@@ -303,6 +303,18 @@ typedef struct { uint8_t lane, odd; int note; float vel, tone, len, chr; } gl_hi
 void gl_kit_hit(int ch, const gl_hit *h);
 void gl_perc_hit(int ch, int note, float vel, int material);
 void gl_gong_hit(int ch, int slot, int note, float vel);
+/* where the Kit stands on its map: x, y 0..1, between Glag, Drill Shimmer, Lich Canvas and Brush Ring;
+ * x under 0: its own numbers again. A sixteenth of the kit's numbers a call, part 0..15: all at once they
+ * are 4 % of a 2 ms block */
+void gl_kit_map(float x, float y, int part);
+#endif
+#ifdef GL_HOST_PADS
+/* a channel's held notes (the pad, the drone, the saws, the strings, under gl_midi_note): seconds to the
+ * top, and to -60 dB when let go; their filter follows their level. notes: how many the Rhodes may ring at
+ * once, 1..4 (the quietest gives way). And any channel's level over its
+ * patch's, dry and sends, gliding there within the ms */
+void gl_held(int ch, float attack, float release, int notes);
+void gl_ch_gain(int ch, float g);
 #endif
 void gl_kit_tune(int id, float v);    /* the Kit tuning page: one of its numbers (glag_kit.h, KT_*) */
 int gl_kit_tunes(void);               /* how many there are */

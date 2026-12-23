@@ -62,6 +62,8 @@ typedef struct {
 	uint8_t mine;                   /* bits, F1 1: the sliders a hand has taken back */
 	uint8_t recording, moves;       /* a mix is being made; how many moves it, or the last one, has */
 	uint8_t ask;                    /* 1: T1 + T2 held, the average load wanted on the lights; 2: T3 + T4, the worst */
+	uint8_t arc;                    /* the bar of the eight F4 shapes, 0..7: 6 the rolls, 7 the pause */
+	uint8_t build;                  /* FFWD is held */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
 } qd_view;
 

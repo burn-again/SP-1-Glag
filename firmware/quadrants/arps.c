@@ -24,6 +24,7 @@ static void loops_rolled(void) { lp[0].tone[0] = ROOT; }
 static void loops_step(uint32_t k)
 {
 	int cand[QD_LANES], cv[QD_LANES], n = 0;
+	const float full[QD_LANES] = {dens(0), dens(1), dens(2)};
 	for (int l = 0; l < QD_LANES; l++) {
 		const lane_def *d = &LOOPS[l];
 		qd_lane_view *v = &vw.lane[l];
@@ -35,7 +36,7 @@ static void loops_step(uint32_t k)
 		v->starts += s == 0;
 		if (s == 0 && q)
 			drift(l);
-		if (lp[l].when[s] > dens(l) || v->level < 0.02f)
+		if (lp[l].when[s] > full[l] || v->level < 0.02f)
 			continue;
 		const int vel = velocity(l, s == 0 ? 1.0f : 0.72f + 0.16f * lp[l].odd[s]);
 		if (vel < 6)
@@ -70,7 +71,7 @@ static void loops_step(uint32_t k)
 	}
 	for (int l = 0; l < QD_LANES; l++)
 		for (int s = 0; s < LOOPS[l].len; s++)
-			vw.lane[l].on[s] = lp[l].when[s] <= dens(l) && vw.lane[l].level >= 0.02f ? 1 : 2;
+			vw.lane[l].on[s] = lp[l].when[s] <= full[l] && vw.lane[l].level >= 0.02f ? 1 : 2;
 }
 static void loops_patch(float *c)
 {

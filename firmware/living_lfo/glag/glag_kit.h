@@ -707,6 +707,36 @@ static void kit_map(float x, float y)
 		KT[i] = v;                                     /* (the morph redoes its own few from KTB each block) */
 	}
 }
+#ifdef GL_HOST_HITS
+void gl_kit_map(float x, float y, int part)
+{
+	if (x < 0.0f) {
+		kit_tuning(0);
+		return;
+	}
+	/* (kit_map's sums, a sixteenth of its numbers a call) */
+	const float w[4] = {(1.0f - x) * (1.0f - y), x * (1.0f - y), (1.0f - x) * y, x * y};
+	int near = 0;
+	float g = 0.0f;
+	for (int j = 0; j < 4; j++) {
+		near = w[j] > w[near] ? j : near;
+		g += w[j] * KIT_MAP_GAIN[j];
+	}
+	ktb_init();
+	for (int i = part & 15; i < KT_COUNT; i += 16) {
+		const uint8_t m = KT_MAPPED[i];
+		if (!m)
+			continue;
+		float v = 0.0f;
+		if (m == 2)
+			v = KIT_TUNE[KIT_MAP[near]][i];
+		else
+			for (int j = 0; j < 4; j++)
+				v += w[j] * KIT_TUNE[KIT_MAP[j]][i];
+		KTB[i] = KT[i] = i == KT_OUT ? v * g : v;
+	}
+}
+#endif
 /* the phrase's build at this step (the director's spice, before its peak) */
 static float kd_env(int phrase)
 {
@@ -2409,6 +2439,17 @@ static int kit_render12(chan *c, float *A)
 				continue;
 			float x = k->k_x[m], y = k->k_y[m], a = k->k_amp[m] * 1.3f;
 			const float e = k->k_e[m] * g, dk = k->k_dec[m];
+#ifdef GL_HOST_HITS
+			if (!(ea & 1u)) {                     /* (no envelope over it: the same sums, a third fewer cycles) */
+				GL_UNROLL4
+				for (uint32_t i = 0; i < KSUB; i++) {
+					x += e * y;
+					y -= e * x;
+					A[i] += a * x;
+					a *= dk;
+				}
+			} else
+#endif
 			for (uint32_t i = 0; i < KSUB; i++) {
 				x += e * y;
 				y -= e * x;

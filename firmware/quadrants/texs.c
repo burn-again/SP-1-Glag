@@ -657,6 +657,7 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 {
 	(void)n;                                /* (24: a ms) */
 	const int kind = KIND;
+	room_mix(hl, hr, v);
 	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
 		had = 0;
 		return;
@@ -699,7 +700,7 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 	const float top = 0.36f * 262144.0f, k = tone_k;
 	static float was = 1.0f;                /* (the dropouts' gain, a ms ago) */
 	float g = lim * was * (0.6f / 262144.0f);
-	was = gain[2];
+	was = gain[2] * drama.dry;
 	const float back = lim + (1.0f - lim) * 0.02f, need = peak > top ? top / peak : 1.0f;
 	lim = need < back ? need : back;
 	const float dg = (lim * was * (0.6f / 262144.0f) - g) * (1.0f / 12.0f);

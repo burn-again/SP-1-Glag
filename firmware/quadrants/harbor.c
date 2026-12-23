@@ -44,9 +44,12 @@ static const float DEPTH[QD_HARBORS] = {0.35f, 0, 0.75f, 0.60f, 0, 0, 0.80f, 0.9
 /* ---- the CPU, in points: 1 % of the 64 MHz, on the model (host/measure.sh). The sum of what is
  * about to play stays under LIMIT; it comes from this table and never from the live load, so that
  * the page and the SP-1 choose alike ---- */
+#ifndef LIMIT                             /* (measure.sh finds the table's figures with it out of the way) */
 #define LIMIT 57.5f
-#define SPACE 32.0f
-static const float C_ARP[4] = {8.7f, 6.4f, 9.9f, 11.6f}, C_KIT[5] = {6.8f, 5.9f, 5.9f, 3.5f, 7.6f}, C_TEX = 5.0f;
+#endif
+#define SPACE 33.0f
+static const float C_ARP[4] = {8.4f, 6.7f, 10.2f, 12.0f}, C_KIT[5] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f}, C_TEX = 5.0f;
+static const float C_PAD[6] = {5.4f, 15.6f, 10.9f, 7.5f, 4.5f, 5.2f}, C_PAD2[6] = {5.4f, 10.4f, 7.3f, 5.0f, 3.5f, 5.2f};      /* all its notes; two */
 
 struct sea_ sea;
 static struct {
@@ -59,6 +62,7 @@ static struct {
 	uint8_t held[QD_QUADS];         /* the page's choice for a part, or NO */
 	uint8_t still[QD_QUADS];        /* ticks a part has been silent, to 100: two seconds */
 	float depth;                    /* how far the texture playing goes */
+	float tex;                      /* its fader, whether there is room for it or not */
 } S;
 
 static float dice(void)
@@ -85,11 +89,13 @@ static int wanted(int q)
 		return S.held[q];
 	if (p == NO)
 		p = H[S.up | OWN[q]].inst[q];
-	return p == NO ? NO : p < qd_presets(q) ? p : 0;
+	if (q == 3 && vw.lean >= 3 && (p == SUPER_ || p == STRINGS_))
+		p = PADV_;
+	return p;
 }
 static float c_part(int q, int p)
 {
-	return q == 0 ? C_ARP[p] : q == 1 ? C_KIT[p] : 0.0f;
+	return q == 0 ? C_ARP[p] : q == 1 ? C_KIT[p] : q == 2 ? 0.0f : C_PAD[p];
 }
 /* one part at a time, a bar line each, whatever gets lighter first. It is done in the bar's last sixteenth:
  * Glag takes 30 ms to fade the old voice, and the new one plays from the bar line on. A part that has been
@@ -116,12 +122,22 @@ static void swap_one(int heard)
 /* ---- what it costs ---- */
 static float cost(int lean)
 {
+	/* (the dropouts, where they are thick, take a third off the arps and the kit) */
+	const float gaps = 1.0f - 0.35f * ramp01(vw.x[1] * (0.5f + 0.5f * vw.x[3]), 0.45f, 1.0f);
 	float c = SPACE;
-	c += C_ARP[vw.preset[0]] * ramp01(vw.x[0], 0.04f, 0.30f);
-	c += C_KIT[vw.preset[1]] * ramp01(vw.x[1], 0.04f, 0.30f);
-	if (lean < 1 && fader[2] > 0.02f)
+	c += C_ARP[vw.preset[0]] * ramp01(vw.x[0], 0.04f, 0.30f) * gaps;
+	c += C_KIT[vw.preset[1]] * ramp01(vw.x[1], 0.04f, 0.30f) * gaps;
+	if (lean < 1 && S.tex > 0.02f)
 		c += C_TEX;
-	return c;
+	if (sea.punch)                          /* (the reverb frozen: the pad has let go for it) */
+		c += sea.punch == 4 ? 4.1f : 0.7f;
+	if (!sea.hold_pad && (fader[3] > 0.02f || fs[3] > 0.02f)) {
+		const int p = vw.preset[3];
+		c += lean >= 3 && (p == SUPER_ || p == STRINGS_) ? C_PAD2[PADV_] : lean >= 2 ? C_PAD2[p] : C_PAD[p];
+	}
+	if (vw.x[1] * vw.x[3] > 0.034f)
+		c += 0.7f;                      /* the pump */
+	return c + (sea.hammer > 0.05f ? 0.8f : 0.0f);
 }
 static void budget(void)
 {
@@ -131,7 +147,7 @@ static void budget(void)
 	if (need >= vw.lean) {
 		vw.lean = (uint8_t)need;
 		S.spare = vw.step;
-	} else if (cost(vw.lean - 1) > LIMIT - 2.0f)
+	} else if (cost(vw.lean - 1) > LIMIT - 1.0f)
 		S.spare = vw.step;
 	else if (vw.step - S.spare >= 32u) {
 		vw.lean--;
@@ -169,12 +185,11 @@ static void where(int at_once)
 			S.up &= (uint8_t)~bit;
 	}
 	vw.near_ = S.up;
-	for (int h = 0; h < QD_HARBORS; h++) {
-		float w = 1.0f;
-		for (int i = 0; i < 4; i++)
-			w *= h & (8 >> i) ? vw.x[i] : 1.0f - vw.x[i];
-		S.wt[h] = w;
-	}
+	const float a = vw.x[0], b = vw.x[1], c = vw.x[2], d = vw.x[3];
+	const float ab[4] = {(1.0f - a) * (1.0f - b), (1.0f - a) * b, a * (1.0f - b), a * b};
+	const float cd[4] = {(1.0f - c) * (1.0f - d), (1.0f - c) * d, c * (1.0f - d), c * d};
+	for (int h = 0; h < QD_HARBORS; h++)
+		S.wt[h] = ab[h >> 2] * cd[h & 3];
 }
 static void tempo(int at_once)
 {
@@ -188,26 +203,28 @@ static void tempo(int at_once)
 		S.fade = clamp01(was - vw.bpm * gl_speed * (0.02f / 60.0f * 0.125f));
 		S.bend *= S.fade / was;
 	}
-	const float b = exp2_(S.tempo) + S.bend;
+	const float b = (exp2_(S.tempo) + S.bend) * drama_push();
 	vw.bpm = b < (float)QD_BPM_LO ? (float)QD_BPM_LO : b > (float)QD_BPM_HI ? (float)QD_BPM_HI : b;
 }
 /* each part's fader from the four */
 static void faders(void)
 {
 	const float *x = vw.x;
-	fader[0] = x[0];
-	fader[1] = x[1];
+	const float grow = drama_grow();
+	fader[0] = x[0] * grow;
+	fader[1] = x[1] * grow;
 	/* the texture: only the nearest harbor's own, and Room tone's rain, which plays with F3 down */
 	const int tex = wanted(2);
 	if (tex == vw.preset[2])
 		S.depth = S.held[2] == NO ? DEPTH[S.up] : 1.0f;
 	const float t = tex == NO ? 0.0f : S.up == 0 ? DEPTH[0] * ramp01(S.wt[0], 0.35f, 0.90f) : S.depth * ramp01(x[2], 0.60f, 0.90f);
-	fader[2] = vw.lean >= 1 ? 0.0f : t;
+	S.tex = t;
+	fader[2] = vw.lean >= 1 || sea.punch ? 0.0f : t * grow; /* (a punch-in all but mutes it: it sits out) */
 	float pad = 0.0f;
 	for (int h = 0; h < QD_HARBORS; h++)
 		pad += S.wt[h] * FLOOR[h];
 	const float up = ramp01(x[2], 0.04f, 0.30f);
-	fader[3] = pad > up ? pad : up;
+	fader[3] = (pad > up ? pad : up) * grow;
 	for (int q = 0; q < QD_QUADS; q++)
 		if (fs[q] > 0.03f || fader[q] > 0.03f)
 			S.still[q] = 0;
@@ -250,6 +267,18 @@ static void take_key(int h, uint32_t k)
 	S.fade = S.bend != 0.0f ? 1.0f : 0.0f;
 	notes_now();
 }
+const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key)
+{
+	const uint32_t bar = 16u - k % 16u, end = sea.next - k;
+	if (vw.due != QD_NONE) {
+		*left = drama_wait(k);
+		*key = H[vw.due].key;
+		return &PROG[H[vw.due].prog][0];
+	}
+	*left = S.shift ? bar : end;
+	*key = (vw.key + S.shift) % 12;
+	return &PROG[vw.prog][(vw.chord + (*left == end)) & 3];
+}
 void sea_bend(float bpm)
 {
 	S.bend += bpm;
@@ -257,13 +286,20 @@ void sea_bend(float bpm)
 	S.fade = 0.0f;
 }
 void sea_fifth(int up) { S.shift = (uint8_t)((S.shift + up) % 12); }
-void sea_build(int on_) { (void)on_; }
 void sea_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
 	if (s == 0u) {
-		if (vw.due != QD_NONE) {
+		const int now = k == 0u || drama_wait(k - 1u) == 1u;
+		vw.arc = (uint8_t)((vw.arc + (k != 0u)) % 8u);
+		if (drama_lands()) {
+			vw.arc = 0;
+			vw.chord = 3;
+			sea.next = k;
+		}
+		if (vw.due != QD_NONE && now) {
 			take_key(vw.due, k);
+			drama_restart();
 			vw.due = QD_NONE;
 			vw.entries++;
 		} else if (k >= sea.next) {
@@ -277,8 +313,7 @@ void sea_step(uint32_t k)
 			notes_now();
 		}
 	}
-	/* before a new key, with F4 up, a beat of nothing: the tails ring into it */
-	vw.open = s >= 12u && vw.due != QD_NONE && vw.v[3] > 0.3f ? 0 : 15;
+	drama_step(k, vw.due != QD_NONE ? drama_wait(k) : 99u);
 	if (s == 15u)
 		swap_one(1);
 	else if (s % 4u == 2u)
@@ -292,8 +327,10 @@ void sea_patch(void)
 	if (S.fresh)
 		return;
 	const float a = vw.x[0], b = vw.x[1], c = vw.x[2], d = vw.x[3];
-	add(&pt.ch[0][CP_LENGTH], 0.30f * c - 0.10f * a);
-	add(&pt.ch[0][CP_TONE], 0.10f * d - 0.20f * c);
+	add(&pt.ch[0][CP_LENGTH], 0.30f * c * (1.0f - 0.5f * b) - 0.10f * a);
+	const float up = 0.6f * (drama_grow() - 1.0f) + (vw.build ? 0.2f : 0.0f);       /* the arc: darker at its start */
+	add(&pt.ch[0][CP_TONE], 0.10f * d - 0.20f * c + up);
+	add(&pt.ch[3][CP_TONE], up);
 	sea.leap = 0.25f * d;
 	sea.kit_len = 0.35f * c - 0.25f * a;
 	sea.kit_tone = -0.30f * c;
@@ -303,9 +340,16 @@ void sea_patch(void)
 		add(&pt.ch[1][CP_LENGTH], sea.kit_len);
 		add(&pt.ch[1][CP_TONE], sea.kit_tone);
 	}
+	/* a part on its own comes forward: a quarter louder */
+	for (int q = 0; q < 2; q++) {
+		const float o = fs[1 - q] > fs[3] ? fs[1 - q] : fs[3];
+		if (pt.ch[q][CP_LEVEL] > 0.0f)
+			pt.ch[q][CP_LEVEL] = clamp01((q ? PERC : ARP)[vw.preset[q]].level * (1.25f - 0.25f * o));
+	}
 	pt.ch[1][CP_VERB] = clamp01(PERC[vw.preset[1]].verb + 0.30f * c);
 	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d;
 	pt.g[GP_DELAY] = 0.35f + 0.15f * b + 0.25f * d;
+	sea.hammer = (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d);
 	const float p = 0.6f * b * d;
 	gl_world(GW_PUMP, p > 0.02f ? p : 0.0f);
 }
@@ -320,6 +364,7 @@ void sea_init(uint32_t seed)
 	static const struct sea_ Z;
 	sea = Z;
 	sea_seed(seed);
+	drama_init(seed);
 	for (int i = 0; i < 4; i++) {
 		dice();
 		S.ph[i] = S.rng;

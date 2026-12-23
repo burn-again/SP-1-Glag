@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Between quadrants.c (the clock, the chords, notes on and off, Glag's patch), harbor.c (which of
- * it all, and how far in) and the parts (arps.c, percs.c, texs.c). A part is up to six presets, one Glag
+ * it all, and how far in) and the parts (arps.c, percs.c, texs.c, pads.c). A part is up to six presets, one Glag
  * channel, a fader and QD_LANES lines. A line's number l runs on through the parts: l / QD_LANES is
  * its part. */
 #ifndef QD_CORE_H
@@ -8,6 +8,7 @@
 #include "quadrants.h"
 #define GL_HOST_HITS                     /* (as qd_glag.c: the percussion's calls, the textures') */
 #define GL_HOST_TEX
+#define GL_HOST_PADS
 #include "../living_lfo/glag/glag_engine.h"
 
 /* a line's ranges. A preset's step() may read len and div its own way: see arps.c */
@@ -75,6 +76,7 @@ float loud(int l, float accent);        /* how loud, 0..1: its velocity, its fad
 uint32_t chord_at(uint32_t k);          /* sixteenths into this chord, at step k */
 int chord_steps(void);                  /* sixteenths a chord */
 int may(int q);                         /* may this part start a note now? */
+void let_go(int l);                     /* a held note's end */
 int swap_to(int q, int p);              /* a part onto another preset, the clock running on: its lines anew */
 float exp2_(float x);
 
@@ -82,8 +84,10 @@ float exp2_(float x);
 extern struct sea_ {
 	float kit_tone, kit_len;        /* the kit's coupling, added to each hit's own (0 outside the sea) */
 	float leap;                     /* the arps' chance of an octave up */
+	float hammer;                   /* how much of it there is */
 	uint32_t next;                  /* the step the next chord starts on */
 	uint8_t punch;                  /* the punch-in held, 1..4, or 0 */
+	uint8_t hold_pad;               /* the pad has let go for a while: the reverb is frozen */
 } sea;
 void sea_init(uint32_t seed);
 void sea_seed(uint32_t seed);
@@ -92,10 +96,37 @@ void sea_tick(void);                    /* 50 times a second, before the patch *
 void sea_patch(void);                   /* and in it, after the presets' own */
 void sea_step(uint32_t k);              /* a sixteenth begins, before the parts play it */
 void sea_hold(int q, int p);            /* the page's: a part held to one preset, or let go (-1) */
+const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key);      /* the chord after this one, in how many sixteenths */
 int sea_leap(void);                     /* the arps' dice for it */
 void sea_bend(float bpm);               /* the rocker's: the tempo off the harbors' own, until the next one */
 void sea_fifth(int up);                 /* the key up so many semitones, on the next bar line */
-void sea_build(int on);                 /* FFWD held; let go, the drop */
+void sea_build(int on);                 /* FFWD held; let go, the drop (drama.c) */
+
+/* ---- drama.c ---- */
+extern struct drama_ {
+	uint8_t lead;                   /* parts (bits) whose turn begins on this sixteenth: they are to play something */
+	uint8_t home;                   /* the return after a pause: on the root, with a kick or the hammer */
+	uint8_t roll;                   /* the kit rolls */
+	int8_t lift;                    /* semitones the arps are up */
+	float dry;                      /* the dry sound under a punch-in */
+} drama;
+void drama_init(uint32_t seed);
+void drama_step(uint32_t k, uint32_t entry);
+uint32_t drama_wait(uint32_t k);
+void drama_restart(void);
+void drama_ms(void);
+float drama_grow(void);
+float drama_push(void);
+int drama_lands(void);
+void perc_lead(int home);               /* percs.c: a hit, now, whatever the pattern has */
+void perc_roll(uint32_t k);             /* the kit's roll, in a bar that ends in a pause */
+
+/* ---- room.c: the hammer ---- */
+void room_init(uint32_t seed);
+void room_step(float amount);           /* each sixteenth */
+void room_ms(float amount);
+void room_hit(float vel);               /* a knock, now */
+void room_mix(float *hl, float *hr, float *v);
 
 /* ---- panel.c ---- */
 void panel_init(void);

@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * Bare-metal harness for the cycle count: the instrument on a Cortex-M4F, run under
- * ../../living_lfo/host/cpu/dev_cpu.py. One scenario a build (SCN_PRESET and SCN_F1 the arps, SCN_PERC
- * and SCN_F2 the percussion, SCN_TEX and SCN_F3 the textures, SCN_PLAY, SCN_SEED). WARM blocks
- * unweighed, then MEAS blocks of 96 frames (2 ms, as the firmware renders), each between writes
- * of 1 and 2 to `mark`; 3 is the end. */
+ * ../../living_lfo/host/cpu/dev_cpu.py. One scenario a build: SCN_AT the four sliders, SCN_PINS a preset for each
+ * part or -1 (the nearest harbor's), SCN_SEED, SCN_STOP, SCN_HOLD the buttons held. WARM blocks unweighed, then MEAS blocks of 96 frames
+ * (2 ms, as the firmware renders), each between writes of 1 and 2 to `mark`; 3 is the end. */
 #include <stddef.h>
 #include <stdint.h>
 #include "../quadrants.h"
@@ -55,20 +54,26 @@ __attribute__((used)) int memcmp(const void *a, const void *b, size_t n)
 int main(void)
 {
 	static int16_t b[192];
+	static const signed char pin[4] = {SCN_PINS};
+	static const float at[4] = {SCN_AT};
 	qd_init(SCN_SEED);
-	qd_sea(0);
-	qd_preset(0, SCN_PRESET);
-	qd_preset(1, SCN_PERC);
-	qd_preset(2, SCN_TEX);
-#ifdef SCN_HEAVY
-	qd_light(0);
-#endif
-	qd_fader(0, SCN_F1);
-	qd_fader(1, SCN_F2);
-	qd_fader(2, SCN_F3);
-	qd_play(SCN_PLAY);
+	for (int i = 0; i < 4; i++) {
+		qd_fader(i, at[i]);
+		if (pin[i] >= 0)
+			qd_preset(i, pin[i]);
+	}
 	for (int i = 0; i < WARM; i++)
 		qd_render(b, 96, 1.0f);
+#ifdef SCN_STOP
+	qd_play(0);
+	for (int i = 0; i < 2000; i++)
+		qd_render(b, 96, 1.0f);
+#endif
+#ifdef SCN_HOLD
+	qd_buttons(SCN_HOLD);
+	for (int i = 0; i < 500; i++)
+		qd_render(b, 96, 1.0f);
+#endif
 	for (int i = 0; i < MEAS; i++) {
 		mark = 1;
 		qd_render(b, 96, 1.0f);

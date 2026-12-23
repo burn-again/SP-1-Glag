@@ -2,6 +2,7 @@
  * Quadrants, the core: the clock, the chords, each line's slow wave, notes on and off, and
  * Glag's patch. What a preset plays is in its part's file (arps.c, percs.c, texs.c), and which
  * presets, keys and tempo in harbor.c. */
+#include <string.h>
 #include "qd_core.h"
 
 void (*qd_note_hook)(int lane, int note, int vel, uint32_t ms) = 0;
@@ -35,10 +36,12 @@ static uint8_t start_now, wait_ms;
 static uint8_t hush[QD_QUADS];          /* ms until a part may start notes: its new voice is still coming in */
 static uint8_t rest_[QD_QUADS];         /* it sits this sixteenth out: the next is its first */
 static uint8_t tex_wait;                /* ms to the textures' step: 5 after the others', in a block of its own */
+static uint8_t began;                   /* parts (bits) with a note begun in this sixteenth */
+static uint8_t since, jobs;             /* ms since a sixteenth began; 1 the sea's sums are due, 2 the patch */
 static uint8_t moved = 1;               /* new lines: how far in each is, worked out again */
 gl_patch pt;
 static const preset_def *const QUAD[QD_QUADS] = {ARP, PERC, TEX, PAD};
-static const uint8_t COUNT[QD_QUADS] = {4, 4, 4, 1};
+static const uint8_t COUNT[QD_QUADS] = {4, 5, 4, 6};
 static const preset_def *ps[QD_QUADS] = {ARP, PERC, TEX, PAD};
 int qd_presets(int q) { return COUNT[q & 3]; }
 const lane_def *ld(int l) { return &ps[l / QD_LANES]->lane[l % QD_LANES]; }
@@ -74,17 +77,17 @@ float exp2_(float x)
 /* ---- notes on the chord ---- */
 static int above(int base, int pc) { return base + (((pc - base) % 12) + 12) % 12; }
 /* the chord's five tones from the base up, in order, and its root below them */
-static void tones(int base, int n[5], int *root)
+static void tones_of(const chord_def *c, int key, int base, int n[5], int *root)
 {
-	const chord_def *c = &PROG[vw.prog][vw.chord];
-	*root = above(base - 7, vw.key + c->root);
+	*root = above(base - 7, key + c->root);
 	for (int i = 0; i < 5; i++) {
-		int x = above(base, vw.key + c->pc[i]), j = i;
+		int x = above(base, key + c->pc[i]), j = i;
 		for (; j > 0 && n[j - 1] > x; j--)
 			n[j] = n[j - 1];
 		n[j] = x;
 	}
 }
+static void tones(int base, int n[5], int *root) { tones_of(&PROG[vw.prog][vw.chord], vw.key, base, n, root); }
 int tone_note(int base, int t)
 {
 	int n[5], root;
@@ -100,18 +103,52 @@ int in_chord(int note)
 	return 0;
 }
 /* every step of every line, on a new chord (the tones put in order once a line, not once a step) */
+#define NLINES (3 * QD_LANES)           /* (the pads keep their own) */
+static void line_notes(int l, const chord_def *c, int key, uint8_t *to)
+{
+	int n[5], root;
+	if (!ld(l)->base)
+		return;
+	tones_of(c, key, ld(l)->base, n, &root);
+	for (int i = 0; i < ld(l)->len; i++) {
+		const int t = lp[l].tone[i];
+		to[i] = (uint8_t)(t == ROOT ? root : n[t % 5] + 12 * (t / 5));
+	}
+}
+/* in the sea they are worked out in the sixteenth before the chord, a line a ms: all at once, along
+ * with the notes that start there, they would make the longest block of all */
+static struct { uint8_t note[NLINES][QD_MAXSTEPS]; const chord_def *c; int key; uint8_t line, wait; } soon;
+static void soon_ms(void)
+{
+	if (!soon.wait || --soon.wait)
+		return;
+	uint32_t left;
+	int key;
+	const chord_def *c = sea_ahead(vw.step - 1u, &left, &key);
+	if (soon.line == 0u) {
+		soon.c = c;
+		soon.key = key;
+	} else if (soon.c != c || soon.key != key)
+		return;
+	line_notes(soon.line, c, key, soon.note[soon.line]);
+	soon.wait = ++soon.line < NLINES;
+}
 void notes_now(void)
 {
-	for (int l = 0; l < QD_ALL; l++) {
-		int n[5], root;
-		if (l >= 9 || !ld(l)->base)
-			continue;
-		tones(ld(l)->base, n, &root);
-		for (int i = 0; i < ld(l)->len; i++) {
-			const int t = lp[l].tone[i];
-			vw.lane[l].note[i] = (uint8_t)(t == ROOT ? root : n[t % 5] + 12 * (t / 5));
-		}
-	}
+	const chord_def *c = &PROG[vw.prog][vw.chord];
+	const int ready = vw.sea && soon.line == NLINES && soon.c == c && soon.key == vw.key;
+	for (int l = 0; l < NLINES; l++)
+		if (!ready)
+			line_notes(l, c, vw.key, vw.lane[l].note);
+		else if (ld(l)->base)
+			memcpy(vw.lane[l].note, soon.note[l], QD_MAXSTEPS);
+	soon.line = soon.wait = 0;
+}
+static void part_notes(int q)
+{
+	for (int l = q * QD_LANES; l < (q + 1) * QD_LANES && l < NLINES; l++)
+		line_notes(l, &PROG[vw.prog][vw.chord], vw.key, vw.lane[l].note);
+	soon.line = 0;
 }
 
 /* ---- rolling the loops ---- */
@@ -208,6 +245,7 @@ static void off(int l)
 	if (qd_note_hook)
 		qd_note_hook(l, lp[l].off_note, 0, now_ms);
 }
+void let_go(int l) { off(l); }
 int may(int q) { return !hush[q] && ((vw.open >> q) & 1); }
 void on(int l, int note, int vel, int ms)
 {
@@ -215,6 +253,9 @@ void on(int l, int note, int vel, int ms)
 		return;
 	if (l < QD_LANES && sea.leap > 0.0f && note <= 88 && sea_leap())
 		note += 12;
+	if (l < QD_LANES && note + drama.lift <= 100)
+		note += drama.lift;
+	began |= (uint8_t)(1u << l / QD_LANES);
 	off(l);
 	gl_midi_note(l / QD_LANES, note, vel);
 	shown(l, note, vel, ms);
@@ -258,32 +299,85 @@ int turn(int l, uint32_t k)
 int chord_steps(void) { return vw.sea ? qd_harbor_at(vw.harbor)->bars * 16 : ps[0]->chord_steps; }
 uint32_t chord_at(uint32_t k) { return vw.sea ? k - (sea.next - (uint32_t)chord_steps()) : k % ps[0]->chord_steps; }
 
-float step_ms(void) { return 15000.0f / vw.bpm; }
+float step_ms(void) { return vw.sea ? 15000.0f / (vw.bpm * gl_speed) : 15000.0f / vw.bpm; }
+/* a part whose turn it is plays something, if its lines have nothing just then */
+static void arps_lead(int home)
+{
+	int l = 0;
+	for (int i = 1; i < QD_LANES; i++)
+		if (vw.lane[i].level * ld(i)->vel > 1.2f * vw.lane[l].level * ld(l)->vel)
+			l = i;
+	if (fs[0] < 0.05f)
+		return;
+	const int note = home ? tone_note(ld(0)->base, ROOT) : vw.lane[l].note[vw.lane[l].pos];
+	const int v = (int)(127.0f * loud(l, 1.0f));
+	on(l, note, v < 50 ? 50 : v, (int)(step_ms() * 1.6f));
+}
 
+/* in the sea the parts take the sixteenth one after another, 2 ms apart, each in a block of its own */
+static void later(int part)
+{
+	const uint32_t k = vw.step - 1u;
+	if (part == 1) {
+		qn = 1;
+		if (!rest_[1])
+			ps[1]->step(k);
+		if (drama.roll)
+			perc_roll(k);
+		if (drama.lead & 2)
+			perc_lead(drama.home);
+		if (drama.home && fs[1] < 0.3f)
+			room_hit(1.3f);
+	} else {
+		qn = 3;
+		if (!rest_[3])
+			ps[3]->step(k);
+		room_step(vw.open ? sea.hammer : 0.0f);
+	}
+	rest_[part] = 0;
+}
 static void sixteenth(void)
 {
+	if (vw.sea && drama_lands())            /* the drop: this is a bar line */
+		vw.step = (vw.step + 15u) & ~15u;
 	const uint32_t k = vw.step;
+	began = 0;
 	if (vw.sea)
 		sea_step(k);
 	else if (k % ps[0]->chord_steps == 0u) {
 		vw.chord = (uint8_t)((k / ps[0]->chord_steps) % 4u);
 		notes_now();
 	}
-	for (qn = 0; qn < 2; qn++)
-		if (!rest_[qn])
-			ps[qn]->step(k);
-		else
-			rest_[qn] = 0;
+	if (!vw.sea)
+		for (qn = 0; qn < 2; qn++)
+			if (!rest_[qn])
+				ps[qn]->step(k);
+			else
+				rest_[qn] = 0;
+	else {
+		qn = 0;
+		if (!rest_[0])
+			ps[0]->step(k);
+		rest_[0] = 0;
+		if ((drama.lead & 1) && !(began & 1))
+			arps_lead(drama.home);
+	}
 	tex_wait = 5;
 	vw.step = k + 1u;
 	tick++;
+	since = 0;
+	if (vw.sea && k % 16u == 15u) {
+		uint32_t left;
+		int key;
+		sea_ahead(k, &left, &key);
+		soon.line = 0;
+		soon.wait = left <= 1u ? 24 : 0;
+	}
 }
 
 /* the patch, 50 times a second */
 static void post(void)
 {
-	if (vw.sea)
-		sea_tick();
 	for (int q = 0; q < QD_QUADS; q++)
 		ps[q]->patch(pt.ch[q]);
 	/* the percussion's channel is let go when its fader is down and its last hit has rung out */
@@ -307,9 +401,12 @@ static void ms(void)
 		if (hush[q])
 			hush[q]--;
 		/* the parts that hold their sound go under a dropout: out in 20 ms, in in 60 */
-		if (q >= 2 && gain[q] != ((vw.open >> q) & 1 ? 1.0f : 0.0f))
+		if (q >= 2 && gain[q] != ((vw.open >> q) & 1 ? 1.0f : 0.0f)) {
 			gain[q] = clamp01(gain[q] + ((vw.open >> q) & 1 ? 1.0f / 60.0f : -1.0f / 20.0f));
+		}
 	}
+	if (vw.sea)
+		drama_ms();
 	if (vw.sea)
 		vw.lane[0].level *= ramp01(fs[0], 0.04f, 0.12f);   /* (here the arps too go silent at the bottom) */
 	moved = 0;
@@ -326,8 +423,10 @@ static void ms(void)
 	for (int l = 0; l < QD_ALL; l += l == 2 * QD_LANES - 1 ? 1 + QD_LANES : 1) {
 		loop_t *p = &lp[l];
 		qd_lane_view *v = &vw.lane[l];
-		v->lfo = wave(p->phase);
-		v->glow *= 0.985f;
+		if (!vw.sea || ((now_ms ^ (uint32_t)l) & 1u)) {         /* (in the sea a line's wave moves every other ms) */
+			v->lfo = wave(p->phase);
+			v->glow *= vw.sea ? 0.970f : 0.985f;
+		}
 		if (p->off_ms && --p->off_ms == 0) {
 			p->off_ms = 1;
 			off(l);
@@ -349,20 +448,40 @@ static void ms(void)
 		if (start_now || clock_ph < was) {
 			start_now = 0;
 			sixteenth();
-		} else if (tex_wait && --tex_wait == 0) {
-			qn = 2;
-			if (!rest_[2])
-				ps[2]->step(vw.step - 1u);
-			rest_[2] = 0;
+		} else if (tex_wait) {
+			tex_wait--;
+			if (vw.sea && (tex_wait == 3 || tex_wait == 1))
+				later(tex_wait == 3 ? 1 : 3);
+			if (!tex_wait) {
+				qn = 2;
+				if (!rest_[2])
+					ps[2]->step(vw.step - 1u);
+				rest_[2] = 0;
+			}
 		}
 		for (int l = 0; l < (slow ? 3 * QD_LANES : 2 * QD_LANES); l++)
 			lp[l].phase += (l < 2 * QD_LANES ? inc : 4u * inc) / (uint32_t)(ld(l)->len * ld(l)->div * ld(l)->cycles);
 		for (qn = 0; qn < QD_QUADS; qn++)
 			if (ps[qn]->tick)
 				ps[qn]->tick(inc);
+		if (vw.sea)
+			room_ms(vw.open ? sea.hammer : 0.0f);
 	}
-	if (now_ms % 20u == 0u)
-		post();
+	if (!vw.sea) {
+		if (now_ms % 20u == 0u)
+			post();
+	} else {                                /* (each in a block of its own, and not one where a sixteenth began) */
+		jobs |= now_ms % 20u == 0u ? 1 : now_ms % 20u == 10u ? 2 : 0;
+		since += since < 9;
+		if (since > 7) {
+			if (jobs & 1)
+				sea_tick();
+			else if (jobs & 2)
+				post();
+			jobs &= jobs & 1 ? 2 : 0;
+		}
+		soon_ms();
+	}
 	now_ms++;
 }
 
@@ -412,6 +531,9 @@ void qd_init(uint32_t seed)
 	}
 	qd_light(1);
 	tex_init();
+	room_init(seed);
+	for (int c = 0; c < GL_NCH; c++)
+		gl_ch_gain(c, 1.0f);
 	for (int l = 0; l < QD_ALL; l++)
 		lp[l].off_ms = 0;
 	last_hit = 0u - 60000u;
@@ -454,7 +576,7 @@ int swap_to(int q, int p)
 		off(l);
 	wear(q, p);
 	roll_one(q, vw.seed);
-	notes_now();
+	part_notes(q);
 	hush[q] = 45;                           /* Glag fades the old voice out over 30 ms */
 	rest_[q] = 1;
 	return 1;

@@ -97,6 +97,11 @@ static float mtof(float m)
 #else
 #define GL_UNROLL4
 #endif
+#ifdef GL_HOST_PADS
+#define GL_UNROLL_H GL_UNROLL4       /* (these loops unrolled only for a host that asks: the same sums) */
+#else
+#define GL_UNROLL_H
+#endif
 /* (runtime, so a test build can switch them while it plays: the control layer's period in
  * sub-blocks and its ramps' reciprocal length; and the space mixed in at 24 kHz) */
 static uint8_t opt_ctl_n = GL_CTL_N, opt_space24 = GL_SPACE24_DEF;
@@ -528,6 +533,10 @@ static uint8_t w_exit[GL_NCH];
 void gl_song_drums(int style) { song_drums = (uint8_t)(style < 0 ? 0 : style > 3 ? 3 : style); }
 static float pump_env, pump_tgt, sp_duck = 1.0f;
 static float pump_prev[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};   /* each channel's duck last block */
+#ifdef GL_HOST_PADS
+static float host_gain[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};
+void gl_ch_gain(int ch, float g) { host_gain[(unsigned)ch % GL_NCH] = g; }
+#endif
 static float str_up_prev[GL_NCH][2][3];      /* (Strings' light path: its upsampler's memory, each channel) */
 static int w_pingpong, key_off, mode_swap, form_fill;
 static float form_space = 1.0f, form_filt = -1.0f;
@@ -1365,6 +1374,7 @@ static void nv_render(nvoice *v, float *out)
 {
 	uint32_t pc = v->pc, pm = v->pm, ic = v->ic, im = v->im;
 	float amp = v->amp, ai = v->ainc, idx = v->idx, ii = v->iinc;
+	GL_UNROLL_H
 	for (uint32_t i = 0; i < VSUB; i++) {
 		float m = SIN[pm >> TBL_SHIFT] * idx;
 		out[i] += sin_u(pc + (uint32_t)(int32_t)m) * amp;
@@ -3739,6 +3749,7 @@ static void nv_render_seq(nvoice *v, float *out)
 	const uint32_t ic = v->ic;
 	float amp = v->amp, ai = v->ainc, lo = v->f1, bp = v->f2;
 	const float f = v->fk, q = v->fq;
+	GL_UNROLL_H
 	for (uint32_t i = 0; i < VSUB; i++) {
 		/* a saw and a square (two saws half a cycle apart) half and half: rounder */
 		float x = 0.75f * blep_saw(pc, ic) - 0.35f * blep_saw(pc + 0x80000000u, ic);
@@ -3746,10 +3757,15 @@ static void nv_render_seq(nvoice *v, float *out)
 		lo += f * bp;
 		float hi = x - lo - q * bp;
 		bp += f * hi;
+#ifndef GL_HOST_PADS
 		bp = clampf(bp, -4.0f, 4.0f);
+#endif
 		out[i] += lo * amp * 1.5f;
 		amp += ai;
 	}
+#ifdef GL_HOST_PADS
+	bp = clampf(bp, -4.0f, 4.0f);                 /* (once a ms: it never gets there) */
+#endif
 	v->pc = pc; v->amp = amp; v->f1 = lo; v->f2 = bp;
 }
 
@@ -5885,6 +5901,9 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			float g = lvl_ch[c] * 0.5f * macro_trem(c) * (CH[c].voice == GV_PULSE || CH[c].voice == GV_KIT ? W.pdr_s : 1.0f);
 			if (CH[c].voice == GV_PULSE || CH[c].voice == GV_KIT)
 				pc = 1.0f;
+#ifdef GL_HOST_PADS
+			pc *= host_gain[c];
+#endif
 			if (g <= 0.0f)
 				continue;                   /* silent: its envelopes still run in control() */
 			int vo = CH[c].voice, st = STEREO[vo];
@@ -5952,6 +5971,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				/* the pump's duck, gliding sample by sample from the last block's: a duck in
 				 * steps of a millisecond would click once the drums no longer cover it */
 				float p0 = pump_prev[c], pd = (pc - p0) * (1.0f / VSUB);
+				GL_UNROLL_H
 				for (uint32_t i = 0; i < VSUB; i++) {
 					p0 += pd;
 					ca[i] *= p0;
@@ -5979,6 +5999,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			if (!st) {
 				const float gd = g * tide_d[c] * arc_d[c];   /* (the dry level; the sends go on at g) */
 				float al = (1.0f - pan) * gd, ar = pan * gd;
+				GL_UNROLL_H
 				for (uint32_t i = 0; i < VSUB; i++) {
 					float a0 = ca[i];
 					HL[i] += a0 * al;
@@ -5995,6 +6016,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			float pa = clampf(pan - sp, 0.0f, 1.0f), pb = clampf(pan + sp, 0.0f, 1.0f);
 			const float gd = g * tide_d[c] * arc_d[c];
 			float al = (1.0f - pa) * gd, ar = pa * gd, bl = (1.0f - pb) * gd, br = pb * gd;
+			GL_UNROLL_H
 			for (uint32_t i = 0; i < VSUB; i++) {
 				float a0 = ca[i], b0 = cb[i];
 				HL[i] += a0 * al + b0 * bl;
