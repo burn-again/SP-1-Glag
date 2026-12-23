@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Quadrants, the core: the clock, the chords, each line's slow wave, notes on and off, and
- * Glag's patch. What a preset plays is in its quadrant's file (arps.c). */
+ * Glag's patch. What a preset plays is in its quadrant's file (arps.c, percs.c). */
 #include "qd_core.h"
 
 void (*qd_note_hook)(int lane, int note, int vel, uint32_t ms) = 0;
@@ -18,22 +18,27 @@ static const chord_def PROG[4][4] = {
 	 {{0, 2, 3, 7, 8}, 8, "\xe2\x99\xadVImaj7\xe2\x99\xaf" "11"}, {{0, 2, 5, 7, 8}, 7, "V7sus\xe2\x99\xad" "9"}},
 };
 
-loop_t lp[QD_LANES];
+loop_t lp[QD_ALL];
 qd_view vw;
-float f1s = 0.45f;
+float fs[QD_QUADS] = {0.45f};
 uint32_t clock_ph;
-static float f1 = 0.45f;
-static uint32_t rng, now_ms;
+static float fader[QD_QUADS] = {0.45f};
+static uint32_t rng[QD_QUADS], now_ms, last_hit;
+static uint8_t qn;                      /* the quadrant at work: whose dice */
 static uint8_t start_now, wait_ms;
+static uint8_t moved = 1;               /* new lines: how far in each is, worked out again */
 static gl_patch pt;
-static const preset_def *ps = &ARP[0];
+static const preset_def *const QUAD[QD_QUADS] = {ARP, PERC};
+static const preset_def *ps[QD_QUADS] = {ARP, PERC};
+const lane_def *ld(int l) { return &ps[l / QD_LANES]->lane[l % QD_LANES]; }
 
 static uint32_t r32(void)
 {
-	rng ^= rng << 13;
-	rng ^= rng >> 17;
-	rng ^= rng << 5;
-	return rng;
+	uint32_t x = rng[qn];
+	x ^= x << 13;
+	x ^= x >> 17;
+	x ^= x << 5;
+	return rng[qn] = x;
 }
 float rf(void) { return (float)(r32() >> 8) * (1.0f / 16777216.0f); }
 int ri(int n) { return (int)((r32() >> 8) % (uint32_t)n); }
@@ -48,25 +53,35 @@ static float wave(uint32_t p)
 
 /* ---- notes on the chord ---- */
 static int above(int base, int pc) { return base + (((pc - base) % 12) + 12) % 12; }
-int tone_note(int base, int t)
+/* the chord's five tones from the base up, in order, and its root below them */
+static void tones(int base, int n[5], int *root)
 {
 	const chord_def *c = &PROG[vw.prog][vw.chord];
-	if (t == ROOT)
-		return above(base - 7, vw.key + c->root);
-	int n[5];
-	for (int i = 0; i < 5; i++) {           /* the chord's tones from the base up, in order */
+	*root = above(base - 7, vw.key + c->root);
+	for (int i = 0; i < 5; i++) {
 		int x = above(base, vw.key + c->pc[i]), j = i;
 		for (; j > 0 && n[j - 1] > x; j--)
 			n[j] = n[j - 1];
 		n[j] = x;
 	}
-	return n[t % 5] + 12 * (t / 5);
 }
+int tone_note(int base, int t)
+{
+	int n[5], root;
+	tones(base, n, &root);
+	return t == ROOT ? root : n[t % 5] + 12 * (t / 5);
+}
+/* every step of every line, on a new chord (the tones put in order once a line, not once a step) */
 void notes_now(void)
 {
-	for (int l = 0; l < QD_LANES; l++)
-		for (int s = 0; s < ps->lane[l].len; s++)
-			vw.lane[l].note[s] = (uint8_t)tone_note(ps->lane[l].base, lp[l].tone[s]);
+	for (int l = 0; l < QD_ALL; l++) {
+		int n[5], root;
+		tones(ld(l)->base, n, &root);
+		for (int i = 0; i < ld(l)->len; i++) {
+			const int t = lp[l].tone[i];
+			vw.lane[l].note[i] = (uint8_t)(t == ROOT ? root : n[t % 5] + 12 * (t / 5));
+		}
+	}
 }
 
 /* ---- rolling the loops ---- */
@@ -76,37 +91,56 @@ int walk(int t, int span)
 	t = (t < 0 ? 0 : t) + MOVE[ri(8)];
 	return t < 0 ? -t : t >= span ? 2 * span - 2 - t : t;
 }
-static void roll(uint32_t seed)
+/* a quadrant's three lines from its dice */
+static void lines(int q)
 {
-	rng = seed ? seed : 1u;
+	qn = (uint8_t)q;
+	for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++) {
+		const int n = ld(l)->len;
+		int t = ri(3);
+		for (int i = 0; i < n; i++) {
+			t = walk(t, ld(l)->span);
+			lp[l].tone[i] = (int8_t)t;
+			/* steps on the beat come in first, then the eighths, then the rest */
+			lp[l].when[i] = clamp01((i % 4 == 0 ? 0.0f : i % 2 == 0 ? 0.2f : 0.4f) + 0.55f * rf());
+			lp[l].odd[i] = rf();
+		}
+		lp[l].when[0] = 0.0f;           /* the first step always: it is what shows the length */
+		lp[l].phase = 0x40000000u + (uint32_t)(l % QD_LANES) * 0x55555555u;   /* the first loop's wave starts at its top */
+		lp[l].again_ms = 0;
+		for (int i = 0; i < QD_MAXSTEPS; i++)
+			vw.lane[l].on[i] = 2;
+		vw.lane[l].len = ld(l)->len;
+		vw.lane[l].div = ld(l)->div;
+		vw.lane[l].pos = 0;
+	}
+	if (ps[q]->rolled)
+		ps[q]->rolled();
+}
+static void dice(int q, uint32_t seed)
+{
+	qn = (uint8_t)q;
+	rng[q] = seed ? seed : 1u;
 	for (int i = 0; i < 8; i++)
 		r32();
+}
+/* the percussion's dice start elsewhere, so that the arps' stay what they were without it */
+static void roll_perc(uint32_t seed)
+{
+	dice(1, seed * 2654435761u + 0x51ED270Bu);
+	lines(1);
+}
+static void roll(uint32_t seed, int all)
+{
+	dice(0, seed);
 	vw.seed = seed;
 	vw.key = (uint8_t)ri(12);
 	vw.prog = (uint8_t)ri(4);
 	vw.chord = 0;
 	vw.step = 0;
-	for (int l = 0; l < QD_LANES; l++) {
-		const int n = ps->lane[l].len;
-		int t = ri(3);
-		for (int s = 0; s < n; s++) {
-			t = walk(t, ps->lane[l].span);
-			lp[l].tone[s] = (int8_t)t;
-			/* steps on the beat come in first, then the eighths, then the rest */
-			lp[l].when[s] = clamp01((s % 4 == 0 ? 0.0f : s % 2 == 0 ? 0.2f : 0.4f) + 0.55f * rf());
-			lp[l].odd[s] = rf();
-		}
-		lp[l].when[0] = 0.0f;           /* the first step always: it is what shows the length */
-		lp[l].phase = 0x40000000u + (uint32_t)l * 0x55555555u;   /* the first loop's wave starts at its top */
-		lp[l].again_ms = 0;
-		for (int s = 0; s < QD_MAXSTEPS; s++)
-			vw.lane[l].on[s] = 2;
-		vw.lane[l].len = ps->lane[l].len;
-		vw.lane[l].div = ps->lane[l].div;
-		vw.lane[l].pos = 0;
-	}
-	if (ps->rolled)
-		ps->rolled();
+	lines(0);
+	if (all)
+		roll_perc(seed);
 	notes_now();
 	clock_ph = 0;
 	start_now = 1;
@@ -116,12 +150,12 @@ void drift(int l)
 {
 	if (rf() > 0.22f)
 		return;
-	const int s = 1 + ri(ps->lane[l].len - 1);
+	const int s = 1 + ri(ld(l)->len - 1);
 	if (rf() < 0.7f)
-		lp[l].tone[s] = (int8_t)walk(lp[l].tone[s], ps->lane[l].span);
+		lp[l].tone[s] = (int8_t)walk(lp[l].tone[s], ld(l)->span);
 	else
 		lp[l].when[s] = clamp01(0.1f + 0.85f * rf());
-	vw.lane[l].note[s] = (uint8_t)tone_note(ps->lane[l].base, lp[l].tone[s]);
+	vw.lane[l].note[s] = (uint8_t)tone_note(ld(l)->base, lp[l].tone[s]);
 }
 
 /* ---- playing ---- */
@@ -130,51 +164,71 @@ static void off(int l)
 	if (!lp[l].off_ms)
 		return;
 	lp[l].off_ms = 0;
-	gl_midi_note(0, lp[l].off_note, 0);
+	if (lp[l].sent)
+		gl_midi_note(l / QD_LANES, lp[l].off_note, 0);
 	if (qd_note_hook)
 		qd_note_hook(l, lp[l].off_note, 0, now_ms);
 }
 void on(int l, int note, int vel, int ms)
 {
 	off(l);
-	gl_midi_note(0, note, vel);
+	gl_midi_note(l / QD_LANES, note, vel);
+	shown(l, note, vel, ms);
+	lp[l].sent = 1;
+}
+void shown(int l, int note, int vel, int ms)
+{
+	off(l);
+	if (l >= QD_LANES)
+		last_hit = now_ms;
+	lp[l].sent = 0;
 	lp[l].off_ms = ms < 20 ? 20 : ms;
 	lp[l].off_note = note;
 	vw.lane[l].glow = 1.0f;
 	if (qd_note_hook)
 		qd_note_hook(l, note, vel, now_ms);
 }
-float dens(int l) { return clamp01(ps->lane[l].dens0 + (ps->lane[l].dens1 - ps->lane[l].dens0) * f1s + 0.35f * (vw.lane[l].lfo - 0.5f)); }
+float dens(int l) { return clamp01(ld(l)->dens0 + (ld(l)->dens1 - ld(l)->dens0) * fs[l / QD_LANES] + 0.35f * (vw.lane[l].lfo - 0.5f)); }
 
 float step_ms(void) { return 15000.0f / (float)vw.bpm; }
 
 static void sixteenth(void)
 {
 	const uint32_t k = vw.step;
-	if (k % ps->chord_steps == 0u) {
-		vw.chord = (uint8_t)((k / ps->chord_steps) % 4u);
+	if (k % ps[0]->chord_steps == 0u) {
+		vw.chord = (uint8_t)((k / ps[0]->chord_steps) % 4u);
 		notes_now();
 	}
-	ps->step(k);
+	for (qn = 0; qn < QD_QUADS; qn++)
+		ps[qn]->step(k);
 	vw.step = k + 1u;
 }
 
 /* the patch, 50 times a second */
 static void post(void)
 {
-	ps->patch(pt.ch[0]);
+	for (int q = 0; q < QD_QUADS; q++)
+		ps[q]->patch(pt.ch[q]);
+	/* the percussion's channel is let go when its fader is down and its last hit has rung out */
+	pt.ch[1][CP_LEVEL] = fs[1] > 0.02f || now_ms - last_hit < 12000u ? ps[1]->level : 0.0f;
 	pt.g[GP_TEMPO] = (float)(vw.bpm - 20) * 0.01f;
 	gl_post_patch(&pt);
 }
 
 static void ms(void)
 {
-	f1s += (f1 - f1s) * 0.01f;
-	for (int l = 0; l < QD_LANES; l++) {
+	for (int q = 0; q < QD_QUADS; q++) {
+		const float was = fs[q];
+		fs[q] += (fader[q] - was) * 0.01f;
+		if (fs[q] != was || moved)
+			for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++)
+				vw.lane[l].level = ramp01(fs[q], ld(l)->enter, ld(l)->full);
+	}
+	moved = 0;
+	for (int l = 0; l < QD_ALL; l++) {
 		loop_t *p = &lp[l];
 		qd_lane_view *v = &vw.lane[l];
 		v->lfo = wave(p->phase);
-		v->level = ramp01(f1s, ps->lane[l].enter, ps->lane[l].full);
 		v->glow *= 0.985f;
 		if (p->off_ms && --p->off_ms == 0) {
 			p->off_ms = 1;
@@ -193,10 +247,11 @@ static void ms(void)
 			start_now = 0;
 			sixteenth();
 		}
-		for (int l = 0; l < QD_LANES; l++)
-			lp[l].phase += inc / (uint32_t)(ps->lane[l].len * ps->lane[l].div * ps->lane[l].cycles);
-		if (ps->tick)
-			ps->tick(inc);
+		for (int l = 0; l < QD_ALL; l++)
+			lp[l].phase += inc / (uint32_t)(ld(l)->len * ld(l)->div * ld(l)->cycles);
+		for (qn = 0; qn < QD_QUADS; qn++)
+			if (ps[qn]->tick)
+				ps[qn]->tick(inc);
 	}
 	if (now_ms % 20u == 0u)
 		post();
@@ -204,24 +259,24 @@ static void ms(void)
 }
 
 /* ---- the calls ---- */
-static void wear(int p)
+static void wear(int q, int p)
 {
-	ps = &ARP[p];
-	vw.preset = (uint8_t)p;
-	pt.voice[0] = ps->voice;
-	pt.ch[0][CP_LEVEL] = ps->level;
-	pt.ch[0][CP_CHAR] = ps->chr;
-	pt.ch[0][CP_ECHO] = ps->echo;
-	pt.ch[0][CP_VERB] = ps->verb;
+	const preset_def *d = ps[q] = &QUAD[q][p];
+	vw.preset[q] = (uint8_t)p;
+	pt.voice[q] = d->voice;
+	pt.ch[q][CP_LEVEL] = d->level;
+	pt.ch[q][CP_CHAR] = d->chr;
+	pt.ch[q][CP_ECHO] = d->echo;
+	pt.ch[q][CP_VERB] = d->verb;
+	moved = 1;
 }
 void qd_init(uint32_t seed)
 {
 	static const gl_patch Z;
 	gl_init(seed ? seed : 1u);
 	pt = Z;
-	/* channel 0 is the arp's. The other three hold a light voice, silent, until their quadrants
-	 * are written */
-	pt.voice[1] = pt.voice[2] = pt.voice[3] = GV_MARIMBA;
+	/* the channels without a quadrant yet hold a light voice, silent */
+	pt.voice[2] = pt.voice[3] = GV_MARIMBA;
 	for (int c = 0; c < GL_NCH; c++) {
 		pt.ch[c][CP_ACTIVITY] = pt.ch[c][CP_TONE] = pt.ch[c][CP_REGISTER] = 0.5f;
 		pt.ch[c][CP_LENGTH] = pt.ch[c][CP_PAN] = pt.ch[c][CP_CHAR] = 0.5f;
@@ -239,31 +294,38 @@ void qd_init(uint32_t seed)
 	vw.bpm = 96;
 	vw.playing = 1;
 	qd_light(1);
-	for (int l = 0; l < QD_LANES; l++)
+	for (int l = 0; l < QD_ALL; l++)
 		lp[l].off_ms = 0;
-	wear(0);
-	roll(seed);
+	last_hit = 0u - 60000u;
+	for (int q = 0; q < QD_QUADS; q++)
+		wear(q, 0);
+	roll(seed, 1);
 	post();
 	gl_play(1);
 	gl_fresh(seed ? seed : 1u);
 }
 void qd_seed(uint32_t seed)
 {
-	for (int l = 0; l < QD_LANES; l++)
+	for (int l = 0; l < QD_ALL; l++)
 		off(l);
-	roll(seed);
+	roll(seed, 1);
 }
-void qd_preset(int p)
+void qd_preset(int q, int p)
 {
 	p &= QD_PRESETS - 1;
-	if (p == vw.preset)
+	if ((unsigned)q >= QD_QUADS || p == vw.preset[q])
 		return;
-	for (int l = 0; l < QD_LANES; l++)
+	for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++)
 		off(l);
-	wear(p);
-	roll(vw.seed);                          /* the same key and chords, the new preset's lines */
+	wear(q, p);
+	if (q == 0) {
+		roll(vw.seed, 0);               /* the same key and chords, the new preset's lines */
+		wait_ms = 45;                   /* Glag fades the old voice out over 30 ms */
+	} else {
+		roll_perc(vw.seed);             /* (the clock goes on) */
+		notes_now();
+	}
 	post();
-	wait_ms = 45;                           /* Glag fades the old voice out over 30 ms */
 }
 void gl_rv_fixed(int on);               /* (glag_space.h, with GL_RV_FIXED) */
 void gl_out_fixed(int on);              /* (glag_engine.c, with GL_OUT_FIXED) */
@@ -275,14 +337,14 @@ void qd_light(int on_)
 }
 void qd_fader(int f, float v)
 {
-	if (f == 0)
-		f1 = clamp01(v);
+	if ((unsigned)f < QD_QUADS)
+		fader[f] = clamp01(v);
 }
 void qd_bpm(int bpm) { vw.bpm = (uint8_t)(bpm < QD_BPM_LO ? QD_BPM_LO : bpm > QD_BPM_HI ? QD_BPM_HI : bpm); }
 void qd_play(int on_)
 {
 	vw.playing = (uint8_t)(on_ != 0);
-	for (int l = 0; l < QD_LANES && !on_; l++)
+	for (int l = 0; l < QD_ALL && !on_; l++)
 		lp[l].again_ms = 0;
 }
 void qd_render(int16_t *lr, uint32_t n, float gain)

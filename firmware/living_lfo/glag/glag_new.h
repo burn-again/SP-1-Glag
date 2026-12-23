@@ -247,19 +247,30 @@ static const struct { float oct, t60, p2, m2, bend, click; } PERC_M[4] = {
 };
 static void perc_control(chan *c, int ch, float dt)
 {
+#ifndef GL_HOST_HITS
 	const int m = stepped(P.ch[ch][CP_CHAR], 4);
+#endif
 	const float len = 0.4f + 1.2f * P.ch[ch][CP_LENGTH], tone = eff_tone(ch);
 	for (int i = 0; i < 3; i++) {
 		nvoice *v = &c->v[i];
 		if (v->stage == ST_IDLE && v->amp <= 0.0f)
 			continue;
+#ifdef GL_HOST_HITS
+		const int m = (int)(v->ic3 & 3u);         /* (each hit its own material: gl_perc_hit) */
+#endif
 		if (v->stage == ST_ATT) {                 /* struck: the click and the modes set */
 			v->stage = ST_DEC;
 			v->t = 0.0f;
 			v->menv = 1.0f;
 			v->f1 = v->f2 = v->idx2 = v->menv2 = 0.0f;
 		}
+#ifdef GL_HOST_HITS
+		const int tune = v->t == 0.0f || (PERC_M[m].bend > 0.0f && v->t < 0.4f);   /* (it stays put after) */
+#endif
 		v->t += dt * speed;
+#ifdef GL_HOST_HITS
+		if (tune) {
+#endif
 		const float bend = PERC_M[m].bend * fexp2(-v->t * 20.0f);   /* (semitones, gone in ~70 ms) */
 		const float hz = mtof(v->note + PERC_M[m].oct + bend) * speed * pbend;
 		float g1, g2;
@@ -268,6 +279,9 @@ static void perc_control(chan *c, int ch, float dt)
 		v->ratio = g1;                            /* (the body's input gain, kept for render) */
 		v->bend = g2 * PERC_M[m].m2;
 		v->iinc = PERC_M[m].click * (0.4f + 0.6f * tone);
+#ifdef GL_HOST_HITS
+		}
+#endif
 		if (v->t > PERC_M[m].t60 * len * 1.3f)
 			v->stage = ST_IDLE;
 		const float a = v->stage == ST_IDLE ? 0.0f : v->vel * 0.7f;
@@ -288,6 +302,18 @@ static int perc_render(chan *c, float *A)
 		const float a1 = v->fk, b1 = v->fq, a2 = v->hold, b2 = v->fb, g1 = v->ratio, g2 = v->bend;
 		const float ai = v->ainc, cl = v->iinc;
 		float sl = 0.0f;
+#ifdef GL_HOST_HITS
+		if (ck < 1e-4f) {                         /* the strike long past: the two modes ring on alone */
+			GL_UNROLL4
+			for (uint32_t j = 0; j < VSUB; j++) {
+				const float n1 = a1 * y1 - b1 * y2, n2 = a2 * z1 - b2 * z2;
+				y2 = y1; y1 = n1;
+				z2 = z1; z1 = n2;
+				A[j] += (n1 + n2) * amp;
+				amp += ai;
+			}
+		} else
+#endif
 		for (uint32_t j = 0; j < VSUB; j++) {
 			float x = ck * (ck > 0.99f ? 1.0f : 0.3f * nb_noise(&v->pm));   /* the strike: a pulse, then ~1 ms of noise, */
 			ck *= 0.8f;

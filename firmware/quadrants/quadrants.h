@@ -4,13 +4,15 @@
  * inside: they are made, bent and played in here, and none come in or go out over USB.
  *
  * Four quadrants (arps, percussion, textures, punch-in effects) of four presets each, one Glag
- * channel a quadrant. So far: the arps, on channel 0. The other channels are silent. */
+ * channel a quadrant. So far: the arps on channel 0, percussion on 1. The others are silent. */
 #ifndef QUADRANTS_H
 #define QUADRANTS_H
 #include <stdint.h>
 
 #define QD_PRESETS 4
 #define QD_LANES 3                      /* lines in a preset */
+#define QD_QUADS 2                      /* quadrants written so far */
+#define QD_ALL (QD_QUADS * QD_LANES)    /* lines: 0..2 the arps', 3..5 the percussion's */
 #define QD_MAXSTEPS 16
 #define QD_BPM_LO 40
 #define QD_BPM_HI 120                   /* (Glag's echo follows the tempo up to 120) */
@@ -23,23 +25,25 @@ typedef struct {
 	uint8_t on[QD_MAXSTEPS];        /* 0 a rest, 1 would play now, 2 is too quiet or thinned out now */
 	uint8_t note[QD_MAXSTEPS];      /* each step's MIDI note on this chord */
 	float lfo;                      /* its slow wave, 0..1 */
-	float level;                    /* how far in the loop is, 0..1 (F1) */
+	float level;                    /* how far in the line is, 0..1 (its quadrant's fader) */
 	float glow;                     /* 1 on a note, falling */
 } qd_lane_view;
 
 typedef struct {
-	qd_lane_view lane[QD_LANES];
+	qd_lane_view lane[QD_ALL];
 	uint32_t step;                  /* sixteenths since the start */
 	uint8_t bpm, playing, key, prog, chord;   /* key: a pitch class; chord: 0..3 of the progression */
-	uint8_t preset, light;
+	uint8_t preset[QD_QUADS], light;
 	uint32_t seed;
 } qd_view;
 
 void qd_init(uint32_t seed);
 void qd_seed(uint32_t seed);            /* new loops, key and chords; the echo and reverb ring on */
-void qd_preset(int p);                  /* 0..3: clashing loops, two players, bouncing, strums */
+/* q 0, the arps: clashing loops, two players, bouncing, strums. q 1, percussion: ratchets and zaps,
+ * tissue and clank, sparse gongs, chaotic clicks */
+void qd_preset(int q, int p);
 void qd_light(int on);                  /* the reverb and the last stage: 1 (from the start) in integers, 0 Glag's own */
-void qd_fader(int f, float v);          /* F1..F4 as 0..3; only F1 does anything yet */
+void qd_fader(int f, float v);          /* F1..F4 as 0..3: F1 the arps, F2 percussion (0 from the start: silent) */
 void qd_bpm(int bpm);
 void qd_play(int on);
 /* n stereo frames, 48 kHz, interleaved. n a multiple of 48: the notes are placed to 1 ms */

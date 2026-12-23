@@ -289,6 +289,15 @@ uint32_t gl_check_cost(void);             /* the last block's checks, in counter
 void gl_kit_cheap(int bits);          /* audition only: cheaper Kit (1 the Nord at the kit's rate, smoothed jumps; 2 the drum's burst drawn as read; 4 the canvas kick from a cache) */
 void gl_kit_col_half(int on);         /* audition: the Kit's chord resonators at 8 kHz (1) or 16 (0, as before) */
 void gl_kit_rotate(int always);       /* audition only: the Kit rotates on every phrase (else at full macro) */
+#ifdef GL_HOST_HITS
+/* a hit on the Kit, its own way: lane 0 the kick, 1 the snare, 3 the clank, 4 the tissue, 5 the Nord,
+ * 7 a ghost, 9 squashed, 10 a tom; odd: the sound's Lich model (a string drum, 1-bit, a shaker, a
+ * rungler). material: 0 wood, 1 a log drum, 2 a tabla, 3 glass */
+typedef struct { uint8_t lane, odd; int note; float vel, tone, len, chr; } gl_hit;
+void gl_kit_hit(int ch, const gl_hit *h);
+void gl_perc_hit(int ch, int note, float vel, int material);
+void gl_gong_hit(int ch, int slot, int note, float vel);
+#endif
 void gl_kit_tune(int id, float v);    /* the Kit tuning page: one of its numbers (glag_kit.h, KT_*) */
 int gl_kit_tunes(void);               /* how many there are */
 /* the tuning page's step editor: rows (kick, snare, ghost, squash, hat, open hat, clank, tissue,

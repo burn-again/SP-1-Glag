@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants stage 1</title>
-<meta name="claude:search" content="Quadrants stage 2: a playable browser version of a generative arpeggiator for the SP-1, with four presets: clashing loops, two players drifting apart, bouncing notes and slow harp strums. One fader morphs them. Shows each line as a step row, a scrolling piano roll, a drawn device with faders and buttons, and a decoder that turns the device's lights into an audio load figure. Dark sea colours. Also: arp, sequencer, synth, emulator.">
+<title>Quadrants stage 3</title>
+<meta name="claude:search" content="Quadrants stage 3: a playable browser version of a generative instrument for the SP-1. Four arp presets (clashing loops, two players drifting apart, bouncing notes, slow harp strums) and four percussion presets (ratchets and zaps, tissue and clank, sparse gongs, chaotic clicks), a fader for each. Shows each line as a step row, a scrolling piano roll, a drawn device with faders and buttons, and a decoder that turns the device's lights into an audio load figure. Dark sea colours. Also: arp, drums, sequencer, synth, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -37,7 +37,7 @@ button{cursor:pointer}
 .nm{font-size:13px;font-weight:600;text-align:center;line-height:1.2;margin-bottom:8px;color:#2b3437}
 .off{opacity:.45}
 .fd{position:relative;width:44px;height:clamp(150px,26vh,200px);touch-action:none;border-radius:10px}
-#f1{cursor:ns-resize}
+#f1,#f2{cursor:ns-resize}
 .fd::before{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:8px;margin-left:-4px;border-radius:4px;background:var(--slot);box-shadow:inset 0 2px 3px #000a,0 1px 0 #f4f6f2}
 .cap{position:absolute;left:2px;right:2px;height:26px;top:calc((1 - var(--v,0)) * (100% - 26px));border-radius:6px;background:linear-gradient(#3a4346,#1f2629);box-shadow:inset 0 1px 0 #66706f,0 4px 6px -2px #0009}
 .cap::after{content:"";position:absolute;left:6px;right:6px;top:12px;height:2px;background:#f1f3ef;border-radius:1px}
@@ -54,13 +54,16 @@ button{cursor:pointer}
 .sl .lp{margin:0}
 /* the presets */
 .pre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
-@media(max-width:560px){.pre{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pb{min-height:44px;border-radius:12px;border:2px solid var(--sea3);background:var(--sea2);padding:6px 12px;font-weight:600;line-height:1.2}
 .cmp{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--sea3)}
 .cmp span{font-weight:600;margin-right:6px}
 .cmp p{flex:1 0 100%;margin:0}
 .pb[aria-pressed=true]{background:var(--foam);border-color:var(--foam);color:var(--sea)}
-#what{max-width:68ch;margin-bottom:22px}
+.what{max-width:68ch;color:var(--mute);min-height:6.2em;margin-bottom:8px}
+/* the quadrants side by side */
+.quads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,3vw,44px);margin-top:26px}
+.quads .pre{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}
+@media(max-width:1080px){.quads{grid-template-columns:minmax(0,1fr)}.what{min-height:0}}
 /* the loops */
 .now{font-size:clamp(30px,4.2vw,44px);line-height:1.05;font-weight:700}
 #sub{color:var(--mute);margin:6px 0 18px}
@@ -77,7 +80,7 @@ button{cursor:pointer}
 .wv{height:6px;border-radius:3px;background:var(--sea2);margin-top:8px;overflow:hidden}
 .wv i{display:block;height:100%;width:100%;background:var(--c);transform-origin:0 50%;transform:scaleX(0)}
 .rollw{background:var(--sea2)}
-canvas{display:block;width:100%;height:240px;border-radius:12px;background:var(--deep)}
+canvas{display:block;width:100%;height:300px;border-radius:12px;background:var(--deep)}
 .note{font-size:14px;color:var(--mute);margin-top:8px}
 /* the code */
 .pcr{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--sea3)}
@@ -99,19 +102,19 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>stage 2, lighter</small></h1>
-  <p>The first quadrant: four arp presets that write their own notes. F1 morphs whichever one is playing. The page runs the same C files as the SP-1 firmware.</p></div>
+  <div><h1>Quadrants <small>stage 3</small></h1>
+  <p>Two quadrants of four: arps that write their own notes, and percussion tuned to the same chords. F1 and F2 morph whichever presets are playing. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
 
 <main class="band"><div class="wrap main" style="padding-top:0">
   <div class="dev" aria-label="The SP-1">
     <div class="row">
-      <div class="nm">Arp</div><div class="nm off">Perc</div><div class="nm off">Texture</div><div class="nm off">Effects</div>
+      <div class="nm">Arp</div><div class="nm">Perc</div><div class="nm off">Texture</div><div class="nm off">Effects</div>
       <div class="fd" id="f1" role="slider" tabindex="0" aria-label="F1: the arp" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div>
-      <div class="fd off" style="--v:.5"><div class="cap"></div></div><div class="fd off" style="--v:.5"><div class="cap"></div></div><div class="fd off" style="--v:.5"><div class="cap"></div></div>
+      <div class="fd" id="f2" role="slider" tabindex="0" aria-label="F2: percussion" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><div class="cap"></div></div><div class="fd off" style="--v:.5"><div class="cap"></div></div><div class="fd off" style="--v:.5"><div class="cap"></div></div>
       <div class="lp" id="t0"></div><div class="lp" id="ta"></div><div class="lp" id="tb"></div><div class="lp" id="tc"></div>
-      <button class="k" id="t1" type="button" aria-label="T1: the next arp preset">T1</button><button class="k" type="button" disabled>T2</button><button class="k" type="button" disabled>T3</button><button class="k" type="button" disabled>T4</button>
+      <button class="k" id="t1" type="button" aria-label="T1: the next arp preset">T1</button><button class="k" id="t2" type="button" aria-label="T2: the next percussion preset">T2</button><button class="k" type="button" disabled>T3</button><button class="k" type="button" disabled>T4</button>
     </div>
     <div class="side">
       <div><button class="k" id="roll" type="button" aria-label="Roll new lines, key and chords">••</button><div class="lab">new roll</div></div>
@@ -124,11 +127,12 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
     </div>
   </div>
   <div>
-    <div class="pre" id="pre" role="group" aria-label="Arp preset"></div>
-    <p id="what"></p>
     <div class="now" id="chord">–</div>
     <p id="sub"></p>
-    <div id="loops"></div>
+    <div class="quads">
+      <section><h2>Arp, on F1</h2><div class="pre" id="pre0" role="group" aria-label="Arp preset"></div><p class="what" id="what0"></p><div id="loops0"></div></section>
+      <section><h2>Percussion, on F2</h2><div class="pre" id="pre1" role="group" aria-label="Percussion preset"></div><p class="what" id="what1"></p><div id="loops1"></div></section>
+    </div>
     <div class="cmp" role="group" aria-label="Reverb and output"><span>Reverb and output</span><button class="pb" type="button" id="lt1">Light</button><button class="pb" type="button" id="lt0">Glag's own</button><p class="note">The light one does the same sums in whole numbers for a fifth less work. The two should sound alike: switch while it plays.</p></div>
     <div class="pcr"><label for="code">This roll's code</label><input id="code" type="text" spellcheck="false" autocomplete="off"><button class="btn" id="copy" type="button">Copy</button><button class="btn" id="load" type="button">Load</button><div id="msg" role="status"></div></div>
   </div>
@@ -136,7 +140,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 
 <section class="band rollw"><div class="wrap">
   <h2>The last 12 seconds</h2>
-  <canvas id="pr" aria-label="Piano roll of the last twelve seconds, one colour a loop, with a tick along the foot each time a line starts again"></canvas>
+  <canvas id="pr" aria-label="Piano roll of the last twelve seconds, one colour a line, with a tick each time an arp line starts again and the percussion's hits along the foot"></canvas>
   <p class="note" id="foot"></p>
 </div></section>
 
@@ -145,13 +149,14 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
     <h2>Try it on the SP-1</h2>
     <ol>
       <li>Open solderless.engineering in Chrome or Edge. Hold T1 and T4 while you plug in USB-C, then flash <b>quadrants-sp1.bin</b>.</li>
-      <li>Hold •• and press T1 for the next arp preset. The lights above T1–T4 show which of the four is playing.</li>
-      <li>Pick Slow strums, the heaviest, and push F1 all the way up. After half a minute hold T4. The lights turn into a number: how much of its time the audio is using.</li>
+      <li>Hold •• and press T1 for the next arp preset, T2 for the next percussion preset. The lights above T1–T4 show which of the four is playing.</li>
+      <li>F2 all the way down is silence. Bring it up and the percussion comes in, line by line.</li>
+      <li>Pick Slow strums and Ratchets and zaps, the heaviest pair, and push F1 and F2 all the way up. After half a minute hold T4. The lights turn into a number: how much of its time the audio is using.</li>
       <li>Tap the same lights here. The lights above T1–T4 count tens. The side lights, which usually show the battery, count single percents.</li>
       <li>Hold •• and press T4 for Glag's own reverb and output: all four lights above T1–T4 come on for a second. Wait a few seconds and hold T4 again. The difference is what the light one saves. •• with T4 goes back to it, and one light comes on.</li>
       <li>Hold T3 for the worst single moment in the last five seconds.</li>
     </ol>
-    <p class="note">F1 is the arp, FFWD and RWD the tempo, PLAY starts and stops. •• with PLAY rolls new lines, key and chords. Hold •• for no more than a second or two: at three it powers off.</p>
+    <p class="note">F1 is the arp, F2 the percussion, FFWD and RWD the tempo, PLAY starts and stops. •• with PLAY rolls new lines, key and chords. Hold •• for no more than a second or two: at three it powers off.</p>
   </div>
   <div>
     <h2>What the lights say</h2>
@@ -164,7 +169,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 <script>
 {
 const $ = (id) => document.getElementById(id), clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const KEYS = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"], COL = ["#ff6f59", "#f2d091", "#b8a5f2"];
+const KEYS = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"], COL = ["#ff6f59", "#f2d091", "#b8a5f2", "#8fd3c7", "#f09cc3", "#9cc4ff"];
 /* the presets, as arps.c has them: each line's name, its row's steps and lowest note */
 const ARPS = [
   { n: "Clashing loops", w: "Three loops of different lengths on one clock, on Glag's Seq voice. F1 brings them in one by one, then adds octave leaps and double hits.",
@@ -176,13 +181,25 @@ const ARPS = [
   { n: "Slow strums", w: "A harp, one chord rolled string by string, then a second hand answering higher up. F1 makes the strums closer together and adds a loop of five high notes over them.",
     f: "A tick is a strum beginning, or the high loop starting again.", l: [["First hand", 8, 43], ["Second hand", 8, 62], ["Five high notes", 5, 79]] },
 ];
-const LW = 39, MODEL = 42.7, PLAN = 60;        /* host/measure.sh: Slow strums, F1 at full, in points; budget.json's total */
-let f1 = 0.45, bpm = 96, vol = 0.8, seed = 7, arp = 0, light = 1, playing = true;
+/* as percs.c has them */
+const PERCS = [
+  { n: "Ratchets and zaps", w: "A low thump on the chord's root, bursts on a tuned string drum with each gap shorter than the last, and saws sweeping down. High on F2 some bursts slow down instead, and some zaps break up into noise.",
+    l: [["Thump, 16 steps", 16, 33], ["Ratchets, 11 at half speed", 11, 50], ["Zaps, 7 at a third", 7, 38]] },
+  { n: "Tissue and clank", w: "A struck pipe in seven, tissue paper stroked over a microphone, and a soft tuned skin in five. High on F2 a shaker fills in between the strokes, and some of the pipe turns to a one-bit buzz.",
+    l: [["Pipe, 7 at half speed", 7, 48], ["Paper, 16 steps", 16, 60], ["Skin, 5 at a third", 5, 43]] },
+  { n: "Sparse gongs", w: "A low gong on the chord's root and a higher one, in loops of four and five that line up only every 60 bars. High on F2, rolls with soft mallets swell into the low gong.",
+    l: [["Low gong, a step a bar", 4, 33], ["High gong, 5 longer steps", 5, 50], ["Mallet roll, 12 hits", 12, 33]] },
+  { n: "Chaotic clicks", w: "The rhythm is one number fed back into itself. Low on F2 it swings between two values, a steady pulse. Past two fifths it stops repeating. A second number plays a tabla, and glass rings where the two come close.",
+    l: [["Wood, the number itself", 16, 60], ["Tabla, the second number", 16, 48], ["Glass, where they meet", 16, 64]] },
+];
+const QUADS = [ARPS, PERCS];
+const LW = 39, MODEL = 49.8, PLAN = 60;        /* host/measure.sh: Slow strums and Ratchets, F1 and F2 at full, in points; budget.json's total */
+let f = [0.45, 0.45], bpm = 96, vol = 0.8, seed = 7, pick = [0, 0], light = 1, playing = true;
 try {
   const s = JSON.parse(localStorage.getItem("quadrants-1") || "null");
-  if (s) { f1 = clamp(+s.f1 || 0, 0, 1); bpm = clamp(s.bpm | 0, 40, 120); vol = clamp(+s.vol || 0, 0, 1); seed = (s.seed >>> 0) || 7; arp = (s.arp & 3) || 0; }
+  if (s) { f = [clamp(+s.f1 || 0, 0, 1), clamp(+(s.f2 ?? 0.45) || 0, 0, 1)]; bpm = clamp(s.bpm | 0, 40, 120); vol = clamp(+s.vol || 0, 0, 1); seed = (s.seed >>> 0) || 7; pick = [s.arp & 3, s.perc & 3]; }
 } catch (e) {}
-const save = () => { try { localStorage.setItem("quadrants-1", JSON.stringify({ f1, bpm, vol, seed, arp })); } catch (e) {} };
+const save = () => { try { localStorage.setItem("quadrants-1", JSON.stringify({ f1: f[0], f2: f[1], bpm, vol, seed, arp: pick[0], perc: pick[1] })); } catch (e) {} };
 
 /* the instrument: in an AudioWorklet where there is one, on the page where not */
 class QDCore {
@@ -195,11 +212,11 @@ class QDCore {
   cmd(m) {
     const w = this.w;
     if (m.t === "f") w.qw_fader(m.i, m.v); else if (m.t === "bpm") w.qw_bpm(m.v); else if (m.t === "play") w.qw_play(m.v);
-    else if (m.t === "seed") w.qw_seed(m.v >>> 0); else if (m.t === "arp") w.qw_preset(m.v); else if (m.t === "light") w.qw_light(m.v); else if (m.t === "vol") this.vol = m.v;
+    else if (m.t === "seed") w.qw_seed(m.v >>> 0); else if (m.t === "pick") w.qw_preset(m.i, m.v); else if (m.t === "light") w.qw_light(m.v); else if (m.t === "vol") this.vol = m.v;
   }
   look() {
     const w = this.w, n = w.qw_log_take();
-    return { st: new Float32Array(w.memory.buffer, w.qw_state(), 8 + 3 * 39).slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice() };
+    return { st: new Float32Array(w.memory.buffer, w.qw_state(), 8 + 6 * 39).slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice() };
   }
   run(L, R) {
     const f = this.f, w = this.w, need = Math.ceil(this.pos + L.length * this.ratio) + 2;
@@ -227,21 +244,22 @@ registerProcessor("quadrants", class extends AudioWorkletProcessor {
   process(_, o) { const m = this.c.run(o[0][0], o[0][1]); if (m) this.port.postMessage(m); return true; }
 });`;
 const wasm = Uint8Array.from(atob("@@WASM@@"), (c) => c.charCodeAt(0));
-const first = () => [{ t: "arp", v: arp }, { t: "light", v: light }, { t: "f", i: 0, v: f1 }, { t: "bpm", v: bpm }, { t: "play", v: playing ? 1 : 0 }];
+const first = () => [{ t: "pick", i: 0, v: pick[0] }, { t: "pick", i: 1, v: pick[1] }, { t: "light", v: light }, { t: "f", i: 0, v: f[0] }, { t: "f", i: 1, v: f[1] }, { t: "bpm", v: bpm }, { t: "play", v: playing ? 1 : 0 }];
 let pre = new QDCore({ wasm, seed, first: first(), rate: 48000, vol });
-let ctx = null, sink = null, S = null, notes = [], marks = [], T = 0, arpAt = -1e4, starts = [-1, -1, -1], lastChord = "", tAt = 0;
+let ctx = null, sink = null, S = null, notes = [], marks = [], T = 0, saidAt = -1e4, said = 0, starts = Array(6).fill(-1), lastChord = "", tAt = 0;
 const send = (m) => { if (sink) sink(m); else if (pre) pre.cmd(m); };
 
 /* the lines' rows */
-let rows = [], shownArp = -1;
-function build(p) {
-  shownArp = p;
-  $("what").textContent = ARPS[p].w; $("foot").textContent = "Along the foot, a tick each time a line starts again. " + ARPS[p].f;
-  $("loops").innerHTML = ARPS[p].l.map(([n, k], l) => `<div class="loop" style="--c:${COL[l]}"><div class="lh"><b style="color:${COL[l]}">${n}</b><span id="ls${l}"></span></div>
-  <div class="steps" id="sr${l}">${`<div class="s"><i></i></div>`.repeat(k)}</div><div class="wv"><i id="wv${l}"></i></div></div>`).join("");
-  rows = [0, 1, 2].map((l) => [...$("sr" + l).children]);
+const rows = [], shown = [-1, -1];
+function build(q, p) {
+  shown[q] = p;
+  $("what" + q).textContent = QUADS[q][p].w;
+  if (q === 0) $("foot").textContent = "Under the notes, a tick each time an arp line starts again, then the percussion's hits, a row a line. " + ARPS[p].f;
+  $("loops" + q).innerHTML = QUADS[q][p].l.map(([n, k], i) => { const l = q * 3 + i; return `<div class="loop" style="--c:${COL[l]}"><div class="lh"><b style="color:${COL[l]}">${n}</b><span id="ls${l}"></span></div>
+  <div class="steps" id="sr${l}">${`<div class="s"><i></i></div>`.repeat(k)}</div><div class="wv"><i id="wv${l}"></i></div></div>`; }).join("");
+  for (let l = q * 3; l < q * 3 + 3; l++) rows[l] = [...$("sr" + l).children];
 }
-$("pre").innerHTML = ARPS.map((a, i) => `<button class="pb" type="button" id="pb${i}">${a.n}</button>`).join("");
+QUADS.forEach((Q, q) => { $("pre" + q).innerHTML = Q.map((a, i) => `<button class="pb" type="button" id="pb${q}${i}">${a.n}</button>`).join(""); });
 
 const dec = new TextDecoder();
 const names = {};
@@ -260,9 +278,9 @@ function onState(m) {
     else for (let k = notes.length - 1; k >= 0; k--) if (notes[k].l === l && !notes[k].e) { notes[k].e = t; break; }
     T = Math.max(T, t);
   }
-  for (let l = 0; l < 3; l++) {
+  for (let l = 0; l < 6; l++) {
     const n = S[8 + l * LW + 38];
-    if (starts[l] >= 0 && n !== starts[l]) marks.push({ t: clockT(), l });
+    if (l < 3 && starts[l] >= 0 && n !== starts[l]) marks.push({ t: clockT(), l });
     starts[l] = n;
   }
   const c = `${chordName(S[4], S[5])}`, name = c + " in " + KEYS[S[3]];
@@ -285,23 +303,23 @@ function draw() {
     if (!draw.at || d) { draw.at = n; pre.w.qw_skip(d); onState(pre.look()); }
   }
   if (!S) return;
-  if (S[6] !== shownArp) build(S[6]);
-  let top = 0;
-  for (let l = 0; l < 3; l++) {
-    const o = 8 + l * LW, lv = S[o + 4], w = S[o + 3], g = S[o + 5];
-    top = Math.max(top, g * lv);
+  for (const q of [0, 1]) if (S[6 + q] !== shown[q]) build(q, S[6 + q]);
+  const top = [0, 0];
+  for (let l = 0; l < 6; l++) {
+    const q = l < 3 ? 0 : 1, o = 8 + l * LW, lv = S[o + 4], w = S[o + 3], g = S[o + 5];
+    top[q] = Math.max(top[q], g * lv);
     rows[l].forEach((el, s) => {
       el.className = "s" + (S[o + 6 + s] === 1 ? " on" : "") + (s === S[o + 2] ? " at" : "") + (s === S[o + 2] && g > 0.5 && playing ? " hit" : "");
-      el.firstChild.style.setProperty("--y", clamp((S[o + 22 + s] - ARPS[shownArp].l[l][2]) / 26, 0, 1) * 37 + "px");
+      el.firstChild.style.setProperty("--y", clamp((S[o + 22 + s] - QUADS[q][shown[q]].l[l % 3][2]) / 26, 0, 1) * 37 + "px");
     });
     $("wv" + l).style.transform = `scaleX(${w * lv})`;
     const gap = (S[8 + LW + 2] - S[8 + 2] + 12) % 12;
-    const t = lv < 0.02 ? "waiting for F1" : `${Math.round(lv * 100)}% in` + (shownArp === 1 && l === 1 ? (gap ? `, ${gap} step${gap > 1 ? "s" : ""} ahead` : ", together with the first") : "");
+    const t = lv < 0.02 ? "waiting for F" + (q + 1) : `${Math.round(lv * 100)}% in` + (shown[0] === 1 && l === 1 ? (gap ? `, ${gap} step${gap > 1 ? "s" : ""} ahead` : ", together with the first") : "");
     if ($("ls" + l).textContent !== t) $("ls" + l).textContent = t;
-    lamp($("p" + l), playing ? lv * (0.1 + 0.25 * w + 0.65 * g) : 0, COL[l]);
+    if (l < 3) lamp($("p" + l), playing ? lv * (0.1 + 0.25 * w + 0.65 * g) : 0, COL[l]);
   }
-  const pick = performance.now() - arpAt < 1000;      /* as on the device: which preset, for a second */
-  for (let i = 0; i < 4; i++) lamp($("t" + "0abc"[i]), pick ? (i === arp ? 1 : 0) : i === 0 && playing ? top : 0, "#ffffff");
+  const tell = performance.now() - saidAt < 1000;      /* as on the device: which preset, for a second */
+  for (let i = 0; i < 4; i++) lamp($("t" + "0abc"[i]), tell ? (i === pick[said] ? 1 : 0) : i < 2 && playing ? top[i] : 0, "#ffffff");
   lamp($("p3"), playing && (S[0] + 3) % 4 === 0 ? 0.5 : 0, "#ffffff");
   roll();
 }
@@ -310,13 +328,18 @@ function roll() {
   const W = cv.clientWidth, H = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
   if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
   g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, H);
-  const now = clockT(), foot = 42, top = 26, x = (t) => W - (now - t) / 12 * W, y = (n) => top + (1 - (n - 38) / 64) * (H - foot - top - 8);
+  const now = clockT(), hits = 60, foot = 42 + hits, top = 26, x = (t) => W - (now - t) / 12 * W, y = (n) => top + (1 - (n - 38) / 64) * (H - foot - top - 8);
   g2.font = "600 13px Archivo, system-ui, sans-serif";
   for (const m of marks) {
     if (m.l < 0) { g2.fillStyle = "#1b4a52"; g2.fillRect(x(m.t), 0, 1, H - foot); g2.fillStyle = "#a6c0bb"; g2.fillText(m.c, x(m.t) + 6, 17); }
     else { g2.fillStyle = COL[m.l]; g2.fillRect(x(m.t), H - foot + 6 + m.l * 11, 2, 8); }
   }
   for (const n of notes) {
+    if (n.l > 2) {                       /* the percussion: a dot, as big as it is loud */
+      g2.globalAlpha = 0.45 + 0.55 * n.v / 127; g2.fillStyle = COL[n.l];
+      g2.beginPath(); g2.arc(x(n.t), H - hits + 12 + (n.l - 3) * 18, 2 + 5 * n.v / 127, 0, 7); g2.fill();
+      continue;
+    }
     const a = x(n.t), e = x(n.e || Math.min(now, n.t + 3));
     g2.globalAlpha = 0.35 + 0.65 * n.v / 110; g2.fillStyle = COL[n.l];
     g2.fillRect(a, y(n.n) - 3, Math.max(3, e - a), 6);
@@ -325,21 +348,23 @@ function roll() {
 }
 
 /* the controls */
-const code = () => `QD1 ${seed.toString(16).padStart(8, "0")} arp=${arp + 1} f1=${Math.round(f1 * 100)} bpm=${bpm}`;
+const code = () => `QD1 ${seed.toString(16).padStart(8, "0")} arp=${pick[0] + 1} f1=${Math.round(f[0] * 100)} perc=${pick[1] + 1} f2=${Math.round(f[1] * 100)} bpm=${bpm}`;
 function show() {
-  $("f1").style.setProperty("--v", f1); $("f1").setAttribute("aria-valuenow", Math.round(f1 * 100));
+  f.forEach((v, q) => { $("f" + (q + 1)).style.setProperty("--v", v); $("f" + (q + 1)).setAttribute("aria-valuenow", Math.round(v * 100)); });
   $("bl").textContent = bpm + " BPM"; $("vl").textContent = "vol " + Math.round(vol * 100);
   $("play").classList.toggle("lit", playing); $("play").setAttribute("aria-pressed", playing);
   if (document.activeElement !== $("code")) $("code").value = code();
-  for (let i = 0; i < 4; i++) $("pb" + i).setAttribute("aria-pressed", i === arp);
+  for (const q of [0, 1]) for (let i = 0; i < 4; i++) $("pb" + q + i).setAttribute("aria-pressed", i === pick[q]);
   for (const v of [0, 1]) $("lt" + v).setAttribute("aria-pressed", v === light);
   save();
 }
-const setF = (v) => { f1 = clamp(v, 0, 1); send({ t: "f", i: 0, v: f1 }); show(); };
-const drag = (e) => { const r = $("f1").getBoundingClientRect(); setF(1 - (e.clientY - r.top - 13) / (r.height - 26)); };
-$("f1").addEventListener("pointerdown", (e) => { $("f1").setPointerCapture(e.pointerId); drag(e); });
-$("f1").addEventListener("pointermove", (e) => { if ($("f1").hasPointerCapture(e.pointerId)) drag(e); });
-$("f1").addEventListener("keydown", (e) => { const d = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1, Home: -1, End: 1 }[e.key]; if (d) { e.preventDefault(); setF(f1 + d); } });
+const setF = (q, v) => { f[q] = clamp(v, 0, 1); send({ t: "f", i: q, v: f[q] }); show(); };
+for (const q of [0, 1]) {
+  const el = $("f" + (q + 1)), drag = (e) => { const r = el.getBoundingClientRect(); setF(q, 1 - (e.clientY - r.top - 13) / (r.height - 26)); };
+  el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); drag(e); });
+  el.addEventListener("pointermove", (e) => { if (el.hasPointerCapture(e.pointerId)) drag(e); });
+  el.addEventListener("keydown", (e) => { const d = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1, Home: -1, End: 1 }[e.key]; if (d) { e.preventDefault(); setF(q, f[q] + d); } });
+}
 const setBpm = (v) => { bpm = clamp(v, 40, 120); send({ t: "bpm", v: bpm }); show(); };
 $("ff").addEventListener("click", () => setBpm(bpm + 4));
 $("rw").addEventListener("click", () => setBpm(bpm - 4));
@@ -348,9 +373,11 @@ $("vu").addEventListener("click", () => setVol(vol + 0.1));
 $("vd").addEventListener("click", () => setVol(vol - 0.1));
 $("play").addEventListener("click", () => { playing = !playing; send({ t: "play", v: playing ? 1 : 0 }); show(); });
 const setSeed = (s) => { seed = (s >>> 0) || 1; if (!playing) { playing = true; send({ t: "play", v: 1 }); } send({ t: "seed", v: seed }); show(); };
-const setArp = (p) => { arp = p & 3; arpAt = performance.now(); send({ t: "arp", v: arp }); show(); };
-for (let i = 0; i < 4; i++) $("pb" + i).addEventListener("click", () => setArp(i));
-$("t1").addEventListener("click", () => setArp(arp + 1));
+const setPick = (q, p) => { pick[q] = p & 3; said = q; saidAt = performance.now(); send({ t: "pick", i: q, v: pick[q] }); show(); };
+for (const q of [0, 1]) {
+  for (let i = 0; i < 4; i++) $("pb" + q + i).addEventListener("click", () => setPick(q, i));
+  $("t" + (q + 1)).addEventListener("click", () => setPick(q, pick[q] + 1));
+}
 for (const v of [0, 1]) $("lt" + v).addEventListener("click", () => { light = v; send({ t: "light", v }); show(); });
 $("roll").addEventListener("click", () => setSeed(Math.random() * 4294967296));
 $("copy").addEventListener("click", async () => {
@@ -358,12 +385,14 @@ $("copy").addEventListener("click", async () => {
   catch (e) { $("code").focus(); $("code").select(); $("msg").textContent = "Copying isn't allowed here: the code is selected, copy it by hand."; }
 });
 const load = () => {
-  const m = /QD1\s+([0-9a-f]{1,8})(?:\s+arp=([1-4]))?(?:\s+f1=(\d+))?(?:\s+bpm=(\d+))?/i.exec($("code").value);
+  const text = $("code").value, m = /QD1\s+([0-9a-f]{1,8})\b/i.exec(text), has = (k) => { const x = new RegExp("\\b" + k + "=(\\d+)", "i").exec(text); return x ? +x[1] : null; };
   if (!m) { $("msg").textContent = "That isn't a Quadrants code. It starts with QD1."; return; }
   $("code").blur();
-  setArp(m[2] ? m[2] - 1 : 0);          /* (a stage 1 code has no arp: it was the first) */
-  if (m[3]) setF(+m[3] / 100);
-  if (m[4]) setBpm(+m[4]);
+  setPick(1, (has("perc") || 1) - 1);
+  setPick(0, (has("arp") || 1) - 1);    /* (a stage 1 code has no arp: it was the first) */
+  if (has("f1") !== null) setF(0, has("f1") / 100);
+  setF(1, (has("f2") || 0) / 100);      /* (an older code has no percussion: it had none) */
+  if (has("bpm")) setBpm(has("bpm"));
   setSeed(parseInt(m[1], 16)); $("msg").textContent = "Loaded.";
 };
 $("load").addEventListener("click", load);
@@ -375,7 +404,7 @@ $("lamps").innerHTML = "<span></span>" + [8, 4, 2, 1].map((v) => `<span>${v}</sp
   ["Above T1–T4: tens", "Side lights: ones"].map((n, r) => `<span class="t">${n}</span>` + [8, 4, 2, 1].map((v, i) => `<button class="lm" type="button" id="lm${r * 4 + i}" aria-pressed="false" aria-label="${n}, the light worth ${v}"></button>`).join("")).join("");
 function number() {
   const v = (r) => [8, 4, 2, 1].reduce((a, w, i) => a + (bits[r * 4 + i] ? w : 0), 0), n = v(0) * 10 + v(1);
-  if (!n) { $("num").textContent = "–"; $("say").textContent = "Tap the lights that are on while you hold T4, with Slow strums playing and F1 all the way up. On the side, 8 is the •• end and 1 is next to PLAY. The model says 43."; return; }
+  if (!n) { $("num").textContent = "–"; $("say").textContent = "Tap the lights that are on while you hold T4, with Slow strums and Ratchets playing and F1 and F2 all the way up. On the side, 8 is the •• end and 1 is next to PLAY. I expect about 72."; return; }
   $("num").textContent = n + "%";
   if (v(1) > 9) { $("say").textContent = "The side lights never add up to more than 9, so check those again."; return; }
   const k = n / MODEL, full = Math.round(PLAN * k);
@@ -404,7 +433,7 @@ $("start").addEventListener("click", async () => {
     sp.connect(ctx.destination);
     sink = (m) => c.cmd(m);
   }
-  notes = []; marks = []; T = 0; t0 = null; starts = [-1, -1, -1]; lastChord = "";   /* (the preview's picture ends here) */
+  notes = []; marks = []; T = 0; t0 = null; starts = Array(6).fill(-1); lastChord = "";   /* (the preview's picture ends here) */
   for (const m of first()) send(m);     /* (whatever moved while it was starting) */
   await ctx.resume();
   $("start").textContent = "Stop sound"; $("start").classList.add("on"); $("status").textContent = "Playing.";

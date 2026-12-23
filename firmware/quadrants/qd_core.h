@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: MIT
  * Between quadrants.c (the clock, the chords, notes on and off, Glag's patch) and the quadrants
- * (arps.c, the others to come). A quadrant is four presets, one Glag channel. */
+ * (arps.c, percs.c, the others to come). A quadrant is four presets, one Glag channel, a fader and
+ * QD_LANES lines. A line's number l runs on through the quadrants: l / QD_LANES is its quadrant. */
 #ifndef QD_CORE_H
 #define QD_CORE_H
 #include "quadrants.h"
+#define GL_HOST_HITS                     /* (as qd_glag.c: the percussion's calls) */
 #include "../living_lfo/glag/glag_engine.h"
 
 /* a line's ranges. A preset's step() may read len and div its own way: see arps.c */
@@ -13,21 +15,21 @@ typedef struct {
 	uint8_t span;                   /* how many chord tones up it walks */
 	uint8_t cycles;                 /* its slow wave's length, in loops */
 	uint8_t gate;                   /* a note's length, in 1/16 of a step */
-	float enter, full;              /* F1: where the line starts to come in, where it is all in */
-	float vel, dens0, dens1;        /* its loudest velocity; the share of steps at F1 0 and 1 */
+	float enter, full;              /* the fader: where the line starts to come in, where it is all in */
+	float vel, dens0, dens1;        /* its loudest velocity; the share of steps with the fader at 0 and 1 */
 } lane_def;
 
 typedef struct {
 	uint8_t voice;                  /* enum gl_voice */
-	uint8_t chord_steps;            /* sixteenths a chord */
+	uint8_t chord_steps;            /* sixteenths a chord (the arps': the others follow) */
 	float level, chr, echo, verb;   /* the channel's */
 	const lane_def *lane;           /* QD_LANES of them */
 	void (*rolled)(void);           /* after a new roll, or 0 */
 	void (*step)(uint32_t k);       /* each sixteenth */
 	void (*tick)(uint32_t inc);     /* each ms while playing, or 0; inc: the clock's, 2^32 a sixteenth */
-	void (*patch)(float *c);        /* 50 times a second: tone, length and pan from F1 and the waves */
+	void (*patch)(float *c);        /* 50 times a second: tone, length and pan from the fader and the waves */
 } preset_def;
-extern const preset_def ARP[QD_PRESETS];
+extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS];
 
 /* a line as rolled. The seed sets these; the presets read them */
 #define ROOT (-1)
@@ -36,15 +38,16 @@ typedef struct {
 	float when[QD_MAXSTEPS];        /* it plays once the line is this dense */
 	float odd[QD_MAXSTEPS];         /* its own dice */
 	uint32_t phase;                 /* its wave, 2^32 a turn */
-	int off_ms, off_note;           /* the note sounding, for its end */
+	int off_ms, off_note, sent;     /* the note sounding, for its end; sent: Glag is told of it */
 	int again_ms, again_note, again_vel;   /* a double hit's second half */
 } loop_t;
-extern loop_t lp[QD_LANES];
+extern loop_t lp[QD_ALL];
 extern qd_view vw;
-extern float f1s;                       /* F1, smoothed */
+extern float fs[QD_QUADS];              /* each quadrant's fader, smoothed */
 extern uint32_t clock_ph;               /* into the sixteenth, 2^32 one */
 
-float rf(void);                         /* the dice, 0..1, from the seed */
+const lane_def *ld(int l);              /* a line's ranges, in the preset playing */
+float rf(void);                         /* the dice, 0..1, from the seed: each quadrant has its own */
 int ri(int n);
 float clamp01(float x);
 float ramp01(float x, float a, float b);
@@ -54,5 +57,6 @@ void drift(int l);                      /* now and then, one of a loop's steps m
 float dens(int l);                      /* the share of its steps a loop plays now */
 float step_ms(void);
 void on(int l, int note, int vel, int ms);
+void shown(int l, int note, int vel, int ms);   /* a hit made some other way, for the view */
 void notes_now(void);                   /* the view's notes, from the tones */
 #endif

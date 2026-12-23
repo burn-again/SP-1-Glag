@@ -302,7 +302,12 @@ static const float PAD_FACTOR[NV] = {1.0f, 1.31f, 1.62f, 1.93f};   /* unequal br
  * the rest are mono (their channel pan places them), which saves a buffer and half the mixing. SPREAD: how far each side sits
  * from the channel's pan. */
 static const uint8_t STEREO[GV_COUNT] = {1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1,
-                                        0, 0, 1, 1, 1,
+                                        0, 0, 1, 1,
+#ifdef GL_HOST_HITS
+                                        0,             /* the kit: dry, one side */
+#else
+                                        1,
+#endif
                                         1, 0, 1, 1, 0, 0, 1, 1, 1,     /* lite kit .. grains */
                                         0, 0, 0, 0, 0, 1, 1, 1, 1,    /* trumpet .. rhodes */
                                         1, 1};                        /* guitar, prophet */

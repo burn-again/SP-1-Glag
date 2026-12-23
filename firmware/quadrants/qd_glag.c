@@ -6,9 +6,12 @@
  * GL_KS_FIXED: the harp's and the koto's ringing strings in integers: a third fewer cycles.
  * KS_N: the harp has six strings, not eight; each one ringing costs about 1.1 % of the CPU.
  * GL_RV_FIXED, GL_OUT_FIXED: the Chamber reverb and the last stage (up to 48 kHz, the soft clip)
- * in integers. Glag's own are still here, for qd_light(0). */
+ * in integers. Glag's own are still here, for qd_light(0).
+ * GL_HOST_HITS: the percussion's hits, each with its own note and character; the Kit without the
+ * resonators and chorus Glag puts after it. */
 #define GL_KS_FIXED
 #define KS_N 6
 #define GL_RV_FIXED
 #define GL_OUT_FIXED
+#define GL_HOST_HITS
 #include "../living_lfo/glag/glag_engine.c"

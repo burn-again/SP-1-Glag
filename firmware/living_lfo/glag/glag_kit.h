@@ -136,6 +136,22 @@ static void kit_snare_block(kit_snare *s, float *A, float g, const float *eg)
 	float x1 = s->x1, y1 = s->y1, x2 = s->x2, y2 = s->y2, b = s->b, n = s->n, hp = s->hp, l1 = s->l1, l2 = s->l2, lo = s->lo;
 	const float bk = s->bk, nk = s->nk, lpk = s->lpk, nl = s->nl, dr = s->drive;
 	const float dg = 1.0f + 5.0f * dr, lg = 4.0f * dr, og = g / (1.0f + 0.7f * dr);
+#ifdef GL_HOST_HITS
+	if (n < 1e-3f && dr <= 0.0f && !eg) {             /* no noise left (a tom has none): the body alone */
+		const float g1 = 0.7f * g, g2 = 0.45f * g;
+		GL_UNROLL4
+		for (uint32_t i = 0; i < KSUB; i++) {
+			x1 += e1 * y1;
+			y1 -= e1 * x1;
+			x2 += e2 * y2;
+			y2 -= e2 * x2;
+			A[i] += (x1 * g1 + x2 * g2) * b;
+			b *= bk;
+		}
+		s->x1 = x1; s->y1 = y1; s->x2 = x2; s->y2 = y2; s->b = b;
+		return;
+	}
+#endif
 	for (uint32_t i = 0; i < KSUB; i++) {
 		x1 += e1 * y1;
 		y1 -= e1 * x1;
@@ -894,6 +910,14 @@ static int kit_rot(int lane, int r)
 	return lane;
 }
 
+/* the host's hit under way (gl_kit_hit, with GL_HOST_HITS): its own note and character in place of
+ * the channel's controls and the chord */
+#ifdef GL_HOST_HITS
+static const gl_hit *kit_hit;
+#define HH(own, was) (kit_hit ? (own) : (was))
+#else
+#define HH(own, was) (was)
+#endif
 /* ---- a hit on a lane, its sound set from the channel's controls ---- */
 static void kit_fire(chan *c, int ch, int lane, float vel)
 {
@@ -974,7 +998,7 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 	/* the macro's dynamics: the deeper it goes, the more each hit's velocity spreads into its level,
 	 * its brightness and its length (hard hits louder, brighter, longer; soft ones duller, shorter) */
 	const float dyn = mac_depth[ch] * KT[KT_F_DYN], dv = vel - 0.75f;
-	const float t = clampf(eff_tone(ch) + dyn * 1.6f * dv, 0.0f, 1.0f), l = P.ch[ch][CP_LENGTH], x = P.ch[ch][CP_CHAR];
+	const float t = HH(kit_hit->tone, clampf(eff_tone(ch) + dyn * 1.6f * dv, 0.0f, 1.0f)), l = HH(kit_hit->len, P.ch[ch][CP_LENGTH]), x = HH(kit_hit->chr, P.ch[ch][CP_CHAR]);
 	const float dyn_d = clampf(1.0f + dyn * 3.0f * dv, 0.35f, 2.0f);
 	if (vel < 0.99f)
 		vel = clampf(vel * (1.0f + dyn * 1.8f * dv), 0.05f, 0.98f);
@@ -1008,6 +1032,10 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		if (KT[KT_F_HATACC] >= 1.0f && k->n_h % (unsigned)KT[KT_F_HATACC] == 0u && vel < 0.95f)
 			vel = 0.95f;
 	}
+#ifdef GL_HOST_HITS
+	if (kit_hit)
+		press = lng = 0;                                /* (every hit as it was asked for) */
+#endif
 	{	/* this sound's envelope starts again */
 		static const int8_t ES[14] = {0, 1, 2, 3, 4, 5, 2, 1, 6, 1, 7, 7, 7, 7};
 		if ((unsigned)lane < 14u) {
@@ -1019,12 +1047,12 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		k->c_relk = press ? 0.005f : lng ? 0.00035f : 0.042f / (KT[KT_SOG_CLOSE] < 2.0f ? 2.0f : KT[KT_SOG_CLOSE]);   /* the soggy filter: shut in 10, 120 or 30 ms */
 		k->c_ceil = KT[KT_SOG_REACH] * (press ? 0.667f : lng ? 1.067f : 1.0f);             /* how far it opens */
 	}
-	const float dm = (big ? KT[KT_F_ACCX] : lng ? KT[KT_F_LONGX] : KT[KT_F_SHORT]) * dyn_d;
+	const float dm = HH(1.0f, (big ? KT[KT_F_ACCX] : lng ? KT[KT_F_LONGX] : KT[KT_F_SHORT]) * dyn_d);
 	const float root = (float)chord_pc[0];              /* the clank plays the chord's root */
 	switch (lane) {
 	case 0: {   /* canvas kick: tension (REGISTER), damping (LENGTH), firmness (TONE), slack (CHARACTER) */
 		/* tuned: the chord's root, the one nearest D2 (73 Hz) */
-		float f0n = clampf((KT[KT_K_TUNED] >= 0.5f ? kit_hz(38 + ((chord_pc[0] - 38 + 66) % 12) - 6) : 73.4f) * oct * fexp2(KT[KT_K_PITCH] * (1.0f / 12.0f)), 30.0f, 200.0f);
+		float f0n = clampf(HH(kit_hz(kit_hit->note), (KT[KT_K_TUNED] >= 0.5f ? kit_hz(38 + ((chord_pc[0] - 38 + 66) % 12) - 6) : 73.4f) * oct * fexp2(KT[KT_K_PITCH] * (1.0f / 12.0f))), 30.0f, 200.0f);
 		float f0 = f0n * (1.0f + 0.004f * kn());
 		float damp = 0.8f - 0.6f * l, firm = 0.2f + 0.6f * t, slack = 0.1f + 0.7f * x;
 		float tau1 = (0.7f - damp * 0.6f) * (big ? 1.3f : 0.8f) * (press ? 0.55f : 1.0f) * KT[KT_K_DECAY];
@@ -1109,7 +1137,7 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		float feel = 2.0f + 4.0f * x;
 		/* tuned: its body on the chord's third or fifth, the one nearest F#3 (185 Hz) */
 		int tn = chord_pc[ku() < 0.5f ? 1 : 2];
-		float semis = (KT[KT_S_TUNED] >= 0.5f ? (float)(54 + ((tn - 54 + 66) % 12) - 6 - 54) : 0.0f) + KT[KT_S_PITCH] + reg * 12.0f * 0.25f + kn() * feel * 0.02f;
+		float semis = HH((float)(kit_hit->note - 54), (KT[KT_S_TUNED] >= 0.5f ? (float)(54 + ((tn - 54 + 66) % 12) - 6 - 54) : 0.0f) + KT[KT_S_PITCH] + reg * 12.0f * 0.25f) + kn() * feel * 0.02f;
 		float dec = clampf((0.1f + 0.6f * l) * dm * KT[KT_S_DECAY] * (1.0f + kn() * feel * 0.03f), 0.0f, 4.0f);
 		float nu = clampf(4.0f + 11.0f * t + kn() * feel * 0.4f, 0.0f, 15.0f);
 		if (lane == 9)
@@ -1119,7 +1147,7 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		k->sn.nl *= KT[KT_S_NOISE];
 		/* the Lich: a Karplus-Strong drum in its place (a burst of noise round a delay line a period
 		 * of the snare's pitch long, its sign flipped at random: none a tom, half the time a snare) */
-		if (kit_lich(k, KT_LICH_SNARE)) {
+		if (HH(kit_hit->odd, kit_lich(k, KT_LICH_SNARE))) {
 			k->sn.b = k->sn.n = 0.0f;
 			int16_t *kb = c->ks + KSD_OFF;
 			const float f = 185.0f * fexp2(semis * (1.0f / 12.0f)) * (lane == 9 ? 0.75f : 1.0f);
@@ -1197,7 +1225,7 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		break;
 	}
 	case 3: {   /* DX100 clank: ratio (CHARACTER), carrier (REGISTER), index (TONE), decay (LENGTH) */
-		float fc = 440.0f * fexp2((36.0f + 12.0f * KT[KT_C_OCT] + root - 69.0f) / 12.0f) * oct * (1.0f + 0.002f * kn());   /* C2-B2 */
+		float fc = HH(kit_hz(kit_hit->note), 440.0f * fexp2((36.0f + 12.0f * KT[KT_C_OCT] + root - 69.0f) / 12.0f) * oct) * (1.0f + 0.002f * kn());   /* C2-B2 */
 		k->d_ic = kinc(fc);
 		k->d_im = kinc(fc * K_RAT[stepped(x, 4)]);
 		k->d_index = (1.5f + 5.0f * t) * IDX_SCALE * KT[KT_C_INDEX];
@@ -1206,11 +1234,11 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		k->d_k = kexp((0.06f + 0.35f * l) * dm * KT[KT_C_DECAY]);
 		k->d_fb = (0.05f + 0.25f * x) * 3.1416f;
 		k->d_grit = x > 0.5f;
-		k->d_lich = (uint8_t)kit_lich(k, KT_LICH_CLANK);              /* the Lich: the two as 1-bit pulses, XORed */
+		k->d_lich = (uint8_t)HH(kit_hit->odd, kit_lich(k, KT_LICH_CLANK));              /* the Lich: the two as 1-bit pulses, XORed */
 		break;
 	}
 	case 4: {   /* tissue: stroke length (LENGTH), crackle density (CHARACTER), brightness (TONE), rumble */
-		k->t_len = (big ? 0.25f + 0.6f * l : 0.04f + 0.12f * l) * KT[KT_T_LEN];   /* (held over MIDI: until let go) */
+		k->t_len = HH(0.05f + 1.5f * l, (big ? 0.25f + 0.6f * l : 0.04f + 0.12f * l) * KT[KT_T_LEN]);   /* (held over MIDI: until let go) */
 		k->t_t = 0.0f;
 		k->t_a = vel * KT[KT_L_TISSUE];
 		k->t_prob = (300.0f + 1200.0f * x) * KT[KT_T_DENS] / KSR;
@@ -1221,7 +1249,7 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		k->t_ph0 = ku();
 		/* the Lich: a PhISEM shaker (beads in a gourd: the shake's energy decays, collisions come
 		 * as often as it allows, each rings the gourd's band) */
-		k->t_lich = KT[KT_LICH_TISSUE] >= 0.5f;
+		k->t_lich = HH(kit_hit->odd, KT[KT_LICH_TISSUE] >= 0.5f);
 		if (k->t_lich) {
 			k->sh_e = vel;
 			k->sh_p = 64.0f * KT[KT_LICH_BEADS] * (1.0f / KSR) * 40.0f;
@@ -1254,18 +1282,22 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 			}
 			(void)mul;
 		}
+#ifdef GL_HOST_HITS
+		if (kit_hit)
+			k->n_f1 = kit_hz(kit_hit->note);
+#endif
 		k->n_sweep = (12.0f + 24.0f * x) * (1.0f + kn() * (0.1f + 0.2f * x) * 0.35f) * KT[KT_N_SWEEP];
 		k->n_fm = (0.08f + 0.25f * x) * (1.0f + kn() * 0.1f);
-		k->n_md = kit_x2(-1.4427f / (0.16f * 1000.0f));   /* a slow sweep, 160 ms (once a millisecond) */
+		k->n_md = kit_x2(-1.4427f / (HH(0.03f + 0.25f * l, 0.16f) * 1000.0f));   /* a slow sweep, 160 ms (once a millisecond) */
 		k->n_menv = 1.0f;
 		k->n_cut = 350.0f * fexp2(3.0f * t) * KT[KT_N_CUT];
 		k->n_a = vel;
-		k->n_ak = kexp((0.4f + 1.0f * l) * dm * KT[KT_N_DECAY] * (nord_down ? KTB[KT_NORD_FILLX] : 1.0f));   /* (a fill's Nord rings longer) */
+		k->n_ak = kexp(HH(0.06f + 1.2f * l, (0.4f + 1.0f * l) * dm * KT[KT_N_DECAY] * (nord_down ? KTB[KT_NORD_FILLX] : 1.0f)));   /* (a fill's Nord rings longer) */
 		k->n_att = 0.0f;
 		k->n_p1 = k->n_p2 = k->n_pend = 0.0f;
 		/* the Lich: a rungler (two oscillators: B clocks an 8-bit register that A's state feeds; the
 		 * register's low three bits bend both); a few octaves above the Nord's note */
-		k->n_lich = (uint8_t)kit_lich(k, KT_LICH_NORD);
+		k->n_lich = (uint8_t)HH(kit_hit->odd, kit_lich(k, KT_LICH_NORD));
 		if (k->n_lich) {
 			k->rg_fa = k->n_f1 * 4.0f;
 			k->rg_fb = k->n_f1 * 4.0f * 1.37f;
@@ -1282,9 +1314,9 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		if (k->r_i < k->r_n)
 			break;                                        /* (a roll is playing) */
 		int tn = chord_pc[lane == 13 ? 0 : lane - 10];
-		float semis = (float)(43 + ((tn - 43 + 48) % 12) - 54) + (lane == 13 ? 12.0f : 0.0f);
+		float semis = HH((float)(kit_hit->note - 54), (float)(43 + ((tn - 43 + 48) % 12) - 54) + (lane == 13 ? 12.0f : 0.0f));
 		kit_snare_hit(&k->rs, semis, clampf(0.6f * dm, 0.2f, 1.0f), 1.0f, 0.0f, vel);
-		k->rs.n *= 0.1f;
+		k->rs.n *= HH(0.0f, 0.1f);
 		k->rs.drop = 0.25f;                               /* (a tom's bend) */
 		k->rs.bk = kexp((0.25f + 0.4f * l) * KT[KT_TOM_DECAY]);
 		k->r_tom = 1;
@@ -2296,6 +2328,12 @@ static int kit_render12(chan *c, float *A)
 	int any = 0;
 	float egb[8][KSUB];
 	const float *eg[8];
+#ifdef GL_HOST_HITS
+	/* the host's hits, dry: no tuning on the move, envelopes, queue, resonators or chorus. They cost
+	 * more than the hits */
+	const unsigned ea = 0;
+	(void)egb;
+#else
 	unsigned ea = 0;
 	kit_map_prepare();                                   /* (the next beat's map blend, while it's quiet) */
 	kit_morph(k->morph, k->weird);                       /* (the macro's morph and the weird window, this channel's) */
@@ -2310,6 +2348,7 @@ static int kit_render12(chan *c, float *A)
 				kit_fire(c, (int)(c - CH), k->q_l[i], k->q_v[i]);
 			}
 		}
+#endif
 	/* the Lich kick: the 4-bit triangle, its pitch falling */
 	if (k->k_lich && (k->k_amp[0] > 1e-3f || k->k_nz > 1e-3f)) {
 		any = 1;
@@ -2529,6 +2568,28 @@ static int kit_render12(chan *c, float *A)
 	/* DX100 clank */
 	if (!k->d_lich && k->d_a > 1e-3f) {
 		any = 1;
+#ifdef GL_HOST_HITS
+		/* (the same, its state in registers) */
+		uint32_t pc = k->d_pc, pm = k->d_pm;
+		const uint32_t ic = k->d_ic, im = k->d_im;
+		float m1 = k->d_m1, m2 = k->d_m2, a = k->d_a, ix = k->d_index;
+		const float dk = k->d_k, ik = k->d_ik, fb = k->d_fb * 0.5f * 683565275.6f;
+		const int grit = k->d_grit;
+		for (uint32_t i = 0; i < KSUB; i++) {
+			const float mo = sin_u(pm + (uint32_t)(int32_t)(fb * (m1 + m2)));
+			m2 = m1;
+			m1 = mo;
+			float y = sin_u(pc + (uint32_t)(int32_t)(ix * mo)) * a;
+			if (grit)
+				y = (float)(int32_t)(y * 2048.0f) * (1.0f / 2048.0f);
+			pc += ic;
+			pm += im;
+			a *= dk;
+			ix *= ik;
+			A[i] += y * 0.7f;
+		}
+		k->d_pc = pc; k->d_pm = pm; k->d_m1 = m1; k->d_m2 = m2; k->d_a = a; k->d_index = ix;
+#else
 		for (uint32_t i = 0; i < KSUB; i++) {
 			float mo = sin_u(k->d_pm + (uint32_t)(int32_t)(k->d_fb * (k->d_m1 + k->d_m2) * 0.5f * 683565275.6f));
 			k->d_m2 = k->d_m1;
@@ -2542,6 +2603,7 @@ static int kit_render12(chan *c, float *A)
 			k->d_index *= k->d_ik;
 			A[i] += y * 0.7f * KE(3);
 		}
+#endif
 	}
 	/* the Lich shaker: PhISEM */
 	if (k->t_lich && k->t_a > 1e-4f && (k->sh_e > 1e-3f || k->sh_lvl > 1e-4f)) {
@@ -2715,6 +2777,12 @@ static int kit_render12(chan *c, float *A)
 		k->n_a = na; k->n_att = att; k->n_dc = dc;
 	}
 nord_done:
+#ifdef GL_HOST_HITS
+	if (k->rs.b > 1e-3f || k->rs.n > 1e-3f) {            /* the toms (the host makes its own rolls) */
+		any = 1;
+		kit_snare_block(&k->rs, A, 0.6f * KT[KT_L_TOMS], 0);
+	}
+#else
 	/* EPS crunch roll (its retriggers land on the millisecond) */
 	if (k->r_i < k->r_n || k->rs.b > 1e-3f || k->rs.n > 1e-3f) {
 		any = 1;
@@ -2766,6 +2834,7 @@ nord_done:
 		kit_color(c, A);
 		any = 1;
 	}
+#endif
 	return any;
 }
 
@@ -2780,6 +2849,26 @@ static int kit_render(chan *c, float *A, float *B)
 		c->kt.up_prev = 0.0f;
 		return 0;
 	}
+#ifdef GL_HOST_HITS
+	{	/* one side: 16 to 24 kHz, as below */
+		const float o = KT[KT_OUT];
+		float p = c->kt.up_prev, lp = c->kt.up_lp;
+		(void)B;
+		for (uint32_t i = 0, j = 0; i < KSUB; i += 2, j += 3) {
+			const float b0 = b[i] * o, b1 = b[i + 1] * o;
+			lp += 0.62f * (p + 0.6667f * (b0 - p) - lp);
+			A[j] += lp;
+			lp += 0.62f * (b0 + 0.3333f * (b1 - b0) - lp);
+			A[j + 1] += lp;
+			lp += 0.62f * (b1 - lp);
+			A[j + 2] += lp;
+			p = b1;
+		}
+		c->kt.up_prev = p;
+		c->kt.up_lp = lp;
+		return 1;
+	}
+#endif
 	for (uint32_t i = 0; i < KSUB; i++)
 		b[i] *= KT[KT_OUT];
 #if KIT_KSUB == 24

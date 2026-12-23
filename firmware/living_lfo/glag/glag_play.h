@@ -673,6 +673,46 @@ static void midi_drum(chan *c, int ch, int note, float vel)
 	}
 	pulse_fire(c, ch, mask);
 }
+#ifdef GL_HOST_HITS
+/* ---- the host's own hits, from the thread that renders: any of the Kit's sounds at any note, each
+ * with its own tone, length and character; Perc's three voices, each hit its own material ---- */
+void gl_kit_hit(int ch, const gl_hit *h)
+{
+	if (CH[ch].voice != GV_KIT || CH[ch].fading)
+		return;
+	kit_from_midi = 1;
+	kit_hit = h;
+	kit_fire(&CH[ch], ch, h->lane, h->vel);
+	kit_hit = 0;
+	kit_from_midi = 0;
+}
+void gl_perc_hit(int ch, int note, float vel, int material)
+{
+	chan *c = &CH[ch];
+	if (c->voice != GV_PERC || c->fading)
+		return;
+	nvoice *v = alloc(c, 3);
+	if (!sounding(v))
+		make_room_w(v, weight(c->voice));
+	nv_trigger(v, (float)note, vel, 1.0f, c->vnext++);
+	v->ic3 = (uint32_t)material;
+	/* (perc_control tunes it and strikes it, on its next turn: until then nothing of the old note may
+	 * ring on, as nv_trigger has overwritten part of its tuning) */
+	v->menv = v->ratio = v->bend = v->f1 = v->f2 = v->idx2 = v->menv2 = 0.0f;
+	c->glow = vel;
+}
+#endif
+#ifdef GL_HOST_HITS
+/* a strike on one of the Gong's two voices, chosen: the other keeps ringing */
+void gl_gong_hit(int ch, int slot, int note, float vel)
+{
+	chan *c = &CH[ch];
+	if (c->voice != GV_GONG || c->fading)
+		return;
+	nv_trigger(&c->v[slot & 1], (float)note, vel, 1.4f, 0);
+	c->glow = vel;
+}
+#endif
 static void midi_tick(float dt)
 {
 	while (mq_r != mq_w) {

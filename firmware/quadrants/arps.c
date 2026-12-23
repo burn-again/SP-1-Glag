@@ -2,11 +2,12 @@
  * Quadrant 1, the arps. Four presets, each three lines on one Glag channel, all walking the
  * core's chords. F1 brings the lines in one after another, then makes them wilder. */
 #include "qd_core.h"
+#define f1s fs[0]
 
 static int velocity(int l, float acc)
 {
 	const qd_lane_view *v = &vw.lane[l];
-	return (int)(127.0f * ARP[vw.preset].lane[l].vel * v->level * acc * (0.35f + 0.65f * v->lfo) + 0.5f);
+	return (int)(127.0f * ARP[vw.preset[0]].lane[l].vel * v->level * acc * (0.35f + 0.65f * v->lfo) + 0.5f);
 }
 
 /* ================================================================ 1: clashing loops
