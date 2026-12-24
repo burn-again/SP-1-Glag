@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.9.1, "Off-world"; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.10, "Down to noir"; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -11,11 +11,12 @@ Notes are made, bent and played inside the instrument. No MIDI comes in or goes 
 
 Every harbor has an arp and a pad that no other has, on a voice that no other has.
 
-Nobody has heard 0.9.1 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
+Nobody has heard 0.10 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**New in 0.9:** 0010, until then Lush synths, is the Living LFO's off-world. **In 0.9.1** its music box plays by the Living LFO's own rules (below).
-The other fifteen harbors play the same samples as in 0.8.
+**New in 0.10:** City pop's slow rocker stops go [down to noir](#down-to-noir), Glag's own City to Noir, in place of the slow visitor it had. Off-world's
+pad has the original's chorus, width, brightness and low bass. 1111's wood, 1000's wood tick and the roll of toms are gone, and nothing
+takes their place; so FFWD's build has no roll at its end, and a percussive remix knocks on two of the arps' lines, not three. The other harbors, untouched, play the same samples as in 0.9.1.
 
 ## The harbors
 
@@ -144,8 +145,40 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 | 1011 | one strum spread over a bar | a tremolo |
 | 1100 | 3 in 8, 5 in 13 and 4 in 11, weaving | the skins leave their steps and play along with the thumb pianos |
 | 1101 | two-bar solos | turns of a sixteenth |
-| 1110 | night: home moves to E minor, softer drums | day: home moves to C Lydian, the arp an octave up |
+| 1110 | none: [down to noir](#down-to-noir) | day: home moves to C Lydian, the arp an octave up |
 | 1111 | the parts leave one at a time, and return | every part on the same five steps |
+
+## Down to noir
+
+At City pop (1110) the rocker's slow stops divide nothing. They lead to Glag's City to Noir: City Pop II's D+, with the first of its shift
+presets. Glag's own song form, chords, players, envelopes and levels play it; `noir.c` starts them on a bar line and gives them each sixteenth.
+
+| Stop | What plays |
+|---|---|
+| x1 and up | City pop |
+| 1/2 | the way down, then noir: brushes, the upright in two, an open Rhodes, a trumpet |
+| 1/4 | the same without the trumpet |
+| 1/8 | the drift alone: the Prophet and the upright |
+
+1. **The dub, four bars.** Em9 for two, B7(b9) for two. The kick on every other downbeat, what is left of the drums in the echo, the echo a half
+   note long. The tempo comes halfway down.
+2. **The drift, twelve bars, in E minor.** The brushes take over, fade, are silent in bars 7 to 9 and rise again. The Rhodes comps for three bars, then the
+   Prophet has the chords. The upright enters. The tempo settles at 72%, about 78.
+3. **Noir,** eight bars, over and over. The Rhodes is back, and the trumpet may play.
+
+Back at x1: Cmaj9 for two bars, D13 for two, then City pop. A rocker turned back on the way turns at the next bar line. Leaving for another harbor
+is the usual four bars, from whichever key is sounding. F2 is the brushes, F3 the chords and F1 the trumpet. Under a held punch-in the trumpet
+rests, and under the frozen reverb the chords too: that pays for it. A fifth up or down waits until City pop is back.
+
+**What differs from Glag's:**
+
+- The dub has City pop's own machine and Rhodes, where Glag's has its Kit and a guitar, and no bass, where Glag's has about a note a bar. The harbor's
+  guitar goes out over the first bar.
+- The trumpet waits until the Prophet has gone. In Glag's it enters in the drift's second bar. The three together are over the CPU limit.
+- Glag's song goes on to a build after the drift. This goes straight to the noir band and stays.
+- City pop is at 108 in G here, 96 in A there. On the way up the tempo climbs over the four bars, and City pop goes on with its own third chord.
+- Everything is 8.5 dB louder, as City pop is here. Noir is about 1 dB lower against City pop than in Glag's, which has a compressor over all of it.
+- A chord may sit an inversion away, as it leads on from other chords. The brushes' noise comes from a quicker generator.
 
 ## Controls
 
@@ -278,7 +311,7 @@ The code was written here. `kits.c` holds the sounds and which plays when.
 | 6 | Skins between bells | 1100 | two tuned skins on the five steps of twelve the thumb pianos leave, and a little bell |
 | 7 | Rungler | 1101 | two oscillators and a shift register deciding for each other, a hard kick under them, a sizzle over them |
 | 8 | Shaped noise | 0111 | filtered noise alone: a thump and a gated snare on beat 3, hats, some backwards. Every three bars at most, a snare goes into the echo |
-| 9 | Cells | 1111 | sixteen cells, a new generation a bar by rule 30, 90, 110 or 150. A cell and its neighbours pick one of six drums, or a rest |
+| 9 | Cells | 1111 | sixteen cells, a new generation a bar by rule 30, 90, 110 or 150. A cell and its neighbours pick one of five drums, or a rest |
 | 10 | Hands on skins | 0110 | a heartbeat on 1 and 3, each with a soft beat before it, a hand drum, maracas |
 | 11 | Clean machine | 1110 | kick, a gated snare on 2 and 4, hats in sixteenths, a tambourine off the beat |
 | 12-19 | Drops of water, Iron, Breath, One low drum, Ticks, Landings, Bells and tambourine, Raked strings | 0000, 0001, 0010, 0011, 1000, 1001, 1010, 1011 | what F2 brings where home has no drums |
@@ -299,11 +332,11 @@ page's test menu. A held Pad also stands in when the
 processor is full, and for the Rhodes at 1/8.
 
 **Off-world's saws** (0010), in `offworld.c`, at 24 kHz: the chord's root, fifth, third and seventh, five saws each, 11 and 21 cents apart, over a
-sine and a held bass, both between 36 and 72 Hz. On a new chord it dips, its notes slide over, and it swells for 2.5 seconds. Its filter goes from low-pass
+sine, all through the Living LFO's chorus. A held bass goes down to A0, 27.5 Hz. On a new chord it dips, its notes slide over, and it swells for 2.5 seconds. Its filter goes from low-pass
 to band-pass to notch and back in 59 seconds. A saw is the slope of a parabola, so each phase is squared, all twenty are added with their loudness, and only
-the sums are differenced, once a side: about 10 points, sine, bass and filters included, where one of Glag's five-saw pads took 15.6. When the processor is full it plays twelve.
-At 1/4 and 1/8, where the filter all but stands still, it is 2.5 dB down. The Living LFO's great room made it wide; here the reverb is the light one, with a
-longer tail in this harbor, and the saws are spread wider instead.
+the sums are differenced, once a side: about 10 points, sine, bass and filters included, where one of Glag's five-saw pads took 15.6. The chorus adds about 2. When the processor is full it plays twelve.
+At 1/4 and 1/8, where the filter all but stands still, it is 2.5 dB down. Against the original it is within about 1 dB from 125 Hz up at x1, 1 to 2 dB narrower at x1 to 1/4 and 3 dB
+wider at 1/8. The reverb is the light one, with a longer tail in this harbor. At the slow stops the bass comes more often, as chords here last half as long.
 
 **Eleven made in `airs.c`,** at 24 kHz, for about half of what the Super costs. They follow each harbor's envelope, filter, gate and dropouts;
 Glag's own Choir and Cello keep to envelopes of their own, which is why those two are not used.
@@ -382,26 +415,41 @@ Average / worst block:
 |---|---|---|---|
 | Room tone | 46.0 / 49.7 | 52.6 / 56.8 | 48.0 / 52.6 |
 | Hammer room | 42.5 / 47.1 | 47.2 / 51.2 | 43.3 / 47.9 |
-| Off-world | 48.0 / 53.4 | 51.3 / 57.8 | 46.7 / 50.2 |
+| Off-world | 49.5 / 55.2 | 52.9 / 59.3 | 48.5 / 55.3 |
 | Doom | 49.1 / 55.0 | 52.0 / 58.5 | 49.3 / 55.4 |
 | Rotating kit | 42.5 / 49.0 | 46.2 / 49.6 | 44.9 / 52.1 |
 | Cut-up kit | 39.4 / 45.9 | 44.7 / 53.8 | 39.5 / 49.3 |
 | Dub | 47.6 / 59.4 | 43.1 / 54.5 | 50.6 / 61.0 |
 | Heavy dub | 50.8 / 58.9 | 48.6 / 54.7 | 49.5 / 57.6 |
-| Clashing loops | 41.7 / 49.8 | 52.5 / 56.4 | 42.3 / 47.5 |
+| Clashing loops | 41.3 / 49.6 | 52.0 / 56.0 | 42.3 / 47.5 |
 | Bouncing | 48.1 / 56.5 | 48.1 / 54.5 | 46.2 / 56.9 |
 | Lush arps | 57.4 / 61.1 | 55.7 / 60.4 | 53.0 / 58.4 |
 | Doom strums | 54.4 / 59.4 | 53.4 / 57.5 | 54.3 / 58.1 |
 | Bells and skins | 41.0 / 49.7 | 46.9 / 52.7 | 44.4 / 53.1 |
 | Taking turns | 47.3 / 60.3 | 44.6 / 57.5 | 46.1 / 62.2 |
-| City pop | 52.4 / 61.8 | 51.4 / 64.1 | 56.1 / 65.4 |
-| Everything | 55.0 / 64.5 | 52.8 / 61.8 | 50.6 / 62.4 |
+| City pop | 51.4 / 60.7 | 54.4 / 60.4, the drift | 55.1 / 64.7 |
+| Everything | 53.6 / 62.8 | 51.2 / 61.1 | 49.5 / 61.9 |
 | The middle | 47.7 / 57.0 | 47.7 / 56.6 | 46.8 / 61.3 |
 | Eight places at sea | 46.3 to 53.0 / 53.9 to 65.5 | | |
 | Fourteen homes, a slider or two pushed | 45.6 to 56.1 / 56.8 to 66.2 | | |
 | Four ways into another harbor, over its four bars | 44.7 to 55.9 / 60.3 to 66.2 | | |
 | FFWD's build | 53.1 to 53.4 / 60.2 to 65.1 | | |
 | The punch-ins | 49.4 to 52.9 / 54.5 to 58.5 | | |
+
+Down to noir:
+
+| Place | Average / worst block |
+|---|---|
+| the dub | 49.5 / 65.6 |
+| the drift, first and second half | 54.0 / 64.7, 55.4 / 63.0 |
+| noir at 1/2 | 55.9 / 64.9 |
+| noir at 1/4 | 53.1 / 61.8 |
+| the drift at 1/8 | 54.4 / 60.4 |
+| back up, from noir and from the drift | 50.1 / 60.5, 49.6 / 60.6 |
+| from noir into another harbor | 52.4 / 63.5 |
+| noir with a punch-in | 51.7 to 55.3 / 58.1 to 62.3 |
+
+Off-world, Clashing loops, City pop, Everything and noir were measured for 0.10. The rest is 0.9.1's, and a little lower now: Glag clears its buffers faster.
 
 To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
 chord, the kit's map, the sea and the patch are spread over the blocks between. A part that changes is dealt its new lines over
@@ -454,10 +502,12 @@ has it chop; its two saws are worked out in whole numbers, and a string struck a
 `GL_HOST_TEX` lets the instrument read the echo's tape and the reverb's output, and repeat a slice of any length, shorter
 each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's memory.
 
+`GL_HOST_CROSS` lets a host start City to Noir from its own city pop, keep its clock, say which band is wanted, and take the channels back.
+
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 476 KB of flash (53%), 246,380 of 262,144 B of RAM (94%).
+Firmware: 490 KB of flash (55%), 248,684 of 262,144 B of RAM (95%).
 
 ## Files
 
@@ -472,13 +522,14 @@ Firmware: 476 KB of flash (53%), 246,380 of 262,144 B of RAM (94%).
 | `arps.c`, `percs.c`, `pads.c`, `texs.c`, `room.c` | the instruments, and the hammer |
 | `drums.c`, `kits.c` | the light drums: how each is made, and which plays when |
 | `airs.c` | the light pads |
-| `offworld.c` | Off-world: its saws and bass, its music box, its tenor |
+| `offworld.c` | Off-world: its saws, bass and chorus, its music box, its tenor |
+| `noir.c` | City pop's way down to noir: Glag's City to Noir on this clock |
 | `qd_core.h` | what the files give each other |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |
 | `web/notes.js` | what the page says about each harbor: what it does, what inspired it, where its parts came from |
 | `web/quotes.py` | finds every quote in `notes.js` in its source, word for word. The requests are not in this repository, so it says how many it could not check unless it is given them |
-| `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, home staying home at 64 slider positions, loudness, every gesture, pauses and drops, mixes at three stops, every visitor coming and going, both ends of the rocker in every harbor, the same moves giving the same samples |
+| `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, home staying home at 64 slider positions, loudness, every gesture, pauses and drops, mixes at three stops, every visitor coming and going, City pop down to noir and back from every part of it, both ends of the rocker in every harbor, the same moves giving the same samples |
 | `host/measure.sh` | the cycle count against the limits, about twenty minutes on 4 cores; `measure.sh OUT ends` for the rocker's ends alone, `parts` for the table's figures |
 | `host/sail.c` | a voyage as a WAV file, with what it did each second |
 | `device/app/` | the firmware's reading of the controls. The board, power, USB and audio come from `../living_lfo/device`, used in place |

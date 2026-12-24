@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * City pop goes down to noir (HARBORS.md, 8). At this harbor (1110) the rocker's slow stops divide nothing: they
+ * City pop goes down to noir (README.md, "Down to noir"). At this harbor (1110) the rocker's slow stops divide nothing: they
  * lead to Glag's City to Noir, City Pop II's D+ with its first shift preset, played by Glag's own players and song
  * form (glag_new2.h, gl_cross_). This file starts it on a bar line, gives it each sixteenth of this clock, says
  * which band is wanted, plays the old band's drums as it has them, and hands the parts back.
