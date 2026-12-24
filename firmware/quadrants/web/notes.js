@@ -265,7 +265,7 @@ const NOTES = [
       ["Proposed", "The guitar's part, and the machine, in place of the shared kit. G Ionian at 108 BPM. Night goes to E minor and day to C Lydian."]] },
   { sum: "All four parts at once, on chords that keep falling by fifths.",
     does: [
-      ["Notes", "A figure on a piano that adds up: three tones, played twice, then four, then five, up to twelve, and back. So where it begins moves against the bar. A second line plays it half as fast, an octave up, and a third marks each new beginning. All start over with the chord."],
+      ["Notes", "A figure on a piano that adds up: three tones, played twice, then four, then five, up to twelve, and back. So where it begins moves against the bar. A second line plays it half as fast, an octave up, and a third marks each new beginning. A new chord begins the figure again."],
       ["Breaks", "Sixteen cells in a ring, one a step, with a new generation every bar. A cell and its two neighbours pick what plays: a kick, a crack, wood, a string drum, beads, a high skin, or nothing. The rule changes every eight bars, among four."],
       ["Pads", "Overtones: three notes whose own overtones swell and go one by one, each in its own time, 5 to 17 seconds. Gated five in sixteen."],
       ["Texture", "Grains at their fullest: crumbs of what the piano and drums have just played, an octave up and backwards."],

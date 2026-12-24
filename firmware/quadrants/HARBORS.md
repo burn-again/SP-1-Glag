@@ -12,7 +12,8 @@ harbor), and the stages, cuts and checks for them in section 11. The rest is as 
 
 **0.7 replaces parts of this.** The harbor you are in now stays until all four sliders are at another, so section 3b's change at the
 halfway mark, its change-over, section 3's swapping instruments and gliding tempo, and "Entering a harbor" are history, as are the kits of
-0110, 0111, 1100, 1101, 1110 and 1111 in section 2. [README.md](README.md) says how it works now.
+0110, 0111, 1100, 1101, 1110 and 1111 in section 2. **0.8 gives every harbor an arp and a pad of its own**, so section 2's arps
+of 1101, 1110 and 1111 and all its pads but Super, Bouncing's Drone, Lush arps' Strings and the Rhodes are history too. [README.md](README.md) says how it works now.
 
 ## 1. The idea
 

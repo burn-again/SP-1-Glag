@@ -616,7 +616,7 @@ static nvoice *voice_note(chan *c, int ch, int note, float vel, float gate)
 		default: break;
 		}
 #ifdef GL_HOST_PADS
-		if (c->voice == GV_SEQ && n > held[ch & 3].n)
+		if ((c->voice == GV_SEQ || c->voice == GV_EP) && n > held[ch & 3].n)
 			n = held[ch & 3].n;
 #endif
 		v = alloc(c, n);

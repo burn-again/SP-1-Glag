@@ -543,6 +543,7 @@ static void relay_step(uint32_t k)
 }
 static void relay_patch(float *c)
 {
+	gl_held(0, 0.012f, 0.5f, 0.75f, 1.5f, pace[0] > 0 || vw.x[2] > 0.35f ? 2 : 3);     /* (sped up, or under a texture, two notes ring at once) */
 	c[CP_TONE] = clamp01(0.34f + 0.28f * f1s + 0.20f * (vw.lane[1].lfo - 0.5f));
 	c[CP_LENGTH] = clamp01(0.36f - 0.14f * f1s + 0.15f * (vw.lane[0].lfo - 0.5f));
 	c[CP_PAN] = 0.5f + 0.20f * (vw.lane[0].lfo - vw.lane[2].lfo);

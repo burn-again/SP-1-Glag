@@ -242,8 +242,8 @@ them may change, for all three lines. F1 brings in the second and third line, th
 ### Adding up
 
 The figure starts as three tones and grows to four, or with F1 up to twelve, then gives them back one by one. Where it begins therefore
-moves against the bar. The second line plays it half as fast, an octave up; the third marks each new beginning. The chord's change
-starts all of it over.
+moves against the bar. The second line plays it half as fast, an octave up; the third marks each new beginning. A new chord
+begins the figure again, as long as it is by then.
 
 ## The breaks
 
@@ -306,7 +306,7 @@ Glag's own Choir and Cello keep to envelopes of their own, which is why those tw
 | Overtones | 1111 | twelve overtones less two, each swelling and going in its own time |
 
 - **One wave, two columns.** An oscillator reads its wave from a table with the filter shut in one column and open in the other. How far
-  it reads between them is the filter, so a filter costs nothing. The table is drawn from the overtones in 32 ms, while the part is silent.
+  it reads between them is the filter, so a filter costs nothing. The table is drawn from the overtones in 64 ms, while the part is silent.
 - **Two that never repeat.** The wandering wave and the overtones draw one column while the other plays, then cross over.
 - **Two sides.** Each voice's two oscillators are apart, one more to the left, one more to the right.
 - **Gliding.** When a remix is soft, their notes slide from the last chord's.
@@ -422,8 +422,9 @@ so these drums are drier than Glag's and a hit costs 2.5 to 5.9 points where it 
 move about Glag's map of four a little at a time (`gl_kit_map`).
 
 `GL_HOST_PADS` gives the held voices an envelope and a filter move of the instrument's choosing (`gl_held`, `gl_held_tone`),
-limits how many notes the Rhodes and the Seq may ring at once, gives each channel a level the breaks can move
-(`gl_ch_gain`), and unrolls three busy loops.
+limits how many notes the Rhodes, the Seq and the EP may ring at once, gives each channel a level the breaks can move
+(`gl_ch_gain`), and unrolls three busy loops. It lets the Guitar be played note by note, low ones under the palm, where Glag only
+has it chop; its two saws are worked out in whole numbers, and a string struck again stops first.
 
 `GL_HOST_TEX` lets the instrument read the echo's tape and the reverb's output, and repeat a slice of any length, shorter
 each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's memory.
@@ -431,7 +432,7 @@ each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's m
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 449 KB of flash (50%), 242,156 of 262,144 B of RAM (92%).
+Firmware: 460 KB of flash (52%), 245,020 of 262,144 B of RAM (93%).
 
 ## Files
 
@@ -445,6 +446,7 @@ Firmware: 449 KB of flash (50%), 242,156 of 262,144 B of RAM (92%).
 | `drama.c` | dropouts, the arc, punch-ins, the build and the drop |
 | `arps.c`, `percs.c`, `pads.c`, `texs.c`, `room.c` | the instruments, and the hammer |
 | `drums.c`, `kits.c` | the light drums: how each is made, and which plays when |
+| `airs.c` | the light pads |
 | `qd_core.h` | what the files give each other |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |

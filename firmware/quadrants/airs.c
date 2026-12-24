@@ -69,6 +69,7 @@ static float over[2][TOP];              /* the overtones a table is drawn from *
 static float point[TOP], mean;          /* the wandering wave's */
 static struct {
 	uint8_t kind, next, wait;       /* wait: ms until the old pad is gone, before the new one is drawn */
+	uint8_t late;                   /* the same, when the old one is Glag's */
 	uint16_t at;                    /* entries drawn */
 	uint8_t col, fresh;             /* a moving wave: the column heard; its first is being drawn */
 	float go;                       /* and how far over to the other */
@@ -125,15 +126,16 @@ static void put(float x, float y, int both)     /* a moving wave's first is both
 static void draw(int n, int cols)
 {
 	for (; n && S.at < WAVE; n--, S.at++) {
+		/* (each overtone's sine out of the two before it) */
 		const uint32_t p = (uint32_t)S.at << 23;
-		float x = 0.0f, y = 0.0f;
-		uint32_t q = p;
-		for (int h = 0; h < TOP; h++, q += p) {
-			if (over[0][h] == 0.0f && (cols < 2 || over[1][h] == 0.0f))
-				continue;
-			const float s = sine(q);
+		const float twice = 2.0f * sine(p + 0x40000000u);
+		float x = 0.0f, y = 0.0f, s = sine(p), was = 0.0f;
+		for (int h = 0; h < TOP; h++) {
 			x += over[0][h] * s;
 			y += over[1][h] * s;
+			const float next = twice * s - was;
+			was = s;
+			s = next;
 		}
 		put(x, cols == 2 ? y : x, cols == 2);
 	}
@@ -202,6 +204,8 @@ void air_wear(int kind)
 {
 	if (!kind) {                            /* (one of Glag's: what still sounds may ring out) */
 		S.rel = fall(0.3f);
+		S.late = 34;
+		S.next = S.wait = 0;
 		return;
 	}
 	S.next = (uint8_t)kind;
@@ -344,11 +348,13 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 {
 	if (S.wait && --S.wait == 0)
 		put_on();
-	if (S.at < WAVE && (S.fresh || !MOVES(S.kind))) {       /* the table, in 32 ms */
+	if (!S.wait && S.late && S.next)
+		S.late--;
+	else if (S.at < WAVE && (S.fresh || !MOVES(S.kind))) {  /* the table, in 64 ms */
 		if (S.kind == AIR_WAVE)
-			draw_wave(16, 0.5f);
+			draw_wave(8, 0.5f);
 		else
-			draw(16, MOVES(S.kind) ? 1 : 2);
+			draw(8, MOVES(S.kind) ? 1 : 2);
 		S.fresh = S.fresh && S.at < WAVE;
 	}
 	if (!S.kind || !(V[0].stage || V[1].stage || V[2].stage))
@@ -463,7 +469,7 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 void airs_init(uint32_t seed)
 {
 	rn = seed ^ 0xC2B2AE35u;
-	S.kind = S.next = S.wait = S.fresh = S.col = 0;
+	S.kind = S.next = S.wait = S.late = S.fresh = S.col = 0;
 	S.at = WAVE;
 	S.slow = seed & 0xFFFu;
 	for (int i = 0; i < LINES; i++) {

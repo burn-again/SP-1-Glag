@@ -4227,8 +4227,9 @@ static int guitar_render(chan *c, float *A, float *B)
 		const float k = v->fk, ai = v->ainc, nz = v->idx;
 		const float gl = v->side ? 0.55f : 0.9f, gr = v->side ? 0.9f : 0.55f;
 #ifdef GL_HOST_PADS
-		const float per = 1.0f / (float)ic, per2 = 1.0f / (float)ic2, agl = 0.6f * gl, agr = 0.6f * gr, nz6 = nz * (1.0f / 0.6f);
-		if (nz <= 0.0005f) {
+		const float per = 1.0f / (float)ic, per2 = 1.0f / (float)ic2, agl = 0.6f * gl, agr = 0.6f * gr, nz6 = nz * (1.0f / (0.6f * 2147483648.0f));
+		uint32_t nr = v->pm;
+		if (nz <= 0.003f) {
 			for (uint32_t j = 0; j < VSUB; j++) {
 				const float s = guitar_saws(pc, ic, per, pc2 + 0x60000000u, ic2, per2);
 				y1 += k * (s - y1);
@@ -4242,7 +4243,7 @@ static int guitar_render(chan *c, float *A, float *B)
 			}
 		} else
 			for (uint32_t j = 0; j < VSUB; j++) {
-				const float s = guitar_saws(pc, ic, per, pc2 + 0x60000000u, ic2, per2) + nz6 * nb_noise(&v->pm);
+				const float s = guitar_saws(pc, ic, per, pc2 + 0x60000000u, ic2, per2) + nz6 * (float)(int32_t)(nr = nr * 1664525u + 1013904223u);
 				y1 += k * (s - y1);
 				y2 += k * (y1 - y2);
 				const float y = y2 * amp;
@@ -4252,6 +4253,7 @@ static int guitar_render(chan *c, float *A, float *B)
 				pc2 += ic2;
 				amp += ai;
 			}
+		v->pm = nr;
 #else
 		if (nz > 0.0005f)                              /* (the pick's click, only while it lasts) */
 			for (uint32_t j = 0; j < VSUB; j++) {
