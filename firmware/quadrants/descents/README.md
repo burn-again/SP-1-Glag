@@ -40,7 +40,18 @@ cd firmware/quadrants/descents && gcc -O2 -std=gnu99 -w -o render render.c -lm
 
 ## What it costs
 
-Still being measured in full on the cycle model.
+Every 2 ms block of each piece, on the cycle model. Quadrants' limits are 57.5 on average and 67 in the worst block.
+
+| | Average | Worst block | Blocks over 67 | Bright part, average | Dark part, average |
+|---|---|---|---|---|---|
+| 0 Last Ferry Home | 54.5 | 70.6 | 8 of 75176 | 52.9 | 56.5 |
+| 1 The Sequencer Sleeps | 56.5 | 76.8 | 1121 of 64516 | 64.5 | 52.1 |
+| 2 Dub Goes Under | 50.7 | 73.4 | 30 of 62219 | 45.9 | 56.1 |
+| 3 Glass Tower, Lamp Lit | 58.8 | 82.8 | 4185 of 66951 | 64.9 | 56.3 |
+| 4 Canvas Room at Closing | 53.7 | 68.8 | 4 of 64241 | 50.7 | 57.7 |
+| 5 Rain Comes In | 54.6 | 79.2 | 826 of 56820 | 56.1 | 54.5 |
+
+0, 2 and 4 go over only in single moments, where a chord, a kick and a hat land in the same block. The bright parts of 1 and 3 are over on average and need fewer voices before a port. The last ring-out, about 12 seconds of each, is not in these figures.
 
 Three parts of Glag were made cheaper on the way:
 
