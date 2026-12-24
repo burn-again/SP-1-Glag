@@ -419,7 +419,7 @@ void panel_ms(void)
 void panel_init(void)
 {
 	static const struct mix_ FIRST = {{0, 32, 64, 96}, 128, {0, 1, 3, 2}, 4};
-	static const uint8_t AT[4] = {0x2, 0x6, 0x3, 0xE};      /* Lush synths, Dub, Doom, City pop */
+	static const uint8_t AT[4] = {0x2, 0x6, 0x3, 0xE};      /* Off-world, Dub, Doom, City pop */
 	for (int k = 0; k < 4; k++)
 		for (int i = 0; i < 4; i++)
 			P.place[k][i] = AT[k] & (8 >> i) ? 1.0f : 0.0f;

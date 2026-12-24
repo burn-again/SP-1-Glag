@@ -22,7 +22,7 @@ typedef struct {
 static const row R[QD_HARBORS] = {
 	{{0}, {0}, 0, 50, SWELL, OPENS, UNGATED, E1, G_WASH, {0}},
 	{{0}, {0}, 0, 50, SWELL, CLOSES, UNGATED, E2D, G_STOP, {S_, S_, S_, S_, 0, 0, 0, 0}},
-	{{0}, {0}, 0, 50, SWELL, WAVE, UNGATED, E2, G_FILTER, {S_, S_, S_, S_, S_, S_, S_, 0}},
+	{{0}, {0}, 0, 50, SWELL, STILL, UNGATED, E2, G_FILTER, {0}},
 	{{0}, {0}, 0, 50, BACKWARDS, CLOSES, UNGATED, E2, G_SLOWING, {S_, S_, S_, S_, S_, S_, 0, S_}},
 	{{0}, {16, 7, 12}, 1, 54, HOLD, STILL, UNGATED, E8D, G_KIT, {S_, S_, S_, 0, S_, S_, 0, S_}},
 	{{0}, {16, 11, 7}, 0, 50, STAB, SNAP, THREES, E8, G_STUTTER, {S_, 0, 0, S_, 0, 0, S_, 0}},

@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.8, "sixteen of each"; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.9, "Off-world"; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -11,8 +11,10 @@ Notes are made, bent and played inside the instrument. No MIDI comes in or goes 
 
 Every harbor has an arp and a pad that no other has, on a voice that no other has.
 
-Nobody has heard 0.8 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
+Nobody has heard 0.9 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
+
+**New in 0.9:** 0010, until now Lush synths, is the Living LFO's off-world. The other fifteen harbors play the same samples as in 0.8.
 
 ## The harbors
 
@@ -22,7 +24,7 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 |---|---|---|---|---|---|---|---|
 | 0000 | Room tone | D Dorian | 60 | | the hammer | Hum | Tuned rain |
 | 0001 | Hammer room | E Phrygian | 52 | | the hammer | Bowed iron | |
-| 0010 | Lush synths | C Lydian | 60 | | | Super | Tape haze |
+| 0010 | Off-world | B Ionian | 60 | | | Off-world's saws | Music box |
 | 0011 | Doom | E Aeolian | 48 | | | Choir, low | Frozen chords |
 | 0100 | Rotating kit | G Dorian | 92 | | Rotating kit | | |
 | 0101 | Cut-up kit | D Phrygian | 96 | | Ratchets and zaps | | |
@@ -46,7 +48,7 @@ tuned drips need more F3 than the 0.35 it has there.
 Three rows of the character table have a gate nothing plays through at home: 0101 and 1100 have a pad only when F3 comes up, and the
 Rhodes of 1110 is struck, not held. In 1111 the gate takes the place of the breath.
 
-A chord lasts two bars or four. Tissue and clank,
+A chord lasts two bars or four; Off-world has both. Tissue and clank,
 Sparse gongs and Chaotic clicks are in the build for later: the page can hold a part to any instrument.
 
 Between harbors each slider drifts by itself, most of all near its middle.
@@ -68,7 +70,7 @@ in the meantime is made of three things (`harbor.c`, `where()`):
 |---|---|---|---|---|
 | 0000 | Music box drops | Drops of water | more of its own | the pauses and the arc |
 | 0001 | Upright bass | Iron | Grains | |
-| 0010 | The chord in pieces | Breath | | the pauses and the arc |
+| 0010 | Tenor | Breath | | the pauses and the arc |
 | 0011 | Far trumpet | One low drum | | |
 | 0100 | Even notes | | Turning wind, Grains | the pauses and the arc |
 | 0101 | Plucked ratchets | | Wandering wave, Grains | |
@@ -129,7 +131,7 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 |---|---|---|
 | 0000 | the room hums a tune of chord tones | a distant hammer, three against four |
 | 0001 | a gong under every blow | the blows close up until they blur, then one alone |
-| 0010 | a music box answers | the chord is chopped, 5 in 16, turning every bar |
+| 0010 | the tenor at its own pace, then the music box asks | the chord is chopped, 5 in 16, turning every bar |
 | 0011 | a bass walks down in half steps through an echo tuned to the root | the chord trembles faster and faster, then holds |
 | 0100 | single drums ring as gongs | lines of 13, 11 and 7 steps, turning every bar |
 | 0101 | the last beat comes back backwards | the last eighth repeats, shorter each time |
@@ -149,7 +151,7 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 | Control | What it does |
 |---|---|
 | T1-T4 tapped | the sound glides to that saved place over two bars; tapped again, back to the sliders |
-| T1-T4 held 1.5 s | saves where the sound is. At power-on: Lush synths, Dub, Doom, City pop |
+| T1-T4 held 1.5 s | saves where the sound is. At power-on: Off-world, Dub, Doom, City pop |
 | PLAY held, T's pressed | records a mix, a move for each T; let go of PLAY and it loops |
 | a slider moved during a mix or at a place | takes over that slider only |
 | PLAY tapped | start / stop |
@@ -204,7 +206,7 @@ the key and the chords, and brings new lines.
 | 5 | Thumb pianos | Kalimba | twelve steps a bar. Two hands, one low and one high, share seven of them and leave five to the skins of 1100. Every other bar backwards; every eight bars one of the seven moves |
 | 6 | Music box drops | Music box | 0000: a few notes in loops of 13, 22 and 21 steps |
 | 7 | Upright bass | Upright | 0001: a note every half bar, then two lines over it |
-| 8 | The chord in pieces | Tails | 0010: the chord one note a beat, its overtones rising and falling as it rings |
+| 8 | Tenor | Sax | 0010: phrases of one to five notes, below |
 | 9 | Far trumpet | Trumpet | 0011: long notes and long gaps, a second one under the first |
 | 10 | Even notes | Vibes | 0100: hits spread evenly over 16, 7 and 12 steps, more of them with F1 |
 | 11 | Plucked ratchets | Pizz | 0101: each note plays 4 to 6 times, every gap 0.8 of the last |
@@ -213,6 +215,12 @@ the key and the chords, and brings new lines.
 | 14 | Handed on | EP | 1101: a tune of eight tones, handed from line to line, below |
 | 15 | Guitar | Guitar | 1110: a low line under the palm, and chops of two strings between the beats, on the same two for half a bar |
 | 16 | Adding up | Piano | 1111: a figure that takes in one more tone each time it has been played twice, below |
+
+### The tenor
+
+The Living LFO's phrase writer (`offworld.c`). A motif comes to rest on the chord's third, seventh, fifth or a colour, seldom at home; it comes
+again on the chord there is by then, changed a little; sometimes an answer; then whole bars of breath. How full it is comes and goes over four
+minutes, and rises with F1. Three times in four at most, a low sine gives the phrase's last notes back, fitted to the chord sounding when they play.
 
 ### Clashing loops
 
@@ -276,7 +284,7 @@ The code was written here. `kits.c` holds the sounds and which plays when.
 
 Hits wait their turn, one every 2 ms, because setting several up in one block would make it a long one.
 
-**The hammer** (`room.c`) plays where F1 and F2 are both down: soft knocks tuned to the chord's root, in groups of
+**The hammer** (`room.c`) plays where F1 and F2 are both down, except in Off-world: soft knocks tuned to the chord's root, in groups of
 three, four or six, almost all of it in the reverb.
 
 ## The pads
@@ -285,8 +293,14 @@ Sixteen, one for each harbor. Most hold: a note two chords share stays, the othe
 before the chord changes. Three are struck: the dub chords off the beat, one in four into the echo; the Rhodes, which comps; and the
 pad of 1101, in its own two eighths of a bar.
 
-**Five on Glag's voices:** Super (0010), Drone (1001), Strings (1010), Pad (1101, struck) and Rhodes (1110). A held Pad also stands in when the
+**Four on Glag's voices:** Drone (1001), Strings (1010), Pad (1101, struck) and Rhodes (1110). Super, five saws a note, is left for the
+page's test menu. A held Pad also stands in when the
 processor is full, and for the Rhodes at 1/8.
+
+**Off-world's saws** (0010), in `offworld.c`, at 24 kHz: the chord's root, fifth, third and seventh, five saws each, 11 and 21 cents apart, over a
+sine and a held bass, both between 36 and 72 Hz. On a new chord it dips, its notes slide over, and it swells for 2.5 seconds. Its filter goes from low-pass
+to band-pass to notch and back in 59 seconds. A saw is the slope of a parabola, so each phase is squared, all twenty are added with their loudness, and only
+the sums are differenced, once a side: about 10 points, sine, bass and filters included, where one of Glag's five-saw pads took 15.6. When the processor is full it plays twelve.
 
 **Eleven made in `airs.c`,** at 24 kHz, for about half of what the Super costs. They follow each harbor's envelope, filter, gate and dropouts;
 Glag's own Choir and Cello keep to envelopes of their own, which is why those two are not used.
@@ -313,7 +327,7 @@ Glag's own Choir and Cello keep to envelopes of their own, which is why those tw
 
 ## The textures
 
-Three lines each, with their own dice. All but the rain are made from what the other parts play.
+Three lines each, with their own dice, but for the music box, which has one. The first, second and fourth are made from what the other parts play.
 
 | | Preset | Made from | What it does |
 |---|---|---|---|
@@ -321,6 +335,7 @@ Three lines each, with their own dice. All but the rain are made from what the o
 | 2 | Tape haze | the echo's own tape, 4.1 s | read at half speed, backwards, and at a quarter speed, with wow. High up the haze goes back onto the tape. Four minutes of that at full does not build up |
 | 3 | Tuned rain | noise and sines | rain in gusts, drops close by, and drips that each rise into a note of the chord. High up, a downpour |
 | 4 | Frozen chords | a second of the reverb | caught early in each chord and held as a drone, with an octave below and bright pieces above. High up it is chopped by its row |
+| 5 | Music box | Glag's voice | 0010: one of four phrases of six to eight of the chord's notes, a note every 0.36 s at every rocker stop, then 6 to 14 s of nothing |
 
 - **Out-of-tune catches.** A zap mid-sweep in the reverb would drone for a whole chord, so Frozen chords
   listens on 24 notes while it catches, and tries again when too little of it is on the chord. A drone can
@@ -345,8 +360,8 @@ Glag or Wakes back. Never run any eMMC format script.
 A point is 1% of the 64 MHz CPU on the cycle model. An SP-1 has read 1.42 to 1.46 times that. **The limits
 are 57.5 on average and 67 for the worst 2 ms block**: about 83% and 97% on the device.
 
-`harbor.c` adds up what is about to play from a measured table. Over 57.5 the texture sits out, then the pad's third
-note and the knocks a percussive remix puts on the arps' notes, then the pad's own voice. It never looks at the live load, so the page and the SP-1 make the same choices.
+`harbor.c` adds up what is about to play from a measured table. Over 57.5 the texture sits out (not the music box), then the pad's third
+note (eight of Off-world's twenty saws) and the knocks a percussive remix puts on the arps' notes, then the pad's own voice. It never looks at the live load, so the page and the SP-1 make the same choices.
 
 `sh host/measure.sh` measures the instrument itself and fails when a place goes over. Each is one run of a few
 seconds, on one seed:
@@ -432,7 +447,7 @@ each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's m
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 460 KB of flash (52%), 245,020 of 262,144 B of RAM (93%).
+Firmware: 474 KB of flash (53%), 245,612 of 262,144 B of RAM (93%).
 
 ## Files
 
@@ -447,6 +462,7 @@ Firmware: 460 KB of flash (52%), 245,020 of 262,144 B of RAM (93%).
 | `arps.c`, `percs.c`, `pads.c`, `texs.c`, `room.c` | the instruments, and the hammer |
 | `drums.c`, `kits.c` | the light drums: how each is made, and which plays when |
 | `airs.c` | the light pads |
+| `offworld.c` | Off-world: its saws and bass, its music box, its tenor |
 | `qd_core.h` | what the files give each other |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |

@@ -9,21 +9,35 @@ void (*qd_note_hook)(int lane, int note, int vel, uint32_t ms) = 0;
 
 #define FLAT "\xe2\x99\xad"
 #define SHARP "\xe2\x99\xaf"
+#define DIM "\xc2\xb0"
 /* (the first four are what a roll draws from, outside the sea: their order is the seeds') */
-const chord_def PROG[QD_PROGS][4] = {
-	{{{0, 2, 3, 7, 10}, 0, "i9"}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9"}, {{2, 3, 5, 7, 10}, 3, FLAT "IIImaj9"}, {{0, 3, 5, 8, 10}, 10, FLAT "VII11"}},          /* aeolian */
-	{{{0, 2, 4, 7, 11}, 0, "Imaj9"}, {{2, 4, 7, 9, 11}, 4, "iii11"}, {{0, 4, 7, 9, 11}, 9, "vi9"}, {{0, 4, 5, 7, 9}, 5, "IVmaj9"}},                           /* ionian */
-	{{{0, 3, 5, 7, 10}, 0, "i11"}, {{0, 3, 5, 7, 9}, 5, "IV9"}, {{0, 2, 3, 7, 10}, 0, "i9"}, {{0, 2, 5, 9, 10}, 10, FLAT "VIImaj9"}},                         /* vamp */
-	{{{0, 2, 3, 7, 11}, 0, "i(maj9)"}, {{0, 3, 5, 7, 8}, 5, "iv9"}, {{0, 2, 3, 7, 8}, 8, FLAT "VImaj7" SHARP "11"}, {{0, 2, 5, 7, 8}, 7, "V7sus" FLAT "9"}},  /* harmonic */
-	{{{0, 3, 5, 7, 10}, 0, "i11"}, {{0, 1, 3, 5, 8}, 1, FLAT "IImaj9"}, {{0, 3, 5, 7, 10}, 0, "i11"}, {{0, 1, 5, 8, 10}, 10, FLAT "vii9"}},                   /* phrygian */
-	{{{0, 4, 6, 7, 11}, 0, "Imaj7" SHARP "11"}, {{2, 4, 6, 9, 11}, 2, "II6/9"}, {{2, 4, 7, 9, 11}, 4, "iii11"}, {{0, 4, 7, 9, 11}, 9, "vi9"}},                /* lydian */
-	{{{0, 2, 3, 7, 10}, 0, "i9"}, {{3, 6, 8, 10, 11}, 8, FLAT "vi9"}, {{0, 3, 5, 7, 8}, 5, "iv9"}, {{0, 2, 5, 7, 10}, 7, "v11"}},                             /* doom */
-	{{{0, 3, 5, 7, 10}, 0, "i11"}, {{0, 3, 5, 7, 10}, 0, "i11"}, {{0, 3, 5, 7, 10}, 5, "IV9sus"}, {{0, 3, 5, 7, 10}, 5, "IV9sus"}},                           /* dub */
-	{{{0, 2, 3, 7, 10}, 0, "i9"}, {{0, 2, 3, 7, 10}, 0, "i9"}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9"}, {{0, 2, 5, 7, 10}, 7, "v11"}},                           /* dark dub */
-	{{{0, 2, 3, 7, 10}, 0, "i9"}, {{2, 3, 5, 7, 10}, 3, FLAT "IIImaj9"}, {{0, 3, 5, 8, 10}, 10, FLAT "VII11"}, {{0, 3, 5, 7, 8}, 5, "iv9"}},                  /* berlin */
-	{{{0, 4, 5, 7, 9}, 5, "IVmaj9"}, {{2, 5, 7, 9, 11}, 7, "V9"}, {{2, 4, 7, 9, 11}, 4, "iii11"}, {{0, 4, 7, 9, 11}, 9, "vi9"}},                              /* royal road */
-	{{{2, 4, 7, 9, 11}, 4, "iii11"}, {{0, 4, 7, 9, 11}, 9, "vi9"}, {{0, 2, 4, 5, 9}, 2, "ii9"}, {{0, 2, 5, 7, 9}, 7, "V9sus"}},                               /* the fall */
+#define NONE_ , 0, {0}
+const chord_def CHORDS[] = {
+	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9" NONE_}, {{2, 3, 5, 7, 10}, 3, FLAT "IIImaj9" NONE_}, {{0, 3, 5, 8, 10}, 10, FLAT "VII11" NONE_},          /* aeolian */
+	{{0, 2, 4, 7, 11}, 0, "Imaj9" NONE_}, {{2, 4, 7, 9, 11}, 4, "iii11" NONE_}, {{0, 4, 7, 9, 11}, 9, "vi9" NONE_}, {{0, 4, 5, 7, 9}, 5, "IVmaj9" NONE_},                           /* ionian */
+	{{0, 3, 5, 7, 10}, 0, "i11" NONE_}, {{0, 3, 5, 7, 9}, 5, "IV9" NONE_}, {{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 2, 5, 9, 10}, 10, FLAT "VIImaj9" NONE_},                         /* vamp */
+	{{0, 2, 3, 7, 11}, 0, "i(maj9)" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_}, {{0, 2, 3, 7, 8}, 8, FLAT "VImaj7" SHARP "11" NONE_}, {{0, 2, 5, 7, 8}, 7, "V7sus" FLAT "9" NONE_},  /* harmonic */
+	{{0, 3, 5, 7, 10}, 0, "i11" NONE_}, {{0, 1, 3, 5, 8}, 1, FLAT "IImaj9" NONE_}, {{0, 3, 5, 7, 10}, 0, "i11" NONE_}, {{0, 1, 5, 8, 10}, 10, FLAT "vii9" NONE_},                   /* phrygian */
+	{{0, 4, 6, 7, 11}, 0, "Imaj7" SHARP "11" NONE_}, {{2, 4, 6, 9, 11}, 2, "II6/9" NONE_}, {{2, 4, 7, 9, 11}, 4, "iii11" NONE_}, {{0, 4, 7, 9, 11}, 9, "vi9" NONE_},                /* lydian */
+	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{3, 6, 8, 10, 11}, 8, FLAT "vi9" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_}, {{0, 2, 5, 7, 10}, 7, "v11" NONE_},                             /* doom */
+	{{0, 3, 5, 7, 10}, 0, "i11" NONE_}, {{0, 3, 5, 7, 10}, 0, "i11" NONE_}, {{0, 3, 5, 7, 10}, 5, "IV9sus" NONE_}, {{0, 3, 5, 7, 10}, 5, "IV9sus" NONE_},                           /* dub */
+	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9" NONE_}, {{0, 2, 5, 7, 10}, 7, "v11" NONE_},                           /* dark dub */
+	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{2, 3, 5, 7, 10}, 3, FLAT "IIImaj9" NONE_}, {{0, 3, 5, 8, 10}, 10, FLAT "VII11" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_},                  /* berlin */
+	{{0, 4, 5, 7, 9}, 5, "IVmaj9" NONE_}, {{2, 5, 7, 9, 11}, 7, "V9" NONE_}, {{2, 4, 7, 9, 11}, 4, "iii11" NONE_}, {{0, 4, 7, 9, 11}, 9, "vi9" NONE_},                              /* royal road */
+	{{2, 4, 7, 9, 11}, 4, "iii11" NONE_}, {{0, 4, 7, 9, 11}, 9, "vi9" NONE_}, {{0, 2, 4, 5, 9}, 2, "ii9" NONE_}, {{0, 2, 5, 7, 9}, 7, "V9sus" NONE_},                               /* the fall */
+	/* rain, The Living LFO's: IV, I, twice, then the long turn home */
+	{{0, 4, 5, 7, 9}, 5, "IVmaj9" SHARP "11", 4, {5, 7, 9, 11, 12, 14, 16}}, {{0, 2, 4, 7, 11}, 0, "Imaj9", 4, {0, 2, 4, 4, 7, 9, 11}},
+	{{0, 4, 5, 7, 9}, 5, "IVmaj9" SHARP "11", 4, {5, 7, 9, 11, 12, 14, 16}}, {{0, 2, 4, 7, 11}, 0, "Imaj9", 4, {0, 2, 4, 4, 7, 9, 11}},
+	{{0, 2, 4, 5, 9}, 2, "ii9", 2, {2, 4, 5, 7, 9, 9, 12}}, {{2, 4, 5, 8, 11}, 4, "III7" FLAT "9", 2, {4, 5, 8, 8, 11, 11, 14}},
+	{{0, 4, 7, 9, 11}, 9, "vi9", 2, {-3, -1, 0, 2, 4, 4, 7}}, {{0, 3, 6, 9, 9}, 9, "vi" DIM "7", 2, {-3, -3, 0, 0, 3, 3, 6}},
+	{{0, 2, 5, 9, 10}, 10, FLAT "VIImaj9", 2, {-2, 0, 2, 2, 5, 7, 9}}, {{2, 4, 5, 7, 11}, 7, "V13", 2, {-5, -3, -1, -1, 2, 4, 5}},
+	{{0, 2, 4, 7, 11}, 0, "Imaj9", 4, {0, 2, 4, 4, 7, 9, 11}},
+	/* pines, too: I, vi, IV, V */
+	{{0, 2, 4, 7, 11}, 0, "Imaj9", 4, {0, 2, 4, 4, 7, 9, 11}}, {{0, 4, 7, 9, 11}, 9, "vi9", 4, {-3, -1, 0, 2, 4, 4, 7}},
+	{{0, 4, 5, 7, 9}, 5, "IVmaj9" SHARP "11", 4, {5, 7, 9, 11, 12, 14, 16}}, {{0, 2, 5, 7, 9}, 7, "V9sus", 2, {-5, -3, 0, 0, 2, 2, 5}},
+	{{2, 7, 7, 9, 11}, 7, "Vadd9", 2, {-5, -3, -1, -1, 2, 4, 7}},
 };
+const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64};
 
 loop_t lp[QD_ALL];
 qd_view vw;
@@ -39,7 +53,7 @@ static uint8_t since, jobs;             /* ms since a sixteenth began; due: 1 an
 static uint8_t moved = 1;               /* new lines: how far in each is, worked out again */
 gl_patch pt;
 static const preset_def *const QUAD[QD_QUADS] = {ARP, PERC, TEX, PAD};
-static const uint8_t COUNT[QD_QUADS] = {16, QD_HEAVY + QD_LIGHT, 4, 17};
+static const uint8_t COUNT[QD_QUADS] = {16, QD_HEAVY + QD_LIGHT, 5, 18};
 static const preset_def *ps[QD_QUADS] = {ARP, PERC, TEX, PAD};
 int qd_presets(int q) { return COUNT[q & 3]; }
 const lane_def *ld(int l) { return &ps[l / QD_LANES]->lane[l % QD_LANES]; }
@@ -85,16 +99,38 @@ static void tones_of(const chord_def *c, int key, int base, int n[5], int *root)
 		n[j] = x;
 	}
 }
-static void tones(int base, int n[5], int *root) { tones_of(&PROG[vw.prog][vw.chord], vw.key, base, n, root); }
+static void tones(int base, int n[5], int *root) { tones_of(&PROG(vw.prog)[vw.chord], vw.key, base, n, root); }
 int tone_note(int base, int t)
 {
 	int n[5], root;
 	tones(base, n, &root);
 	return t == ROOT ? root : n[t % 5] + 12 * (t / 5);
 }
+void chord_seven(const chord_def *c, int key, int n[7])
+{
+	const int base = 45 + (key + 3) % 12;
+	int8_t own[7];
+	const int8_t *t = c->seven;
+	if (!c->bars) {                         /* a chord of the others': its third or what stands for it, and so on */
+		const int r = c->root > 6 ? c->root - 12 : c->root;
+		unsigned has = 0;
+		for (int i = 0; i < 5; i++)
+			has |= 1u << (c->pc[i] - r + 12) % 12;
+#define HAS(x) (has >> (x) & 1u)
+		const int third = HAS(4) ? 4 : HAS(3) ? 3 : HAS(5) ? 5 : 2, fifth = HAS(7) || !(HAS(6) || HAS(8)) ? 7 : HAS(6) ? 6 : 8;
+		const int seventh = HAS(10) ? 10 : HAS(11) ? 11 : HAS(9) ? 9 : 12;
+		const int at[7] = {0, HAS(2) && third > 2 ? 2 : HAS(1) ? 1 : 0, third, HAS(5) && third < 5 ? 5 : HAS(6) && fifth > 6 ? 6 : third, fifth,
+			HAS(9) && seventh > 9 ? 9 : HAS(8) && fifth < 8 ? 8 : fifth, seventh};
+		for (int i = 0; i < 7; i++)
+			own[i] = (int8_t)(r + at[i]);
+		t = own;
+	}
+	for (int i = 0; i < 7; i++)
+		n[i] = base + t[i];
+}
 int in_chord(int note)
 {
-	const chord_def *c = &PROG[vw.prog][vw.chord];
+	const chord_def *c = &PROG(vw.prog)[vw.chord];
 	for (int i = 0; i < 5; i++)
 		if ((note + 120 - vw.key - c->pc[i]) % 12 == 0)
 			return 1;
@@ -133,7 +169,7 @@ static void soon_ms(void)
 }
 void notes_now(void)
 {
-	const chord_def *c = &PROG[vw.prog][vw.chord];
+	const chord_def *c = &PROG(vw.prog)[vw.chord];
 	const int ready = soon.line == NLINES && soon.c == c && soon.key == vw.key;
 	for (int l = 0; l < NLINES; l++)
 		if (!ready)
@@ -145,7 +181,7 @@ void notes_now(void)
 static void part_notes(int q)
 {
 	for (int l = q * QD_LANES; l < (q + 1) * QD_LANES && l < NLINES; l++)
-		line_notes(l, &PROG[vw.prog][vw.chord], vw.key, vw.lane[l].note);
+		line_notes(l, &PROG(vw.prog)[vw.chord], vw.key, vw.lane[l].note);
 	soon.line = 0;
 }
 
@@ -303,9 +339,10 @@ void on(int l, int note, int vel, int ms)
 {
 	if (!may(l / QD_LANES))
 		return;
-	if (l < QD_LANES && sea.leap > 0.0f && note <= 88 && sea_leap())
+	const int tune = l < QD_LANES && vw.preset[0] != OFF_LINES;     /* (the tenor's phrases stay in its range) */
+	if (tune && sea.leap > 0.0f && note <= 88 && sea_leap())
 		note += 12;
-	if (l < QD_LANES && note + drama.lift <= 100)
+	if (tune && note + drama.lift <= 100)
 		note += drama.lift;
 	began |= (uint8_t)(1u << l / QD_LANES);
 	if (l < QD_LANES) {
@@ -406,7 +443,7 @@ static void arps_lead(int home)
 	for (int i = 1; i < QD_LANES; i++)
 		if (vw.lane[i].level * ld(i)->vel > 1.2f * vw.lane[l].level * ld(l)->vel)
 			l = i;
-	if (fs[0] < 0.05f || (vw.preset[0] == 4 && !home))      /* (thumbs keep to their own steps) */
+	if (fs[0] < 0.05f || vw.preset[0] == OFF_LINES || (vw.preset[0] == 4 && !home)) /* (the tenor has its phrases; thumbs keep to their own steps) */
 		return;
 	const int note = home ? tone_note(ld(0)->base, ROOT) : vw.lane[l].note[vw.lane[l].pos];
 	const int v = (int)(127.0f * loud(l, 1.0f));
@@ -667,6 +704,7 @@ void qd_init(uint32_t seed)
 	room_init(seed);
 	drums_init(seed);
 	airs_init(seed);
+	saws_init(seed);
 	for (int c = 0; c < GL_NCH; c++)
 		gl_ch_gain(c, 1.0f);
 	for (int l = 0; l < QD_ALL; l++)
@@ -760,4 +798,7 @@ void qd_skip(uint32_t n)
 		ms();
 }
 const qd_view *qd_look(void) { return &vw; }
-const char *qd_chord_name(int prog, int chord) { return PROG[(unsigned)prog % QD_PROGS][chord & 3].name; }
+static const chord_def *chord_of(int prog, int chord) { const unsigned p = (unsigned)prog % QD_PROGS; return &PROG(p)[(unsigned)chord % (unsigned)CHORDS_IN(p)]; }
+const char *qd_chord_name(int prog, int chord) { return chord_of(prog, chord)->name; }
+int qd_chords(int prog) { const unsigned p = (unsigned)prog % QD_PROGS; return CHORDS_IN(p); }
+int qd_chord_bars(int prog, int chord) { return chord_of(prog, chord)->bars; }

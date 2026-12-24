@@ -456,9 +456,9 @@ static void hands(void)
 	wait_bars(1.0f);
 	NEED(fabsf(q->v[2] - 0.5f) < 0.12f, "half way at %.2f", (double)q->v[2]);
 	wait_bars(1.2f);
-	NEED(q->path == QP_PLACE && at_code(2), "T1 did not arrive at Lush synths");
+	NEED(q->path == QP_PLACE && at_code(2), "T1 did not arrive at Off-world");
 	ms_(6000);
-	NEED(q->harbor == 2, "Lush synths was not entered by a glide");
+	NEED(q->harbor == 2, "Off-world was not entered by a glide");
 	/* again: back to the real sliders */
 	press(QB_T1, 100); press(0, 10);
 	wait_bars(2.2f);

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Part 4, the pads: one for each harbor. Four are held and one is struck on Glag's voices, on its channel 3 (a drone,
- * five saws, strings, a soft pad; the Rhodes). Eleven are made in airs.c.
+ * five saws, strings, a soft pad; the Rhodes). Eleven are made in airs.c, and Off-world's saws in offworld.c.
  *
  * One line is one voice. The first holds the chord's root, low; the others the chord's colours (its
  * third, seventh, ninth: not the bare fifth), each going to the nearest one there is, so a note two
@@ -8,7 +8,7 @@
  * new one starts from the bar line: Glag has only as many voices as there are notes, and none is cut. */
 #include "qd_core.h"
 #define A 9
-enum { DRONE, SUPER, STRINGS, SOFT, STABS, COMP, HUM, IRON, CHOIR, WIND, WAVES, REED, FLUTES, BOWS, GLASS, TONES, TURNS, KINDS };
+enum { DRONE, SUPER, STRINGS, SOFT, STABS, COMP, HUM, IRON, CHOIR, WIND, WAVES, REED, FLUTES, BOWS, GLASS, TONES, TURNS, SAWS, KINDS };
 #define KIND (vw.preset[3])
 #define HELD (KIND != STABS && KIND != COMP && KIND != TURNS)
 /* its voices; the lowest note its root may have (0: no voice for the root) and the others; a harbor with F4 up and F1
@@ -18,10 +18,16 @@ static const struct { uint8_t n, root, lo, air, deep; } RANGE[KINDS] = {
 	[STABS] = {3, 0, 57, AIR_CHORD, 0}, [COMP] = {2, 0, 57, 0, 0},
 	[HUM] = {3, 36, 62, AIR_HUM, 0}, [IRON] = {2, 36, 55, AIR_IRON, 0}, [CHOIR] = {3, 41, 55, AIR_CHOIR, 1}, [WIND] = {3, 48, 62, AIR_WIND, 0},
 	[WAVES] = {3, 41, 55, AIR_WAVE, 0}, [REED] = {3, 53, 62, AIR_REED, 0}, [FLUTES] = {3, 48, 60, AIR_FLUTES, 0}, [BOWS] = {3, 36, 48, AIR_BOWS, 0},
-	[GLASS] = {3, 55, 67, AIR_GLASS, 0}, [TONES] = {3, 41, 55, AIR_TONES, 0}, [TURNS] = {3, 0, 57, 0, 0}};
+	[GLASS] = {3, 55, 67, AIR_GLASS, 0}, [TONES] = {3, 41, 55, AIR_TONES, 0}, [TURNS] = {3, 0, 57, 0, 0},
+	[SAWS] = {3, 0, 0, 0, 0}};
 int pad_air(void) { return RANGE[KIND].air; }
 int pad_holds(void) { return HELD; }
-void pads_worn(void) { air_wear(RANGE[KIND].air); }
+void pads_worn(void)
+{
+	air_wear(RANGE[KIND].air);
+	if (KIND != SAWS)
+		saws_end(1.5f);
+}
 
 static struct {
 	int want[QD_LANES], plan[QD_LANES];     /* each voice's note, 0 none; the next chord's */
@@ -33,7 +39,7 @@ static struct {
 	uint8_t shape;                          /* the release in use: 0 a stop's, 1 a chord change's, 2 a hurry's */
 	int woke;                               /* ms: Glag's voice coming back */
 } P;
-static uint32_t sig(int key, const chord_def *c) { return (uint32_t)(c - &PROG[0][0]) * 12u + (uint32_t)key + 1u; }
+static uint32_t sig(int key, const chord_def *c) { return (uint32_t)(c - CHORDS) * 12u + (uint32_t)key + 1u; }
 static int count(void)
 {
 	/* (with F3 on its way down, a chord thins) */
@@ -92,12 +98,14 @@ static void voicing(int key, const chord_def *c, const int *was, int *out)
 				}
 			}
 }
-static void show(int i, int note)               /* a voice's row: a step for each of the four chords */
+static void show(int i, int note)               /* a voice's row: a step for each chord */
 {
 	qd_lane_view *v = &vw.lane[A + i];
+	const int n = CHORDS_IN(vw.prog);
+	v->len = (uint8_t)n;
 	v->pos = vw.chord;
 	v->note[vw.chord] = (uint8_t)note;
-	for (int s = 0; s < 4; s++)
+	for (int s = 0; s < n; s++)
 		v->on[s] = v->note[s] ? 1 : 2;
 }
 static void now_as(int key, const chord_def *c)         /* this chord's notes, from now on */
@@ -122,7 +130,7 @@ static float change_s(void) { const float r = 0.45f * chr.r; return r < 0.25f ? 
 #define EARLY 8u                        /* sixteenths before its bar line that a chord begins to swell */
 static void held_step(uint32_t k)
 {
-	const chord_def *c = &PROG[vw.prog][vw.chord];
+	const chord_def *c = &PROG(vw.prog)[vw.chord];
 	uint32_t left;
 	int key;
 	const chord_def *next = sea_ahead(k, &left, &key);
@@ -231,8 +239,8 @@ static void rhodes_chord(uint32_t k)
 {
 	uint32_t left;
 	int key;
-	if (P.sig != sig(vw.key, &PROG[vw.prog][vw.chord]))
-		now_as(vw.key, &PROG[vw.prog][vw.chord]);
+	if (P.sig != sig(vw.key, &PROG(vw.prog)[vw.chord]))
+		now_as(vw.key, &PROG(vw.prog)[vw.chord]);
 	if (count() < 3)
 		P.want[2] = 0;
 	sea_ahead(k, &left, &key);
@@ -283,10 +291,50 @@ static void comp_step(uint32_t k)
 	row(k, go);
 }
 
+/* ---- Off-world's twenty saws (offworld.c): their notes are never let go, they slide. The rows show the root, the third and
+ * the seventh; the fifth is there too. Under them the bass: the root for seven beats of every eight, and in the second
+ * half of a long chord now and then the fifth below, as in The Living LFO ---- */
+static void saws_beat(uint32_t k)
+{
+	const chord_def *c = &PROG(vw.prog)[vw.chord];
+	const int slow = vw.stop <= -3 ? 2 : vw.stop == -2 ? 1 : 0, out = P.parked || sea.hold_pad;
+	const uint32_t at = chord_at(k), half = 32u << slow, s = sig(vw.key, c) + 65536u * guest.sink;
+	saws_how(chr.alone, vw.lean >= 2);
+	if (out)
+		return;
+	if (P.sig != s) {
+		int n[7];
+		chord_seven(c, vw.key, n);
+		const int four[4] = {n[0] - 12 - guest.sink, n[4] - 12 - guest.sink, n[2] - guest.sink, n[6] - guest.sink};
+		saws_chord(four);
+		for (int i = 0; i < QD_LANES; i++) {
+			P.want[i] = four[i ? i + 1 : 0];
+			show(i, P.want[i]);
+			vw.lane[A + i].starts++;
+			shown(A + i, P.want[i], i ? 80 : 92, 1 << 29);
+		}
+		P.sig = s;
+	}
+	if (at % half == 0u && may(3) && !chr.glue)
+		saws_bass(at >= half && rf() < 0.5f, (int)(0.875f * (float)half * beat_ms()));
+}
+static void saws_tick(uint32_t inc)
+{
+	(void)inc;
+	if ((P.parked || sea.hold_pad) && P.sig) {
+		P.sig = 0;
+		saws_end(sea.hold_pad ? 0.25f : 1.5f);
+		for (int i = 0; i < QD_LANES; i++)
+			let_go(A + i);
+	}
+}
+
 /* ---- */
 void pads_beat(uint32_t k)
 {
-	if (HELD)
+	if (KIND == SAWS)
+		saws_beat(k);
+	else if (HELD)
 		held_step(k);
 	else
 		rhodes_chord(k);
@@ -327,13 +375,13 @@ static void patch(float *c)
 				P.woke = 45;
 		}
 	}
-	if (out && lp[A].off_ms + lp[A + 1].off_ms + lp[A + 2].off_ms == 0)
+	if (KIND == SAWS || (out && lp[A].off_ms + lp[A + 1].off_ms + lp[A + 2].off_ms == 0))
 		pt.voice[3] = GV_MARIMBA;
 	/* the character's envelope and filter (char.c) */
 	const float r = P.shape == 0 ? chr.r : P.shape == 1 ? change_s() : 0.25f;
 	if (pad_air())
 		air_shape(r);
-	else {
+	else if (KIND != SAWS) {
 		gl_held(3, chr.a, chr.d, chr.s, r, count());
 		gl_held_tone(3, chr.f0, chr.f1, chr.ft);
 	}
@@ -363,4 +411,5 @@ const preset_def PAD[QD_PRESETS] = {
 	AIR(0.62f, 0.30f, 0.60f),               /* rubbed glass */
 	AIR(0.22f, 0.35f, 0.50f),               /* overtones */
 	{GV_PAD, 1.00f, 0.3f, 0.35f, 0.50f, STRIKE, rolled, turns_step, rhodes_tick, patch},
+	{GV_MARIMBA, 0.30f, 0.5f, 0.30f, 0.60f, HOLD, rolled, nothing, saws_tick, patch},     /* Off-world's */
 };

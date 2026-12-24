@@ -13,7 +13,7 @@ harbor), and the stages, cuts and checks for them in section 11. The rest is as 
 **0.7 replaces parts of this.** The harbor you are in now stays until all four sliders are at another, so section 3b's change at the
 halfway mark, its change-over, section 3's swapping instruments and gliding tempo, and "Entering a harbor" are history, as are the kits of
 0110, 0111, 1100, 1101, 1110 and 1111 in section 2. **0.8 gives every harbor an arp and a pad of its own**, so section 2's arps
-of 1101, 1110 and 1111 and all its pads but Super, Bouncing's Drone, Lush arps' Strings and the Rhodes are history too. [README.md](README.md) says how it works now.
+of 1101, 1110 and 1111 and all its pads but Super, Bouncing's Drone, Lush arps' Strings and the Rhodes are history too. **0.9 makes 0010 the Living LFO's off-world**: read Lush synths below as what it was. [README.md](README.md) says how it works now.
 
 ## 1. The idea
 
@@ -565,13 +565,13 @@ Breath and Backwards. Never cut: keys on entry, T1-T4, mixes, the halfway change
 
 Short: what works, what was cut, one page, one image, and this test for the user:
 
-1. All sliders down, then F3 up. It should drift from Room tone to Lush synths.
+1. All sliders down, then F3 up. It should drift from Room tone to Off-world.
 2. Tap T2, wait two bars, tap T2 again.
 3. **Hold PLAY and press T1, T2, T3, T4 in turn.** Does each light go bright? T2 and T3 are the ones in doubt. If either fails, recording will need a
    different press: PLAY held 2 s to start, T's tapped alone, PLAY to finish.
 4. Let go of PLAY: the mix should loop. Move F4 and check that only F4 changes.
 5. Hold FFWD, then let go: silence, then the drop.
-6. In Lush synths tap RWD three times and wait half a minute: a drone, then a music box. Tap T2 without touching the rocker: Dub's own drone.
+6. In Off-world tap RWD three times and wait half a minute: a drone with the music box still at its own pace, then the tenor. Tap T2 without touching the rocker: Dub's own drone.
 7. All sliders to the middle for half a minute, then hold T1+T2 and T3+T4 and read the numbers. About 83 and 97 are expected at most.
 
 Stage 4's own readings are still owed. If they come in higher than 81 and 96, lower both limits by the same share.

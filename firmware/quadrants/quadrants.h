@@ -43,7 +43,7 @@ typedef struct {
 	qd_lane_view lane[QD_ALL];
 	uint32_t step;                  /* sixteenths since the start; a bar is 16 */
 	float bpm;
-	uint8_t playing, key, prog, chord;   /* key: a pitch class; chord: 0..3 of the progression */
+	uint8_t playing, key, prog, chord;   /* key: a pitch class; chord: from 0, of the progression */
 	uint8_t preset[QD_QUADS], light;
 	uint32_t seed;
 	/* the harbors */
@@ -92,6 +92,8 @@ void qd_render(int16_t *lr, uint32_t n, float gain);
 void qd_skip(uint32_t ms);              /* the notes without the sound: the page before Start */
 const qd_view *qd_look(void);
 const char *qd_chord_name(int prog, int chord);   /* its degree and quality, "i9" */
+int qd_chords(int prog);                /* how many a progression has */
+int qd_chord_bars(int prog, int chord); /* the bars one lasts, or 0: the harbor's */
 typedef struct { const char *name, *scale; uint8_t key, prog, bpm, bars, inst[QD_QUADS]; } qd_harbor;   /* bars: a chord's */
 int qd_own(int h, int q);              /* the preset part q has there: the harbor's, or where it leaves the part out what a slider
                                          * brings up in its place; -1: nothing */

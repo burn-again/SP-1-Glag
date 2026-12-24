@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.8</title>
-<meta name="claude:search" content="Quadrants 0.8: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.9</title>
+<meta name="claude:search" content="Quadrants 0.9: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -134,7 +134,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.8</small></h1>
+  <div><h1>Quadrants <small>0.9</small></h1>
   <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
@@ -207,12 +207,12 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
     <h2>Try it on the SP-1</h2>
     <p class="note" style="margin:0 0 10px">Flash <b>quadrants-sp1.bin</b> at solderless.engineering in Chrome or Edge, holding T1 and T4 while you plug in USB-C.</p>
     <ol>
-      <li>All sliders down, then F3 up. It should drift from Room tone to Lush synths.</li>
+      <li>All sliders down, then F3 up. It should drift from Room tone to Off-world.</li>
       <li>Tap T2, wait two bars, tap T2 again.</li>
       <li><b>Hold PLAY and press T1, T2, T3, T4 in turn.</b> Does each light come on and pulse? T2 and T3 with PLAY have never been measured on an SP-1.</li>
       <li>Let go of PLAY: the mix should loop. Move F4, and check that only F4 changes.</li>
       <li>Hold FFWD, then let go: silence, then the drop.</li>
-      <li>In Lush synths tap RWD three times and wait half a minute: a drone, then a music box. Tap T2 without touching the rocker: Dub's own drone.</li>
+      <li>In Off-world tap RWD three times and wait half a minute: a drone with the music box still at its own pace, then the tenor. Tap T2 without touching the rocker: Dub's own drone.</li>
       <li>Tap FFWD back to x1. All sliders to the middle for half a minute. Hold T1 and T2 together, then T3 and T4 together, and read the two numbers.</li>
     </ol>
     <h2 style="margin-top:28px">What the lights say</h2>
@@ -244,8 +244,8 @@ const ARPS = [
     l: [["Drops", 13, 62], ["Higher", 11, 74], ["Highest", 7, 81]] },
   { n: "Upright bass", w: "A plucked double bass, a note every half bar, then a second and a third line over it.",
     l: [["Low", 4, 40], ["Middle", 3, 52], ["High", 5, 64]] },
-  { n: "The chord in pieces", w: "The pad's chord one note at a time, a quarter each, every note's overtones rising and falling as it rings.",
-    l: [["Pieces", 8, 60], ["Higher", 6, 72], ["Highest", 5, 79]] },
+  { n: "Tenor", w: "A saxophone in phrases of one to five notes, with bars of breath between them. It seldom ends on home. A low voice sometimes gives its last notes back.",
+    l: [["The phrase", 5, 52], ["Given back, low", 5, 40], ["The tenor has no third line", 5, 60]] },
   { n: "Far trumpet", w: "A muted trumpet, long notes and long gaps, then a second one under it.",
     l: [["Trumpet", 5, 59], ["Under it", 3, 54], ["Higher", 7, 64]] },
   { n: "Even notes", w: "Vibes whose notes are spread as evenly as the bar allows; more of them the higher F1 is.",
@@ -312,6 +312,8 @@ const TEXS = [
     l: [["Rain, a gust a beat", 8, 60], ["Drops, 16 steps", 16, 60], ["Drips, 11 at half speed", 11, 72]] },
   { n: "Frozen chords", w: "It catches a second of the reverb early in each chord and holds it as a drone.",
     l: [["The drone and its chop", 16, 60], ["An octave down, 4 beats", 4, 60], ["An octave up, 7 at half speed", 7, 60]] },
+  { n: "Music box", w: "Six to eight notes of the chord, up and turning back, ending on a question; then six to fourteen seconds of nothing. A note every 0.36 s, whatever the rocker does.",
+    l: [["The phrase", 8, 67], ["The music box has one line", 1, 60], ["The music box has one line", 1, 60]] },
 ];
 const held = [["The root, a step a chord", 4, 26], ["A colour of the chord", 4, 45], ["Another, higher", 4, 45]], struck = [["The root", 16, 45], ["A colour of the chord", 16, 48], ["Another, higher", 16, 48]];
 const PADS = [
@@ -332,6 +334,8 @@ const PADS = [
   { n: "Rubbed glass", w: "High, pure notes that beat slowly against themselves.", l: held },
   { n: "Overtones", w: "Three notes whose own overtones swell and go one by one.", l: held },
   { n: "Pad in turns", w: "The soft pad, struck afresh in its own two eighths of every bar.", l: struck },
+  { n: "Off-world's saws", w: "The chord's root, fifth, third and seventh, five saws each, over a sine and a held bass. At each chord it dips, its notes slide over and it swells again.",
+    l: [["The root", 4, 26], ["The third", 4, 45], ["The seventh", 4, 45]] },
 ];
 @@NOTES@@
 /* char.c's glues, in words; and rocker.c's visitors, slow and fast, a harbor a row */
@@ -341,7 +345,7 @@ const GLUES = [["", ""], ["Wash", "no new notes, and the last one goes into the 
 const GUESTS = [
   ["The room hums a slow tune, a note a bar.", "A distant hammer knocks three against four."],
   ["Every blow leaves a gong ringing.", "The blows bounce closer until they blur, then one alone."],
-  ["A music box answers, three to five notes.", "The chord is chopped, five in sixteen."],
+  ["The tenor plays a phrase at its own pace, and the music box answers with three or four notes.", "The chord is chopped, five in sixteen."],
   ["A bass walks down in half steps, through a tuned echo.", "The chord trembles faster and faster, then holds."],
   ["Single drums ring as gongs.", "It turns every bar, on 5, 7, 11 and 13 steps."],
   ["The last beat comes back backwards.", "The last eighth repeats, shorter each time."],
@@ -419,7 +423,7 @@ const send = (m) => { if (sink) sink(m); else pre.cmd(m); };
 
 /* the names, as the instrument has them */
 const dec = new TextDecoder(), text = (a) => { const u = new Uint8Array(pre.w.memory.buffer); let e = a; while (u[e]) e++; return dec.decode(u.slice(a, e)); };
-const chordName = (p, c) => text(pre.w.qw_chord(p, c));
+const chordName = (p, c) => text(pre.w.qw_chord(p, c)), chordsIn = (p) => up(pre.w.qw_chords(p)), chordBars = (p, c, b) => pre.w.qw_chord_bars(p, c) || b;
 const H = up(16).map((h) => { const n = (k) => pre.w.qw_harbor_number(h, k); return { n: text(pre.w.qw_harbor(h, 0)), s: text(pre.w.qw_harbor(h, 1)), key: n(0), prog: n(1), bpm: n(2), bars: n(3), own: Q4.map((q) => n(8 + q)), home: Q4.map((q) => n(4 + q) !== NONE), hard: n(12) / 100, at: [8, 4, 2, 1].map((b) => h & b ? 1 : 0), ch: up(6).map((k) => pre.w.qw_character(h, k)) }; });
 
 /* the map: across F1 and F2, down F3 and F4, each step one slider */
@@ -431,11 +435,14 @@ for (const h of up(16)) $("h" + h).addEventListener("click", () => { send({ t: "
 
 /* the notes of a harbor: what comes from the engine, then what is written down */
 const BARS = { 1: "one bar", 2: "two bars", 4: "four bars", 6: "six bars", 8: "eight bars" };
-function chordsOf(a) {
-  const g = [];
-  for (const i of Q4) { const c = chordName(a.prog, i); if (g.length && g[g.length - 1][0] === c) g[g.length - 1][1] += a.bars; else g.push([c, a.bars]); }
-  return g.every((x) => x[1] === g[0][1]) ? `${g.map((x) => x[0]).join(", ")}, ${BARS[g[0][1]]} each.` : g.map((x) => `${x[0]} for ${BARS[x[1]]}`).join(", ") + ".";
+function chordsOf(a, prog = a.prog) {
+  const g = [], runs = [];
+  for (const i of chordsIn(prog)) { const c = chordName(prog, i), b = chordBars(prog, i, a.bars); if (g.length && g[g.length - 1][0] === c) g[g.length - 1][1] += b; else g.push([c, b]); }
+  if (g.length < 5) return g.every((x) => x[1] === g[0][1]) ? `${g.map((x) => x[0]).join(", ")}, ${BARS[g[0][1]]} each.` : g.map((x) => `${x[0]} for ${BARS[x[1]]}`).join(", ") + ".";
+  for (const [c, b] of g) { const r = runs[runs.length - 1]; if (r && r[1] === b) r[0].push(c); else runs.push([[c], b]); }
+  return runs.map(([c, b]) => `${c.join(", ")}, ${BARS[b]}${c.length > 1 ? " each" : ""}`).join("; then ") + ".";
 }
+const RAIN = 12, PINES = 13;             /* Off-world's two progressions, one a visit, turn about */
 /* what each slider does while this harbor is home: the engine's own parts, and which way the harbor on that slider's far side bends it */
 function slides(h) {
   const a = H[h], and = (x) => x.join(" and "), NEW = { "Turning wind": "a turning wind", "Wandering wave": "a wandering wave" };
@@ -444,7 +451,7 @@ function slides(h) {
     const fresh = pp.filter((q) => !a.home[q]).map((q) => { const n = QUADS[q][a.own[q]].n; return NEW[n] || n.toLowerCase(); }), Cap = (x) => x ? x[0].toUpperCase() + x.slice(1) + "." : "";
     const what = i < 2 ? (up ? QUADS[i][a.own[i]].w : `Fewer ${i ? "hits" : "notes"}, and quieter, but some always stay.`)
       : i === 2 ? (up ? [Cap(old.length ? `${and(old)} ${old.length > 1 ? "come" : "comes"} up` : ""), Cap(fresh.length ? `${and(fresh)} ${fresh.length > 1 || /s$/.test(fresh[0]) ? "come" : "comes"} in` : "")].filter(Boolean).join(" ") : Cap(`${and(old)} ${old.length > 1 ? "sink" : "sinks"} low, but never quite ${old.length > 1 ? "go" : "goes"}`))
-      : up ? `Longer holes${h < 4 ? ", a harder hammer" : ""}, and past 30% bars in groups of eight that fill up and stop.` : `The pauses shorten and go${h < 4 ? ", and the hammer softens" : ""}.`;
+      : up ? `Longer holes${h < 4 && h !== 2 ? ", a harder hammer" : ""}, and past 30% bars in groups of eight that fill up and stop.` : `The pauses shorten and go${h < 4 && h !== 2 ? ", and the hammer softens" : ""}.`;
     return [`F${i + 1} ${up ? "up" : "down"}`, `${what} ${y >= 0.7 ? "More percussive." : y > 0.3 ? "A little more percussive." : "Softer."}`];
   });
 }
@@ -452,7 +459,7 @@ function tell(h) {
   read = h;
   const a = H[h], n = NOTES[h], [glue, bar] = GLUES[a.ch[4]], pair = ([k, v], id) => `<div${id ? ` id="${id}"` : ""}${/^(Proposed|Likeness|Here before, left behind)$/.test(k) ? ' class="guess"' : ""}><dt>${k}</dt><dd>${v}</dd></div>`;
   put("hn", a.n); put("hk", `${a.at.map((v, i) => `F${i + 1} ${v ? "up" : "down"}`).join(", ")} (${a.at.join("")}). ${KEYS[a.key]} ${a.s}, ${a.bpm} BPM.`); put("hs", n.sum);
-  $("does").innerHTML = pair(["Chords", chordsOf(a)]) + n.does.map((x) => pair(x)).join("") +
+  $("does").innerHTML = (a.prog === RAIN ? pair(["Chords, the first visit", chordsOf(a)]) + pair(["Chords, the next", chordsOf(a, PINES)]) : pair(["Chords", chordsOf(a)])) + n.does.map((x) => pair(x)).join("") +
     pair([a.at[3] ? "Every eight bars" : "Every eight bars, with F4 past 30%", `Bar seven is ${glue.toLowerCase()}: ${bar}. Bar eight ${a.at[3] ? "is silent" : "ends in a beat of silence or more"}, and then everything lands on the root.`]) +
     pair(["", GUESTS[h][0]], "vs") + pair(["", GUESTS[h][1]], "vf");
   $("moves").innerHTML = slides(h).map((x) => pair(x)).join("");
@@ -524,7 +531,8 @@ function draw() {
   if (!S) return;
   for (const q of Q4) { const k = S[INST + q] + " " + (q < 2 ? lens(q) : ""); if (k !== shown[q]) { shown[q] = k; build(q, S[INST + q]); } }
   const h = H[S[HARBOR]], x = [...S.slice(X, X + 4)];
-  put("sub", `${h.n}: ${KEYS[S[KEY]]} ${S[PROG] === h.prog ? h.s : S[PROG] ? "Lydian" : "Aeolian"}, ${["two", "four", "eight", "sixteen"][(h.bars === 4) + Math.max(0, -1 - S[STOP])]} bars a chord: ${Q4.map((i) => chordName(S[PROG], i)).join(", ")}.`);
+  const all = chordsIn(S[PROG]), long = [...new Set(all.map((i) => chordBars(S[PROG], i, h.bars) << Math.max(0, -1 - S[STOP])))].sort((a, b) => a - b).map((n) => ({ 2: "two", 4: "four", 8: "eight", 16: "sixteen" })[n]).join(" or ");
+  put("sub", `${h.n}: ${KEYS[S[KEY]]} ${S[PROG] === h.prog || S[PROG] === PINES ? h.s : S[PROG] ? "Lydian" : "Aeolian"}, ${long} bars a chord: ${all.map((i) => chordName(S[PROG], i)).join(", ")}.`);
   put("bl", Math.round(S[BPM]) + " BPM"); put("pl", S[ON] ? "playing" : "stopped"); put("where", where());
   put("cpu", `About ${S[COST].toFixed(0)} of the 57.5 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
   for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === S[TOSTOP]);
@@ -634,7 +642,7 @@ $("load").addEventListener("click", load);
 $("code").addEventListener("keydown", (e) => { if (e.key === "Enter") load(); });
 $("keys").innerHTML = [
   ["T1 to T4, tapped", "The sound glides to a saved place over two bars. Tap again and it glides back to the sliders."],
-  ["T1 to T4, held 1.5 s", "Saves where the sound is now. They begin as Lush synths, Dub, Doom and City pop."],
+  ["T1 to T4, held 1.5 s", "Saves where the sound is now. They begin as Off-world, Dub, Doom and City pop."],
   ["PLAY held, then T's", "Records a mix: each T is a move. Let go of PLAY and it loops. Move a slider and only that one is yours."],
   ["PLAY tapped", "Start and stop."], ["PLAY held 0.6 s", "The last mix off or on."],
   ["RWD, FFWD tapped", "One stop slower or faster: 1/8, 1/4, 1/2, x1, x2, x4. It takes hold on the next beat and stays there from harbor to harbor. The side lights show the stop for a second. At each end every harbor has a visitor of its own."], ["RWD held", "The record drags, pitch and all."], ["FFWD held, let go", "A build, then a beat of silence, then everything lands."],

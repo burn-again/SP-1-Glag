@@ -33,10 +33,16 @@ typedef struct {
 } preset_def;
 extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS], TEX[QD_PRESETS], PAD[QD_PRESETS];
 
-/* a chord: five pitch classes above the key, and its root */
-#define QD_PROGS 12
-typedef struct { uint8_t pc[5], root; const char *name; } chord_def;
-extern const chord_def PROG[QD_PROGS][4];
+/* a chord: five pitch classes above the key, and its root. Off-world's also have the bars each lasts (0: the harbor's), and
+ * their seven tones as The Living LFO has them: root, ninth, third, fourth, fifth, sixth, seventh, in semitones over the
+ * key. A progression is as many chords as it likes */
+#define QD_PROGS 14
+typedef struct { uint8_t pc[5], root; const char *name; uint8_t bars; int8_t seven[7]; } chord_def;
+extern const chord_def CHORDS[];
+extern const uint8_t PROG_AT[QD_PROGS + 1];     /* where each begins */
+#define PROG(p) (&CHORDS[PROG_AT[p]])
+#define CHORDS_IN(p) (PROG_AT[(p) + 1] - PROG_AT[p])
+void chord_seven(const chord_def *c, int key, int n[7]);        /* those tones' MIDI notes, the root from A2 to G sharp 3 less what is over a tritone */
 
 /* a line as rolled. The seed sets these; the presets read them */
 #define ROOT (-1)
@@ -237,6 +243,29 @@ void air_note(int i, int note, int vel);
 void air_end(int i);
 int airs_busy(void);
 void airs_mix(float *hl, float *hr, float *e, float *v);
+
+/* ---- offworld.c: harbor 0010's own pad, music box and tenor ---- */
+#define OFF_LINES 7                     /* its presets' numbers: an arp, a texture, a pad */
+#define OFF_BOX 4
+#define OFF_SAWS 17
+void saws_init(uint32_t seed);
+void saws_chord(const int n[4]);        /* the root, fifth, third and seventh, from now on */
+void saws_end(float s);                 /* let go: seconds to -60 dB */
+void saws_how(int alone, int thin);     /* the root alone; twelve saws, from the next chord on */
+void saws_bass(int fifth, int ms);      /* the bass, for so long: the root, or the fifth below it */
+int saws_busy(void);
+void saws_mix(float *hl, float *hr, float *e, float *v);
+extern const lane_def BOX[QD_LANES], TENOR[QD_LANES];
+void box_rolled(void);
+void box_step(uint32_t k);
+void box_tick(uint32_t inc);
+void box_patch(float *c);
+void tenor_rolled(void);
+void tenor_step(uint32_t k);
+void tenor_tick(uint32_t inc);
+void tenor_patch(float *c);
+void off_ask(void);                     /* its visitor at the slow end begins; and sixteenth t of it */
+void off_beat(int t);
 
 /* ---- pads.c ---- */
 int pad_air(void);                      /* the light pad that plays (AIR_), or 0: one on Glag's voices */

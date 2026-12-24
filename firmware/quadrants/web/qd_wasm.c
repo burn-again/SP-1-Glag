@@ -94,6 +94,8 @@ EXPORT float *qw_state(void)
 EXPORT float *qw_log(void) { return lg; }
 EXPORT int qw_log_take(void) { const int n = ln; ln = 0; return n; }
 EXPORT const char *qw_chord(int prog, int chord) { return qd_chord_name(prog, chord); }
+EXPORT int qw_chords(int prog) { return qd_chords(prog); }
+EXPORT int qw_chord_bars(int prog, int chord) { return qd_chord_bars(prog, chord); }
 EXPORT const char *qw_harbor(int h, int scale) { return scale ? qd_harbor_at(h)->scale : qd_harbor_at(h)->name; }
 EXPORT int qw_harbor_number(int h, int k)       /* key, chords, tempo, bars a chord, the four instruments; what a slider
                                                  * brings up for each, -1 none; how percussive */

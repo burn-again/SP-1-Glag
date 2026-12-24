@@ -396,14 +396,13 @@ static void thumbs_patch(float *c)
 
 /* ================================================================ 6 to 13: notes of their own
  * What F1 brings up in each harbor that has no arps, made out of what that harbor is: 0000 the drops sing, a music box;
- * 0001 an upright bass, a note every half bar; 0010 the chord one note at a time, each one opening slowly; 0011 a muted
+ * 0001 an upright bass, a note every half bar; (0010, a tenor, is offworld.c's); 0011 a muted
  * trumpet, far off; 0100 lines as long as the kit's three, spread as evenly; 0101 each note a ratchet; 0110 an organ off the
  * beat; 0111 a bass that leaves the bar's first beat alone. And City pop's guitar, 1110, made the same way. */
 typedef struct { uint8_t groove[QD_LANES][16], even, hits; float tone, more, len; } own_def;
-static const lane_def OWN_LINES[9][QD_LANES] = {
+static const lane_def OWN_LINES[8][QD_LANES] = {
 	{{13, 1, 62, 6, 5, 40, 0.04f, 0.20f, 0.85f, 0.04f, 0.28f}, {11, 2, 74, 6, 6, 30, 0.20f, 0.55f, 0.75f, 0.08f, 0.40f}, { 7, 3, 81, 5, 7, 24, 0.50f, 0.85f, 0.60f, 0.10f, 0.50f}},
 	{{ 4, 8, 40, 3, 4, 14, 0.04f, 0.20f, 0.95f, 0.15f, 0.80f}, { 3, 8, 52, 5, 5, 12, 0.20f, 0.55f, 0.80f, 0.20f, 0.90f}, { 5, 4, 64, 6, 4, 14, 0.50f, 0.85f, 0.65f, 0.15f, 0.70f}},
-	{{ 8, 4, 60, 6, 3, 22, 0.04f, 0.20f, 0.80f, 0.35f, 0.95f}, { 6, 4, 72, 6, 5, 20, 0.20f, 0.55f, 0.65f, 0.30f, 0.80f}, { 5, 6, 79, 5, 4, 18, 0.50f, 0.85f, 0.50f, 0.25f, 0.80f}},
 	{{ 5, 8, 59, 5, 3, 13, 0.04f, 0.20f, 1.00f, 0.25f, 0.70f}, { 3, 16, 54, 4, 4, 12, 0.30f, 0.60f, 0.75f, 0.20f, 0.75f}, { 7, 4, 64, 5, 4, 13, 0.55f, 0.85f, 0.60f, 0.06f, 0.35f}},
 	{{16, 1, 55, 7, 5, 9, 0.04f, 0.20f, 0.85f, 0.15f, 0.50f}, { 7, 1, 67, 6, 7, 9, 0.20f, 0.55f, 0.75f, 0.20f, 0.60f}, {12, 1, 79, 5, 6, 9, 0.50f, 0.85f, 0.60f, 0.15f, 0.45f}},
 	{{16, 1, 50, 6, 5, 6, 0.04f, 0.20f, 1.00f, 0.06f, 0.35f}, {11, 2, 62, 6, 6, 5, 0.20f, 0.55f, 0.95f, 0.08f, 0.45f}, { 7, 3, 74, 5, 5, 5, 0.50f, 0.85f, 0.80f, 0.10f, 0.50f}},
@@ -411,10 +410,9 @@ static const lane_def OWN_LINES[9][QD_LANES] = {
 	{{16, 1, 33, 1, 5, 28, 0.04f, 0.20f, 1.00f, 0.15f, 0.85f}, {16, 1, 45, 4, 6, 14, 0.25f, 0.60f, 0.75f, 0.10f, 0.70f}, { 5, 3, 57, 5, 4, 12, 0.60f, 0.90f, 0.50f, 0.15f, 0.60f}},
 	{{16, 1, 45, 5, 5, 6, 0.00f, 0.00f, 1.00f, 0.25f, 0.95f}, {16, 1, 62, 4, 7, 14, 0.06f, 0.24f, 1.00f, 0.25f, 0.95f}, {16, 1, 62, 6, 6, 14, 0.12f, 0.34f, 1.00f, 0.25f, 0.95f}},
 };
-static const own_def OWN[9] = {
+static const own_def OWN[8] = {
 	{{{0}}, 0, 1, 0.45f, 0.15f, 0.60f},
 	{{{0}}, 0, 1, 0.35f, 0.15f, 0.65f},
-	{{{0}}, 0, 1, 0.25f, 0.30f, 0.45f},
 	{{{0}}, 0, 1, 0.40f, 0.30f, 0.45f},
 	{{{0}}, 1, 1, 0.45f, 0.20f, 0.40f},
 	{{{0}}, 0, 4, 0.40f, 0.25f, 0.25f},
@@ -425,7 +423,7 @@ static const own_def OWN[9] = {
 };
 #define OWN0 5
 enum { RELAY_ = 13, GUITAR_, ADDING_ };
-#define OWN_N (vw.preset[0] == GUITAR_ ? 8 : vw.preset[0] - OWN0)
+#define OWN_N (vw.preset[0] == GUITAR_ ? 7 : vw.preset[0] - OWN0 - (vw.preset[0] > OFF_LINES))
 static struct { uint8_t left, l; int note, vel, ms; float gap, wait; } run;
 static void own_rolled(void)
 {
@@ -625,9 +623,11 @@ const preset_def ARP[QD_PRESETS] = {
 	{GV_KOTO, 0.98f, 0.3f, 0.40f, 0.45f, BALLS, balls_rolled, balls_step, balls_tick, balls_patch},
 	{GV_HARP, 0.74f, 0.5f, 0.42f, 0.55f, HANDS, hands_rolled, hands_step, hands_tick, hands_patch},
 	{GV_KALIMBA, 1.0f, 0.5f, 0.28f, 0.40f, THUMBS, thumbs_rolled, thumbs_step, thumbs_tick, thumbs_patch},
-	OWN_OF(0, GV_MBOX, 0.60f, 0.4f, 0.50f, 0.60f), OWN_OF(1, GV_UPRIGHT, 0.75f, 0.4f, 0.45f, 0.45f), OWN_OF(2, GV_TAILS, 0.45f, 0.5f, 0.40f, 0.55f), OWN_OF(3, GV_TRUMPET, 0.70f, 0.35f, 0.40f, 0.60f),
-	OWN_OF(4, GV_VIBES, 0.90f, 0.3f, 0.30f, 0.35f), OWN_OF(5, GV_PIZZ, 1.00f, 0.4f, 0.35f, 0.30f), OWN_OF(6, GV_ORGAN, 0.95f, 0.4f, 0.40f, 0.35f), OWN_OF(7, GV_BASS, 0.65f, 0.05f, 0.08f, 0.10f),
+	OWN_OF(0, GV_MBOX, 0.60f, 0.4f, 0.50f, 0.60f), OWN_OF(1, GV_UPRIGHT, 0.75f, 0.4f, 0.45f, 0.45f),
+	{GV_SAX, 0.60f, 0.4f, 0.45f, 0.60f, TENOR, tenor_rolled, tenor_step, tenor_tick, tenor_patch},  /* (offworld.c) */
+	OWN_OF(2, GV_TRUMPET, 0.70f, 0.35f, 0.40f, 0.60f),
+	OWN_OF(3, GV_VIBES, 0.90f, 0.3f, 0.30f, 0.35f), OWN_OF(4, GV_PIZZ, 1.00f, 0.4f, 0.35f, 0.30f), OWN_OF(5, GV_ORGAN, 0.95f, 0.4f, 0.40f, 0.35f), OWN_OF(6, GV_BASS, 0.65f, 0.05f, 0.08f, 0.10f),
 	{GV_EP, 0.62f, 0.6f, 0.40f, 0.35f, RELAY, relay_rolled, relay_step, 0, relay_patch},
-	OWN_OF(8, GV_GUITAR, 0.88f, 0.4f, 0.25f, 0.25f),
+	OWN_OF(7, GV_GUITAR, 0.88f, 0.4f, 0.25f, 0.25f),
 	{GV_PIANO, 0.70f, 0.4f, 0.35f, 0.40f, ADDING, adding_rolled, adding_step, 0, adding_patch},
 };

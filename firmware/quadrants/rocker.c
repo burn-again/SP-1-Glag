@@ -44,12 +44,12 @@ void time_tap(int by) { qd_rock(vw.stop_to + by); }
 static const struct { uint8_t voice; float level, tone, len, echo, verb; } LEND[5] = {
 	{GV_CHOIR, 0.55f, 0.30f, 0.60f, 0.20f, 0.70f},
 	{GV_GONG, 0.60f, 0.30f, 0.75f, 0.15f, 0.60f},
-	{GV_MBOX, 0.60f, 0.50f, 0.65f, 0.45f, 0.60f},
+	{GV_SAX, 0.60f, 0.40f, 0.60f, 0.45f, 0.60f},
 	{GV_UPRIGHT, 0.75f, 0.40f, 0.60f, 0.55f, 0.35f},
 	{GV_GONG, 0.60f, 0.45f, 0.55f, 0.25f, 0.55f},
 };
 static const uint8_t BARS[2][QD_HARBORS] = {
-	{4, 3, 2, 2, 3, 2, 6, 3, 4, 4, 2, 2, 4, 6, 2, 6},
+	{4, 3, 4, 2, 3, 2, 6, 3, 4, 4, 2, 2, 4, 6, 2, 6},
 	{2, 2, 3, 3, 4, 2, 4, 3, 3, 2, 3, 2, 2, 2, 4, 3}};
 static int lends(void) { return guest.on >= 1 && guest.on <= 5; }
 static void clean(void)
@@ -105,6 +105,7 @@ static void arrive(uint32_t k)
 	}
 	switch (guest.on) {
 	case SLOW(1): room_call(9, beat_ms() * (16.0f / 3.0f), 1.0f); break;
+	case SLOW(2): off_ask(); break;
 	case SLOW(3): guest.string = 1; break;
 	case SLOW(7): guest.sink = 12; break;
 	case SLOW(8): lens(16, 13, 11, 0, 0, 0); G.own[0] = -1; break;
@@ -219,19 +220,10 @@ void guest_beat(int q, uint32_t k)
 			lent(0, tone_note(50, G.tone), 74, long_(15.0f));
 		}
 		break;
-	/* a music box answers, never ending on the root */
-	case SLOW(2): {
-		static const uint8_t AT[5] = {0, 3, 6, 8, 11};
-		if (G.at < G.n && t == 6 + AT[G.at]) {
-			G.at++;
-			G.tone = walk(G.tone, 6);
-			int note = tone_note(76, G.tone);
-			if (G.at == G.n && (note - root(40)) % 12 == 0)
-				note = tone_note(76, G.tone + 1);
-			lent(G.at % 3, note, 96 - 8 * (G.at & 1), long_(3.0f));
-		}
+	/* the tenor, one phrase; then the music box asks a question */
+	case SLOW(2):
+		off_beat(t);
 		break;
-	}
 	/* a bass walks down in half steps onto the root */
 	case SLOW(3):
 		if (s % 4u == 0u && t < 32)

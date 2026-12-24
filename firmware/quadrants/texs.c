@@ -662,6 +662,8 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 		drums_mix(hl, hr, e, v);
 	if (airs_busy())
 		airs_mix(hl, hr, e, v);
+	if (saws_busy())
+		saws_mix(hl, hr, e, v);
 	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
 		had = 0;
 		return;
@@ -757,4 +759,5 @@ const preset_def TEX[QD_PRESETS] = {
 	{GV_MARIMBA, 0, 0.5f, 0, 0, SMOKE, smoke_rolled, smoke_step, smoke_tick, none},
 	{GV_MARIMBA, 0, 0.5f, 0, 0, STORM, storm_rolled, storm_step, 0, none},
 	{GV_MARIMBA, 0, 0.5f, 0, 0, ICE, ice_rolled, ice_step, ice_tick, none},
+	{GV_MBOX, 0.60f, 0.4f, 0.35f, 0.60f, BOX, box_rolled, box_step, box_tick, box_patch},  /* (offworld.c; the only one on its channel) */
 };

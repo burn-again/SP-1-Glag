@@ -63,7 +63,7 @@ static const drum_def SND[] = {
 	[IRON] = {MODES_, METAL, 0, 0, 0.14f, 1.50f, 0, 0, 0.95f, 0, 0, 0.10f},
 	[IRON_SMALL] = {MODES_, METAL, 0, 0, 0.17f, 0.80f, 0, 0, 1.0f, 0, 0, 0.12f},
 	[SCRAPE] = {NOISE_, BAND, 0, 0, 0.16f, 0.10f, 0.09f, 0, 2300.0f, 0.7f, 0.25f, 0},
-	/* Lush synths: breath */
+	/* Off-world: breath */
 	[BREATH] = {NOISE_, BAND, 0, 0, 0.21f, 1.10f, 0.80f, 0.10f, 2.0f, 0, 0.10f, 0},
 	[WAVES] = {SHAKER_, 0, 0, 0, 0.092f, 0.90f, 0.70f, 0, 1300.0f, 3600.0f, 0.90f, 0},
 	[DUST] = {SHAKER_, 0, 0, 0, 0.71f, 0.05f, 0, 0.01f, 500.0f, 6200.0f, 0.95f, 0},

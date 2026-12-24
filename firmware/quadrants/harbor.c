@@ -6,18 +6,18 @@
 #include "qd_core.h"
 
 /* the parts' presets, as their files number them */
-enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, NOTES_, DEEP_, EVEN_, RUNS_, ORGAN_, BASS_, RELAY_, GUITAR_, ADDING_ };
+enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, TENOR_, DEEP_, EVEN_, RUNS_, ORGAN_, BASS_, RELAY_, GUITAR_, ADDING_ };
 enum { RATCHETS_, TISSUE_, GONGS_, CLICKS_, TURNING_, SKINS_, RUNGLED_, NOISES_, CELLS_, HANDS_, MACHINE_, DRIPS_, IRON_, BREATHS_, SLOW_, TICKS_, LANDINGS_, BELLS_, RAKES_ };
-enum { GRAINS_, HAZE_, RAIN_, FROZEN_ };
-enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_, HUM_, IRONS_, CHOIR_, WIND_, WAVES_, REED_, FLUTES_, BOWS_, GLASS_, TONES_, TURNS_ };
-enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL };
+enum { GRAINS_, HAZE_, RAIN_, FROZEN_, BOX_ };
+enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_, HUM_, IRONS_, CHOIR_, WIND_, WAVES_, REED_, FLUTES_, BOWS_, GLASS_, TONES_, TURNS_, SAWS_ };
+enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL, RAIN, PINES };
 #define NO QD_NONE
 
 static const qd_harbor H[QD_HARBORS] = {
 	/* name, scale, key, chords, BPM, bars a chord, {arp, kit, texture, pad} */
 	{"Room tone", "Dorian", 2, VAMP, 60, 4, {NO, NO, RAIN_, HUM_}},
 	{"Hammer room", "Phrygian", 4, PHRYGIAN, 52, 2, {NO, NO, NO, IRONS_}},
-	{"Lush synths", "Lydian", 0, LYDIAN, 60, 2, {NO, NO, HAZE_, SUPER_}},
+	{"Off-world", "Ionian", 11, RAIN, 60, 4, {NO, NO, BOX_, SAWS_}},
 	{"Doom", "Aeolian", 4, DOOM, 48, 2, {NO, NO, FROZEN_, CHOIR_}},
 	{"Rotating kit", "Dorian", 7, VAMP, 92, 4, {NO, TURNING_, NO, NO}},
 	{"Cut-up kit", "Phrygian", 2, PHRYGIAN, 96, 4, {NO, RATCHETS_, NO, NO}},
@@ -33,9 +33,9 @@ static const qd_harbor H[QD_HARBORS] = {
 	{"Everything", "Ionian", 0, FALL, 100, 2, {ADDING_, CELLS_, GRAINS_, TONES_}},
 };
 /* where a harbor leaves a part out, its own version of one: what a slider brings up there. Nothing borrowed from the
- * harbor the slider points to. (Lush synths, Doom and the rest have no other pad or texture to bring) */
+ * harbor the slider points to. (Off-world, Doom and the rest have no other pad or texture to bring) */
 static const uint8_t OWN[QD_HARBORS][QD_QUADS] = {
-	{DROPS_, DRIPS_, NO, NO}, {PIANO_, IRON_, GRAINS_, NO}, {NOTES_, BREATHS_, NO, NO}, {DEEP_, SLOW_, NO, NO},
+	{DROPS_, DRIPS_, NO, NO}, {PIANO_, IRON_, GRAINS_, NO}, {TENOR_, BREATHS_, NO, NO}, {DEEP_, SLOW_, NO, NO},
 	{EVEN_, NO, GRAINS_, WIND_}, {RUNS_, NO, GRAINS_, WAVES_}, {ORGAN_, NO, NO, NO}, {BASS_, NO, NO, NO},
 	{NO, TICKS_, HAZE_, FLUTES_}, {NO, LANDINGS_, NO, NO}, {NO, BELLS_, NO, NO}, {NO, RAKES_, NO, NO},
 	{NO, NO, HAZE_, GLASS_}, {NO, NO, HAZE_, NO}, {NO, NO, NO, NO}, {NO, NO, NO, NO}};
@@ -61,9 +61,9 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
 #define SPACE 33.0f
 #define C_GUEST 7.0f                    /* a slow visitor's voice, or room for it; Doom's bass is more */
 #define C_FAST 4.0f                     /* x2 and x4: more notes */
-static const float C_ARP[16] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 8.9f, 9.2f, 9.7f, 3.6f, 5.8f, 5.6f, 8.7f, 12.0f, 6.9f}, C_TEX = 5.0f;
+static const float C_ARP[16] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 5.5f, 9.2f, 9.7f, 3.6f, 5.8f, 5.6f, 8.7f, 12.0f, 6.9f}, C_TEX = 5.0f, C_BOX = 3.5f;
 static const float C_KIT[QD_HEAVY + QD_LIGHT] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f, 5.0f, 6.8f, 6.0f, 4.3f, 5.7f, 4.4f, 4.2f, 7.6f, 6.8f, 7.1f, 5.0f, 5.0f, 6.7f, 7.7f};
-static const float C_PAD[17] = {5.4f, 15.6f, 10.9f, 7.5f, 6.6f, 5.2f, 7.2f, 6.8f, 8.4f, 6.9f, 7.8f, 8.3f, 8.4f, 8.4f, 8.3f, 8.6f, 8.6f}, C_PAD2[17] = {5.4f, 10.4f, 7.3f, 5.0f, 5.2f, 5.2f, 5.8f, 6.8f, 7.0f, 5.5f, 6.4f, 6.9f, 7.0f, 7.0f, 6.9f, 7.2f, 6.1f};      /* all its notes; two */
+static const float C_PAD[18] = {5.4f, 15.6f, 10.9f, 7.5f, 6.6f, 5.2f, 7.2f, 6.8f, 8.4f, 6.9f, 7.8f, 8.3f, 8.4f, 8.4f, 8.3f, 8.6f, 8.6f, 10.0f}, C_PAD2[18] = {5.4f, 10.4f, 7.3f, 5.0f, 5.2f, 5.2f, 5.8f, 6.8f, 7.0f, 5.5f, 6.4f, 6.9f, 7.0f, 7.0f, 6.9f, 7.2f, 6.1f, 8.7f};      /* all its notes; two */
 
 struct sea_ sea;
 static struct {
@@ -74,6 +74,7 @@ static struct {
 	float free;                     /* how much the sliders remix home: 1, and 0 on the way into another */
 	float lv[QD_QUADS];             /* each part's level before the arc's */
 	uint8_t shift;                  /* semitones the key goes up at the next bar line */
+	uint8_t visits;                 /* to Off-world, over */
 	struct { uint8_t up, prog; } home, was; /* City pop's other homes: the one wanted, and the one that is on */
 	uint32_t spare;                 /* the step since which there has been room to bring something back */
 	uint8_t fresh, up;              /* up: which sliders are past the middle */
@@ -157,8 +158,8 @@ static float cost(int lean)
 		c += (chr.now == 3 ? 10.0f : C_GUEST) + (vw.stop == -2 ? 0.5f * arps + 0.3f * kit : 0.0f);
 	else
 		c += arps + kit + (vw.stop >= 1 ? (vw.preset[0] == LOOPS_ ? 0.5f : 1.0f) * C_FAST * ramp01(arps + kit, 0.0f, 6.0f) : 0.0f);
-	if (lean < 1 && S.lv[2] > 0.02f)
-		c += C_TEX;
+	if (S.lv[2] > 0.02f && (lean < 1 || vw.preset[2] == BOX_))
+		c += vw.preset[2] == BOX_ ? C_BOX : C_TEX;       /* (the box is part of the tune: it stays) */
 	if (sea.punch)                          /* (the reverb frozen: the pad has let go for it) */
 		c += sea.punch == 4 ? 4.1f : 0.7f;
 	if (!sea.hold_pad && (fader[3] > 0.02f || fs[3] > 0.02f)) {
@@ -298,7 +299,7 @@ static void faders(void)
 		/* (a more percussive remix plays more notes: they come down, to stay as loud) */
 		fader[q] = S.lv[q] * grow * (q ? 1.0f : 1.0f - 0.35f * sea.hard);
 	}
-	if (vw.lean >= 1 || sea.punch)          /* (a punch-in all but mutes the texture: it sits out) */
+	if ((vw.lean >= 1 && vw.preset[2] != BOX_) || sea.punch)        /* (a punch-in all but mutes the texture: it sits out) */
 		fader[2] = 0.0f;
 	for (int q = 0; q < QD_QUADS; q++)
 		if (fs[q] > 0.03f || fader[q] > 0.03f)
@@ -383,18 +384,25 @@ void sea_tick(void)
 }
 
 /* ---- the chords' own clock ---- */
-static uint32_t chord_len(void) { return (uint32_t)H[vw.harbor].bars * 16u << (vw.stop <= -3 ? 2 : vw.stop == -2 ? 1 : 0); }
+static uint32_t chord_len(void)
+{
+	const int own = PROG(vw.prog)[vw.chord].bars, n = own ? own : H[vw.harbor].bars;
+	return (uint32_t)n * 16u << (vw.stop <= -3 ? 2 : vw.stop == -2 ? 1 : 0);
+}
+/* Off-world has two progressions and takes them in turn, one a visit */
+static int prog_of(int h) { return H[h].prog == RAIN && (S.visits & 1) ? PINES : H[h].prog; }
 static void chord(uint32_t k, int n)
 {
-	vw.chord = (uint8_t)(n & 3);
+	vw.chord = (uint8_t)(n % CHORDS_IN(vw.prog));
 	sea.from = k;
 	sea.next = k + chord_len();
 }
 static void take_key(int h, uint32_t k)
 {
+	S.visits += H[vw.harbor].prog == RAIN && h != vw.harbor;
 	vw.harbor = (uint8_t)h;
 	vw.key = H[h].key;
-	vw.prog = H[h].prog;
+	vw.prog = (uint8_t)prog_of(h);
 	S.shift = 0;
 	S.was.up = 0;
 	S.was.prog = NO;
@@ -418,7 +426,7 @@ int sea_home(int up, int prog)
 /* the key and the chords from the next bar line on */
 static int next_key(int *prog)
 {
-	*prog = S.home.prog == S.was.prog ? vw.prog : S.home.prog == NO ? H[vw.harbor].prog : S.home.prog;
+	*prog = S.home.prog == S.was.prog ? vw.prog : S.home.prog == NO ? prog_of(vw.harbor) : S.home.prog;
 	return (vw.key + S.shift + 12 - S.was.up + S.home.up) % 12;
 }
 const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key)
@@ -430,9 +438,9 @@ const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key)
 	if (sea.to != NO && !S.turned && S.k0 + 32u - k <= *left) {
 		*left = S.k0 + 32u - k;
 		*key = H[sea.to].key;
-		return &PROG[H[sea.to].prog][0];
+		return PROG(prog_of(sea.to));
 	}
-	return &PROG[prog][(vw.chord + (*left == end)) & 3];
+	return &PROG(prog)[(vw.chord + (*left == end)) % CHORDS_IN(prog)];
 }
 void sea_fifth(int up) { S.shift = (uint8_t)((S.shift + up) % 12); }
 /* sixteenth k of the way into another harbor. (A drop can jump some of them) */
@@ -466,7 +474,7 @@ void sea_step(uint32_t k)
 		char_bar();
 		if (drama_lands()) {
 			vw.arc = 0;
-			vw.chord = 3;
+			vw.chord = (uint8_t)(CHORDS_IN(vw.prog) - 1);
 			sea.next = k;
 		}
 	}
@@ -527,7 +535,7 @@ void sea_patch(void)
 	pt.ch[1][CP_VERB] = clamp01(PERC[vw.preset[1]].verb + 0.30f * c);
 	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d;
 	pt.g[GP_DELAY] = 0.35f + 0.15f * b + 0.25f * d;
-	sea.hammer = chr.now > 3 ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d);        /* (four harbors have one) */
+	sea.hammer = chr.now > 3 || chr.now == 2 ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d);        /* (three harbors have one) */
 	const float p = 0.6f * b * d;
 	gl_world(GW_PUMP, p > 0.02f ? p : 0.0f);
 	char_patch();
@@ -555,7 +563,7 @@ void sea_init(uint32_t seed)
 		S.held[q] = NO;
 		S.still[q] = 100;
 	}
-	S.shift = 0;
+	S.shift = S.visits = 0;
 	S.home.up = S.was.up = 0;
 	S.home.prog = S.was.prog = NO;
 	S.fresh = 1;

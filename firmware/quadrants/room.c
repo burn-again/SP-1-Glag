@@ -21,7 +21,7 @@ void room_hit(float vel)
 {
 	/* the root from 58 to 104 Hz: the original's 72 to 82, in tune */
 	static const float HZ[12] = {65.41f, 69.30f, 73.42f, 77.78f, 82.41f, 87.31f, 92.50f, 98.00f, 103.83f, 55.00f, 58.27f, 61.74f};
-	R.f = HZ[(vw.key + PROG[vw.prog][vw.chord].root) % 12];
+	R.f = HZ[(vw.key + PROG(vw.prog)[vw.chord].root) % 12];
 	R.env = 1.0f;
 	R.ph = 0.0f;
 	R.n = 0;

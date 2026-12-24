@@ -367,6 +367,19 @@ static int mbox_render(chan *c, float *A, float *B)
 		float amp = v->amp, y = v->f1;
 		const float l2 = v->menv * v->fk, l3 = v->menv * v->menv * v->fk * 0.5f, ai = v->ainc, k = v->fq, tilt = v->hold;
 		float *out = v->side ? B : A;
+#ifdef GL_HOST_PADS
+		if (c == &CH[2] && l3 < 0.002f) {       /* (Quadrants' own music box: partials nobody hears any more cost nothing) */
+			const int both = l2 >= 0.004f;
+			for (uint32_t j = 0; j < VSUB; j++) {
+				y += k * (sin_u(p1) + (both ? l2 * sin_u(p2) : 0.0f) - y);
+				out[j] += y * amp * tilt;
+				p1 += i1; p2 += i2;
+				amp += ai;
+			}
+			v->pc = p1; v->pc2 = p2; v->amp = amp; v->f1 = y;
+			continue;
+		}
+#endif
 		for (uint32_t j = 0; j < VSUB; j++) {
 			y += k * ((sin_u(p1) + l2 * sin_u(p2) + l3 * sin_u(p3)) - y);
 			out[j] += y * amp * tilt;
