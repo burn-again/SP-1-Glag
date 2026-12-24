@@ -44,8 +44,20 @@ const chord_def CHORDS[] = {
 	{{0, 3, 5, 7, 10}, 0, "i11", 4, {0, 2, 3, 5, 7, 7, 10}}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9", 4, {-4, -2, 0, 0, 3, 3, 7}},
 	{{0, 3, 5, 7, 8}, 5, "iv9", 2, {5, 7, 8, 10, 12, 12, 15}}, {{2, 7, 7, 9, 11}, 7, "V(add9)", 2, {-5, -3, -1, -1, 2, 2, 7}},
 	{{0, 3, 7, 8, 10}, 8, FLAT "VImaj9", 2, {-4, -2, 0, 0, 3, 5, 7}}, {{0, 2, 7, 8, 10}, 10, FLAT "VII13", 2, {-2, 0, 2, 2, 5, 7, 8}},
+	/* Room tone's, given as two piano rolls: ii bIII i bIII v bIII; i ii bVII ii IV ii; IV v bIII v bVII v; bIII IV ii IV vi dim IV; then
+	 * the second roll, IV v bIII v bVII v. (Plain triads: the root and the fifth are there twice. Where the notes go: chord_drawn) */
+	{{2, 2, 5, 9, 9}, 2, "ii", 4, {2, 2, 5, 5, 9, 9, 14}}, {{3, 3, 7, 10, 10}, 3, FLAT "III", 2, {3, 3, 7, 7, 10, 10, 15}}, {{0, 0, 3, 7, 7}, 0, "i", 1, {0, 0, 3, 3, 7, 7, 12}},
+	{{3, 3, 7, 10, 10}, 3, FLAT "III", 1, {3, 3, 7, 7, 10, 10, 15}}, {{2, 2, 7, 7, 10}, 7, "v", 4, {7, 7, 10, 10, 14, 14, 19}}, {{3, 3, 7, 10, 10}, 3, FLAT "III", 4, {3, 3, 7, 7, 10, 10, 15}},
+	{{0, 0, 3, 7, 7}, 0, "i", 4, {0, 0, 3, 3, 7, 7, 12}}, {{2, 2, 5, 9, 9}, 2, "ii", 2, {2, 2, 5, 5, 9, 9, 14}}, {{2, 5, 5, 10, 10}, 10, FLAT "VII", 1, {-2, -2, 2, 2, 5, 5, 10}},
+	{{2, 2, 5, 9, 9}, 2, "ii", 1, {2, 2, 5, 5, 9, 9, 14}}, {{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}}, {{2, 2, 5, 9, 9}, 2, "ii", 4, {2, 2, 5, 5, 9, 9, 14}},
+	{{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}}, {{2, 2, 7, 7, 10}, 7, "v", 2, {7, 7, 10, 10, 14, 14, 19}}, {{3, 3, 7, 10, 10}, 3, FLAT "III", 1, {3, 3, 7, 7, 10, 10, 15}},
+	{{2, 2, 7, 7, 10}, 7, "v", 1, {7, 7, 10, 10, 14, 14, 19}}, {{2, 5, 5, 10, 10}, 10, FLAT "VII", 4, {10, 10, 14, 14, 17, 17, 22}}, {{2, 2, 7, 7, 10}, 7, "v", 4, {7, 7, 10, 10, 14, 14, 19}},
+	{{3, 3, 7, 10, 10}, 3, FLAT "III", 4, {3, 3, 7, 7, 10, 10, 15}}, {{0, 0, 5, 5, 9}, 5, "IV", 2, {5, 5, 9, 9, 12, 12, 17}}, {{2, 2, 5, 9, 9}, 2, "ii", 1, {2, 2, 5, 5, 9, 9, 14}},
+	{{0, 0, 5, 5, 9}, 5, "IV", 1, {5, 5, 9, 9, 12, 12, 17}}, {{0, 3, 3, 9, 9}, 9, "vi" DIM, 4, {9, 9, 12, 12, 15, 15, 21}}, {{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}},
+	{{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}}, {{2, 2, 7, 7, 10}, 7, "v", 2, {7, 7, 10, 10, 14, 14, 19}}, {{3, 3, 7, 10, 10}, 3, FLAT "III", 1, {3, 3, 7, 7, 10, 10, 15}},
+	{{2, 2, 7, 7, 10}, 7, "v", 1, {7, 7, 10, 10, 14, 14, 19}}, {{2, 5, 5, 10, 10}, 10, FLAT "VII", 4, {10, 10, 14, 14, 17, 17, 22}}, {{2, 2, 7, 7, 10}, 7, "v", 4, {7, 7, 10, 10, 14, 14, 19}},
 };
-const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78};
+const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 108};
 
 loop_t lp[QD_ALL];
 qd_view vw;
@@ -135,6 +147,23 @@ void chord_seven(const chord_def *c, int key, int n[7])
 	}
 	for (int i = 0; i < 7; i++)
 		n[i] = base + t[i];
+}
+/* Room tone's chords, note for note: the fifth at the bottom, the third, the root on top, a sixth between each; for the second
+ * half of its time each is an octave lower, and those of two bars then lie close. The second roll's stand on their roots and stay */
+int chord_drawn(const chord_def *c, int key, int half, int out[3])
+{
+	const int i = (int)(c - PROG(QD_ROOM));
+	int n[7];
+	if (i < 0 || i >= CHORDS_IN(QD_ROOM))
+		return 0;
+	if (!out)
+		return i < 24 ? 2 : 1;          /* (in how many halves) */
+	chord_seven(c, key, n);
+	const int close = half && c->bars == 2, d = half ? 12 : 0;
+	out[0] = i >= 24 ? n[0] - 24 : n[4] - 24 - d;
+	out[1] = i >= 24 ? n[4] - 24 : close ? n[0] - 24 : n[2] - 12 - d;
+	out[2] = i >= 24 ? n[2] - 12 : close ? n[2] - 24 : n[0] - d;
+	return 1;
 }
 int in_chord(int note)
 {

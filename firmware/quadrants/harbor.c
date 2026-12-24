@@ -10,13 +10,13 @@ enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, TENOR_, DEEP_, E
 enum { RATCHETS_, TISSUE_, GONGS_, CLICKS_, TURNING_, SKINS_, RUNGLED_, NOISES_, CELLS_, HANDS_, MACHINE_, DRIPS_, IRON_, BREATHS_, SLOW_, TICKS_, LANDINGS_, BELLS_, RAKES_ };
 enum { GRAINS_, HAZE_, RAIN_, FROZEN_, BOX_ };
 enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_, HUM_, IRONS_, CHOIR_, WIND_, WAVES_, REED_, FLUTES_, BOWS_, GLASS_, TONES_, TURNS_, SAWS_ };
-enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL, RAIN, PINES };
+enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL, RAIN, PINES, ROOM = QD_ROOM };
 #define NO QD_NONE
 #define POP_ 14                         /* City pop: noir.c */
 
 static const qd_harbor H[QD_HARBORS] = {
 	/* name, scale, key, chords, BPM, bars a chord, {arp, kit, texture, pad} */
-	{"Room tone", "Dorian", 2, VAMP, 60, 4, {NO, NO, RAIN_, HUM_}},
+	{"Room tone", "Dorian", 2, ROOM, 60, 4, {NO, NO, RAIN_, HUM_}},
 	{"Hammer room", "Phrygian", 4, PHRYGIAN, 52, 2, {NO, NO, NO, IRONS_}},
 	{"Off-world", "Lydian", 11, RAIN, 60, 4, {NO, NO, BOX_, SAWS_}},
 	{"Doom", "Aeolian", 4, DOOM, 48, 2, {NO, NO, FROZEN_, CHOIR_}},
@@ -507,7 +507,7 @@ void sea_step(uint32_t k)
 		char_bar();
 		if (drama_lands()) {
 			vw.arc = 0;
-			vw.chord = (uint8_t)(CHORDS_IN(vw.prog) - 1);
+			vw.chord = (uint8_t)(vw.prog == ROOM ? vw.chord / 6 * 6 + 5 : CHORDS_IN(vw.prog) - 1);     /* (Room tone goes on to its next phrase) */
 			sea.next = k;
 		}
 	}

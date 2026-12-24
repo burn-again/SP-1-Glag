@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.10</title>
-<meta name="claude:search" content="Quadrants 0.10: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.11</title>
+<meta name="claude:search" content="Quadrants 0.11: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -134,7 +134,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.10</small></h1>
+  <div><h1>Quadrants <small>0.11</small></h1>
   <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
@@ -309,7 +309,7 @@ const TEXS = [
     l: [["Crumbs, 16 steps", 16, 60], ["Octave bursts, 7 at half speed", 7, 60], ["Backwards, 5 at a third", 5, 60]] },
   { n: "Tape haze", w: "The echo's own tape read slowly, an octave down, then backwards, then two octaves down.",
     l: [["Half speed, 8 beats", 8, 60], ["Backwards, 6 beats", 6, 60], ["Quarter speed, 3 long steps", 3, 60]] },
-  { n: "Tuned rain", w: "Rain in gusts, drops close by, and drips that each rise into a note of the chord.",
+  { n: "Tuned rain", w: "Rain on the roof, heard from inside the house: a low wash in gusts, dull single drops, and drips that each rise into a note of the chord.",
     l: [["Rain, a gust a beat", 8, 60], ["Drops, 16 steps", 16, 60], ["Drips, 11 at half speed", 11, 72]] },
   { n: "Frozen chords", w: "It catches a second of the reverb early in each chord and holds it as a drone.",
     l: [["The drone and its chop", 16, 60], ["An octave down, 4 beats", 4, 60], ["An octave up, 7 at half speed", 7, 60]] },
@@ -324,7 +324,7 @@ const PADS = [
   { n: "Pad", w: "A soft pad. Notes two chords share are held; the others go to the nearest.", l: held },
   { n: "Dub chords", w: "Three notes of saw, short, off the beat, one in four thrown into the echo.", l: struck },
   { n: "Rhodes", w: "A comping hand. Each bar deals one of four rhythms.", l: struck },
-  { n: "Hum", w: "A sine at the bottom, and two other notes of the chord, much quieter, that come and go by themselves.", l: held },
+  { n: "Hum", w: "Three soft tones, a chord. Halfway through, each chord falls an octave.", l: [["The lowest, two steps a chord", 12, 17], ["The middle one", 12, 24], ["The highest", 12, 32]] },
   { n: "Bowed iron", w: "The four partials of an iron bar on the chord's root, each pressed harder and softer on its own.", l: [held[0], ["Two more of its partials", 4, 26], ["Iron has no third voice", 4, 45]] },
   { n: "Choir", w: "Three low voices whose vowel goes between oo and ah.", l: held },
   { n: "Turning wind", w: "Nothing but noise, through resonances on the chord. Once a bar each note has its turn to be loudest.", l: held },
@@ -452,13 +452,16 @@ for (const h of up(16)) $("h" + h).addEventListener("click", () => { send({ t: "
 /* the notes of a harbor: what comes from the engine, then what is written down */
 const BARS = { 1: "one bar", 2: "two bars", 4: "four bars", 6: "six bars", 8: "eight bars" };
 function chordsOf(a, prog = a.prog) {
+  if (prog === ROOM) return up(5).map((p) => up(6).map((i) => letter(chordName(prog, p * 6 + i), a.key)).join(" ")).join("; ") + ". The six chords of each phrase last four bars, two, one, one, four and four: eighty bars in all.";
   const g = [], runs = [];
   for (const i of chordsIn(prog)) { const c = chordName(prog, i), b = chordBars(prog, i, a.bars); if (g.length && g[g.length - 1][0] === c) g[g.length - 1][1] += b; else g.push([c, b]); }
   if (g.length < 5) return g.every((x) => x[1] === g[0][1]) ? `${g.map((x) => x[0]).join(", ")}, ${BARS[g[0][1]]} each.` : g.map((x) => `${x[0]} for ${BARS[x[1]]}`).join(", ") + ".";
   for (const [c, b] of g) { const r = runs[runs.length - 1]; if (r && r[1] === b) r[0].push(c); else runs.push([[c], b]); }
   return runs.map(([c, b]) => `${c.join(", ")}, ${BARS[b]}${c.length > 1 ? " each" : ""}`).join("; then ") + ".";
 }
-const RAIN = 12, PINES = 13;             /* Off-world's two progressions, one a visit, turn about */
+const RAIN = 12, PINES = 13, ROOM = 17;  /* Off-world's two progressions, one a visit, turn about; Room tone's, five phrases of six */
+/* Room tone's chords by their letters */
+const letter = (c, key) => KEYS[(key + { i: 0, ii: 2, "♭III": 3, IV: 5, v: 7, "vi°": 9, "♭VII": 10 }[c]) % 12] + (/°/.test(c) ? "dim" : c === c.toLowerCase() ? "m" : "");
 /* what each slider does while this harbor is home: the engine's own parts, and which way the harbor on that slider's far side bends it */
 function slides(h) {
   const a = H[h], and = (x) => x.join(" and "), NEW = { "Turning wind": "a turning wind", "Wandering wave": "a wandering wave" };
@@ -550,8 +553,8 @@ function draw() {
   if (!S) return;
   for (const q of Q4) { const who = player(q), k = who ? who.n : S[INST + q] + " " + (q < 2 ? lens(q) : ""); if (k !== shown[q]) { shown[q] = k; build(q, S[INST + q]); } }
   const h = H[S[HARBOR]], x = [...S.slice(X, X + 4)];
-  const all = chordsIn(S[PROG]), long = [...new Set(all.map((i) => chordBars(S[PROG], i, h.bars) << (S[NOIR] ? 0 : Math.max(0, -1 - S[STOP]))))].sort((a, b) => a - b).map((n) => ({ 2: "two", 4: "four", 8: "eight", 16: "sixteen" })[n]).join(" or ");
-  put("sub", `${h.n}: ${KEYS[S[KEY]]} ${S[PROG] > PINES + 1 ? "minor" : S[PROG] === h.prog || S[PROG] >= PINES ? h.s : S[PROG] ? "Lydian" : "Aeolian"}, ${long} bars a chord: ${all.map((i) => chordName(S[PROG], i)).join(", ")}.`);
+  const all = S[PROG] === ROOM ? up(6).map((i) => S[CHORD] - S[CHORD] % 6 + i) : chordsIn(S[PROG]), long = [...new Set(all.map((i) => chordBars(S[PROG], i, h.bars) << (S[NOIR] ? 0 : Math.max(0, -1 - S[STOP]))))].sort((a, b) => a - b).map((n) => ({ 1: "one", 2: "two", 4: "four", 8: "eight", 16: "sixteen" })[n]).join(", ").replace(/, ([^,]*)$/, " or $1");
+  put("sub", `${h.n}: ${KEYS[S[KEY]]} ${S[PROG] === h.prog ? h.s : S[PROG] > PINES + 1 && S[PROG] < ROOM ? "minor" : S[PROG] >= PINES ? h.s : S[PROG] ? "Lydian" : "Aeolian"}, ${long} bars a chord: ${all.map((i) => chordName(S[PROG], i)).join(", ")}.`);
   put("bl", Math.round(S[BPM]) + " BPM"); put("pl", S[ON] ? "playing" : "stopped"); put("where", where());
   put("cpu", `About ${S[COST].toFixed(0)} of the 57.5 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
   for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === S[TOSTOP]);
@@ -588,7 +591,7 @@ function roll() {
   const W = cv.clientWidth, HH = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
   if (cv.width !== Math.round(W * d) || cv.height !== Math.round(HH * d)) { cv.width = Math.round(W * d); cv.height = Math.round(HH * d); }
   g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, HH);
-  const now = clockT(), tex = 62, hits = 64, foot = hits + tex, top = 26, x = (t) => W - (now - t) / 12 * W, y = (n) => top + (1 - (n - 24) / 78) * (HH - foot - top - 8);
+  const now = clockT(), tex = 62, hits = 64, foot = hits + tex, top = 26, x = (t) => W - (now - t) / 12 * W, y = (n) => top + (1 - (n - 18) / 84) * (HH - foot - top - 8);
   g2.fillStyle = "#123940"; g2.fillRect(0, HH - foot, W, 1); g2.fillRect(0, HH - tex, W, 1);
   g2.font = "600 13px Archivo, system-ui, sans-serif";
   for (const m of marks) { g2.fillStyle = "#1b4a52"; g2.fillRect(x(m.t), 0, 1, HH - foot); g2.fillStyle = "#a6c0bb"; g2.fillText(m.c, x(m.t) + 6, 17); }

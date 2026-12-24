@@ -40,7 +40,7 @@ static struct {
 	uint8_t shape;                          /* the release in use: 0 a stop's, 1 a chord change's, 2 a hurry's */
 	int woke;                               /* ms: Glag's voice coming back */
 } P;
-static uint32_t sig(int key, const chord_def *c) { return (uint32_t)(c - CHORDS) * 12u + (uint32_t)key + 1u; }
+static uint32_t sig(int key, const chord_def *c, int half) { return ((uint32_t)(c - CHORDS) * 12u + (uint32_t)key) * 2u + (uint32_t)half + 1u; }
 static int count(void)
 {
 	/* (with F3 on its way down, a chord thins) */
@@ -54,7 +54,7 @@ static int nearest(int pc, int m, int lo)
 	return n + 12 <= lo + 23 && m - n > 6 ? n + 12 : n;
 }
 /* the chord in the voices, from where they are */
-static void voicing(int key, const chord_def *c, const int *was, int *out)
+static void voicing(int key, const chord_def *c, int half, const int *was, int *out)
 {
 	const int root = (key + c->root) % 12, n = count(), low = RANGE[KIND].deep && vw.x[3] > 0.5f && vw.x[0] < 0.5f;
 	int pc[5], np = 0, up = 0;
@@ -64,6 +64,15 @@ static void voicing(int key, const chord_def *c, const int *was, int *out)
 			pc[np++] = x;
 	}
 	out[0] = out[1] = out[2] = 0;
+	if (KIND == HUM && chord_drawn(c, key, half, out)) {
+		if (n < 3)
+			out[2] = 0;
+		return;
+	}
+	if (np < 2) {                           /* (a plain triad) */
+		pc[np++] = (root + 7) % 12;
+		pc[np++] = root;
+	}
 	if (HELD) {
 		const int b = low ? 36 : RANGE[KIND].root;
 		out[up++] = b + ((root - b) % 12 + 12) % 12;
@@ -99,57 +108,87 @@ static void voicing(int key, const chord_def *c, const int *was, int *out)
 				}
 			}
 }
-static void show(int i, int note)               /* a voice's row: a step for each chord */
+static void show(int i, int note, int half)     /* a voice's row: a step for each chord; in Room tone a phrase, six chords in two halves */
 {
 	qd_lane_view *v = &vw.lane[A + i];
-	const int n = CHORDS_IN(vw.prog);
+	const int room = vw.prog == QD_ROOM, n = room ? 12 : CHORDS_IN(vw.prog), at = room ? vw.chord % 6 * 2 + half : vw.chord;
 	v->len = (uint8_t)n;
-	v->pos = vw.chord;
-	v->note[vw.chord] = (uint8_t)note;
+	v->pos = (uint8_t)at;
+	if (room && at == 0)
+		for (int s = 0; s < n; s++)
+			v->note[s] = 0;
+	v->note[at] = (uint8_t)note;
 	for (int s = 0; s < n; s++)
 		v->on[s] = v->note[s] ? 1 : 2;
 }
-static void now_as(int key, const chord_def *c)         /* this chord's notes, from now on */
+static void now_as(int key, const chord_def *c, int half)       /* this chord's notes, from now on */
 {
-	const uint32_t s = sig(key, c);
+	const uint32_t s = sig(key, c, half);
 	if (P.planned && P.plan_sig == s)
 		for (int i = 0; i < QD_LANES; i++)
 			P.want[i] = P.plan[i];
 	else {
 		const int was[3] = {P.want[0], P.want[1], P.want[2]};
-		voicing(key, c, was, P.want);
+		voicing(key, c, half, was, P.want);
 	}
 	P.sig = s;
 	P.planned = P.shape = 0;
 	if (HELD)
 		for (int i = 0; i < QD_LANES; i++) {
-			show(i, P.want[i]);
+			show(i, P.want[i], half);
 			vw.lane[A + i].starts++;
 		}
 }
-static float change_s(void) { const float r = 0.45f * chr.r; return r < 0.25f ? 0.25f : r; }    /* a leaving note's seconds to -60 dB, on a change of chord */
+/* Room tone's chords fall an octave halfway through, and to the hum each half is a chord of its own: how many it has, whether
+ * this is the second, and its seconds */
+static int halves(void) { return KIND == HUM ? chord_drawn(&PROG(vw.prog)[vw.chord], 0, 0, 0) : 0; }
+static int half_now(uint32_t k) { return halves() == 2 && k - sea.from >= (sea.next - sea.from) / 2u; }
+static float half_s(void) { return 0.001f * beat_ms() * (float)(sea.next - sea.from) / (float)halves(); }
+/* what comes next, and in how many sixteenths */
+static const chord_def *ahead(uint32_t k, uint32_t *left, int *key, int *half)
+{
+	const chord_def *c = sea_ahead(k, left, key);
+	const uint32_t mid = sea.from + (sea.next - sea.from) / 2u;
+	*half = 0;
+	if (halves() == 2 && k < mid && mid - k < *left) {
+		*left = mid - k;
+		*key = vw.key;
+		*half = 1;
+		return &PROG(vw.prog)[vw.chord];
+	}
+	return c;
+}
+/* a leaving note's seconds to -60 dB, on a change of chord; and a new one's to its loudest. (Room tone's shorter ones are quicker) */
+static float at_most(float x, float y) { return x > y ? y : x; }
+static float change_s(void)
+{
+	const float r = halves() ? at_most(0.45f * chr.r, 0.22f * half_s()) : 0.45f * chr.r;
+	return r < 0.25f ? 0.25f : r;
+}
+static float rise_s(void) { return halves() ? at_most(chr.a, 0.3f * half_s()) : chr.a; }
 #define EARLY 8u                        /* sixteenths before its bar line that a chord begins to swell */
 static void held_step(uint32_t k)
 {
 	const chord_def *c = &PROG(vw.prog)[vw.chord];
 	uint32_t left;
-	int key;
-	const chord_def *next = sea_ahead(k, &left, &key);
-	const uint32_t early = chr.back && !chr.glue ? EARLY : 0u;
+	int key, half;
+	const chord_def *next = ahead(k, &left, &key, &half);
+	const uint32_t early = chr.back && !chr.glue && !halves() ? EARLY : 0u;
+	const int now = half_now(k);
 	if (left <= early && P.planned)         /* backwards: the next chord already */
-		now_as(key, next);
-	else if (left > early && P.sig != sig(vw.key, c))
-		now_as(vw.key, c);
+		now_as(key, next, half);
+	else if (left > early && P.sig != sig(vw.key, c, now))
+		now_as(vw.key, c, now);
 	if (count() < 3) {
 		if (P.want[2] && vw.lean >= 2)          /* (the processor is full: at once) */
 			P.shape = 2;
 		P.want[2] = 0;
 	} else if (!P.want[2] && !P.planned) {
 		int o[3];
-		voicing(vw.key, c, P.want, o);          /* (room for three again) */
+		voicing(vw.key, c, now, P.want, o);     /* (room for three again) */
 		P.want[2] = o[2];
 	}
-	if (P.planned && P.plan_sig != sig(key, next))
+	if (P.planned && P.plan_sig != sig(key, next, half))
 		P.planned = 0;                          /* (another harbor has come up since) */
 	if (!P.planned && left > early && (float)(left - early) * beat_ms() <= 700.0f * change_s())
 		P.todo = 14;
@@ -160,10 +199,10 @@ static void plan(void)
 	if (!P.todo || --P.todo)
 		return;
 	uint32_t left;
-	int key;
-	const chord_def *next = sea_ahead(vw.step - 1u, &left, &key);
-	voicing(key, next, P.want, P.plan);
-	P.plan_sig = sig(key, next);
+	int key, half;
+	const chord_def *next = ahead(vw.step - 1u, &left, &key, &half);
+	voicing(key, next, half, P.want, P.plan);
+	P.plan_sig = sig(key, next, half);
 	P.planned = P.shape = 1;
 }
 /* one voice at a time, a few ms apart, away from the arps' and the drums' own */
@@ -240,8 +279,8 @@ static void rhodes_chord(uint32_t k)
 {
 	uint32_t left;
 	int key;
-	if (P.sig != sig(vw.key, &PROG(vw.prog)[vw.chord]))
-		now_as(vw.key, &PROG(vw.prog)[vw.chord]);
+	if (P.sig != sig(vw.key, &PROG(vw.prog)[vw.chord], 0))
+		now_as(vw.key, &PROG(vw.prog)[vw.chord], 0);
 	if (count() < 3)
 		P.want[2] = 0;
 	sea_ahead(k, &left, &key);
@@ -301,7 +340,7 @@ static void saws_beat(uint32_t k)
 {
 	const chord_def *c = &PROG(vw.prog)[vw.chord];
 	const int slow = vw.stop <= -3 ? 2 : vw.stop == -2 ? 1 : 0, out = P.parked || sea.hold_pad;
-	const uint32_t at = chord_at(k), half = 32u << slow, s = sig(vw.key, c) + 65536u * guest.sink;
+	const uint32_t at = chord_at(k), half = 32u << slow, s = sig(vw.key, c, 0) + 65536u * guest.sink;
 	saws_how(chr.alone, vw.lean >= 2);
 	if (out)
 		return;
@@ -312,7 +351,7 @@ static void saws_beat(uint32_t k)
 		saws_chord(four);
 		for (int i = 0; i < QD_LANES; i++) {
 			P.want[i] = four[i ? i + 1 : 0];
-			show(i, P.want[i]);
+			show(i, P.want[i], 0);
 			vw.lane[A + i].starts++;
 			shown(A + i, P.want[i], i ? 80 : 92, 1 << 29);
 		}
@@ -388,7 +427,7 @@ static void patch(float *c)
 	/* the character's envelope and filter (char.c) */
 	const float r = P.shape == 0 ? chr.r : P.shape == 1 ? change_s() : 0.25f;
 	if (pad_air())
-		air_shape(r);
+		air_shape(rise_s(), r);
 	else if (KIND != SAWS) {
 		gl_held(3, chr.a, chr.d, chr.s, r, count());
 		gl_held_tone(3, chr.f0, chr.f1, chr.ft);
@@ -408,7 +447,7 @@ const preset_def PAD[QD_PRESETS] = {
 	{GV_MARIMBA, 0.50f, 0.4f, 0.30f, 0.40f, STRIKE, rolled, stab_step, rhodes_tick, patch},
 	{GV_RHODES, 0.50f, 0.5f, 0.20f, 0.30f, STRIKE, rolled, comp_step, rhodes_tick, patch},
 #define AIR(level, echo, verb) {GV_MARIMBA, level, 0.5f, echo, verb, HOLD, rolled, nothing, held_tick, patch}
-	AIR(0.32f, 0.20f, 0.45f),               /* the hum */
+	AIR(0.27f, 0.20f, 0.45f),               /* the hum */
 	AIR(0.42f, 0.25f, 0.60f),               /* bowed iron */
 	AIR(0.29f, 0.30f, 0.60f),               /* the choir */
 	AIR(0.24f, 0.30f, 0.45f),               /* the turning wind */

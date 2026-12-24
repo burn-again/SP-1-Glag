@@ -33,7 +33,8 @@ typedef struct {
 } air_def;
 #define ONE {1.0f, 1.0f, 1.0f}
 static const air_def K[AIRS] = {
-	[AIR_HUM] = {{100, 12, 4}, {100, 45, 28, 14, 9, 5}, ONE, ONE, 0.35f, 0.0f, 0.0f, 0.0015f, 0.0f, 0.85f, 5.0f, 0, {1.0f, 0.42f, 0.36f}},
+	/* (a chord: its three notes as loud as each other, the first being struck a little harder, and never far down) */
+	[AIR_HUM] = {{100, 12, 4}, {100, 45, 28, 14, 9, 5}, ONE, ONE, 0.35f, 0.0f, 0.0f, 0.0015f, 0.0f, 0.35f, 5.0f, 0, {0.73f, 0.8f, 0.8f}},
 	/* (the root's own partials as a bar of iron has them: 1, 1.51, 2.42, 3.76. The second voice is a fifth up) */
 	[AIR_IRON] = {{100, 8, 3}, {100, 40, 24, 14, 8, 5}, {1.0f, 1.0067f, 1.0f}, {2.42f, 2.507f, 1.0f}, 0.0f, 0.0f, 0.0f, 0.010f, 0.02f, 0.80f, 0.9f, 1, {1.0f, 0.8f, 0.0f}},
 	/* oo, and ah */
@@ -213,9 +214,9 @@ void air_wear(int kind)
 }
 
 /* ---- the notes ---- */
-void air_shape(float r)
+void air_shape(float a, float r)
 {
-	S.a = 0.001f / (chr.a > 0.004f ? chr.a : 0.004f);
+	S.a = 0.001f / (a > 0.004f ? a : 0.004f);
 	S.dec = fall(chr.d);
 	S.s = chr.s;
 	S.rel = fall(r > 0.05f ? r : 0.05f);
