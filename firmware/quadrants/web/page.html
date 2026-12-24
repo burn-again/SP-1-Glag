@@ -643,7 +643,7 @@ $("keys").innerHTML = [
 ].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
 
 /* the lights' number */
-const bits = Array(8).fill(false), MODEL = [48.9, 62.2], MOST = [57.3, 66.9];     /* host/measure.sh: the middle's average and worst block, and the highest anywhere */
+const bits = Array(8).fill(false), MODEL = [47.6, 56.9], MOST = [57.4, 66.8];     /* host/measure.sh: the middle's average and worst block, and the highest anywhere */
 let which = 0;
 $("lamps").innerHTML = "<span></span>" + [8, 4, 2, 1].map((v) => `<span>${v}</span>`).join("") +
   ["Above T1–T4: tens", "Side lights: ones"].map((n, r) => `<span class="t">${n}</span>` + [8, 4, 2, 1].map((v, i) => `<button class="lm" type="button" id="lm${r * 4 + i}" aria-pressed="false" aria-label="${n}, the light worth ${v}"></button>`).join("")).join("");
