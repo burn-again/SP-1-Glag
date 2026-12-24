@@ -30,12 +30,13 @@ static uint32_t dice(uint32_t n) { return ((G.rng = G.rng * 1664525u + 101390422
 /* ---- the stops ---- */
 static void paces(void)
 {
-	const int n = vw.stop, slow = n <= -2;
-	part_pace(0, guest.on && G.own[0] != KEEP ? G.own[0] : n == -3 ? REST : n);
-	part_pace(1, guest.on && G.own[1] != KEEP ? G.own[1] : slow ? REST : n);
-	part_pace(3, slow ? REST : n);
-	guest.thin = n == -2 && !(guest.on && G.own[0] != KEEP) ? 0.5f : 1.0f;
+	const int a = stop_at(sea.at[0]), d = stop_at(sea.at[1]), p = stop_at(sea.at[3]);
+	part_pace(0, guest.on && G.own[0] != KEEP ? G.own[0] : a == -3 ? REST : a);
+	part_pace(1, guest.on && G.own[1] != KEEP ? G.own[1] : d <= -2 ? REST : d);
+	part_pace(3, p <= -2 ? REST : p);
+	guest.thin = a == -2 && !(guest.on && G.own[0] != KEEP) ? 0.5f : 1.0f;
 }
+void paces_now(void) { paces(); }
 void qd_rock(int n) { vw.stop_to = (int8_t)(n < -3 ? -3 : n > 2 ? 2 : n); }
 void time_tap(int by) { qd_rock(vw.stop_to + by); }
 
@@ -113,7 +114,6 @@ static void arrive(uint32_t k)
 	case SLOW(10): G.own[0] = 0; guest.soft = 0.4f; break;
 	case SLOW(12): G.own[0] = REST; break;
 	case SLOW(13): case SLOW(15): G.own[0] = G.own[1] = -1; break;
-	case SLOW(14): G.own[0] = -1; G.own[1] = 0; guest.soft = 0.4f; break;
 	case FAST(0): room_call(12, beat_ms() * (8.0f / 3.0f), 1.0f); break;
 	case FAST(1): room_call(10, beat_ms() * 4.0f, 0.72f); break;
 	case FAST(4): lens(0, 0, 0, 13, 11, 7); break;
@@ -130,13 +130,11 @@ static void arrive(uint32_t k)
 	lens_now();
 	patch_soon();
 }
-/* City pop's night and day: the same seven notes from another home, while the rocker is at its end */
+/* City pop's day: the same seven notes from another home, while the rocker is at its fast end. (Its slow end is noir.c) */
 static void home(void)
 {
 	const int pop = chr.now == 14 && vw.harbor == 14;
-	if (pop && vw.stop <= -2)
-		sea_home(9, 0);                 /* E minor, aeolian's chords */
-	else if (pop && (vw.stop == 2 || guest.on == FAST(14)))
+	if (pop && !noir.on && (vw.stop == 2 || guest.on == FAST(14)))
 		sea_home(5, 5);                 /* C Lydian */
 	else
 		sea_home(0, -1);
@@ -150,7 +148,7 @@ void time_step(uint32_t k)
 		sea_long();
 		patch_soon();
 	}
-	const int side = vw.stop <= -2 ? 1 : vw.stop >= 1 ? 2 : 0;
+	const int stop = stop_at(chr.now), side = stop <= -2 ? 1 : stop >= 1 ? 2 : 0;
 	if (side != G.side || chr.now != G.h || chr.glue || sea.to != QD_NONE) {
 		guest_leave();
 		G.side = (uint8_t)side;
@@ -203,9 +201,10 @@ void guest_beat(int q, uint32_t k)
 {
 	const uint32_t s = k % 16u;
 	const int t = (int)(k - G.t0);
-	if (vw.stop <= -2 && !chr.glue) {
+	const int stop = stop_at(sea.at[q]);
+	if (stop <= -2 && !chr.glue) {
 		/* at 1/4 the kit keeps the downbeat; the Rhodes strikes once a bar */
-		if (q == 1 && s == 0u && vw.stop == -2 && F > 0.05f && G.own[1] == KEEP)
+		if (q == 1 && s == 0u && stop == -2 && F > 0.05f && G.own[1] == KEEP)
 			perc_drum(0, root(40), 0.55f + 0.25f * F, 0.4f);
 		if (q == 3 && s == (vw.preset[3] == 4 ? 6u : 0u))
 			pads_lead();
@@ -355,17 +354,18 @@ void guest_patch(void)
 {
 	static const float LEN[6] = {0.30f, 0.25f, 0.10f, 0.0f, -0.15f, -0.40f};
 	float *c = pt.ch[0];
-	add(&c[CP_LENGTH], LEN[vw.stop + 3]);
-	if (vw.stop <= -2 && vw.chr != 2)       /* (Off-world's is long at every stop) */
+	const int stop = stop_at(chr.now);
+	add(&c[CP_LENGTH], LEN[stop + 3]);
+	if (stop <= -2 && vw.chr != 2)       /* (Off-world's is long at every stop) */
 		add(&pt.g[GP_REVERB], 0.15f);
-	if (vw.stop == -3) {                    /* the drone opens and thickens */
+	if (stop == -3) {                       /* the drone opens and thickens */
 		add(&pt.ch[3][CP_TONE], 0.15f);
 		pt.ch[3][CP_LEVEL] = clamp01(1.1f * pt.ch[3][CP_LEVEL]);
 	}
-	sea.kit_len -= vw.stop == 2 ? 0.20f : 0.0f;
-	if (vw.stop > 0)                        /* many more notes are louder together */
+	sea.kit_len -= stop == 2 ? 0.20f : 0.0f;
+	if (stop > 0)                           /* many more notes are louder together */
 		for (int q = 0; q < 2; q++)
-			pt.ch[q][CP_LEVEL] *= vw.stop == 1 ? 0.88f : 0.74f;
+			pt.ch[q][CP_LEVEL] *= stop == 1 ? 0.88f : 0.74f;
 	if (guest.on == SLOW(8) || guest.on == SLOW(9))
 		c[CP_LENGTH] = 0.95f;
 	if (guest.on == SLOW(8))                /* (long notes on top of each other) */

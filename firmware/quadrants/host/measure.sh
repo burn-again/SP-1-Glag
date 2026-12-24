@@ -4,7 +4,7 @@
 #   places (by default): the 16 harbors, the centre, eight places at sea, 14 homes with a slider or two pushed, four
 #          ways into another harbor, and Everything with each
 #          punch-in and two places with FFWD held; and the 16 harbors and the centre at the rocker's two ends, from
-#          the visitor's first note on; against the two limits.
+#          the visitor's first note on; and City pop's way down to noir, part by part; against the two limits.
 #          Exits 1 when one is over: then it is not done.
 #   ends:  only the rocker's ends.
 #   parts: what each preset adds, for harbor.c's table, with that table's limit out of the way.
@@ -18,7 +18,7 @@ if [ "$1" = one ]; then              # (one NAME AT PINS SEED WARM MEAS [FLAGS],
 	shift 7
 	Q="$HERE/.."
 	arm-none-eabi-gcc $F -nostdlib -w "-DSCN_AT=$AT" "-DSCN_PINS=$PINS" -DSCN_SEED="$SEED" -DWARM="$WARM" -DMEAS="$MEAS" "$@" -T "$LL/link.ld" -o "$OUTDIR/$N.elf" \
-		"$HERE/harness.c" $(for f in quadrants harbor char rocker panel drama arps percs texs pads room drums kits airs offworld; do echo "$Q/$f.c"; done) "$OUTDIR/glag.o" -lgcc 2>"$OUTDIR/$N.err" || { cat "$OUTDIR/$N.err"; exit 1; }
+		"$HERE/harness.c" $(for f in quadrants harbor char rocker panel drama arps percs texs pads room drums kits airs offworld noir; do echo "$Q/$f.c"; done) "$OUTDIR/glag.o" -lgcc 2>"$OUTDIR/$N.err" || { cat "$OUTDIR/$N.err"; exit 1; }
 	python3 "$LL/dev_cpu.py" "$OUTDIR/$N.elf" "$OUTDIR/$N.json" >/dev/null
 	exit
 fi
@@ -39,9 +39,22 @@ arm-none-eabi-gcc $F -w -c -o "$OUT/glag.o" "$HERE/../qd_glag.c"
 	else
 		for h in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
 			for n in -3 2; do
+				[ $h = 14 ] && [ $n = -3 ] && continue           # (noir, below)
 				printf 'h%02d%s %d,%d,%d,%d -1,-1,-1,-1 3 2500 5000 -DSCN_ROCK=%d\n' $h $([ $n = 2 ] && echo rush || echo drone) $((h >> 3 & 1)) $((h >> 2 & 1)) $((h >> 1 & 1)) $((h & 1)) $n
 			done
 		done
+		noir() { n=$1; r=$2; p=$3; b=$4; l=$5; shift 5; echo "$n 1,1,1,0 -1,-1,-1,-1 3 500 $l -DSCN_ROCK=$r -DSCN_NOIR=$p -DSCN_BAR=$b${1:+ $*}"; }
+		noir n1dub -1 1 1 4700
+		noir n2drift -1 2 1 9100
+		noir n3drift -1 2 7 9900
+		noir n4half -1 3 1 12500
+		noir n5quarter -2 3 1 12500
+		noir n6eighth -3 2 7 12500
+		noir n7up -1 3 5 6500 -DSCN_UP
+		noir n8turn -1 2 4 6500 -DSCN_UP
+		noir n10punch1 -1 3 1 2500 '-DSCN_HOLD=(128|1)'
+		noir n10punch8 -1 3 1 2500 '-DSCN_HOLD=(128|8)'
+		noir n9leave -1 3 4 6000 -DSCN_TO=1,1,1,1 -DSCN_SETTLE=0
 		for h in 10 13 14 15; do printf 'h%02dx2 %d,%d,%d,%d -1,-1,-1,-1 3 2500 5000 -DSCN_ROCK=1\n' $h $((h >> 3 & 1)) $((h >> 2 & 1)) $((h >> 1 & 1)) $((h & 1)); done
 		for n in -3 -2 1 2; do echo "centre$n 0.5f,0.5f,0.5f,0.5f -1,-1,-1,-1 3 2500 5000 -DSCN_ROCK=$n"; done
 	fi

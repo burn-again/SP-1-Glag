@@ -142,6 +142,10 @@ static void line_fire(chan *c, int ch, int note, float vel, float hold, float em
 #ifdef GL_NOTE_TRACE
 			note_trace(ch, (float)note, vel, 1);
 #endif
+#ifdef GL_HOST_CROSS
+			if (xc_on && gl_cross_hook)
+				gl_cross_hook(ch, (float)note, vel);
+#endif
 			const float d = w->note + w->gli - (float)note, lim = cp2_c ? 2.0f : c->voice == GV_CELLO ? 7.0f : 4.0f;   /* (C: a glide only across a step) */
 			w->gli = d <= lim && d >= -lim ? d : 0.0f;      /* (a wide one changes clean: no smear across it) */
 			w->note = (float)note;
@@ -311,6 +315,7 @@ static int horn_render(chan *c, float *A)
 		if (tpt) {
 			float z1 = v->idx2, z2 = v->menv2;
 			const float ba = v->fq, bb = v->fb, bg = v->idx, op = v->bend;
+			GL_UNROLL_X
 			for (uint32_t j = 0; j < VSUB; j++) {
 				const float s = nb_saw(pc, ic);
 				y1 += k * (s - y1);
@@ -614,6 +619,18 @@ static int upright_render(chan *c, float *A)
 		const uint32_t ic = v->ic;
 		float amp = v->amp, th = v->menv2, y = v->f1;
 		const float h2 = v->fk, h3 = v->fq, k = v->bend, ai = v->ainc;
+#ifdef GL_HOST_CROSS
+		if (xc_on && th < 1e-5f && y < 1e-5f && y > -1e-5f) {   /* (the thump is over, 100 dB down: the tone alone) */
+			GL_UNROLL_X
+			for (uint32_t j = 0; j < VSUB; j++) {
+				A[j] += (sin_u(pc) + h2 * sin_u(2u * pc) + h3 * sin_u(3u * pc)) * amp;
+				pc += ic;
+				amp += ai;
+			}
+			v->pc = pc; v->amp = amp;
+			continue;
+		}
+#endif
 		for (uint32_t j = 0; j < VSUB; j++) {
 			y += k * (nb_noise(&v->pm) * th - y);
 			th *= 0.996f;                          /* (the thump: ~20 ms) */
@@ -943,6 +960,82 @@ static int br_render(chan *c, float *A, float *B)
 	}
 	S->st_a += (S->st_want - S->st_a) * 0.01f;
 	const float gl = 1.3f * (1.0f - pan), gr = 1.3f * pan;
+#ifdef GL_HOST_CROSS
+	/* (the same, a part at a time, each with its state in registers; the noise from a quicker generator) */
+	float n[VSUB];
+	uint32_t q = S->rng;
+	GL_UNROLL_X
+	for (uint32_t j = 0; j < VSUB; j++) {
+		q = q * 1664525u + 1013904223u;
+		n[j] = (float)(int32_t)q * (1.0f / 2147483648.0f);
+	}
+	S->rng = q;
+	if (swe > 0.0f) {
+		const float a = S->sw_ba, b = S->sw_bb, g = S->sw_bg * swe;
+		float y1 = S->sw_y1, y2 = S->sw_y2;
+		GL_UNROLL_X
+		for (uint32_t j = 0; j < VSUB; j++) {
+			const float y = a * y1 - b * y2 + g * n[j];
+			y2 = y1; y1 = y;
+			A[j] += y * gl;
+			B[j] += y * gr;
+		}
+		S->sw_y1 = y1; S->sw_y2 = y2;
+	}
+	if (S->tp_a > 1e-4f || S->dr_a > 1e-4f) {
+		const float a = S->tp_ba, b = S->tp_bb, g = S->tp_bg, tk = S->tp_k, dk = S->dr_k;
+		float y1 = S->tp_y1, y2 = S->tp_y2, t = S->tp_a, d = S->dr_a;
+		GL_UNROLL_X
+		for (uint32_t j = 0; j < VSUB; j++) {
+			const float y = a * y1 - b * y2 + g * n[j] * (t + d);
+			y2 = y1; y1 = y;
+			A[j] += y;
+			B[j] += y;
+			t *= tk;
+			d *= dk;
+		}
+		S->tp_y1 = y1; S->tp_y2 = y2; S->tp_a = t; S->dr_a = d;
+	}
+	if (S->rd_a > 1e-4f) {
+		const float a = S->rd_aa, b = S->rd_ab, g = S->rd_ag * S->rd_a, a2 = S->rd_ba, b2 = S->rd_bb, g2 = S->rd_bg * S->rd_a;
+		float y1 = S->rd_y1, y2 = S->rd_y2, z1 = S->rd_z1, z2 = S->rd_z2;
+		GL_UNROLL_X
+		for (uint32_t j = 0; j < VSUB; j++) {
+			const float y = a * y1 - b * y2 + g * n[j], z = a2 * z1 - b2 * z2 + g2 * n[j];
+			y2 = y1; y1 = y;
+			z2 = z1; z1 = z;
+			A[j] += 0.9f * (y + z);
+			B[j] += 1.5f * (y + z);
+		}
+		S->rd_y1 = y1; S->rd_y2 = y2; S->rd_z1 = z1; S->rd_z2 = z2;
+	}
+	if (S->kk_a > 1e-4f) {
+		float ph = S->kk_ph, f = S->kk_f, k = S->kk_a;
+		const float kk = S->kk_k;
+		GL_UNROLL_X
+		for (uint32_t j = 0; j < VSUB; j++) {
+			const float x = k * sin_u((uint32_t)(ph * 4294967296.0f));
+			ph += f * (1.0f / VSR);
+			ph -= ph >= 1.0f ? 1.0f : 0.0f;
+			f += (46.0f - f) * 0.0006f;
+			k *= kk;
+			A[j] += x;
+			B[j] += x;
+		}
+		S->kk_ph = ph; S->kk_f = f; S->kk_a = k;
+	}
+	if (S->st_a > 1e-5f) {
+		float y = S->st_y;
+		const float s = S->st_a;
+		GL_UNROLL_X
+		for (uint32_t j = 0; j < VSUB; j++) {
+			y += 0.2f * (n[j] - y);
+			A[j] += y * s;
+			B[j] += y * s;
+		}
+		S->st_y = y;
+	}
+#else
 	for (uint32_t j = 0; j < VSUB; j++) {
 		const float n = nb_noise(&S->rng);
 		float x = 0.0f, l = 0.0f, r = 0.0f;
@@ -979,6 +1072,7 @@ static int br_render(chan *c, float *A, float *B)
 		A[j] += x + l;
 		B[j] += x + r;
 	}
+#endif
 	if (S->sw_ph < 1.0f)
 		S->sw_ph += S->sw_dt * (float)VSUB;
 	return 1;
@@ -1592,6 +1686,9 @@ static float f2_c_answer(void)
  * Prophet, the Kit and the recipe's own */
 static void f2_swap(int c, int voice, const float *p, uint8_t chx)
 {
+#ifdef GL_HOST_CROSS
+	if (!xc_on)                                        /* (a host's old band may have the same voice, set up another way) */
+#endif
 	if (P.voice[c] == voice)
 		return;
 	P.voice[c] = Pb.voice[c] = (uint8_t)voice;
@@ -1617,7 +1714,12 @@ static void f2_world(int noir)
 	P.g[GP_MODE] = Pb.g[GP_MODE] = noir ? (float)X->mode / (float)(GL_NMODES - 1) : f2_mode0;
 	harmony_update();
 	if (noir) {
-		const float tr = fexp2(-0.00830482f * (float)X->trim);   /* (a level's square is its gain) */
+#ifdef GL_HOST_CROSS
+		const float up_ = xc_on ? XC_UP : 1.0f;
+#else
+		const float up_ = 1.0f;
+#endif
+		const float tr = up_ * fexp2(-0.00830482f * (float)X->trim);   /* (a level's square is its gain) */
 		const float *ld = X->lead == GV_TRUMPET ? TRN : X->lead == GV_CELLO ? CEN : SXN;
 		float up[GL_NCP], le[GL_NCP];
 		f2_mv[0] = GV_BRUSH;
@@ -1629,6 +1731,7 @@ static void f2_world(int noir)
 			up[k] = UPN[k];
 			le[k] = ld[k];
 		}
+		f2_mp[0][CP_LEVEL] *= up_;
 		f2_mp[1][CP_LEVEL] *= tr;
 		up[CP_LEVEL] *= tr;
 		le[CP_LEVEL] *= tr;
@@ -1682,6 +1785,24 @@ static void f2_c_voices(const f2_sec *S, int mask)
 	const int stay = cp2_dplus && k == F_DRIFT && S != f2_cform;   /* (D+: the drift keeps the last section's players a while; not the song's opening) */
 	const int kit = f2_moment(k) || (f2_glue(k) && k != F_WASH) || (S->fl & FL_HALFK) || (stay && !f2_dswap && P.voice[0] == GV_KIT),
 	          comp = f2_moment(k) || f2_glue(k) || (stay && !f2_dprop && P.voice[2] != GV_PROPHET);
+#ifdef GL_HOST_CROSS
+	if (xc_on) {
+		float q[GL_NCP];
+		if ((mask & 1) && !kit && P.voice[0] != GV_BRUSH) {
+			memcpy(q, BRP, sizeof q);
+			q[CP_LEVEL] *= XC_UP;
+			f2_swap(0, GV_BRUSH, q, 0);
+		} else if ((mask & 1) && kit)
+			f2_swap(0, f2_mv[0], f2_mp[0], f2_mchx);
+		if ((mask & 2) && !comp && P.voice[2] != GV_PROPHET) {
+			memcpy(q, PRP, sizeof q);
+			q[CP_LEVEL] *= XC_UP;
+			f2_swap(2, GV_PROPHET, q, 0);
+		} else if ((mask & 2) && comp)
+			f2_swap(2, f2_mv[1], f2_mp[1], 0);
+		return;
+	}
+#endif
 	if (mask & 1)
 		f2_swap(0, kit ? f2_mv[0] : GV_BRUSH, kit ? f2_mp[0] : BRP, kit ? f2_mchx : 0);
 	if (mask & 2)
@@ -1738,7 +1859,15 @@ static uint16_t f2_kime_mask(void)
 }
 static const f2_sec *f2_form(void) { return cp2_c ? f2_cform : F2_FORMS[F2_SONGS[cp2_pc & 7u].form].s; }
 static int f2_n(void) { return cp2_c ? f2_cn : F2_FORMS[F2_SONGS[cp2_pc & 7u].form].n; }
-static int f2_next(void) { return f2_s + 1 < f2_n() ? f2_s + 1 : cp2_c ? 0 : F2_FORMS[F2_SONGS[cp2_pc & 7u].form].loop; }
+#ifdef GL_HOST_CROSS
+static const uint8_t XC_NEXT[4] = {1, 2, 2, 3};        /* (the host's form: the dub, the drift, then the band round and round; back up) */
+#endif
+static int f2_next(void) {
+#ifdef GL_HOST_CROSS
+	if (xc_on)
+		return XC_NEXT[f2_s & 3u];
+#endif
+	return f2_s + 1 < f2_n() ? f2_s + 1 : cp2_c ? 0 : F2_FORMS[F2_SONGS[cp2_pc & 7u].form].loop; }
 static int f2_prog_of(int kind)
 {
 	const uint8_t *p = f2_shift && cp2_dplus && f2_wn ? F2_SHIFT[(f2_shift - 1) % 6].p : F2_SONGS[cp2_pc & 7u].p;
@@ -1998,7 +2127,11 @@ static void f2_c_join(const f2_sec *S, int k, int last, float u)
 static void f2_d_shape(const f2_sec *S, float u)
 {
 	const int after = f2_s > 0 && f2_glue(f2_form()[f2_s - 1].kind);   /* (after the glue: its drums to dissolve) */
+#ifdef GL_HOST_CROSS
+	const int pre = xc_on || f2_form()[f2_next()].kind == F_BUILD;   /* (the host's band comes in there: no build before it) */
+#else
 	const int pre = f2_form()[f2_next()].kind == F_BUILD;
+#endif
 	const float bu = (float)(f2_bar + 1) / (float)S->bars;   /* (where this bar ends) */
 	if (u < 0.5f) {
 		/* the last section's players fading, vamping on over the drift's chords: its Kit in half time
@@ -2144,6 +2277,110 @@ static void f2_enter(int s)
 	}
 	f2_bar_flags();
 }
+#ifdef GL_HOST_CROSS
+/* ---- City to Noir under a host's clock (glag_engine.h) ---- */
+/* The form: preset 1's pivot and the drift after it, as f2_c_make and f2_c_smooth write them, then a moment, the
+ * conversation, round and round; and the way back, preset 5's pivot. The old band has no bass: none in the dub */
+static const f2_sec XC_FORM[4] = {
+	{F_DUB3, 4, 5, FL_PIV}, {F_DRIFT, 12, 15, FL_THROW | FL_DISS}, {F_TALK, 8, 15, FL_FILL}, {F_DUB3, 4, 7, FL_PIV}};
+static uint8_t xc_want, xc_there, xc_ps, xc_epc;       /* (xc_there: the crossing is over; what the host had) */
+static float xc_room = 1.0f, xc_echo, xc_tk0;
+/* does the next bar line begin another section than the form's own next? */
+static int xc_turns(void)
+{
+	return f2_s == 3 ? f2_bar + 1 >= f2_cform[3].bars : xc_want >= GL_CROSS_UP || (f2_s == 2 && xc_want == GL_CROSS_DRIFT);
+}
+/* the lead sits out until the drift is over, and where the host wants none */
+static void xc_lead(void)
+{
+	const int sings = f2_s == 2 && (xc_want == GL_CROSS_NOIR || (xc_want == GL_CROSS_STAY && !cp2_mute[3]));
+	if (!sings && !cp2_mute[3]) {
+		cp2_mute[3] = 1;
+		f2_quiet(3);
+	} else if (sings && cp2_mute[3]) {
+		cp2_mute[3] = 0;
+		f2_wake(3);
+	}
+	if (xc_there && f2_form()[f2_s].kind == F_DRIFT)
+		cp2_tkt = 1.0f;                                /* (there: the tempo stays where the noir's is) */
+}
+/* a bar line */
+static void xc_bar(void)
+{
+	xc_ring = 0;                                       /* (the host's last notes have had their bar) */
+	if (xc_want == GL_CROSS_UP && f2_s != 3) {
+		/* back up: the pivot seen from the noir key, whichever key it is in; whoever is playing plays it */
+		f2_shift = 5;
+		cp2_key = F2_SHIFT[4].key;
+		P.g[GP_MODE] = Pb.g[GP_MODE] = (float)F2_SHIFT[4].mode / (float)(GL_NMODES - 1);
+		harmony_update();
+		chord_pending = 0;
+		if (P.voice[0] == GV_KIT)
+			f2_mv[0] = GV_KIT;
+		f2_cform[3].on = P.voice[0] == GV_KIT && !f2_wn ? 5 : 7;
+		xc_tk0 = cp2_tk;
+		prog_x = 0;
+		f2_enter(3);
+	} else if (xc_want == GL_CROSS_STAY) {
+		f2_bar = (uint8_t)(f2_bar + (f2_bar + 1 < f2_cform[f2_s].bars));
+		f2_bar_flags();
+	} else if (f2_s == 2 && xc_want == GL_CROSS_DRIFT) {
+		xc_there = 1;
+		f2_enter(1);
+	} else if (f2_s == 1 && f2_bar == 8 && xc_want == GL_CROSS_DRIFT) {
+		xc_there = 1;                                  /* (the drift itself, its third quarter, again) */
+		f2_bar = 6;
+		f2_bar_flags();
+	} else if (++f2_bar >= f2_cform[f2_s].bars) {
+		const int settled = f2_s == 1;
+		xc_there |= settled;
+		f2_enter(f2_next());
+		if (settled && (prog_i || chord_pending)) {    /* (its moment from the first of its chords, as after the build) */
+			prog_i = prog_bars = 0;
+			chord_pending = 0;
+			chord_build();
+		}
+	} else
+		f2_bar_flags();
+	xc_lead();
+}
+/* back up, the tempo is the host's again as the pivot ends */
+static void xc_tempo(float dt)
+{
+	if (f2_s != 3)
+		return;
+	const float u = (float)(f2_bar * 16 + (int)((step_n - 1u) & 15u) + 1) * (1.0f / 64.0f);
+	cp2_tf = cp2_tft = 1.0f;
+	cp2_tk += (xc_tk0 + (1.0f - xc_tk0) * u - cp2_tk) * (1.0f - dcoef(0.3f, dt));
+}
+/* the host's patch: only for the channels it has, and its echo and reverb amounts */
+static void xc_take(const gl_patch *q)
+{
+	for (int c = 0; c < GL_NCH; c++)
+		if (!((xc_own >> c) & 1u)) {
+			P.voice[c] = Pb.voice[c] = q->voice[c];
+			P.chx[c] = Pb.chx[c] = q->chx[c];
+			for (int k = 0; k < GL_NCP; k++)
+				P.ch[c][k] = Pb.ch[c][k] = q->ch[c][k];
+		}
+	Pb.g[GP_DELAY] = q->g[GP_DELAY];
+	Pb.g[GP_REVERB] = q->g[GP_REVERB];
+}
+/* after it: what it added to the echo and the reverb goes as it came */
+static void xc_tail(float dt)
+{
+	if (cp2_wet <= 0.0f && cp2_wo <= 0.0f)
+		return;
+	if (dt > 0.0f) {
+		const float k = dcoef(5.0f, dt);
+		cp2_wet = cp2_wet > 0.01f ? cp2_wet * k : 0.0f;
+		cp2_wo = cp2_wo > 0.001f ? cp2_wo * k : 0.0f;
+		return;
+	}
+	P.g[GP_REVERB] = clampf(Pb.g[GP_REVERB] + 0.2f * cp2_wet + cp2_wo, 0.0f, 1.0f);
+	P.g[GP_DELAY] = clampf(Pb.g[GP_DELAY] + 0.22f * cp2_wet + 0.5f * cp2_wo, 0.0f, 1.0f);
+}
+#endif
 /* each step of the clock (after the chords' own) */
 static void cp2_tick(void)
 {
@@ -2151,12 +2388,22 @@ static void cp2_tick(void)
 	if (!f2_started) {
 		f2_started = 1;
 		f2_hook_make();
+#ifdef GL_HOST_CROSS
+		if (!xc_on)
+#endif
 		if (cp2_c)
 			f2_c_make();
 		f2_enter(0);
 		cp2_hook = (uint8_t)((f2_form()[0].fl & FL_HOOK) != 0);
 		return;
 	}
+#ifdef GL_HOST_CROSS
+	if (xc_on && s16 == 15 && xc_want == GL_CROSS_UP && f2_s != 3 && P.voice[2] == GV_PROPHET)
+		f2_c_voices(&f2_cform[3], 2);              /* (the Rhodes ready for the bar line) */
+	if (xc_on && s16 == 0)
+		xc_bar();
+	else
+#endif
 	if (s16 == 0) {
 		const f2_sec *S = &f2_form()[f2_s];
 		if (++f2_bar >= S->bars)
@@ -2239,6 +2486,12 @@ static void cp2_tick(void)
 static int f2_push_due(void)
 {
 	const f2_sec *F = f2_form(), *S = &F[f2_s];
+#ifdef GL_HOST_CROSS
+	if (xc_on && xc_turns())
+		return 0;                                  /* (the next bar line is the host's) */
+	if (xc_on && f2_s == 1 && f2_bar + 1 >= S->bars)
+		return 2;
+#endif
 	if (f2_bar + 1 >= S->bars) {
 		const int np = f2_prog_sec(&F[f2_next()]);
 		if (np && np != prog_x)
@@ -4356,6 +4609,10 @@ static void prophet_note(chan *c, int ch, nvoice *v, int note, float vel, float 
 #ifdef GL_NOTE_TRACE
 	note_trace(ch, (float)note, vel, 0);
 #endif
+#ifdef GL_HOST_CROSS
+	if (xc_on && gl_cross_hook)
+		gl_cross_hook(ch, (float)note, vel);
+#endif
 	if (v->stage == ST_IDLE)
 		v->env = v->menv = 0.0f;
 	v->note = n;
@@ -4896,3 +5153,122 @@ float gl_space_now(int k)
 	if (k >= 12 && k < 16) return tide_a[k - 12];
 	return 0.0f;
 }
+#ifdef GL_HOST_CROSS
+/* ---- City to Noir under a host's clock: its calls (glag_engine.h; the form is above) ---- */
+void gl_cross_begin(int key, int comp)
+{
+	static const float UPN[GL_NCP] = {0.3f, 0.3f, 0.85f, 0.5f, 0.0f, 0.18f, 0.5f, 0.1f, 1.0f};   /* (f2_world's) */
+	float up[GL_NCP];
+	gl_cross_end();
+	xc_on = 1;
+	xc_own = 15;
+	xc_ring = 1;
+	xc_due = xc_want = xc_there = 0;
+	xc_echo = echo_x;
+	xc_ps = ph_style;
+	xc_epc = esh_pc;
+	const float wet = cp2_wet;
+	f2_reset();
+	cp2_wet = wet;
+	cp2_wett = 0.0f;
+	gl_cp2_style(4);
+	cp2_on = 1;
+	cp2_pc = cp2_fretless = cp2_disco = cp2_epm = cp2_adv = 0;
+	cp2_tk = cp2_tkt = 1.0f;
+	cp2_ex0 = 0.75f;                                   /* (the song's echo, let up for the dub) */
+	ph_d = 1;
+	ph_piece = 24;
+	ph_style = 2;
+	esh_pc = 1;
+	ph_p = 0.5f;
+	memset(&conv, 0, sizeof conv);
+	memset(esh, 0, sizeof esh);
+	d_push = d_odd = d_odd_left = d_rep = 0;
+	step_n = 0;
+	f2_shift = 1;
+	f2_dub = f2_dswap = f2_dprop = 0;
+	for (int s = 0; s < 4; s++)
+		f2_cform[s] = XC_FORM[s];
+	f2_cn = 4;
+	/* the city: its key, and the old band's drums (the host's: no notes of theirs come from here) and comping voice */
+	P.g[GP_ROOT] = Pb.g[GP_ROOT] = (float)key * (1.0f / 11.0f);
+	P.g[GP_MODE] = Pb.g[GP_MODE] = f2_mode0 = 0.0f;
+	P.g[GP_MOTION] = Pb.g[GP_MOTION] = 0.35f;
+	Pb.space[GL_SP_ECHO] = 6;
+	f2_mv[0] = GV_KIT;
+	f2_mv[1] = Pb.voice[comp & 3];
+	f2_mchx = f2_epm0 = 0;
+	for (int k = 0; k < GL_NCP; k++) {
+		f2_mp[0][k] = Pb.ch[0][k];
+		f2_mp[1][k] = Pb.ch[comp & 3][k];
+		up[k] = UPN[k];
+	}
+	up[CP_LEVEL] *= XC_UP * fexp2(-0.00830482f * (float)F2_SHIFT[0].trim);
+	f2_swap(1, GV_UPRIGHT, up, 0);                     /* (ready, and silent till the drift) */
+	f2_swap(2, f2_mv[1], f2_mp[1], 0);
+	for (int c = 0; c < GL_NCH; c++) {
+		w_act[c] = xc_lv[c] = 1.0f;
+		cp2_mute[c] = 1;
+	}
+	prog_x = F2_SHIFT[0].pivot;
+	prog_i = prog_bars = 0;
+	harmony_update();
+	chord_build();
+	chord_pending = 0;
+}
+void gl_cross_want(int w) { xc_want = (uint8_t)(w < 0 || w > GL_CROSS_STAY ? 0 : w); }
+void gl_cross_level(int c, float x) { xc_lv[c & 3] = x; }
+void gl_cross_step(void) { xc_due += xc_on; }
+void gl_cross_give(int mask)
+{
+	if (!xc_on)
+		return;
+	xc_own &= (uint8_t)~mask;
+	xc_ring &= (uint8_t)~mask;
+	for (int c = 0; c < GL_NCH; c++)
+		if ((mask >> c) & 1)
+			cp2_mute[c] = 1;
+}
+void gl_cross_room(float u)
+{
+	room_x = xc_room + (0.7f - xc_room) * clampf(u, 0.0f, 1.0f);
+}
+void gl_cross_end(void)
+{
+	if (!xc_on)
+		return;
+	const float wet = cp2_wet, wo = cp2_wo;
+	xc_on = xc_own = xc_due = xc_ring = 0;
+	f2_reset();
+	cp2_wet = wet;
+	cp2_wo = wo;
+	cp2_on = 0;
+	gl_cp2_style(0);
+	cp2_tk = cp2_tkt = 1.0f;
+	ph_d = ph_piece = 0;
+	ph_style = xc_ps;
+	esh_pc = xc_epc;
+	prog_x = f2_shift = 0;
+	d_push = d_odd = d_odd_left = d_rep = 0;
+	memset(esh, 0, sizeof esh);
+	for (int c = 0; c < GL_NCH; c++)
+		w_act[c] = 1.0f;
+	echo_x = xc_echo;
+	post_seen = post_seq - 1u;                         /* (the host's last patch, all of it) */
+}
+void gl_cross_look(gl_cross_t *o)
+{
+	o->on = xc_on;
+	o->section = f2_s;
+	o->bar = f2_bar;
+	o->bars = f2_cform[f2_s & 3u].bars;
+	o->drums = xc_on && P.voice[0] == GV_KIT;
+	o->plays = !cp2_mute[0];
+	o->noir = f2_wn;
+	o->prog = prog_x;
+	o->chord = prog_i;
+	o->step = step_n;
+	o->level = cp2_g[0];
+	o->tk = cp2_tk;
+}
+#endif

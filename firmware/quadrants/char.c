@@ -99,7 +99,7 @@ void char_bar(void)
 {
 	if (chr.glue)
 		done();
-	if (drama_glue() && sea.to == QD_NONE && vw.due == QD_NONE) {
+	if (drama_glue() && !noir.on && sea.to == QD_NONE && vw.due == QD_NONE) {
 		chr.glue = R[chr.now].glue;
 		patch_soon();
 	}
@@ -179,14 +179,15 @@ static void shape(float k)
 {
 	const row *r = home();
 	const float *e = ENV[r->env], *f = FILTER[r->filter];
-	const float slow = vw.stop < 0 ? 1.5f : 1.0f;
+	const int stop = stop_at(chr.now);
+	const float slow = stop < 0 ? 1.5f : 1.0f;
 	/* towards something percussive the chords are struck; towards anything else they come and go slower, their
 	 * filter closing until a saw is nearly a triangle */
 	const float hard = 1.0f - 0.8f * sea.hard, soft = 1.0f + sea.soft, shut = 1.0f - 0.55f * sea.soft;
-	chr.back = r->env == BACKWARDS && vw.stop > -2;
+	chr.back = r->env == BACKWARDS && stop > -2;
 	ease(&chr.a, chr.back ? 0.0068f * beat_ms() : e[0] * slow * hard * soft, k);  /* (rising until the chord is there: 8 sixteenths less a little) */
 	ease(&chr.d, e[1], k);
-	ease(&chr.s, vw.stop <= -2 ? 0.9f : e[2] * (1.0f - 0.4f * sea.hard), k);
+	ease(&chr.s, stop <= -2 ? 0.9f : e[2] * (1.0f - 0.4f * sea.hard), k);
 	ease(&chr.r, e[3] * hard * soft, k);
 	ease(&chr.f0, f[0] * shut, k);
 	ease(&chr.f1, f[1] * shut, k);
@@ -205,6 +206,7 @@ void char_tick(void)
 static void level(void)
 {
 	const row *r = home();
+	const int stop = stop_at(chr.now);
 	float to = 1.0f, in = 1.0f / 60.0f, out = 1.0f / 20.0f;
 	if (!((vw.open >> 3) & 1)) {
 		to = 0.0f;
@@ -213,12 +215,12 @@ static void level(void)
 	} else if (guest.gate >= 0.0f) {
 		to = guest.gate;
 		in = out = 1.0f / 12.0f;
-	} else if (pad_holds() && vw.stop > -2 && !chr.glue) {
+	} else if (pad_holds() && stop > -2 && !chr.glue) {
 		/* gated as home is, or towards something percussive as the harbor's own guess at it; towards anything else, less */
 		static const uint8_t OWN[4] = {THREES, OFFBEATS, EIGHTHS, FIVES};
 		const float deep = r->gate ? 1.0f - sea.soft : ramp01(sea.hard, 0.15f, 0.8f);
 		if (deep > 0.02f) {
-			const uint32_t s = vw.stop > 0 ? (vw.step - 1u) << vw.stop | clock_ph >> (32 - vw.stop) : vw.stop < 0 ? (vw.step - 1u) >> 1 : vw.step - 1u;
+			const uint32_t s = stop > 0 ? (vw.step - 1u) << stop | clock_ph >> (32 - stop) : stop < 0 ? (vw.step - 1u) >> 1 : vw.step - 1u;
 			to = (GATE[r->gate ? r->gate : OWN[chr.now % 4]] >> (s & 15u)) & 1u ? 1.0f : 1.0f - 0.85f * deep;
 			in = 1.0f / 40.0f;
 			out = 1.0f / 10.0f;
@@ -266,7 +268,7 @@ void char_patch(void)
 			if (q != 2 && sea.at[q] != sea.to && fader[q] < 0.7f * fs[q] + 0.02f)
 				add(&pt.ch[q][CP_VERB], 0.25f);
 	sea.kit_tone -= 0.45f * chr.sink;
-	if (r->gate && vw.stop > -2)            /* (as loud as it is ungated) */
+	if (r->gate && stop_at(chr.now) > -2)            /* (as loud as it is ungated) */
 		pt.ch[3][CP_LEVEL] = clamp01(1.3f * pt.ch[3][CP_LEVEL]);
 	pt.space[GL_SP_ECHO] = guest.string ? GL_ECHO_STRING : r->echo;
 }

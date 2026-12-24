@@ -1155,7 +1155,11 @@ static void space_block(const float *E, const float *V, float *L, float *R, int 
 		dist_block(WL, GL_SUB / 2, 4);
 		dist_block(WRr, GL_SUB / 2, 5);
 	}
+#ifdef GL_HOST_CROSS
+	const float emix = (rhd.xf > 0.0f && tp.mix < 0.55f ? tp.mix + (0.55f - tp.mix) * rhd.xf : tp.mix) * sp_duck * xc_heads;
+#else
 	const float emix = (rhd.xf > 0.0f && tp.mix < 0.55f ? tp.mix + (0.55f - tp.mix) * rhd.xf : tp.mix) * sp_duck;   /* (the read head heard even on a quiet echo) */
+#endif
 	if (at24) {
 		GL_UNROLL4
 		for (uint32_t j = 0; j < GL_SUB / 2; j++) {

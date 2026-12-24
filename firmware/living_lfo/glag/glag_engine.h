@@ -311,6 +311,37 @@ void gl_gong_hit(int ch, int slot, int note, float vel);
  * are 4 % of a 2 ms block */
 void gl_kit_map(float x, float y, int part);
 #endif
+#ifdef GL_HOST_CROSS
+/* City to Noir (City Pop II's D+, its first shift preset) for a host that keeps the clock: the crossing down from
+ * the host's own city pop in a major key, the noir world in its relative minor, and the pivot back up. The host
+ * calls gl_cross_step() in the ms each of its sixteenths begins, gl_cross_begin() one sixteenth before the bar line
+ * it starts on. While it is on, the channels it has are Glag's players' and the host's patches leave them alone.
+ *   begin: the key's pitch class; the channel whose voice (a Rhodes, a guitar) is the old band's comping
+ *   want:  from the next bar line on: the noir band; the same without the lead; the drift alone; back up; or the
+ *          section it is in, held (the host is leaving)
+ *   level: a channel's, over the piece's own
+ *   give:  channels (bits) back to the host's patches and notes, before the end
+ *   room:  0 the host's reverb size, 1 the piece's own (its echo and reverb amounts, 0.30 and 0.52, are the
+ *          host's to post) */
+enum { GL_CROSS_NOIR, GL_CROSS_NO_LEAD, GL_CROSS_DRIFT, GL_CROSS_UP, GL_CROSS_STAY };
+void gl_cross_begin(int key, int comp);
+void gl_cross_want(int w);
+void gl_cross_step(void);
+void gl_cross_give(int mask);
+void gl_cross_level(int c, float x);
+void gl_cross_room(float u);
+void gl_cross_end(void);
+typedef struct {
+	uint8_t on, section, bar, bars;    /* section: 0 the dub down, 1 the drift, 2 the noir band, 3 the dub back up */
+	uint8_t drums, plays;              /* the drums are still the host's; may they play now */
+	uint8_t noir;                      /* in the noir key */
+	uint8_t prog, chord;               /* Glag's progression, and the chord in it */
+	uint32_t step;                     /* sixteenths begun since the first bar line */
+	float level, tk;                   /* the drums' level; the tempo over the host's */
+} gl_cross_t;
+void gl_cross_look(gl_cross_t *o);
+extern void (*gl_cross_hook)(int ch, float note, float vel);   /* each note of its players as it starts */
+#endif
 #ifdef GL_HOST_PADS
 /* a channel's held notes (the pad, the drone, the saws, the strings, under gl_midi_note): seconds to the
  * top, to -60 dB of the way to the level they stay at, and to -60 dB when let go; their filter, from start to

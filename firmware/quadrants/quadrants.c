@@ -36,8 +36,16 @@ const chord_def CHORDS[] = {
 	{{0, 2, 4, 7, 11}, 0, "Imaj9", 4, {0, 2, 4, 4, 7, 9, 11}}, {{0, 4, 7, 9, 11}, 9, "vi9", 4, {-3, -1, 0, 2, 4, 4, 7}},
 	{{0, 4, 5, 7, 9}, 5, "IVmaj9" SHARP "11", 4, {5, 7, 9, 11, 12, 14, 16}}, {{0, 2, 5, 7, 9}, 7, "V9sus", 2, {-5, -3, 0, 0, 2, 2, 5}},
 	{{2, 7, 7, 9, 11}, 7, "Vadd9", 2, {-5, -3, -1, -1, 2, 4, 7}},
+	/* City pop's way down (noir.c), Glag's: the pivot seen from the major key; the noir's line; the pivot back, from the minor one */
+	{{0, 4, 7, 9, 11}, 9, "vi9", 2, {-3, -1, 0, 2, 4, 4, 7}}, {{2, 4, 5, 8, 11}, 4, "III7" FLAT "9", 2, {4, 5, 8, 8, 11, 11, 14}},
+	{{0, 2, 3, 7, 7}, 0, "i(add9)", 2, {0, 2, 3, 5, 7, 7, 12}}, {{0, 2, 3, 7, 11}, 0, "i(maj9)", 2, {0, 2, 3, 5, 7, 7, 11}},
+	{{0, 2, 3, 7, 10}, 0, "i9", 2, {0, 2, 3, 5, 7, 7, 10}}, {{0, 2, 3, 7, 9}, 0, "i6/9", 2, {0, 2, 3, 5, 7, 9, 9}},
+	{{0, 3, 5, 7, 8}, 5, "iv9", 2, {5, 7, 8, 10, 12, 12, 15}}, {{2, 5, 7, 8, 11}, 7, "V7" FLAT "9", 2, {-5, -4, -1, -1, 2, 2, 5}},
+	{{0, 3, 5, 7, 10}, 0, "i11", 4, {0, 2, 3, 5, 7, 7, 10}}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9", 4, {-4, -2, 0, 0, 3, 3, 7}},
+	{{0, 3, 5, 7, 8}, 5, "iv9", 2, {5, 7, 8, 10, 12, 12, 15}}, {{2, 7, 7, 9, 11}, 7, "V(add9)", 2, {-5, -3, -1, -1, 2, 2, 7}},
+	{{0, 3, 7, 8, 10}, 8, FLAT "VImaj9", 2, {-4, -2, 0, 0, 3, 5, 7}}, {{0, 2, 7, 8, 10}, 10, FLAT "VII13", 2, {-2, 0, 2, 2, 5, 7, 8}},
 };
-const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64};
+const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78};
 
 loop_t lp[QD_ALL];
 qd_view vw;
@@ -582,6 +590,7 @@ static void ms(void)
 	}
 	char_ms();
 	drama_ms();
+	noir_ms();
 	moved = 0;
 	/* (the textures' lines move slowly: every fourth ms does for their waves and lights) */
 	const int slow = now_ms % 4u == 0u;
@@ -780,6 +789,8 @@ void qd_fader(int f, float v)
 void qd_play(int on_)
 {
 	vw.playing = (uint8_t)(on_ != 0);
+	if (noir.on)
+		gl_play(vw.playing);            /* (its players hold their own notes) */
 	for (int l = 0; l < QD_ALL && !on_; l++)
 		lp[l].again_ms = 0;
 	if (!on_)
@@ -794,8 +805,10 @@ void qd_render(int16_t *lr, uint32_t n, float gain)
 }
 void qd_skip(uint32_t n)
 {
+	noir.mute = 1;                          /* (Glag's clock would stand still) */
 	while (n--)
 		ms();
+	noir.mute = 0;
 }
 const qd_view *qd_look(void) { return &vw; }
 static const chord_def *chord_of(int prog, int chord) { const unsigned p = (unsigned)prog % QD_PROGS; return &PROG(p)[(unsigned)chord % (unsigned)CHORDS_IN(p)]; }

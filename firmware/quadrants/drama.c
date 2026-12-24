@@ -86,6 +86,10 @@ void drama_step(uint32_t k)
 	const uint32_t s = k % 16u;
 	const float d = vw.x[3];
 	drama.roll = drama.lead = drama.home = 0;
+	if (noir.on) {                          /* (nothing stops there: noir.c opens and shuts the parts) */
+		drama.lift = 0;
+		return;
+	}
 	if (s == 0u && vw.arc % 2u == 0u)       /* (a remix has more of them) */
 		draw(clamp01(vw.x[1] * (0.5f + 0.5f * d) + 0.35f * sea.remix));
 	const uint8_t before = vw.open;
@@ -149,7 +153,7 @@ float drama_push(void)                  /* the tempo's lean under FFWD: 12 % in 
 
 void sea_build(int on_)
 {
-	if (on_) {
+	if (on_ && !noir.on) {
 		D.building = vw.playing;
 		D.from = tick;
 		D.landing = 0;
@@ -161,6 +165,7 @@ void sea_build(int on_)
 	vw.build = D.building;
 }
 /* is this the sixteenth where the drop lands? Then it is a bar line, and the first chord's */
+int drama_waits(void) { return D.building || D.landing; }
 int drama_lands(void) { return D.landing && (int32_t)(tick - D.land) >= 0; }
 
 /* ---- the punch-ins, each ms: on the echo's tape and the reverb, with the dry sound turned down ---- */

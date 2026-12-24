@@ -70,6 +70,7 @@ typedef struct {
 	uint8_t changes;                /* counts up as the four bars into a harbor end */
 	int8_t stop, stop_to;           /* the rocker's stop, -3 the drone (1/8) .. 2 the rush (x4); and the one tapped to, from the next beat */
 	uint8_t guest;                  /* what has come in at its end: 1 + the harbor's code, 17 + on the fast side, or 0 */
+	uint8_t noir, noir_bar;         /* City pop's way down: 0 not on, 1 the dub, 2 the drift, 3 the noir band, 4 the dub back up; and its bar, from 1 */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
 } qd_view;
 

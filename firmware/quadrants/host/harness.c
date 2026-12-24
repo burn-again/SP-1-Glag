@@ -3,7 +3,9 @@
  * ../../living_lfo/host/cpu/dev_cpu.py. One scenario a build: SCN_AT the four sliders, SCN_PINS a preset for each
  * part or -1 (the nearest harbor's), SCN_SEED, SCN_STOP, SCN_HOLD the buttons held,
  * SCN_TO where the sliders go next, weighed SCN_SETTLE blocks later,
- * SCN_ROCK the rocker's stop, -3 to 2: then the weighing starts when that end's visitor comes. WARM blocks unweighed, then MEAS blocks of 96 frames
+ * SCN_ROCK the rocker's stop, -3 to 2: then the weighing starts when that end's visitor comes; or, with SCN_NOIR, at
+ * bar SCN_BAR (from 1) of that part of City pop's way down, 1 the dub, 2 the drift, 3 the noir band; SCN_UP: there the
+ * rocker goes back to x1, and it starts with the way up. WARM blocks unweighed, then MEAS blocks of 96 frames
  * (2 ms, as the firmware renders), each between writes of 1 and 2 to `mark`; 3 is the end. */
 #include <stddef.h>
 #include <stdint.h>
@@ -53,6 +55,13 @@ __attribute__((used)) int memcmp(const void *a, const void *b, size_t n)
 	return 0;
 }
 
+#ifdef SCN_NOIR
+static void until(int16_t *b, int part, int bar)
+{
+	for (int i = 0; i < 60000 && !(qd_look()->noir == part && qd_look()->noir_bar >= bar); i++)
+		qd_render(b, 96, 1.0f);
+}
+#endif
 int main(void)
 {
 	static int16_t b[192];
@@ -80,8 +89,16 @@ int main(void)
 		for (int i = 0; i < 50; i++)
 			qd_render(b, 96, 1.0f);
 	}
+#ifdef SCN_NOIR
+	until(b, SCN_NOIR, SCN_BAR);
+#ifdef SCN_UP
+	qd_rock(0);
+	until(b, 4, 1);
+#endif
+#else
 	for (int i = 0; i < 12000 && !qd_look()->guest; i++)
 		qd_render(b, 96, 1.0f);
+#endif
 #endif
 #ifdef SCN_TO
 	static const float to[4] = {SCN_TO};

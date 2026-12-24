@@ -11,6 +11,7 @@
  * resonators and chorus Glag puts after it.
  * GL_HOST_TEX: the echo's tape and the reverb's output, for the textures to read.
  * GL_HOST_PADS: the pads' attack and release, and each channel's level under the dropouts.
+ * GL_HOST_CROSS: City to Noir under this instrument's clock (noir.c).
  * GL_NO_REVERSE_RAM: no reverse reverb. It was never on here; the textures have its 32 KB. */
 #define GL_KS_FIXED
 #define KS_N 6
@@ -19,5 +20,6 @@
 #define GL_HOST_HITS
 #define GL_HOST_TEX
 #define GL_HOST_PADS
+#define GL_HOST_CROSS
 #define GL_NO_REVERSE_RAM
 #include "../living_lfo/glag/glag_engine.c"

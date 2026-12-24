@@ -166,7 +166,7 @@ static struct {
 /* as loud, and as far into the echo and the reverb, as the patch has the part */
 static void levels(void)
 {
-	const float c = pt.ch[1][CP_LEVEL], g = c * drama.dry, e = 0.9f * (pt.ch[1][CP_ECHO] - PERC[vw.preset[1]].echo), r = 0.6f * (pt.ch[1][CP_VERB] - PERC[vw.preset[1]].verb);
+	const float c = pt.ch[1][CP_LEVEL] * (noir.on ? noir.level : 1.0f), g = c * drama.dry, e = 0.9f * (pt.ch[1][CP_ECHO] - PERC[vw.preset[1]].echo), r = 0.6f * (pt.ch[1][CP_VERB] - PERC[vw.preset[1]].verb);
 	for (int i = 0; i < QD_LANES; i++)
 		drum_bus(i, g * KD->lane[i].left, g * KD->lane[i].right, c * clamp01(KD->lane[i].echo + e), c * clamp01(KD->lane[i].verb + r));
 }
@@ -174,12 +174,12 @@ static void levels(void)
 /* ---- one hit ---- */
 static void strike(int l, int snd, int note, float vel)
 {
-	if (!may(1) || vel < 0.03f)
+	if (!may(1) || vel < 0.03f || (noir.on && noir.sparse && noir.kit && l != A))
 		return;
 	if (!drums_busy())
 		levels();
 	/* (at x2 and x4 the hits come closer, and ring shorter: as clear, and no more of them at once) */
-	const float ring = exp2_(2.4f * sea.kit_len) * (vw.stop > 0 ? 0.6f : 1.0f), bright = exp2_(1.6f * sea.kit_tone);
+	const float ring = exp2_(2.4f * sea.kit_len) * (stop_at(sea.at[1]) > 0 ? 0.6f : 1.0f), bright = exp2_(1.6f * sea.kit_tone);
 	vel *= guest.soft;
 	for (int s = snd; s; s = SND[s].with)
 		drum_hit(l - A, &SND[s], (float)note, vel, ring, bright);

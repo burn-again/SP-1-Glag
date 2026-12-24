@@ -268,6 +268,8 @@ static void visitors(void)
 	for (int n = 0; n < 64; n++) {
 		static const int8_t STOP[4] = {-2, -3, 1, 2};
 		const int h = n >> 2, stop = STOP[n & 3];
+		if (h == 14 && stop < 0)        /* (its noir: 13) */
+			continue;
 		begin(5u + (uint32_t)n, h);
 		qd_skip(6000);
 		rock_to(stop);
@@ -298,7 +300,65 @@ static void visitors(void)
 		wait_bars(2.0f);
 		NEED(!q->guest && q->stop == 0, "%s, stop %d: the visitor stayed", qd_harbor_at(h)->name, stop);
 	}
-	printf("   32 visitors at 64 stops; %d never came at x2\n", never);
+	printf("   31 visitors at 62 stops; %d never came at x2\n", never);
+}
+/* 13: City pop's way down at each slow stop, bar by bar, back up from every part of it, and out of it */
+static uint32_t in_part(int part)          /* until noir's part is another one: its sixteenths */
+{
+	const uint32_t s0 = q->step;
+	while (q->noir == part && q->step - s0 < 1600u)
+		run();
+	return q->step - s0;
+}
+static void noir_(void)
+{
+	for (int stop = -1; stop >= -3; stop--) {
+		begin(7u, 14);
+		memset(sounding, 0, sizeof sounding);
+		blocks = 0;                     /* (the instrument counts from its start) */
+		go(6);
+		rock_to(stop);
+		const uint32_t s0 = q->step;
+		while (!q->noir && q->step - s0 < 64u)
+			run();
+		NEED(q->noir == 1 && q->step % 16u == 1u && q->step - s0 <= 17u, "stop %d: the dub began at sixteenth %u, after %u", stop, q->step, q->step - s0);
+		const uint32_t dub = in_part(1), drift = stop == -3 ? 0u : in_part(2);
+		NEED(dub == 64u && (stop == -3 || drift == 192u), "stop %d: %u and %u sixteenths", stop, dub, drift);
+		go(stop == -3 ? 70 : 20);
+		NEED(q->noir == (stop == -3 ? 2 : 3) && fabsf(q->bpm - 77.76f) < 0.3f && q->key == 4, "stop %d: part %d, %.1f BPM, key %d", stop, q->noir, (double)q->bpm, q->key);
+		longest = 0;
+		db();
+		go(30);
+		printf("   at 1/%d %.1f LUFS, longest silence %.2f bars\n", 1 << -stop, (double)db(), (double)((float)longest * 0.002f / (240.0f / q->bpm)));
+		rock_to(0);
+		const uint32_t s1 = q->step;
+		while (q->noir != 4 && q->step - s1 < 64u)
+			run();
+		NEED(q->step - s1 <= 17u && in_part(4) == 64u && !q->noir, "stop %d: the way back up", stop);
+		go(6);
+		NEED(q->harbor == 14 && q->key == 7 && fabsf(q->bpm - 108.0f) < 0.3f && !stuck, "stop %d: back at %.1f BPM, key %d, stuck %d", stop, (double)q->bpm, q->key, stuck);
+	}
+	for (int n = 0; n < 12; n++) {
+		static const uint8_t TO[4] = {0, 7, 10, 15}, WAIT[3] = {8, 30, 60};
+		const int to = TO[n & 3];
+		begin(9u + (uint32_t)n, 14);
+		memset(sounding, 0, sizeof sounding);
+		blocks = 0;                     /* (the instrument counts from its start) */
+		go(4);
+		rock_to(-1);
+		go(WAIT[n >> 2]);
+		const int part = q->noir;
+		harbor_to(to);
+		for (const uint32_t s0 = q->step; q->step - s0 < 84u;)
+			run();
+		go(4);
+		const float bpm = q->bpm;
+		NEED(part == 1 + (n >> 2) && !q->noir && q->harbor == to && !stuck, "from part %d into %s: part %d, harbor %d, stuck %d", part, qd_harbor_at(to)->name, q->noir, q->harbor, stuck);
+		rock_to(0);
+		go(6);
+		NEED(fabsf(q->bpm - bpm) < 0.3f, "into %s: %.1f BPM, then %.1f", qd_harbor_at(to)->name, (double)bpm, (double)q->bpm);
+	}
+	printf("   down to three stops and back up, and out into four harbors from each of its parts\n");
 }
 /* 11, the sound's half: every harbor at 1/8 and at x4 for forty seconds: no note stuck, nothing silent for long. */
 static void ends_of(int h, int stop, float *r)
@@ -769,6 +829,7 @@ static const struct { const char *name, *what; void (*run)(void); } T[] = {
 	{"hands", "the panel, row by row", hands}, {"mixes", "mixes, row by row", mixes}, {"drama", "breaks, the arc, the drop", drama_}, {"drift", "6 a mix keeps to the beat", drift_},
 	{"same", "7 the same again", same}, {"skins", "8 thumb pianos and skins take turns", skins},
 	{"home", "9 home is home until another harbor is entered", home}, {"visitors", "12 the visitors come and go", visitors},
+	{"noir", "13 City pop goes down to noir", noir_},
 	{"ends0", "11 the drone in every harbor", ends0}, {"ends1", "11 the same", ends1}, {"ends2", "11 the rush in every harbor", ends2}, {"ends3", "11 the same", ends3},
 };
 int main(int c, char **v)

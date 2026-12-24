@@ -799,6 +799,11 @@ static void midi_tick(float dt)
 			grains_keys(&CH[ch], ch, dt);
 		else
 			memset(gr_key[ch], 0, sizeof gr_key[ch]);
+#ifdef GL_HOST_CROSS
+		if ((xc_own >> ch) & 1u)
+			midi_t[ch] = 0.0f;                       /* (its own players have it) */
+		else
+#endif
 		if (midi_n[ch] || ((midi_keep >> ch) & 1u))
 			midi_t[ch] = 4.0f;
 		else if (midi_t[ch] > 0.0f)
@@ -1085,7 +1090,19 @@ static void autof_tick(void)
 static void world_tick(void)
 {
 	uint8_t f = P.space[GL_SP_FLAGS];
-	w_pingpong = W.pp || (f & GL_FLAG_PINGPONG);
+	const int pp = W.pp || (f & GL_FLAG_PINGPONG);
+#ifdef GL_HOST_CROSS
+	/* (City to Noir's echo is the plain one, its second head at three quarters: over in 60 ms, out of hearing) */
+	const int to = pp && !xc_on;
+	if (to != w_pingpong && xc_heads > 0.0f)
+		xc_heads = xc_heads > 0.07f ? xc_heads - 0.07f : 0.0f;
+	else {
+		w_pingpong = to;
+		xc_heads = xc_heads < 0.93f ? xc_heads + 0.07f : 1.0f;
+	}
+#else
+	w_pingpong = pp;
+#endif
 	if (!W.key_forced) {             /* the piece's key travel: a move every 3 minutes */
 		unsigned k = GL_FLAG_KEY(f);
 		float want = k ? 3.0f : 0.0f;

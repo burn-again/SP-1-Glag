@@ -102,6 +102,14 @@ static float mtof(float m)
 #else
 #define GL_UNROLL_H
 #endif
+#ifdef GL_HOST_CROSS
+#define GL_UNROLL_X GL_UNROLL4       /* (and these) */
+/* n zeros, a multiple of eight, eight to a turn */
+#define GL_ZERO(x, n) for (float *z_ = (x), *e_ = z_ + (n); z_ < e_; z_ += 8) \
+		z_[0] = z_[1] = z_[2] = z_[3] = z_[4] = z_[5] = z_[6] = z_[7] = 0.0f;
+#else
+#define GL_UNROLL_X
+#endif
 /* (runtime, so a test build can switch them while it plays: the control layer's period in
  * sub-blocks and its ramps' reciprocal length; and the space mixed in at 24 kHz) */
 static uint8_t opt_ctl_n = GL_CTL_N, opt_space24 = GL_SPACE24_DEF;
@@ -500,6 +508,20 @@ static float cp2_wet, cp2_wett;
 void gl_cp2_style(int b) { cp2_b = (uint8_t)(b >= 1); cp2_c = (uint8_t)(b >= 2); cp2_glue = (uint8_t)(b >= 3); cp2_dplus = (uint8_t)(b >= 4); }
 static int8_t cp2_reg;
 static float cp2_g[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_gt[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, cp2_thr[GL_NCH], cp2_p = 0.5f;
+#ifdef GL_HOST_CROSS
+/* (a host keeps the clock: glag_new2.h, gl_cross_begin; the channels it has, the sixteenths due) */
+#define XC_UP 1.631f                              /* a level's: 8.5 dB, what the host's city pop is over this one's */
+static uint8_t xc_on, xc_own, xc_due, xc_ring;
+static float xc_lv[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};
+static float xc_heads = 1.0f;                    /* the echo's level, dipping while its heads change over */
+static void xc_take(const gl_patch *q);
+static void xc_tempo(float dt);
+static void xc_tail(float dt);
+void (*gl_cross_hook)(int ch, float note, float vel);
+#define XC_PLAYS(c) (!xc_on || (c) || CH[0].voice == GV_BRUSH)     /* (the old drums are the host's) */
+#else
+#define XC_PLAYS(c) 1
+#endif
 static void cp2_tick(void);
 static void f2_unison(int ch, int note, float vel, float hold);
 static int f2_push_due(void);
@@ -963,6 +985,10 @@ static void nv_trigger(nvoice *v, float note, float vel, float ratio, int side)
 		return;                                   /* (audition: thinned) */
 #ifdef GL_NOTE_TRACE
 	note_trace(chan_of(v), note, vel, 0);
+#endif
+#ifdef GL_HOST_CROSS
+	if (xc_on && gl_cross_hook)
+		gl_cross_hook(chan_of(v), note, vel);
 #endif
 	v->note = ivl_note(chan_of(v), note);
 	v->mnote = 0;                  /* (MIDI tags its own notes after this) */
@@ -5141,7 +5167,7 @@ static void clock_step(int play)
 	}
 	if (play)
 		for (int c = 0; c < GL_NCH; c++)
-			if (!CH[c].fading && !cp2_mute[c] && !(play == 2 && (CH[c].voice == GV_PULSE || CH[c].voice == GV_KIT))) {
+			if (!CH[c].fading && !cp2_mute[c] && XC_PLAYS(c) && !(play == 2 && (CH[c].voice == GV_PULSE || CH[c].voice == GV_KIT))) {
 				/* its time division: every step, or one in 2, 3 or 4, its patterns spread out */
 				uint32_t dv = GL_CHX_DIV(P.chx[c]) + 1u;
 				if (step_n % dv == 0u) {
@@ -5330,9 +5356,18 @@ static void control(float dt)
 			space_settle();
 		post_seen = s - 1u;                       /* and now the piece itself, as posted */
 	}
+#ifdef GL_HOST_CROSS
+	if (s != post_seen && xc_on) {
+		post_seen = s;
+		xc_take(&post_buf[s & 1u]);
+	}
+#endif
 	if (s != post_seen) {
 		P = post_buf[s & 1u];
 		Pb = P;
+#ifdef GL_HOST_CROSS
+		xc_tail(0.0f);
+#endif
 		post_seen = s;
 		if (!kit_tune_lock && P.space[GL_SP_KIT] != kit_tune_cur)
 			kit_tuning(P.space[GL_SP_KIT]);       /* the Kit's tuning, as the patch has it */
@@ -5407,7 +5442,11 @@ static void control(float dt)
 	/* voice changes: fade the channel out, swap, fade in */
 	for (int c = 0; c < GL_NCH; c++) {
 		chan *ch = &CH[c];
-		if (P.voice[c] < GV_COUNT && P.voice[c] != ch->voice && !ch->fading)
+		if (P.voice[c] < GV_COUNT && P.voice[c] != ch->voice && !ch->fading
+#ifdef GL_HOST_CROSS
+		    && !((xc_ring >> c) & 1u)
+#endif
+		    )
 			ch->fading = 1;
 		if (ch->fading) {
 			ch->fade -= dt / 0.03f;
@@ -5450,6 +5489,17 @@ static void control(float dt)
 			}
 		}
 	}
+#ifdef GL_HOST_CROSS
+	if (xc_on) {                              /* (the host's clock) */
+		xc_tempo(dt);
+		while (xc_due) {
+			xc_due--;
+			clock_step(playing && !frozen);
+		}
+	} else
+		xc_tail(dt);
+	if (!xc_on)
+#endif
 	step_acc += dt * speed * bpm * cp2_tk * gl_ext_tk * (4.0f / 60.0f);   /* (Living LFO: gl_ext_tk) */
 	gl_beat = (float)(step_n & 3) * 0.25f + step_acc * 0.25f;
 	while (step_acc >= 1.0f) {
@@ -5482,6 +5532,10 @@ static void control(float dt)
 			}
 		}
 		lvl_ch[c] = l * l * CH[c].fade * w_lvl[c] * duck_g[c] * (1.0f - esh[c].att) * cp2_g[c] * inst_fade;
+#ifdef GL_HOST_CROSS
+		if ((xc_own >> c) & 1u)
+			lvl_ch[c] *= xc_lv[c];
+#endif
 		if (c == 0 && cp2_on && cp2_dplus) {
 			/* D+: whenever brushes come in (in place of the Kit, or at the start), slowly: from nothing,
 			 * their level rising over six seconds, gently at first */
@@ -5881,10 +5935,18 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 		 * voices go into the reverb bright; held ones go in through a dark send (AMB-1 darkens its
 		 * pad the same way), and less of them the higher they sit above C4. */
 		float L[GL_SUB], R[GL_SUB], E[GL_SUB / 2], V[GL_SUB / 2], VD[GL_SUB / 2], HL[VSUB], HR[VSUB];
+#ifdef GL_ZERO
+		GL_ZERO(E, GL_SUB / 2)
+		GL_ZERO(V, GL_SUB / 2)
+		GL_ZERO(VD, GL_SUB / 2)
+		GL_ZERO(HL, VSUB)
+		GL_ZERO(HR, VSUB)
+#else
 		for (uint32_t i = 0; i < GL_SUB / 2; i++)
 			E[i] = V[i] = VD[i] = 0.0f;
 		for (uint32_t i = 0; i < VSUB; i++)
 			HL[i] = HR[i] = 0.0f;
+#endif
 		/* the sends run at 24 kHz: at full rate (a measuring build), pairs are averaged */
 #define SI(i) ((i) >> (1 - VOICE_HALF))
 		const float sk = VOICE_HALF ? 1.0f : 0.5f;
@@ -5950,11 +6012,17 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				}
 			}
 			float ca[VSUB], cb[VSUB];
+#ifdef GL_ZERO
+			GL_ZERO(ca, VSUB)
+			if (st)
+				GL_ZERO(cb, VSUB)
+#else
 			for (uint32_t i = 0; i < VSUB; i++)   /* (not memset: the M4's is byte by byte) */
 				ca[i] = 0.0f;
 			if (st)
 				for (uint32_t i = 0; i < VSUB; i++)
 					cb[i] = 0.0f;
+#endif
 #ifdef GL_PROF
 			PROF_MARK(p_k);
 			const int rendered = chan_render(&CH[c], ca, cb);
@@ -5999,6 +6067,19 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			if (!st) {
 				const float gd = g * tide_d[c] * arc_d[c];   /* (the dry level; the sends go on at g) */
 				float al = (1.0f - pan) * gd, ar = pan * gd;
+#ifdef GL_HOST_CROSS
+				if (es == 0.0f) {                /* (nothing for the echo: the same sums without it) */
+					vs *= 4.0f * sk;
+					GL_UNROLL_X
+					for (uint32_t i = 0; i < VSUB; i++) {
+						const float a0 = ca[i];
+						HL[i] += a0 * al;
+						HR[i] += a0 * ar;
+						VV[SI(i)] += a0 * vs;
+					}
+					continue;
+				}
+#endif
 				GL_UNROLL_H
 				for (uint32_t i = 0; i < VSUB; i++) {
 					float a0 = ca[i];
@@ -6016,6 +6097,19 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			float pa = clampf(pan - sp, 0.0f, 1.0f), pb = clampf(pan + sp, 0.0f, 1.0f);
 			const float gd = g * tide_d[c] * arc_d[c];
 			float al = (1.0f - pa) * gd, ar = pa * gd, bl = (1.0f - pb) * gd, br = pb * gd;
+#ifdef GL_HOST_CROSS
+			if (es == 0.0f && !(cho_share && (vo == GV_STRINGS || vo == GV_KIT))) {
+				vs *= 2.0f * sk;
+				GL_UNROLL_X
+				for (uint32_t i = 0; i < VSUB; i++) {
+					const float a0 = ca[i], b0 = cb[i];
+					HL[i] += a0 * al + b0 * bl;
+					HR[i] += a0 * ar + b0 * br;
+					VV[SI(i)] += (a0 + b0) * vs;
+				}
+				continue;
+			}
+#endif
 			GL_UNROLL_H
 			for (uint32_t i = 0; i < VSUB; i++) {
 				float a0 = ca[i], b0 = cb[i];
@@ -6051,6 +6145,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				d1 = d2 = 0.0f;
 			else
 #endif
+			GL_UNROLL_X
 			for (uint32_t i = 0; i < GL_SUB / 2; i++) {
 				d1 += k * (VD[i] - d1);
 				d2 += k * (d1 - d2);

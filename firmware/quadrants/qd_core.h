@@ -9,6 +9,7 @@
 #define GL_HOST_HITS                     /* (as qd_glag.c: the percussion's calls, the textures') */
 #define GL_HOST_TEX
 #define GL_HOST_PADS
+#define GL_HOST_CROSS
 #include "../living_lfo/glag/glag_engine.h"
 
 /* a line's ranges. A preset's step() may read len and div its own way: see arps.c */
@@ -36,7 +37,8 @@ extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS], TEX[QD_PRESETS], PAD[
 /* a chord: five pitch classes above the key, and its root. Off-world's also have the bars each lasts (0: the harbor's), and
  * their seven tones as The Living LFO has them: root, ninth, third, fourth, fifth, sixth, seventh, in semitones over the
  * key. A progression is as many chords as it likes */
-#define QD_PROGS 14
+#define QD_PROGS 17
+enum { QP_DOWN = 14, QP_NOIR, QP_UP };     /* noir.c's: the pivot down, the noir's own line, the pivot back up */
 typedef struct { uint8_t pc[5], root; const char *name; uint8_t bars; int8_t seven[7]; } chord_def;
 extern const chord_def CHORDS[];
 extern const uint8_t PROG_AT[QD_PROGS + 1];     /* where each begins */
@@ -126,6 +128,9 @@ const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key);      /* the ch
 int sea_leap(void);                     /* the arps' dice for it */
 void sea_long(void);                    /* how long a chord lasts, worked out again: the rocker has moved */
 int sea_home(int up, int prog);         /* on the next bar line, the key so many semitones up and these chords; prog -1, the harbor's own */
+void sea_back(int key, uint32_t k);     /* City pop again after its noir: from the third of its chords, in this key */
+int sea_plain(void);                    /* no other home, no fifth and no drop is waiting for the bar line */
+float sea_level(int q, int h);          /* the level part q has in harbor h with the sliders where they are */
 int sea_wanted(int q);                  /* the preset a part should play, or QD_NONE */
 void sea_fifth(int up);                 /* the key up so many semitones, on the next bar line */
 void sea_build(int on);                 /* FFWD held; let go, the drop (drama.c) */
@@ -179,6 +184,26 @@ void guest_beat(int q, uint32_t k);     /* and each part's turn to play in it */
 void guest_ms(void);
 void guest_patch(void);
 void guest_leave(void);
+void paces_now(void);                   /* each part's pace again: something else has changed it */
+
+/* ---- noir.c: City pop at the rocker's slow stops ---- */
+extern struct noir_ {
+	uint8_t on;                     /* Glag's City to Noir has the players */
+	uint8_t kit, sparse;            /* the drums are still City pop's; only their kick is left */
+	uint8_t mute;                   /* nothing is rendered (qd_skip): it can't begin */
+	float level;                    /* the drums' level */
+} noir;
+int stop_at(int h);                     /* the rocker's stop as harbor h's parts take it: at City pop the slow ones divide nothing */
+void noir_init(void);
+void noir_step(uint32_t k);             /* a sixteenth begins, after the sea's own */
+void noir_leave(uint32_t t);            /* sixteenth t of the way into another harbor */
+void noir_ms(void);
+void noir_tick(float t);                /* 50 times a second; t: sixteenths into another harbor */
+void noir_patch(void);
+float noir_level(int q, float now, float own);  /* a part's next level: now it is at now, and City pop would have it at own */
+float noir_tempo(void);                 /* over City pop's */
+float noir_cost(void);
+int noir_ends(int *key);                /* does City pop come back at the next bar line, and in which key */
 
 /* ---- drama.c ---- */
 extern struct drama_ {
@@ -196,6 +221,7 @@ void drama_ms(void);
 float drama_grow(void);
 float drama_push(void);
 int drama_lands(void);
+int drama_waits(void);                  /* FFWD's build, or its drop, is on */
 void perc_lead(int home);               /* percs.c: a hit, now, whatever the pattern has */
 void perc_roll(uint32_t k);             /* the kit's roll, in a bar that ends in a pause */
 

@@ -281,6 +281,8 @@ static void comp_step(uint32_t k)
 		{{4, 2, 70}, {7, 4, 80}, {14, 1, 50}, {99, 0, 0}}};
 	static uint8_t which;
 	const uint32_t s = k % 16u;
+	if (noir.on)
+		return;
 	if (s == 0u)
 		which = (uint8_t)ri(4);
 	int go = 0;
@@ -336,6 +338,8 @@ static void saws_tick(uint32_t inc)
 /* ---- */
 void pads_beat(uint32_t k)
 {
+	if (noir.on && sea.at[3] == chr.now)
+		return;                         /* (Glag's comping has the chords) */
 	if (KIND == SAWS)
 		saws_beat(k);
 	else if (HELD)
