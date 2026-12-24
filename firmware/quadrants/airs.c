@@ -401,6 +401,8 @@ static void hum(float level, float tone, float slide)
 		/* (brightest where it is loudest; the first voice opens slowly besides) */
 		float x = tone * filter * (0.3f + 0.7f * p->env) * (two ? S.f1 : 0.12f + 0.88f * p->open);
 		x = x > 1.0f ? 1.0f : x;
+		if (p->hz > 330.0f)                     /* (a note lifted an octave: overtones this rate has no room for) */
+			x *= p->hz < 560.0f ? (560.0f - p->hz) * (1.0f / 230.0f) : 0.0f;
 		if (unit() < 2.0f * S.wake)             /* what comes and goes by itself */
 			p->to[0] = unit();
 		p->z[0] += (p->to[0] - p->z[0]) * 2.0f * S.lean;

@@ -130,15 +130,90 @@ static void own(int two, int i, float secs)
 	const float u = manner[two], a = secs * (0.015f + 0.40f * u * u) * (two ? 1.0f : 0.7f + 0.35f * (float)i) * chr.a * (1.0f / 2.5f);
 	air_own(two ? QD_LANES + i : i, a > 6.0f ? 6.0f : a < 0.04f ? 0.04f : a, secs * (0.9f + 0.6f * u), (0.28f + 0.4f * u) * chr.s);
 }
+static struct { uint32_t from, next; uint8_t at, turn, slow, cool, todo; uint8_t want[QD_LANES], on[QD_LANES]; } B;    /* the second voice, below */
+/* ---- Room tone's octaves on the move, when asked (qd_evolve). After two to four loops of the second voice the two swap for one: it
+ * plays an octave lower and the first an octave higher. The first's chords don't begin where that loop does, so one is up if a third of
+ * it or more lies in the swap, and never changes on the way. And one chord in six is lifted an octave by itself: another each time
+ * round the second's loop and in each phrase of the first's, and there not in a swap. It has dice of its own: all else stays as it was ---- */
+#define NONE 6u
+static struct { uint32_t dice; uint8_t on, swap, wait, lift, pick, phrase, up, plan_up; } E;
+void pads_init(uint32_t seed)
+{
+	E.dice = seed ^ 0x51ED270Bu;
+	E.on = E.swap = E.up = E.plan_up = 0;
+	E.wait = 1;
+	E.lift = E.pick = NONE;
+	E.phrase = 255;
+	vw.evolve = vw.lift = 0;
+}
+void qd_evolve(int how)
+{
+	if (!how)
+		E.swap = 0;
+	else if (!E.on || (how == 2 && !E.swap)) {
+		E.wait = 1;
+		E.phrase = 255;
+	}
+	E.on = how != 0;
+}
+static int toss(int n)
+{
+	E.dice = E.dice * 1664525u + 1013904223u;
+	return (int)((E.dice >> 16) * (uint32_t)n >> 16);
+}
+static uint8_t another(int from, int last)      /* a chord of six, from this one on, and not the last one lifted */
+{
+	const int n = 6 - from, x = from + toss(n);
+	return (uint8_t)(x != last ? x : n < 2 ? (int)NONE : from + (x - from + 1 + toss(n - 1)) % n);
+}
+static uint32_t second_end(void) { return B.from + ((uint32_t)second_steps(B.at, 6, B.turn) << B.slow); }
+#define LOOP (92u << B.slow)            /* (or 91) */
+/* a chord of the first voice's that begins at sixteenth k: is it an octave up? */
+static uint8_t raised(const chord_def *c, uint32_t k)
+{
+	const int i = (int)(c - PROG(QD_ROOM));
+	if (!E.on || i < 0 || i >= CHORDS_IN(QD_ROOM))
+		return 0;
+	if (i / 6 != E.phrase) {
+		E.phrase = (uint8_t)(i / 6);
+		E.pick = another(i % 6, E.pick);
+	}
+	if (B.next && (E.swap || E.wait == 1)) {
+		const uint32_t e = second_end(), len = (uint32_t)drawn_steps(c, 0) << B.slow;
+		const uint32_t a = E.swap || k > e ? k : e, b = E.swap ? e : e + LOOP, z = k + len < b ? k + len : b;
+		if (z > a && 3u * (z - a) >= len)
+			return 1;
+	}
+	return !E.swap && i % 6 == E.pick;
+}
+static void evolve(void)                        /* the second voice's loop begins */
+{
+	if (!E.on) {
+		E.lift = NONE;
+		return;
+	}
+	if (E.swap) {
+		E.swap = 0;
+		E.wait = (uint8_t)(2 + toss(3));
+	} else if (--E.wait == 0)
+		E.swap = 1;
+	E.lift = another(0, E.lift);
+}
 static void now_as(int key, const chord_def *c, int half)       /* this chord's notes, from now on */
 {
 	const uint32_t s = sig(key, c, half);
-	if (P.planned && P.plan_sig == s)
+	if (P.planned && P.plan_sig == s) {
 		for (int i = 0; i < QD_LANES; i++)
 			P.want[i] = P.plan[i];
-	else {
+		E.up = E.plan_up;
+	} else {
 		const int was[3] = {P.want[0], P.want[1], P.want[2]};
 		voicing(key, c, half, was, P.want);
+		if (halves()) {
+			E.up = half ? E.up && E.on : raised(c, vw.step - 1u);
+			for (int i = 0; i < QD_LANES; i++)
+				P.want[i] += E.up && P.want[i] ? 12 : 0;
+		}
 	}
 	P.sig = s;
 	P.planned = P.shape = 0;
@@ -200,7 +275,7 @@ static void held_step(uint32_t k)
 	} else if (!P.want[2] && !P.planned) {
 		int o[3];
 		voicing(vw.key, c, now, P.want, o);     /* (room for three again) */
-		P.want[2] = o[2];
+		P.want[2] = o[2] + (halves() && E.up ? 12 : 0);
 	}
 	if (P.planned && P.plan_sig != sig(key, next, half))
 		P.planned = 0;                          /* (another harbor has come up since) */
@@ -216,6 +291,11 @@ static void plan(void)
 	int key, half;
 	const chord_def *next = ahead(vw.step - 1u, &left, &key, &half);
 	voicing(key, next, half, P.want, P.plan);
+	if (halves()) {
+		E.plan_up = half ? E.up && E.on : raised(next, vw.step - 1u + left);
+		for (int i = 0; i < QD_LANES; i++)
+			P.plan[i] += E.plan_up && P.plan[i] ? 12 : 0;
+	}
 	P.plan_sig = sig(key, next, half);
 	P.planned = P.shape = 1;
 }
@@ -266,8 +346,7 @@ static void held_tick(uint32_t inc)
 }
 /* ---- the hum's second voice: the second of Room tone's two rolls, six chords of a quarter of the length, round and round over the
  * first's and at its own length, so that the two never lie the same way twice in 16 minutes. Nothing falls between its notes ---- */
-static struct { uint32_t from, next; uint8_t at, turn, slow, cool, todo; uint8_t want[QD_LANES], on[QD_LANES]; } B;
-static uint32_t second_len(void) { return (uint32_t)second_steps(B.at, B.turn) << B.slow; }
+static uint32_t second_len(void) { return (uint32_t)second_steps(B.at, B.at + 1, B.turn) << B.slow; }
 static void second_ends(void)
 {
 	for (int i = 0; i < QD_LANES; i++) {
@@ -275,6 +354,12 @@ static void second_ends(void)
 			second(i, 0);
 		B.on[i] = 0;
 	}
+}
+static void second_told(uint32_t k)     /* what the page says of it */
+{
+	vw.evolve = (uint8_t)(!E.on ? 0 : E.swap ? 2 : 1);
+	vw.lift = (uint8_t)(E.on && E.lift < NONE ? E.lift + 1u : 0u);
+	vw.evolve_s = !E.on || !B.next ? 0.0f : 0.001f * beat_ms() * (float)(second_end() - k + (E.swap ? 0u : (E.wait - 1u) * LOOP));
 }
 static void second_beat(uint32_t k)
 {
@@ -284,9 +369,10 @@ static void second_beat(uint32_t k)
 		B.next = 0;
 		return;
 	}
-	if (!B.next)
-		B.at = B.turn = 0;
-	else {
+	if (!B.next) {
+		B.at = B.turn = E.swap = 0;
+		E.wait = (uint8_t)(E.on ? 3 + toss(3) : 1);
+	} else {
 		B.todo = 1;                     /* (the processor may have taken a note, or given it back) */
 		if (slow != B.slow) {
 			B.slow = slow;
@@ -301,11 +387,14 @@ static void second_beat(uint32_t k)
 	B.from = k;
 	B.next = k + second_len();
 	int n[3];
+	if (!B.at)
+		evolve();
 	chord_drawn(&PROG(QD_SECOND)[B.at], vw.key, 0, n);
+	const int up = E.on ? (B.at == E.lift ? 12 : 0) - (E.swap ? 12 : 0) : 0;
 	B.todo = 1;
 	manner[1] = 0.45f * rf();
 	for (int i = 0; i < QD_LANES; i++) {
-		B.want[i] = (uint8_t)n[i];
+		B.want[i] = (uint8_t)(n[i] + up);
 		B.on[i] = 0;                    /* (struck again, from where it is) */
 	}
 }
@@ -476,6 +565,8 @@ void pads_beat(uint32_t k)
 	else if (HELD) {
 		held_step(k);
 		second_beat(k);
+		if (E.on || vw.evolve)
+			second_told(k);
 	} else
 		rhodes_chord(k);
 }

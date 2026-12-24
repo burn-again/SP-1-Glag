@@ -175,7 +175,7 @@ int drawn_steps(const chord_def *c, int half)
 	const int i = (int)(c - PROG(QD_ROOM)), p = i / 6 * 32, a = p + DRAWN[i % 6], b = p + DRAWN[i % 6 + 1];
 	return drawn(a, half ? (a + b) / 2 : b, 64);
 }
-int second_steps(int chord, int turn) { return drawn(turn % 7 * 32 + DRAWN[chord], turn % 7 * 32 + DRAWN[chord + 1], 20); }
+int second_steps(int chord, int to, int turn) { return drawn(turn % 7 * 32 + DRAWN[chord], turn % 7 * 32 + DRAWN[to], 20); }
 int in_chord(int note)
 {
 	const chord_def *c = &PROG(vw.prog)[vw.chord];
@@ -766,6 +766,7 @@ void qd_init(uint32_t seed)
 	room_init(seed);
 	drums_init(seed);
 	airs_init(seed);
+	pads_init(seed);
 	saws_init(seed);
 	for (int c = 0; c < GL_NCH; c++)
 		gl_ch_gain(c, 1.0f);

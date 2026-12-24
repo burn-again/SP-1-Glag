@@ -52,6 +52,7 @@ EXPORT void qw_light(int on) { qd_light(on); }
 EXPORT void qw_fader(int f, float v) { qd_fader(f, v); }
 EXPORT void qw_buttons(uint32_t down) { qd_buttons(down); }
 EXPORT void qw_rock(int stop) { qd_rock(stop); }
+EXPORT void qw_evolve(int how) { qd_evolve(how); }
 EXPORT int qw_character(int h, int k) { return qd_character(h, k); }
 EXPORT void qw_hands(void) { qd_hands(); }
 EXPORT void qw_skip(int n) { ms += (uint32_t)n; qd_skip((uint32_t)n); }
@@ -71,8 +72,8 @@ EXPORT float *qw_state(void)
 		st[i] = h[i];
 	for (int i = 0; i < 16; i++)
 		st[48 + i] = qd_place(i / 4, i % 4);
-	const float more[13] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest, v->to, v->turn, v->hard, v->soft, v->remix, v->noir, v->noir_bar};
-	for (int i = 0; i < 13; i++)
+	const float more[16] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest, v->to, v->turn, v->hard, v->soft, v->remix, v->noir, v->noir_bar, v->evolve, v->evolve_s, v->lift};
+	for (int i = 0; i < 16; i++)
 		st[64 + i] = more[i];
 	for (int l = 0; l < QD_ALL; l++) {
 		const qd_lane_view *p = &v->lane[l];

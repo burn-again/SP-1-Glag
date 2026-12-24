@@ -68,6 +68,9 @@ int main(void)
 	static const signed char pin[4] = {SCN_PINS};
 	static const float at[4] = {SCN_AT};
 	qd_init(SCN_SEED);
+#ifdef SCN_EVOLVE
+	qd_evolve(1);
+#endif
 	for (int i = 0; i < 4; i++) {
 		qd_fader(i, at[i]);
 		if (pin[i] >= 0)

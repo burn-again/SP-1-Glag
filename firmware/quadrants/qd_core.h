@@ -49,7 +49,7 @@ extern const uint8_t PROG_AT[QD_PROGS + 1];     /* where each begins */
 void chord_seven(const chord_def *c, int key, int n[7]);        /* those tones' MIDI notes, the root from A2 to G sharp 3 less what is over a tritone */
 int chord_drawn(const chord_def *c, int key, int half, int out[3]);      /* Room tone's, as its hum plays them (0: another's); out 0: how many halves such a chord has */
 int drawn_steps(const chord_def *c, int half);          /* its sixteenths, or those of its first half */
-int second_steps(int chord, int turn);  /* those of a chord of the second voice's, on its turn'th time round */
+int second_steps(int chord, int to, int turn);          /* those from one chord of the second voice's to another, on its turn'th time round */
 
 /* a line as rolled. The seed sets these; the presets read them */
 #define ROOT (-1)
@@ -302,6 +302,7 @@ void off_ask(void);                     /* its visitor at the slow end begins; a
 void off_beat(int t);
 
 /* ---- pads.c ---- */
+void pads_init(uint32_t seed);
 int pad_air(void);                      /* the light pad that plays (AIR_), or 0: one on Glag's voices */
 int pad_holds(void);                    /* it holds its notes, and does not strike them */
 void pads_worn(void);                   /* another pad has been put on */

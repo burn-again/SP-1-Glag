@@ -14,6 +14,9 @@ Every harbor has an arp and a pad that no other has, on a voice that no other ha
 Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
+**On trial, page only: 0.13 A/B.** In Room tone the page plays either A, 0.12 as it is, or B, with [the octaves on the move](#room-tones-chords). The firmware file is still
+0.12's; the source has B switched off (`qd_evolve`).
+
 **New in 0.12,** in Room tone (0000): the hum's [two piano rolls](#room-tones-chords) play at once, as two voices, each with its own loop, envelope and wandering filter. The first swells and
 the second is struck.
 
@@ -82,6 +85,12 @@ second of each row closes up as it falls. The second voice's chords stand on the
 
 Not the rolls': the notes' shapes (`own` in `pads.c`). They go by the note's length, and each chord decides anew how far a voice leans from struck to swelling: the first voice is loudest after 10 to 58 % of
 a note and sinks to 0.5 to 0.7 of that, the second after 1 to 10 % and to 0.3 to 0.45. The first lets go a moment before the next chord; the second's notes run into each other.
+
+**On trial, B.** After two to four loops of the second voice, by its own dice, the two swap octaves for one loop: the second plays as it was drawn and the first an octave higher. The
+first's chords don't begin where that loop does, so one is up if a third of it or more lies in the swap, for all of its time. Both voices are then low together for about a second a swap.
+And one chord in six is lifted an octave by itself, never the same one twice running: another in each loop of the second voice, and in each row of the first's outside a swap. The highest note becomes 659 Hz;
+from 330 up a note's overtones are shut off by degrees, or they would alias. Two runs of ten minutes had notes less than 25 Hz apart under 131 Hz for 49 and 53 % of the time, and A for 59. B costs 49.8 / 56.1,
+at 1/8 56.7 / 60.0 and at x4 51.5 / 59.4.
 
 At 1/4 and 1/8 a chord lasts two and four times as long. The hammer and the slow visitor take their notes from these chords too.
 
