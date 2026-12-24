@@ -53,6 +53,7 @@ EXPORT void qw_fader(int f, float v) { qd_fader(f, v); }
 EXPORT void qw_buttons(uint32_t down) { qd_buttons(down); }
 EXPORT void qw_rock(int stop) { qd_rock(stop); }
 EXPORT void qw_evolve(int how) { qd_evolve(how); }
+EXPORT void qw_swap(void) { qd_swap(); }
 EXPORT int qw_character(int h, int k) { return qd_character(h, k); }
 EXPORT void qw_hands(void) { qd_hands(); }
 EXPORT void qw_skip(int n) { ms += (uint32_t)n; qd_skip((uint32_t)n); }

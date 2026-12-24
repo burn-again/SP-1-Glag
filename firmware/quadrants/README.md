@@ -14,8 +14,8 @@ Every harbor has an arp and a pad that no other has, on a voice that no other ha
 Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**On trial, page only: 0.13 A/B.** In Room tone the page plays either A, 0.12 as it is, or B, with [the octaves on the move](#room-tones-chords). The firmware file is still
-0.12's; the source has B switched off (`qd_evolve`).
+**On trial, page only: 0.14 A/B/C.** In Room tone the page plays A, 0.12 as it is; B, with [the octaves on the move](#room-tones-chords), as in 0.13; or C, the same but up an octave, a 5th or a 7th. The firmware file is still
+0.12's; the source has B and C switched off (`qd_evolve`).
 
 **New in 0.12,** in Room tone (0000): the hum's [two piano rolls](#room-tones-chords) play at once, as two voices, each with its own loop, envelope and wandering filter. The first swells and
 the second is struck.
@@ -91,6 +91,10 @@ first's chords don't begin where that loop does, so one is up if a third of it o
 And one chord in six is lifted an octave by itself, never the same one twice running: another in each loop of the second voice, and in each row of the first's outside a swap. The highest note becomes 659 Hz;
 from 330 up a note's overtones are shut off by degrees, or they would alias. Two runs of ten minutes had notes less than 25 Hz apart under 131 Hz for 49 and 53 % of the time, and A for 59. B costs 49.8 / 56.1,
 at 1/8 56.7 / 60.0 and at x4 51.5 / 59.4.
+
+**On trial, C.** B, but whatever goes up, the lifted chords and the first voice's in a swap, goes up an octave, a 5th or a 7th: by the dice, and never what that voice went up by the last time.
+A chord moves whole, in steps of D Dorian, so a 5th or a 7th is as the scale has it there (B's 5th is a diminished one). In a swap the second voice still drops an octave.
+Two runs of ten minutes: no interval and no lifted chord twice running in either voice, and notes less than 25 Hz apart under 131 Hz for 57 and 54 % of the time. It costs what B does.
 
 At 1/4 and 1/8 a chord lasts two and four times as long. The hammer and the slow visitor take their notes from these chords too.
 

@@ -70,7 +70,8 @@ typedef struct {
 	uint8_t changes;                /* counts up as the four bars into a harbor end */
 	int8_t stop, stop_to;           /* the rocker's stop, -3 the drone (1/8) .. 2 the rush (x4); and the one tapped to, from the next beat */
 	uint8_t guest;                  /* what has come in at its end: 1 + the harbor's code, 17 + on the fast side, or 0 */
-	uint8_t evolve, lift;           /* Room tone's octaves (qd_evolve): 0 as drawn, 1 on the move, 2 swapped now; and which chord of the second voice's is lifted, 1..6, or 0 */
+	uint8_t evolve, lift;           /* Room tone's chords on the move (qd_evolve): bit 0, they are; bit 1, swapped now; from bit 2, how many steps of the scale the
+	                                 * first voice is up. And of the second voice's, the chord that is lifted this time round, 1..6 or 0, and from bit 3 how many steps */
 	float evolve_s;                 /* seconds to the next swap, or to the end of this one */
 	uint8_t noir, noir_bar;         /* City pop's way down: 0 not on, 1 the dub, 2 the drift, 3 the noir band, 4 the dub back up; and its bar, from 1 */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
@@ -103,7 +104,8 @@ int qd_own(int h, int q);              /* the preset part q has there: the harbo
 int qd_hard(int h);                     /* how percussive it is, 0..100: which way a slider bends home on its way there */
 const qd_harbor *qd_harbor_at(int h);   /* h: the code F1 F2 F3 F4 as a number, 0..15 */
 int qd_character(int h, int k);          /* a harbor's envelope, filter, gate, echo length, glue, swing: char.c's numbers */
-void qd_evolve(int how);         /* Room tone's octaves: 0 as drawn (as it starts), 1 on the move, 2 the same and swapped as the second voice's loop next begins */
+void qd_evolve(int how);         /* Room tone's chords: 0 as drawn (as it starts), 1 octaves on the move, 2 an octave, a fifth or a seventh */
+void qd_swap(void);              /* and the two voices swapped as the second one's loop next begins */
 void qd_rock(int stop);                 /* the page's buttons: the rocker straight to a stop, -3 (1/8) to 2 (x4) */
 /* every note as it plays: the lane, the MIDI note, velocity 1..127 (0: the note ends) and the
  * time in ms. For the page's picture and the checks; the firmware leaves it unset. */

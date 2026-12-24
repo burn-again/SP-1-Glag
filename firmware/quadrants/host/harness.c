@@ -69,7 +69,7 @@ int main(void)
 	static const float at[4] = {SCN_AT};
 	qd_init(SCN_SEED);
 #ifdef SCN_EVOLVE
-	qd_evolve(1);
+	qd_evolve(SCN_EVOLVE);
 #endif
 	for (int i = 0; i < 4; i++) {
 		qd_fader(i, at[i]);
