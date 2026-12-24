@@ -350,8 +350,10 @@ static struct {
 	float bed, want, f[2], ft[2], s[4], roof[4];        /* the rain's level and bands, 1.0 = 2^18; the low-pass, a side each */
 	struct { float g, k, pan, f, lo, bp; int wait; } drop[KNOCKS];
 	float pat[2][4];                /* what takes the mids and the highs off them */
+	float pace, to, often, gap, turn;       /* how fast they fall, where that is going, and what it makes of the chance; in a sputter, the ms to the next and how that changes */
+	int in, left;                   /* ms to the next of a sputter, or of quiet after it; how many it has left */
 	struct { uint32_t ph; float inc, to, g, k; int wait; } drip[3];
-	uint8_t np, wet;                /* wet: something of it still sounds, or is falling */
+	uint8_t np, wet, tick;          /* wet: something of it still sounds, or is falling */
 } rn = {.r = 0x2545F491u, .f = {0.10f, 0.18f}, .ft = {0.10f, 0.18f}};
 static void storm_rolled(void)
 {
@@ -375,6 +377,38 @@ static void knock(float g, int wait)
 			rn.drop[j].wait = wait;
 			return;
 		}
+}
+/* soft ones all the time, more of them in a gust. They slow down and speed up, going somewhere new every two seconds or so; and
+ * every five they sputter: three to nine, one after another, closer and closer or further and further apart, then nothing for a
+ * moment. A ms of it */
+#define PATTER 0.024f
+static void patter(float gust)
+{
+	if (rn.tick++ % 32u == 0u) {
+		if (rdice() < 0.016f)
+			rn.to = 2.0f * rdice() - 1.0f;
+		rn.pace += (rn.to - rn.pace) * 0.047f;
+		rn.often = PATTER * exp2_(1.2f * rn.pace);
+	}
+	if (rn.in > 0) {
+		if (--rn.in == 0 && rn.left > 0) {
+			knock(0.13f + 0.12f * rdice(), 1);
+			rn.in = 1 + (int)(rn.gap * (0.8f + 0.4f * rdice()));
+			rn.gap *= rn.turn;
+			if (--rn.left == 0)
+				rn.in += 80 + (int)(420.0f * rdice());
+		}
+		return;
+	}
+	if (rdice() < 0.0002f) {
+		rn.left = 3 + (int)(7.0f * rdice());
+		rn.gap = 40.0f + 60.0f * rdice();
+		rn.turn = 0.86f + 0.30f * rdice();
+		rn.in = 1 + (int)(150.0f * rdice());
+	} else if (rdice() < rn.often * (0.3f + 0.7f * gust)) {
+		const float g = rdice();
+		knock(0.06f + 0.34f * g * g * g, 1);
+	}
 }
 static void drip(int note, float vel, int wait)
 {
@@ -420,18 +454,14 @@ static void storm_step(uint32_t k)
 #define ROOF 0.6478f                            /* 2 sin(pi * 1262 / 12000): the low-pass, 12 dB an octave, no peak */
 #define BED 2.04f
 #define KNOCK 139000.0f
-#define PATTER 0.034f                           /* the chance of a soft drop in a ms, in the heaviest gust */
 #define PAT 0.2611f                             /* 500 Hz: the drops', 24 dB an octave */
 static int rain_ms(int32_t sum[2][12])
 {
 	const float out = mute ? 0.9f : 1.0f;
 	const float want = vw.playing && !mute && KIND == RAIN ? rn.want : 0.0f, was = rn.bed;
 	int any = 0, close = 0, due = 0;
-	/* soft ones all the time, more of them in a gust */
-	if (want > 0.0f && rdice() < PATTER * (0.3f + 0.7f * was)) {
-		const float g = rdice();
-		knock(0.06f + 0.34f * g * g * g, 1);
-	}
+	if (want > 0.0f)
+		patter(was);
 	uint32_t x = rn.r;
 	rn.bed += (want - was) * (mute ? 0.05f : 0.004f);
 	if (rn.bed < 1e-4f)

@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.11.1, "Rain on the roof"; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.11.2, "Rain on the roof"; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -11,8 +11,11 @@ Notes are made, bent and played inside the instrument. No MIDI comes in or goes 
 
 Every harbor has an arp and a pad that no other has, on a voice that no other has.
 
-Nobody has heard 0.11.1 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
+Nobody has heard 0.11.2 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
+
+**New in 0.11.2,** also in Room tone: the hum has two wandering filters, one on the lowest note and one on the two above, and no longer hisses. Its warble
+slows down, speeds up and sputters, and so do the rain's drops.
 
 **New in 0.11.1,** also in Room tone: its tempo is 90 BPM, the piano rolls', and the chords change where they do there. The rain's drops are smooth, with no noise in them,
 and drops and wash are at 60 % of the volume they had.
@@ -365,7 +368,7 @@ Glag's own Choir and Cello keep to envelopes of their own, which is why those tw
 
 | Pad | Code | How it is made |
 |---|---|---|
-| Hum | 0000 | one tone and a few overtones; two oscillators a third of a hertz apart; three notes as loud as each other, which each come and go by a third |
+| Hum | 0000 | one tone and a few overtones; two oscillators 0.15 to 0.8 Hz apart, wandering; now and then three to seven soft dips in a row; three notes as loud as each other, which each come and go by a third; two slow filters whose speeds wander, one on the lowest note and one on the two above. Its table is read on a line between its points, at 12 kHz: in steps, notes this low hiss |
 | Bowed iron | 0001 | an iron bar's partials, 1, 1.51, 2.42 and 3.76, each with a loudness that wanders |
 | Choir | 0011 | overtones shaped as oo and as ah, a vibrato that comes in late |
 | Turning wind | 0100 | white noise through resonances on the chord, each loudest in turn, once a bar |
@@ -391,7 +394,7 @@ Three lines each, with their own dice, but for the music box, which has one. The
 |---|---|---|---|
 | 1 | Grains | the last 1.37 s of the mix | a loop of sixteen, each step a piece from 2 to 7 sixteenths ago; bursts an octave up; pieces backwards. High up, fifths, fourths and stutters |
 | 2 | Tape haze | the echo's own tape, 4.1 s | read at half speed, backwards, and at a quarter speed, with wow. High up the haze goes back onto the tape. Four minutes of that at full does not build up |
-| 3 | Tuned rain | noise and sines | rain on the roof, heard from inside the house: two low bands of noise in gusts, through a low-pass at 1.26 kHz (60 % of the way from 20 Hz to 20 kHz); about twenty soft drops a second, most of them faint, each one blow on a resonance at 160 to 380 Hz, with a low-pass of 24 dB an octave at 500 Hz over them all; and drips that each rise into a note of the chord. High up, a downpour |
+| 3 | Tuned rain | noise and sines | rain on the roof, heard from inside the house: two low bands of noise in gusts, through a low-pass at 1.26 kHz (60 % of the way from 20 Hz to 20 kHz); soft drops, most of them faint, at a pace that wanders between about 2 and 40 a second, with some ten sputters of three to nine a minute; each is one blow on a resonance at 160 to 380 Hz, with a low-pass of 24 dB an octave at 500 Hz over them all; and drips that each rise into a note of the chord. High up, a downpour |
 | 4 | Frozen chords | a second of the reverb | caught early in each chord and held as a drone, with an octave below and bright pieces above. High up it is chopped by its row |
 | 5 | Music box | its own voice, after Glag's | 0010: one of four phrases of six to eight of the chord's notes, a note every 0.36 s at every rocker stop, then 6 to 14 s of nothing |
 
@@ -435,7 +438,7 @@ Average / worst block:
 
 | Place | x1 | 1/8, with its visitor | x4, with its visitor |
 |---|---|---|---|
-| Room tone | 47.5 / 53.9 | 54.4 / 59.0 | 49.3 / 57.1 |
+| Room tone | 50.3 / 56.7 | 57.3 / 60.6 | 52.1 / 59.9 |
 | Hammer room | 42.5 / 47.1 | 47.2 / 51.2 | 43.3 / 47.9 |
 | Off-world | 49.5 / 55.2 | 52.9 / 59.3 | 48.5 / 55.3 |
 | Doom | 49.1 / 55.0 | 52.0 / 58.5 | 49.3 / 55.4 |
@@ -471,7 +474,7 @@ Down to noir:
 | from noir into another harbor | 52.4 / 63.5 |
 | noir with a punch-in | 51.7 to 55.3 / 58.1 to 62.3 |
 
-Off-world, Clashing loops, City pop, Everything and noir were measured for 0.10, Room tone for 0.11.1. The rest is 0.9.1's, and a little lower now: Glag clears its buffers faster.
+Off-world, Clashing loops, City pop, Everything and noir were measured for 0.10, Room tone for 0.11.2. The rest is 0.9.1's, and a little lower now: Glag clears its buffers faster.
 
 To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
 chord, the kit's map, the sea and the patch are spread over the blocks between. A part that changes is dealt its new lines over
@@ -529,7 +532,7 @@ each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's m
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 492 KB of flash (55%), 248,812 of 262,144 B of RAM (95%).
+Firmware: 494 KB of flash (55%), 248,940 of 262,144 B of RAM (95%).
 
 ## Files
 

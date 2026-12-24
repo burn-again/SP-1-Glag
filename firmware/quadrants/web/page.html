@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.11.1</title>
-<meta name="claude:search" content="Quadrants 0.11.1: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.11.2</title>
+<meta name="claude:search" content="Quadrants 0.11.2: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -134,7 +134,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.11.1</small></h1>
+  <div><h1>Quadrants <small>0.11.2</small></h1>
   <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
@@ -309,7 +309,7 @@ const TEXS = [
     l: [["Crumbs, 16 steps", 16, 60], ["Octave bursts, 7 at half speed", 7, 60], ["Backwards, 5 at a third", 5, 60]] },
   { n: "Tape haze", w: "The echo's own tape read slowly, an octave down, then backwards, then two octaves down.",
     l: [["Half speed, 8 beats", 8, 60], ["Backwards, 6 beats", 6, 60], ["Quarter speed, 3 long steps", 3, 60]] },
-  { n: "Tuned rain", w: "Rain on the roof, heard from inside the house: a low wash in gusts, soft single drops, and drips that each rise into a note of the chord.",
+  { n: "Tuned rain", w: "Rain on the roof, heard from inside the house: a low wash in gusts, soft single drops that slow down, speed up and sputter, and drips that each rise into a note of the chord.",
     l: [["Rain, a gust a beat", 8, 60], ["Drops, 16 steps", 16, 60], ["Drips, 11 at half speed", 11, 72]] },
   { n: "Frozen chords", w: "It catches a second of the reverb early in each chord and holds it as a drone.",
     l: [["The drone and its chop", 16, 60], ["An octave down, 4 beats", 4, 60], ["An octave up, 7 at half speed", 7, 60]] },
@@ -324,7 +324,7 @@ const PADS = [
   { n: "Pad", w: "A soft pad. Notes two chords share are held; the others go to the nearest.", l: held },
   { n: "Dub chords", w: "Three notes of saw, short, off the beat, one in four thrown into the echo.", l: struck },
   { n: "Rhodes", w: "A comping hand. Each bar deals one of four rhythms.", l: struck },
-  { n: "Hum", w: "Three soft tones, a chord. Halfway through, each chord falls an octave.", l: [["The lowest, two steps a chord", 12, 17], ["The middle one", 12, 24], ["The highest", 12, 32]] },
+  { n: "Hum", w: "Three soft tones, a chord. Halfway through, each chord falls an octave. The lowest has one slowly wandering filter, the other two have another.", l: [["The lowest, two steps a chord", 12, 17], ["The middle one", 12, 24], ["The highest", 12, 32]] },
   { n: "Bowed iron", w: "The four partials of an iron bar on the chord's root, each pressed harder and softer on its own.", l: [held[0], ["Two more of its partials", 4, 26], ["Iron has no third voice", 4, 45]] },
   { n: "Choir", w: "Three low voices whose vowel goes between oo and ah.", l: held },
   { n: "Turning wind", w: "Nothing but noise, through resonances on the chord. Once a bar each note has its turn to be loudest.", l: held },

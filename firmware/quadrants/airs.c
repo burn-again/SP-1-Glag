@@ -300,6 +300,73 @@ static void run(air *v, uint32_t ia, uint32_t ib, uint32_t da, uint32_t db)
 	v->ga = ga;
 	v->gb = gb;
 }
+/* the same for the hum, whose notes are so low that the table's 512 steps are heard as hiss: from each point on a line to the next.
+ * With nothing above 1.6 kHz in them, they are worked out at 12 kHz, as the wind is */
+static inline int32_t between(const uint32_t *w, uint32_t p, uint32_t g)
+{
+	const int32_t x = both(w[p >> 23], g, 0), y = both(w[((p >> 23) + 1u) & (WAVE - 1u)], g, 0);
+	return x + (int32_t)(((int64_t)(y - x) * (int32_t)(p >> 7 & 0xFFFFu)) >> 16);
+}
+static void run_low(air *v, uint32_t ia, uint32_t ib, uint32_t da, uint32_t db)
+{
+	uint32_t pa = v->pa, pb = v->pb, ga = v->ga, gb = v->gb;
+	const uint32_t *w = W.word;
+	ia += ia;
+	ib += ib;
+	for (int i = 1; i < N; i += 4) {
+		ga = plus(ga, da);
+		gb = plus(gb, db);
+		sum[i][0] += between(w, pa, ga);
+		sum[i][1] += between(w, pb, gb);
+		sum[i + 2][0] += between(w, pa + ia, ga);
+		sum[i + 2][1] += between(w, pb + ib, gb);
+		pa += 2u * ia;
+		pb += 2u * ib;
+	}
+	v->pa = pa;
+	v->pb = pb;
+	v->ga = ga;
+	v->gb = gb;
+}
+/* and its two filters, one for the lowest note and one for the two above: each opens and shuts in a time of its own that
+ * wanders, 3 to 30 seconds a turn, and the beat of its two oscillators slows down and speeds up with it (pace, of the beat
+ * in the table). A ms of one; 0 shut to 1 open */
+static struct { uint32_t ph, inc; float rate, to, pace; uint8_t n; } slow_[2];
+static float wander(int i)
+{
+	if (slow_[i].n++ % 64u == 0u) {         /* (its speed, sixteen times a second) */
+		if (unit() < 0.016f)
+			slow_[i].to = white();
+		slow_[i].rate += (slow_[i].to - slow_[i].rate) * 0.038f;
+		slow_[i].pace = exp2_(1.2f * slow_[i].rate);
+		slow_[i].inc = (uint32_t)(4294967.296f * (i ? 0.13f : 0.075f) * slow_[i].pace);
+	}
+	slow_[i].ph += slow_[i].inc;
+	return 0.5f + 0.5f * sine(slow_[i].ph);
+}
+/* every eight seconds or so one of the two sputters: three to seven soft dips of 4 dB, a tenth to a quarter of a second each, closer and
+ * closer or further and further apart. A ms of it: how loud */
+static struct { uint32_t ph, inc; float turn; int left, who; } dip;
+static float sputter(void)
+{
+	if (!dip.left) {
+		if (unit() < 0.00012f) {
+			dip.left = 3 + (int)(5.0f * unit());
+			dip.who = unit() < 0.5f;
+			dip.inc = (uint32_t)(4294967296.0f / (110.0f + 150.0f * unit()));
+			dip.turn = 0.84f + 0.36f * unit();
+		}
+		return 1.0f;
+	}
+	const uint32_t was = dip.ph;
+	dip.ph += dip.inc;
+	if (dip.ph < was) {
+		dip.ph = 0;
+		dip.left--;
+		dip.inc = (uint32_t)((float)dip.inc * dip.turn);
+	}
+	return 0.8f + 0.2f * sine(dip.ph + 0x40000000u);
+}
 /* one of the wind's resonances; how loud its noise must be for the sound to be as loud at any pitch */
 static float narrow(float hz, float wide, float *c, float *r)
 {
@@ -372,14 +439,20 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 		for (int i = 0; i < N / 2; i++)
 			hiss[i] = white();
 	float breath = 0.0f, open_ = 0.0f;
+	const int hum = S.kind == AIR_HUM;
+	float filter[2] = {1.0f, 1.0f};
+	for (int i = 0; i < 2 && hum; i++)
+		filter[i] = 0.25f + 0.75f * wander(i);
+	const float dips = hum ? sputter() : 1.0f;
 	for (int i = 0; i < LINES; i++) {
 		air *p = &V[i];
 		if (!p->stage)
 			continue;
 		float to = shape(p) * p->vel * level * d->loud[i];
 		float open = tone * (0.12f + 0.88f * p->open);
-		open = open > 1.0f ? 1.0f : open;
+		open = (open > 1.0f ? 1.0f : open) * filter[i > 0];
 		open_ = open > open_ ? open : open_;
+		to *= dip.who == (i > 0) ? dips : 1.0f;
 		if (S.kind == AIR_WIND) {               /* each note loudest in its turn, once a bar */
 			float x = bar - (float)i * (1.0f / 3.0f);
 			x += x < 0.0f ? 1.0f : 0.0f;
@@ -416,10 +489,10 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 		}
 		const float za = 1.0f - d->part * (1.0f - p->z[0]), zb = d->apart ? 1.0f - d->part * (1.0f - p->z[1]) : za;
 		const float x = MOVES(S.kind) ? S.col ? S.go : 1.0f - S.go : open;
-		run(p, (uint32_t)(hz * d->a[i] * TURNS), (uint32_t)((hz * d->b[i] + d->beat) * TURNS), pair(p->ga, to * za * (1.0f - x), to * za * x), pair(p->gb, to * zb * (1.0f - x), to * zb * x));
+		(hum ? run_low : run)(p, (uint32_t)(hz * d->a[i] * TURNS), (uint32_t)((hz * d->b[i] + d->beat * (hum ? slow_[i > 0].pace : 1.0f)) * TURNS), pair(p->ga, to * za * (1.0f - x), to * za * x), pair(p->gb, to * zb * (1.0f - x), to * zb * x));
 		breath += to;
 	}
-	if (S.kind == AIR_WIND)
+	if (S.kind == AIR_WIND || hum)          /* (the samples between) */
 		for (int i = 0; i < N; i += 2)
 			for (int k = 0; k < 2; k++) {
 				sum[i][k] = (S.last[k] >> 1) + (sum[i + 1][k] >> 1);
@@ -470,6 +543,15 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 void airs_init(uint32_t seed)
 {
 	rn = seed ^ 0xC2B2AE35u;
+	slow_[0].ph = seed * 40503u;
+	slow_[1].ph = seed * 2654435761u;
+	slow_[0].rate = slow_[0].to = slow_[1].rate = slow_[1].to = 0.0f;
+	slow_[0].n = 0;
+	slow_[1].n = 32;                        /* (never both in one ms) */
+	slow_[0].inc = slow_[1].inc = 0;
+	slow_[0].pace = slow_[1].pace = 1.0f;
+	dip.ph = 0;
+	dip.left = dip.who = 0;
 	S.kind = S.next = S.wait = S.late = S.fresh = S.col = 0;
 	S.at = WAVE;
 	S.slow = seed & 0xFFFu;
