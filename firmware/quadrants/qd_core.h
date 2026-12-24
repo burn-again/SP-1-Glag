@@ -253,7 +253,7 @@ void saws_chord(const int n[4]);        /* the root, fifth, third and seventh, f
 void saws_end(float s);                 /* let go: seconds to -60 dB */
 void saws_how(int alone, int thin);     /* the root alone; twelve saws, from the next chord on */
 void saws_bass(int fifth, int ms);      /* the bass, for so long: the root, or the fifth below it */
-int saws_busy(void);
+extern uint8_t saws_on;                 /* anything of it sounds */
 void saws_mix(float *hl, float *hr, float *e, float *v);
 extern const lane_def BOX[QD_LANES], TENOR[QD_LANES];
 void box_rolled(void);

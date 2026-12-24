@@ -653,17 +653,22 @@ static void tail(const float *l, const float *r, int n)
 
 /* ================================================================ into Glag's mix */
 static float lim = 1.0f, peak;          /* the ceiling's gain; the last ms's loudest, both sides together */
-static void mix(float *hl, float *hr, float *e, float *v, int n)
+/* what else is made here, 24 kHz (on its own, so that the rest of mix() keeps its registers) */
+static __attribute__((noinline)) void others(float *hl, float *hr, float *e, float *v)
 {
-	(void)n;                                /* (24: a ms) */
-	const int kind = KIND;
 	room_mix(hl, hr, e, v);
 	if (drums_busy())
 		drums_mix(hl, hr, e, v);
 	if (airs_busy())
 		airs_mix(hl, hr, e, v);
-	if (saws_busy())
+	if (saws_on)
 		saws_mix(hl, hr, e, v);
+}
+static void mix(float *hl, float *hr, float *e, float *v, int n)
+{
+	(void)n;                                /* (24: a ms) */
+	const int kind = KIND;
+	others(hl, hr, e, v);
 	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
 		had = 0;
 		return;

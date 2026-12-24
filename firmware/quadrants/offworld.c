@@ -94,7 +94,7 @@ static void two(int32_t *o, uint32_t *a, uint32_t *b, uint32_t ip, uint32_t iq, 
 	*a = p - ip;
 	*b = q - iq;
 }
-int saws_busy(void) { return W.on || W.env > 0.0f || W.says_env > 0.0f || W.says_ms > 0; }
+uint8_t saws_on;                        /* anything of it sounds: every harbor asks, every ms */
 /* the chord, in MIDI notes: root, fifth, third, seventh */
 static float hz_of(int note) { return 440.0f * exp2_(((float)note - 69.0f) * (1.0f / 12.0f)); }
 static float deep(float hz)             /* into the octave from 36 Hz */
@@ -117,7 +117,7 @@ void saws_chord(const int n[4])
 		W.few = W.thin;
 	}
 	W.dip = 14;
-	W.on = 1;
+	W.on = saws_on = 1;
 	W.moving = SLIDE;
 }
 void saws_end(float s)
@@ -145,6 +145,7 @@ static void says(int note, float vel, int ms)
 {
 	W.says_hz = hz_of(note);
 	W.says_vel = vel;
+	saws_on = 1;
 	W.says_ms = ms;
 }
 static float glide(float x, float to, float up, float down) { return x < to ? (x + up > to ? to : x + up) : x - down < to ? to : x - down; }
@@ -279,12 +280,14 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 	W.z = z;
 	W.g[0] = g1[0];
 	W.g[1] = g1[1];
+	saws_on = W.on || W.env > 0.0f || W.says_env > 0.0f || W.says_ms > 0;
 	W.ls[0] = l0; W.bs[0] = b0; W.ls[1] = l1; W.bs[1] = b1;
 }
 void saws_init(uint32_t seed)
 {
 	static const struct saws_ Z;
 	W = Z;
+	saws_on = 0;
 	rn = seed ^ 0xA54FF53Au;
 	for (int t = 0; t < TONES; t++) {
 		W.hz[t] = W.to[t] = 100.0f;
