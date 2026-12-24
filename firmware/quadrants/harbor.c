@@ -533,7 +533,7 @@ void sea_patch(void)
 			pt.ch[q][CP_LEVEL] = clamp01((q ? PERC : ARP)[vw.preset[q]].level * (1.25f - 0.25f * o));
 	}
 	pt.ch[1][CP_VERB] = clamp01(PERC[vw.preset[1]].verb + 0.30f * c);
-	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d;
+	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d + (chr.now == 2 ? 0.25f : 0.0f);        /* (Off-world: a longer tail) */
 	pt.g[GP_DELAY] = 0.35f + 0.15f * b + 0.25f * d;
 	sea.hammer = chr.now > 3 || chr.now == 2 ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d);        /* (three harbors have one) */
 	const float p = 0.6f * b * d;

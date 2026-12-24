@@ -59,7 +59,7 @@ const NOTES = [
       ["Living LFO", "Its harbor 1011: both progressions, the pad's tones, slides and swell, the bass, the music box's phrases and the way the tenor makes up its own. It called itself B Lydian. Most of its chords are B major's, so here it says Ionian."],
       ["Glag", "Both progressions. The first is after “Blade Runner's love theme (after a transcription's reading)”, the second “the Twin Peaks theme's own few chords (I, vi, IV, V, diatonic), coloured and slowed”."],
       ["Glag", "The voices of the music box and the tenor. Its piece Neon Rain is “after Vangelis's Blade Runner: a brass swell for the CS-80, a tenor's phrases”."],
-      ["Quadrants 0.9", "The saws are made afresh, to cost less. The reverb is this instrument's light one, not the Living LFO's huge room."],
+      ["Quadrants 0.9", "The saws are made afresh, to cost less. The reverb is this instrument's light one with a longer tail, not the Living LFO's huge room, so the saws are spread wider to make up for it. At 1/4 and 1/8 the pad is turned down a little."],
       ["Quadrants 0.9", "What left: C Lydian and its four chords, the Super voice, the tape haze, the soft hammer and the last-eighth rest."],
       ["Proposed", "That the tenor comes with F1, that the low answers fit the chord sounding when they play, and the fast visitor."],
       ["Here before, left behind", "Wind, noise in gusts. Off-world itself was at 1011, where Doom strums is."]] },

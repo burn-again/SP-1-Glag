@@ -36,7 +36,7 @@ static struct saws_ {
 	float z;                        /* the three of them, as they were */
 	float low_hz, low_env, says_hz, says_env, says_vel;
 	int low_ms, says_ms;            /* how long they are held yet */
-	float env, rel, swell, sweep;
+	float env, rel, swell, sweep, tame;
 	float g[2], ls[2], bs[2];       /* gains as they were: the saws', the sine's; the filters */
 	float lo, ba, hi, loud, f;      /* and what they let through */
 	uint8_t on, dip, alone, thin, few, beat;
@@ -162,6 +162,8 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 		W.swell += (0.12f - W.swell) * 0.2f;
 	} else
 		W.swell += (1.0f - W.swell) * (3.0f / 2500.0f) * slow;
+	/* (slow, the filter all but stands where it is, and it may be where it lets most through) */
+	W.tame = glide(W.tame, vw.stop <= -2 ? 0.75f : 1.0f, 0.0002f, 0.0002f);
 	W.sweep += slow * (1.0f / 59000.0f);
 	W.sweep -= W.sweep >= 1.0f ? 1.0f : 0.0f;
 	W.low_env = W.low_ms > 0 ? glide(W.low_env, 1.0f, 1.0f / 120.0f, 0.0f) : glide(W.low_env, 0.0f, 0.0f, 1.0f / 500.0f);
@@ -191,7 +193,7 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 		W.f = 2.0f * h * (1.0f - h * h * (1.0f / 6.0f));
 	}
 	const float lo = W.lo, ba = W.ba, hi = W.hi, f = W.f, q = 1.48f;
-	const float level = 0.33f * c[CP_LEVEL] * drama.dry * gain[3];
+	const float level = 0.33f * W.tame * c[CP_LEVEL] * drama.dry * gain[3];
 	const float a = level * W.env * W.swell * W.loud;
 
 	/* the tones: their steps, and their weights over their steps (a parabola's slope is as steep as its saw is high) */
@@ -256,7 +258,7 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 			if (saws) {
 				const int32_t x = left[i + 1] - left[i], y = right[i + 1] - right[i], k = mid[i + 1] - mid[i], k3 = k - (k >> 2);
 				g += dg;
-				const float xl = (float)(x + (y >> 2) + k3) * g, xr = (float)(y + (x >> 2) + k3) * g;
+				const float xl = (float)(x + k3) * g, xr = (float)(y + k3) * g;   /* (wide: The Living LFO's great reverb made it so) */
 				l0 += f * b0;
 				yl += gx * xl + gl * l0 + gb * b0;
 				b0 += f * (xl - l0 - q * b0);
@@ -290,7 +292,7 @@ void saws_init(uint32_t seed)
 			W.ph[t][j] = (uint32_t)pick(1 << 20) << 12;
 	}
 	W.low_hz = W.says_hz = 50.0f;
-	W.swell = 1.0f;
+	W.swell = W.tame = 1.0f;
 	W.moving = 1;
 }
 

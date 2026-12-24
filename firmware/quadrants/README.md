@@ -301,6 +301,8 @@ processor is full, and for the Rhodes at 1/8.
 sine and a held bass, both between 36 and 72 Hz. On a new chord it dips, its notes slide over, and it swells for 2.5 seconds. Its filter goes from low-pass
 to band-pass to notch and back in 59 seconds. A saw is the slope of a parabola, so each phase is squared, all twenty are added with their loudness, and only
 the sums are differenced, once a side: about 10 points, sine, bass and filters included, where one of Glag's five-saw pads took 15.6. When the processor is full it plays twelve.
+At 1/4 and 1/8, where the filter all but stands still, it is 2.5 dB down. The Living LFO's great room made it wide; here the reverb is the light one, with a
+longer tail in this harbor, and the saws are spread wider instead.
 
 **Eleven made in `airs.c`,** at 24 kHz, for about half of what the Super costs. They follow each harbor's envelope, filter, gate and dropouts;
 Glag's own Choir and Cello keep to envelopes of their own, which is why those two are not used.
