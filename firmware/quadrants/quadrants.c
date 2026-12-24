@@ -149,7 +149,7 @@ void chord_seven(const chord_def *c, int key, int n[7])
 		n[i] = base + t[i];
 }
 /* Room tone's chords, note for note: the fifth at the bottom, the third, the root on top, a sixth between each; for the second
- * half of its time each is an octave lower, and those of two bars then lie close. The second roll's stand on their roots and stay */
+ * half of its time each is an octave lower, and the second of each phrase then lies close. The second roll's stand on their roots and stay */
 int chord_drawn(const chord_def *c, int key, int half, int out[3])
 {
 	const int i = (int)(c - PROG(QD_ROOM));
@@ -164,6 +164,14 @@ int chord_drawn(const chord_def *c, int key, int half, int out[3])
 	out[1] = i >= 24 ? n[4] - 24 : close ? n[0] - 24 : n[2] - 12 - d;
 	out[2] = i >= 24 ? n[2] - 12 : close ? n[2] - 24 : n[0] - d;
 	return 1;
+}
+/* when they change, in sixteenths from the chord's start: at its half, or its end. The rolls' own times at 90 BPM, off the bar lines as
+ * they are there, to the nearest sixteenth: their shortest chord is 8/7 of a bar in the first and 5/14 in the second */
+int drawn_steps(const chord_def *c, int half)
+{
+	static const uint8_t AT[7] = {0, 8, 12, 14, 16, 24, 32};        /* in half chords */
+	const int i = (int)(c - PROG(QD_ROOM)), p = i / 6 * 32 % 128, a = p + AT[i % 6], b = p + AT[i % 6 + 1], m = i < 24 ? 64 : 20;
+	return ((half ? (a + b) / 2 : b) * m + 3) / 7 - (a * m + 3) / 7;
 }
 int in_chord(int note)
 {

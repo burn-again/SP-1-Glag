@@ -142,13 +142,13 @@ static void now_as(int key, const chord_def *c, int half)       /* this chord's 
 /* Room tone's chords fall an octave halfway through, and to the hum each half is a chord of its own: how many it has, whether
  * this is the second, and its seconds */
 static int halves(void) { return KIND == HUM ? chord_drawn(&PROG(vw.prog)[vw.chord], 0, 0, 0) : 0; }
-static int half_now(uint32_t k) { return halves() == 2 && k - sea.from >= (sea.next - sea.from) / 2u; }
+static int half_now(uint32_t k) { return halves() == 2 && k - sea.from >= sea.mid; }
 static float half_s(void) { return 0.001f * beat_ms() * (float)(sea.next - sea.from) / (float)halves(); }
 /* what comes next, and in how many sixteenths */
 static const chord_def *ahead(uint32_t k, uint32_t *left, int *key, int *half)
 {
 	const chord_def *c = sea_ahead(k, left, key);
-	const uint32_t mid = sea.from + (sea.next - sea.from) / 2u;
+	const uint32_t mid = sea.from + sea.mid;
 	*half = 0;
 	if (halves() == 2 && k < mid && mid - k < *left) {
 		*left = mid - k;

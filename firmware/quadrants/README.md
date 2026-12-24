@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.11, "Rain on the roof"; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.11.1, "Rain on the roof"; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -11,8 +11,11 @@ Notes are made, bent and played inside the instrument. No MIDI comes in or goes 
 
 Every harbor has an arp and a pad that no other has, on a voice that no other has.
 
-Nobody has heard 0.11 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
+Nobody has heard 0.11.1 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
+
+**New in 0.11.1,** also in Room tone: its tempo is 90 BPM, the piano rolls', and the chords change where they do there. The rain's drops are smooth, with no noise in them,
+and drops and wash are at 60 % of the volume they had.
 
 **New in 0.11,** all in Room tone (0000): the hum plays [thirty chords](#room-tones-chords) given as two piano rolls, note for note, and the rain is
 heard from inside the house. The other fifteen harbors play the same samples as in 0.10.
@@ -23,7 +26,7 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 
 | Code | Harbor | Key | BPM | Arp | Kit | Pad | Texture |
 |---|---|---|---|---|---|---|---|
-| 0000 | Room tone | D Dorian | 60 | | the hammer | Hum | Tuned rain |
+| 0000 | Room tone | D Dorian | 90 | | the hammer | Hum | Tuned rain |
 | 0001 | Hammer room | E Phrygian | 52 | | the hammer | Bowed iron | |
 | 0010 | Off-world | B Lydian | 60 | | | Off-world's saws | Music box |
 | 0011 | Doom | E Aeolian | 48 | | | Choir, low | Frozen chords |
@@ -49,7 +52,7 @@ tuned drips need more F3 than the 0.35 it has there.
 Three rows of the character table have a gate nothing plays through at home: 0101 and 1100 have a pad only when F3 comes up, and the
 Rhodes of 1110 is struck, not held. In 1111 the gate takes the place of the breath.
 
-A chord lasts two bars or four; Off-world has both, and Room tone one as well. Tissue and clank,
+A chord lasts two bars or four; Off-world has both. Room tone's keep [times of their own](#room-tones-chords). Tissue and clank,
 Sparse gongs and Chaotic clicks are in the build for later: the page can hold a part to any instrument.
 
 Between harbors each slider drifts by itself, most of all near its middle.
@@ -64,12 +67,13 @@ Between harbors each slider drifts by itself, most of all near its middle.
 | 4 | F G Em G Bdim G |
 | 5 | G Am F Am C Am |
 
-In every phrase the six last four bars, two, one, one, four and four: eighty bars, or 5:20 at 60 BPM. The first four phrases are one piano roll, the fifth the other.
-In the first four the fifth is at the bottom, then the third, then the root, a sixth between each. Halfway through its time a chord falls an octave, and the two-bar
-ones close up as they fall. In phrase 5 the root is at the bottom, and nothing falls. The lowest note is 24.5 Hz, the highest 262. `chord_drawn` in `quadrants.c` places the notes.
+The first four phrases are one piano roll, the fifth the other. Their shortest chord is 8/7 of a bar in the first and 5/14 in the second, at 90 BPM: 3.05 and 0.95 seconds. In every
+phrase the six chords last four, two, one, one, four and four times that, so they are off the bar lines, as they are there. Each starts within 0.11 s of its place on
+the rolls' rulers, on the nearest sixteenth (`drawn_steps`). Once through is 3:30.
+In the first four the fifth is at the bottom, then the third, then the root, a sixth between each. Halfway through its time a chord falls an octave, and the
+second of each phrase closes up as it falls. In phrase 5 the root is at the bottom, and nothing falls. The lowest note is 24.5 Hz, the highest 262. `chord_drawn` in `quadrants.c` places the notes.
 
-Two things are not the rolls': chords there are not on the grid (their shortest is 1.14 bars in the long one and 0.36 in the short one; here both are a bar), and how loud and
-how long each note swells is the hum's own: up in 30 % of its time, 2.5 s at most, and let go a moment before the next.
+Not the rolls': how loud and how long each note swells is the hum's own: up in 30 % of its time, 2.5 s at most, and let go a moment before the next.
 
 At 1/4 and 1/8 a chord lasts two and four times as long. The hammer and the slow visitor take their notes from these chords too.
 
@@ -387,7 +391,7 @@ Three lines each, with their own dice, but for the music box, which has one. The
 |---|---|---|---|
 | 1 | Grains | the last 1.37 s of the mix | a loop of sixteen, each step a piece from 2 to 7 sixteenths ago; bursts an octave up; pieces backwards. High up, fifths, fourths and stutters |
 | 2 | Tape haze | the echo's own tape, 4.1 s | read at half speed, backwards, and at a quarter speed, with wow. High up the haze goes back onto the tape. Four minutes of that at full does not build up |
-| 3 | Tuned rain | noise and sines | rain on the roof, heard from inside the house: two low bands of noise in gusts, about eleven dull drops a second (noise struck through a resonance at 130 to 510 Hz), and drips that each rise into a note of the chord. All the noise goes through a low-pass at 1.26 kHz, 60 % of the way from 20 Hz to 20 kHz. High up, a downpour |
+| 3 | Tuned rain | noise and sines | rain on the roof, heard from inside the house: two low bands of noise in gusts, through a low-pass at 1.26 kHz (60 % of the way from 20 Hz to 20 kHz); about twenty soft drops a second, most of them faint, each one blow on a resonance at 160 to 380 Hz, with a low-pass of 24 dB an octave at 500 Hz over them all; and drips that each rise into a note of the chord. High up, a downpour |
 | 4 | Frozen chords | a second of the reverb | caught early in each chord and held as a drone, with an octave below and bright pieces above. High up it is chopped by its row |
 | 5 | Music box | its own voice, after Glag's | 0010: one of four phrases of six to eight of the chord's notes, a note every 0.36 s at every rocker stop, then 6 to 14 s of nothing |
 
@@ -431,7 +435,7 @@ Average / worst block:
 
 | Place | x1 | 1/8, with its visitor | x4, with its visitor |
 |---|---|---|---|
-| Room tone | 46.5 / 49.4 | 53.0 / 56.9 | 48.5 / 52.7 |
+| Room tone | 47.5 / 53.9 | 54.4 / 59.0 | 49.3 / 57.1 |
 | Hammer room | 42.5 / 47.1 | 47.2 / 51.2 | 43.3 / 47.9 |
 | Off-world | 49.5 / 55.2 | 52.9 / 59.3 | 48.5 / 55.3 |
 | Doom | 49.1 / 55.0 | 52.0 / 58.5 | 49.3 / 55.4 |
@@ -467,7 +471,7 @@ Down to noir:
 | from noir into another harbor | 52.4 / 63.5 |
 | noir with a punch-in | 51.7 to 55.3 / 58.1 to 62.3 |
 
-Off-world, Clashing loops, City pop, Everything and noir were measured for 0.10, Room tone for 0.11. The rest is 0.9.1's, and a little lower now: Glag clears its buffers faster.
+Off-world, Clashing loops, City pop, Everything and noir were measured for 0.10, Room tone for 0.11.1. The rest is 0.9.1's, and a little lower now: Glag clears its buffers faster.
 
 To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
 chord, the kit's map, the sea and the patch are spread over the blocks between. A part that changes is dealt its new lines over

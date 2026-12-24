@@ -8,8 +8,8 @@
 const NOTES = [
   { sum: "Slow chords in a low hum, rain on the roof, and someone hammering far away.",
     does: [
-      ["Pads", "Hum: three soft tones, equally loud, that play every chord just as it was drawn. The fifth is at the bottom, then the third, then the root. Halfway through its time each chord falls an octave, and the two-bar ones then close up. In the last phrase the root is at the bottom and nothing falls. The lowest note is 24.5 Hz, so a small speaker only gives its overtones."],
-      ["Texture", "Tuned rain, heard from inside the house. A low wash in gusts, and about eleven dull drops a second, each a knock between 130 and 510 Hz. A low pass at 1.26 kHz, 60% of the way from 20 Hz to 20 kHz, takes the top off all of it. Its tuned drips need F3 higher than it is here, so they don't play."],
+      ["Pads", "Hum: three soft tones, equally loud, that play every chord just as it was drawn. The fifth is at the bottom, then the third, then the root. Halfway through its time each chord falls an octave, and the second of each phrase closes up as it falls. In the last phrase the root is at the bottom and nothing falls. The lowest note is 24.5 Hz, so a small speaker only gives its overtones."],
+      ["Texture", "Tuned rain, heard from inside the house. A low wash in gusts, and about twenty soft drops a second, most of them faint. A drop is one blow on something that sounds on for 10 to 30 ms, between 160 and 380 Hz, with no noise in it and its mids and highs taken off from 500 Hz up. The wash goes through a low pass at 1.26 kHz, 60% of the way from 20 Hz to 20 kHz. Its tuned drips need F3 higher than it is here, so they don't play."],
       ["Hammer", "Soft. Groups of three, four or six knocks, three of them in the time of four beats, tuned to the chord's root and nearly all reverb."],
       ["Rests", "None of its own. Off-world is the only other harbor without a rest pattern."]],
     why: [
@@ -21,8 +21,9 @@ const NOTES = [
       ["Living LFO v8", "The hammer: “3, 4 or 6 knocks a third slower than the grid, in 3 against the 4, mostly in the reverb”. Its code was carried over, and tuned to the chord."],
       ["Quadrants 0.8", "The hum. Glag's Drone played here until then, as it did in Hammer room and does in Bouncing."],
       ["Quadrants 0.11", "The chords, asked for with two piano rolls and copied from them note by note: the long one is the first four phrases, the short one the fifth. The rain, asked for darker, as it sounds indoors. Before, it was a hiss centred on 2.3 kHz."],
+      ["Quadrants 0.11.1", "The piano rolls' tempo, 90 BPM, and their own times: chords change where they do there, not on the bar lines. The drops lost their noise, and drops and wash are at 60% of the volume they had."],
       ["Quadrants stage 4", "The first rain, one of the four textures made for F3."],
-      ["Proposed", "60 BPM, a bar for each of the rolls' shortest chords, the short roll after the long one, and at first the rain."]] },
+      ["Proposed", "The short roll after the long one, and at first the rain."]] },
   { sum: "The hammer close up, over iron that groans under a bow, with holes cut in both.",
     does: [
       ["Pads", "Bowed iron: the first four partials of an iron bar, on the chord's root. Each gets louder and softer on its own, as a bow presses more or less. It swells in over 2.5 seconds, then darkens over three."],

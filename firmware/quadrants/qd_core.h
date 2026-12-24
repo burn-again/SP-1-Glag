@@ -47,6 +47,7 @@ extern const uint8_t PROG_AT[QD_PROGS + 1];     /* where each begins */
 #define CHORDS_IN(p) (PROG_AT[(p) + 1] - PROG_AT[p])
 void chord_seven(const chord_def *c, int key, int n[7]);        /* those tones' MIDI notes, the root from A2 to G sharp 3 less what is over a tritone */
 int chord_drawn(const chord_def *c, int key, int half, int out[3]);      /* Room tone's, as its hum plays them (0: another's); out 0: how many halves such a chord has */
+int drawn_steps(const chord_def *c, int half);          /* its sixteenths, or those of its first half */
 
 /* a line as rolled. The seed sets these; the presets read them */
 #define ROOT (-1)
@@ -109,6 +110,7 @@ extern struct sea_ {
 	float leap;                     /* the arps' chance of an octave up */
 	float hammer;                   /* how much of it there is */
 	uint32_t from, next;            /* the steps this chord began on, and the next one does */
+	uint32_t mid;                   /* Room tone's: from its start to its fall, an octave down */
 	uint32_t swing;                 /* how late the off steps are, 2^32 a step */
 	uint8_t at[QD_QUADS];           /* whose version of each part plays: home's (chr.now); on the way into another harbor, more and more of its */
 	uint8_t to;                     /* the harbor on its way in, or QD_NONE */

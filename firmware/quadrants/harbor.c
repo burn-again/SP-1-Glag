@@ -16,7 +16,7 @@ enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BE
 
 static const qd_harbor H[QD_HARBORS] = {
 	/* name, scale, key, chords, BPM, bars a chord, {arp, kit, texture, pad} */
-	{"Room tone", "Dorian", 2, ROOM, 60, 4, {NO, NO, RAIN_, HUM_}},
+	{"Room tone", "Dorian", 2, ROOM, 90, 4, {NO, NO, RAIN_, HUM_}},
 	{"Hammer room", "Phrygian", 4, PHRYGIAN, 52, 2, {NO, NO, NO, IRONS_}},
 	{"Off-world", "Lydian", 11, RAIN, 60, 4, {NO, NO, BOX_, SAWS_}},
 	{"Doom", "Aeolian", 4, DOOM, 48, 2, {NO, NO, FROZEN_, CHOIR_}},
@@ -42,7 +42,7 @@ static const uint8_t OWN[QD_HARBORS][QD_QUADS] = {
 	{NO, NO, HAZE_, GLASS_}, {NO, NO, HAZE_, NO}, {NO, NO, NO, NO}, {NO, NO, NO, NO}};
 const qd_harbor *qd_harbor_at(int h) { return &H[h & 15]; }
 static const float LOG_BPM[QD_HARBORS] = {      /* log2 of each tempo */
-	5.906891f, 5.700440f, 5.906891f, 5.584963f, 6.523562f, 6.584963f, 6.209453f, 6.129283f,
+	6.491853f, 5.700440f, 5.906891f, 5.584963f, 6.523562f, 6.584963f, 6.209453f, 6.129283f,
 	6.584963f, 6.459432f, 6.247928f, 5.754888f, 6.584963f, 6.700440f, 6.754888f, 6.643856f};
 /* the pad's level with F3 down, for the harbors that have one there; how far the texture's own fader
  * goes: past a half its presets leave the original behind, which not every harbor wants */
@@ -401,8 +401,10 @@ void sea_tick(void)
 /* ---- the chords' own clock ---- */
 static uint32_t chord_len(void)
 {
-	const int own = PROG(vw.prog)[vw.chord].bars, n = own ? own : H[vw.harbor].bars, stop = stop_at(vw.harbor);
-	return (uint32_t)n * 16u << (stop <= -3 ? 2 : stop == -2 ? 1 : 0);
+	const chord_def *c = &PROG(vw.prog)[vw.chord];
+	const int n = c->bars ? c->bars : H[vw.harbor].bars, stop = stop_at(vw.harbor), slow = stop <= -3 ? 2 : stop == -2 ? 1 : 0;
+	sea.mid = vw.prog == ROOM ? (uint32_t)drawn_steps(c, 1) << slow : 0;
+	return (uint32_t)(vw.prog == ROOM ? drawn_steps(c, 0) : n * 16) << slow;
 }
 /* Off-world has two progressions and takes them in turn, one a visit */
 static int prog_of(int h) { return H[h].prog == RAIN && (S.visits & 1) ? PINES : H[h].prog; }
@@ -462,6 +464,11 @@ const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key)
 	int prog;
 	*key = next_key(&prog);
 	*left = S.shift || S.home.prog != S.was.prog ? bar : end;
+	if (end < bar) {                        /* (Room tone's, between the bar lines) */
+		*left = end;
+		*key = vw.key;
+		prog = vw.prog;
+	}
 	if (sea.to != NO && !S.turned && S.k0 + 32u - k <= *left) {
 		*left = S.k0 + 32u - k;
 		*key = H[sea.to].key;
@@ -532,6 +539,10 @@ void sea_step(uint32_t k)
 			S.was = S.home;
 			notes_now();
 		}
+	}
+	else if (vw.prog == ROOM && k >= sea.next && !noir.on) {        /* (its chords keep times of their own) */
+		chord(k, vw.chord + 1);
+		notes_now();
 	}
 	if (s == 15u && sea.to == NO)
 		swap_one(1);

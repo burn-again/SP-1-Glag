@@ -336,7 +336,7 @@ static void smoke_tick(uint32_t inc)
 
 /* ================================================================ 3: tuned rain
  * Rain on the roof, heard from inside the house: all its noise goes through a low-pass at 60 % of the dial (20 Hz to 20 kHz: 1.26 kHz).
- * A: the rain itself, two low bands of it that wander, in gusts, one level a beat. B: single drops, each a dull knock of its own pitch.
+ * A: the rain itself, two low bands of it that wander, in gusts, one level a beat. B: single drops, each a soft pat, with no noise in it.
  * C: drips on the chord's tones, each rising into its note as a drop in water does.
  * F3: the rain, the drops, the drips; then a downpour, and drips that rise further and double. */
 static const lane_def STORM[QD_LANES] = {
@@ -349,6 +349,7 @@ static struct {
 	uint32_t r;
 	float bed, want, f[2], ft[2], s[4], roof[4];        /* the rain's level and bands, 1.0 = 2^18; the low-pass, a side each */
 	struct { float g, k, pan, f, lo, bp; int wait; } drop[KNOCKS];
+	float pat[2][4];                /* what takes the mids and the highs off them */
 	struct { uint32_t ph; float inc, to, g, k; int wait; } drip[3];
 	uint8_t np, wet;                /* wet: something of it still sounds, or is falling */
 } rn = {.r = 0x2545F491u, .f = {0.10f, 0.18f}, .ft = {0.10f, 0.18f}};
@@ -367,12 +368,10 @@ static void knock(float g, int wait)
 {
 	for (int j = 0; j < KNOCKS; j++)
 		if (rn.drop[j].g == 0.0f && !rn.drop[j].wait) {
-			const float low = rdice();
-			rn.drop[j].f = 0.068f + 0.20f * low * low;      /* (130 to 510 Hz, more of them low) */
-			rn.drop[j].k = 0.9945f - 0.0110f * rdice();     /* (60 dB in 35 to 105 ms) */
+			rn.drop[j].f = 0.084f + 0.115f * rdice();       /* 160 to 380 Hz */
+			rn.drop[j].k = 0.25f + 0.35f * rdice();         /* (gone in 10 to 30 ms) */
 			rn.drop[j].pan = 0.1f + 0.8f * rdice();
-			rn.drop[j].lo = rn.drop[j].bp = 0.0f;
-			rn.drop[j].g = -g;                              /* (below nothing: still falling) */
+			rn.drop[j].g = g;
 			rn.drop[j].wait = wait;
 			return;
 		}
@@ -419,9 +418,10 @@ static void storm_step(uint32_t k)
 }
 /* a ms of it, all onto the grains' two sides, at 12 kHz. Says whether there was anything */
 #define ROOF 0.6478f                            /* 2 sin(pi * 1262 / 12000): the low-pass, 12 dB an octave, no peak */
-#define BED 3.4f
-#define KNOCK 20.0f
-#define PATTER 0.016f                           /* the chance of a soft drop in a ms, in the heaviest gust */
+#define BED 2.04f
+#define KNOCK 139000.0f
+#define PATTER 0.034f                           /* the chance of a soft drop in a ms, in the heaviest gust */
+#define PAT 0.2611f                             /* 500 Hz: the drops', 24 dB an octave */
 static int rain_ms(int32_t sum[2][12])
 {
 	const float out = mute ? 0.9f : 1.0f;
@@ -430,7 +430,7 @@ static int rain_ms(int32_t sum[2][12])
 	/* soft ones all the time, more of them in a gust */
 	if (want > 0.0f && rdice() < PATTER * (0.3f + 0.7f * was)) {
 		const float g = rdice();
-		knock(0.10f + 0.26f * g * g, 1);
+		knock(0.06f + 0.34f * g * g * g, 1);
 	}
 	uint32_t x = rn.r;
 	rn.bed += (want - was) * (mute ? 0.05f : 0.004f);
@@ -438,15 +438,14 @@ static int rain_ms(int32_t sum[2][12])
 		rn.bed = 0.0f;
 	for (int i = 0; i < KNOCKS; i++) {
 		due |= rn.drop[i].wait;
-		if (rn.drop[i].wait && --rn.drop[i].wait == 0)
-			rn.drop[i].g = -rn.drop[i].g;
-		if (rn.drop[i].g > 4e-4f)
-			close = 1;
-		else if (!rn.drop[i].wait)
-			rn.drop[i].g = 0.0f;
+		if (rn.drop[i].wait && --rn.drop[i].wait == 0) {
+			rn.drop[i].lo = 0.0f;
+			rn.drop[i].bp = rn.drop[i].g;           /* (struck once) */
+		}
+		close |= rn.drop[i].g > 0.0f && !rn.drop[i].wait;
 	}
 	if (rn.bed > 0.0f || was > 0.0f || close) {
-		float n[2][12], y[2][12];
+		float y[2][12], z[2][12];
 		any = 1;
 		/* the two bands, each off to a new place every few seconds: from 130 to 420 Hz, and higher as F3 rises */
 		for (int i = 0; i < 2; i++) {
@@ -462,33 +461,45 @@ static int rain_ms(int32_t sum[2][12])
 			x ^= x << 13;
 			x ^= x >> 17;
 			x ^= x << 5;
-			n[0][j] = (float)((int32_t)x >> 16);
-			n[1][j] = (float)(int16_t)x;
 			s0 += f0 * s1;
-			s1 += f0 * (n[0][j] - s0 - 0.9f * s1);
+			s1 += f0 * ((float)((int32_t)x >> 16) - s0 - 0.9f * s1);
 			s2 += f1 * s3;
-			s3 += f1 * (n[1][j] - s2 - 0.9f * s3);
+			s3 += f1 * ((float)(int16_t)x - s2 - 0.9f * s3);
 			y[0][j] = s0 * bed;
 			y[1][j] = s2 * bed;
 			bed += db;
 		}
 		rn.s[0] = s0; rn.s[1] = s1; rn.s[2] = s2; rn.s[3] = s3;
-		/* a drop: a moment of the same noise, and what it strikes sounds on a little */
+		/* a drop: one blow, and what it strikes sounds on for a moment. Then the mids and the highs off all of them together, which
+		 * also rounds each one's start */
+		for (int j = 0; j < 12; j++)
+			z[0][j] = z[1][j] = 0.0f;
 		for (int i = 0; i < KNOCKS; i++) {
-			float g = rn.drop[i].g, lo = rn.drop[i].lo, bp = rn.drop[i].bp;
-			if (g <= 4e-4f)
+			float lo = rn.drop[i].lo, bp = rn.drop[i].bp;
+			if (rn.drop[i].g == 0.0f || rn.drop[i].wait)
 				continue;
-			const float k = rn.drop[i].k * out, f = rn.drop[i].f, r = KNOCK * rn.drop[i].pan, l = KNOCK - r, *in = n[i & 1];
+			const float f = rn.drop[i].f, d = rn.drop[i].k, r = KNOCK * rn.drop[i].pan, l = KNOCK - r;
 			for (int j = 0; j < 12; j++) {
 				lo += f * bp;
-				bp += f * (in[j] * g - lo - 0.7f * bp);
-				y[0][j] += l * bp;
-				y[1][j] += r * bp;
-				g *= k;
+				bp -= f * (lo + d * bp);
+				z[0][j] += l * bp;
+				z[1][j] += r * bp;
 			}
-			rn.drop[i].g = g;
 			rn.drop[i].lo = lo;
 			rn.drop[i].bp = bp;
+			if (lo * lo + bp * bp < 1e-7f)
+				rn.drop[i].g = 0.0f;
+		}
+		for (int i = 0; i < 2; i++) {
+			float *p = rn.pat[i], a = p[0], b = p[1], c = p[2], d = p[3];
+			for (int j = 0; j < 12; j++) {
+				a += PAT * b;
+				b += PAT * (z[i][j] - a - 1.848f * b);
+				c += PAT * d;
+				d += PAT * (a - c - 0.765f * d);
+				y[i][j] += c;
+			}
+			p[0] = a; p[1] = b; p[2] = c; p[3] = d;
 		}
 		/* the roof: last, so that nothing begins with a tick */
 		for (int i = 0; i < 2; i++) {
