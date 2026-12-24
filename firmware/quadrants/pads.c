@@ -36,6 +36,7 @@ static struct {
 	uint8_t planned, parked, cool, len;     /* len: the Rhodes' next notes, in quarters of a sixteenth */
 	uint8_t todo;                           /* ms until the next chord is worked out */
 	uint8_t wait[QD_LANES];                 /* ms before a voice's new note, while its old one dies */
+	uint8_t second;                         /* Off-world's bass: the second of a pair, which may be the fifth */
 	uint8_t shape;                          /* the release in use: 0 a stop's, 1 a chord change's, 2 a hurry's */
 	int woke;                               /* ms: Glag's voice coming back */
 } P;
@@ -292,8 +293,8 @@ static void comp_step(uint32_t k)
 }
 
 /* ---- Off-world's twenty saws (offworld.c): their notes are never let go, they slide. The rows show the root, the third and
- * the seventh; the fifth is there too. Under them the bass: the root for seven beats of every eight, and in the second
- * half of a long chord now and then the fifth below, as in The Living LFO ---- */
+ * the seventh; the fifth is there too. Under them the bass: the root for seven beats of every eight, and every second time
+ * it may be the fifth below, as in The Living LFO ---- */
 static void saws_beat(uint32_t k)
 {
 	const chord_def *c = &PROG(vw.prog)[vw.chord];
@@ -315,8 +316,11 @@ static void saws_beat(uint32_t k)
 		}
 		P.sig = s;
 	}
-	if (at % half == 0u && may(3) && !chr.glue)
-		saws_bass(at >= half && rf() < 0.5f, (int)(0.875f * (float)half * beat_ms()));
+	if (at % half == 0u) {
+		P.second = !(vw.chord == 0 && at == 0u) && !P.second;
+		if (may(3) && !chr.glue)
+			saws_bass(P.second && rf() < 0.5f, (int)(0.875f * (float)half * beat_ms()));
+	}
 }
 static void saws_tick(uint32_t inc)
 {

@@ -5,7 +5,8 @@
  *
  * The pad: the chord's root, fifth, third and seventh, five saws each, 11 and 21 cents apart, and a sine under them. On a
  * new chord it dips for a moment, its notes slide over, and it swells for two and a half seconds; its filter goes from
- * low-pass to band-pass to notch and back in a minute. Under it a bass holds the root, at times the fifth below.
+ * low-pass to band-pass to notch and back in a minute. All of that goes through The Living LFO's chorus. Under it a bass
+ * holds the root, an octave below, at times the fifth under that.
  * A saw is the slope of a parabola: each phase is squared, all of them are added up with their loudness, and only the
  * sums are differenced, once a side. So twenty saws cost less than Glag's five-saw voice does, and hardly fold over. */
 #include "qd_core.h"
@@ -33,15 +34,24 @@ static struct saws_ {
 	int32_t wi[TONES];
 	float least;                    /* the lowest tone's Hz */
 	uint32_t sub, low, says;        /* the sine's, the bass's and the answer's phases */
-	float z;                        /* the three of them, as they were */
-	float low_hz, low_env, says_hz, says_env, says_vel;
-	int low_ms, says_ms;            /* how long they are held yet */
-	float env, rel, swell, sweep, tame;
+	float zl, zr, zb;               /* the sine's and the answer's two sides, and the bass, as they were */
+	float low_hz, low_next, low_env, low_vel, low_fall, says_hz, says_env, says_vel;
+	int low_ms, low_new, says_ms;   /* how long they are held yet; a bass note that waits for the one before to go */
+	float env, rel, swell, sweep;
 	float g[2], ls[2], bs[2];       /* gains as they were: the saws', the sine's; the filters */
 	float lo, ba, hi, loud, f;      /* and what they let through */
-	uint8_t on, dip, alone, thin, few, beat;
+	uint8_t on, dip, alone, thin, few, beat, low_up;
 	uint16_t moving;                /* ms its notes and their weights may still be changing */
+	uint32_t sway;                  /* the chorus's wave */
+	float wet[2];
+	float d[2];                     /* how far back its taps are */
+	int at;                         /* and where its tape is */
 } W;
+#define BACK (10 * N)                   /* (every other sample: its top is that much softer) */
+#define DRY 0.575f                      /* the chorus: 0.85 of it, the dry part half as much less */
+#define WET 0.85f
+#define UNDER_IT 0.62f                  /* the bass, against the pad */
+static float SWAY[2][BACK + N];
 /* the products' high halves: one instruction each on the SP-1 */
 #if defined(__ARM_FEATURE_DSP)
 static inline int32_t high(int32_t a, int32_t b) { int32_t r; __asm__("smmul %0, %1, %2" : "=r"(r) : "r"(a), "r"(b)); return r; }
@@ -123,7 +133,7 @@ void saws_chord(const int n[4])
 void saws_end(float s)
 {
 	W.on = 0;
-	W.low_ms = 0;
+	W.low_ms = W.low_new = 0;
 	W.rel = exp2_(-0.00996578f / (s > 0.05f ? s : 0.05f));
 }
 void saws_how(int alone, int thin)
@@ -133,12 +143,13 @@ void saws_how(int alone, int thin)
 	W.alone = (uint8_t)alone;
 	W.thin = (uint8_t)thin;
 }
-/* the bass, for so many ms: the root, or the fifth below */
+/* the bass, for so many ms: an octave below the pad's root, down to A0, or the fifth below that. Twelve seconds at most */
 void saws_bass(int fifth, int ms)
 {
-	const float r = deep(W.to[0]);
-	W.low_hz = !fifth ? r : r >= 48.0f ? 0.75f * r : 1.5f * r;
-	W.low_ms = ms;
+	W.low_next = fifth ? 0.25f * W.to[1] : 0.5f * W.to[0];
+	W.low_fall = 1.0f / (ms > 24000 ? 12000.0f : 0.5f * (float)ms);
+	W.low_new = ms > 12000 ? 12000 : ms;
+	W.low_vel = 0.9f + 0.2f * unit();
 }
 /* the low voice that answers the tenor */
 static void says(int note, float vel, int ms)
@@ -163,12 +174,27 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 		W.swell += (0.12f - W.swell) * 0.2f;
 	} else
 		W.swell += (1.0f - W.swell) * (3.0f / 2500.0f) * slow;
-	/* (slow, the filter all but stands where it is, and it may be where it lets most through) */
-	W.tame = glide(W.tame, vw.stop <= -2 ? 0.75f : 1.0f, 0.0002f, 0.0002f);
 	W.sweep += slow * (1.0f / 59000.0f);
 	W.sweep -= W.sweep >= 1.0f ? 1.0f : 0.0f;
-	W.low_env = W.low_ms > 0 ? glide(W.low_env, 1.0f, 1.0f / 120.0f, 0.0f) : glide(W.low_env, 0.0f, 0.0f, 1.0f / 500.0f);
-	W.low_ms -= W.low_ms > 0;
+	/* (the bass is there in 2 ms, sinks to 0.85 and goes in half a second, or in 12 ms when the next one comes) */
+	if (W.low_new) {
+		W.low_env -= 1.0f / 12.0f;
+		if (W.low_env <= 0.0f) {
+			W.low_env = 0.0f;
+			W.low = 0;
+			W.low_hz = W.low_next;
+			W.low_ms = W.low_new;
+			W.low_new = 0;
+			W.low_up = 1;
+		}
+	} else if (W.low_ms > 0) {
+		W.low_ms--;
+		if (W.low_up)
+			W.low_up = (W.low_env += 0.5f) < 1.0f;
+		else
+			W.low_env += (0.85f - W.low_env) * W.low_fall;
+	} else
+		W.low_env = W.low_env < 0.001f ? 0.0f : W.low_env * 0.998f;
 	W.says_env = W.says_ms > 0 ? glide(W.says_env, 1.0f, 1.0f / 90.0f, 0.0f) : glide(W.says_env, 0.0f, 0.0f, 1.0f / 700.0f);
 	W.says_ms -= W.says_ms > 0;
 	/* the filter: how far it is from low-pass (0.5) by band-pass and notch to all of it (1). Every fourth ms, but in a dip */
@@ -187,14 +213,14 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 		}
 		W.lo = W.lo < 0.5f ? 0.5f : W.lo;
 		W.loud = 1.0f + 2.5f * W.ba + 1.44f * W.hi;
-		W.hi *= 1.8f;
+		W.hi *= 1.6f;
 		float fc = W.hz[0] * exp2_(0.2f + 5.0f * m + 2.5f * (c[CP_TONE] - 0.55f)) * (0.35f + 0.65f * W.swell) * chr.f1 * (1.0f / 0.7f);
 		fc = fc > 3600.0f ? 3600.0f : fc < 60.0f ? 60.0f : fc;
 		const float h = 3.14159265f * fc * (1.0f / SR);
 		W.f = 2.0f * h * (1.0f - h * h * (1.0f / 6.0f));
 	}
 	const float lo = W.lo, ba = W.ba, hi = W.hi, f = W.f, q = 1.48f;
-	const float level = 0.33f * W.tame * c[CP_LEVEL] * drama.dry * gain[3];
+	const float level = 0.39f * c[CP_LEVEL] * drama.dry * gain[3];
 	const float a = level * W.env * W.swell * W.loud;
 
 	/* the tones: their steps, and their weights over their steps (a parabola's slope is as steep as its saw is high) */
@@ -231,53 +257,113 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 			four(right, &W.ph[2][3], &W.ph[3][3], &W.in[2][3], &W.in[3][3], W.wi[2], W.wi[3], 1);
 		}
 	}
+	/* the chorus, as in The Living LFO (ll_synth.c): two taps, 4 to 12 ms back, a quarter turn apart */
+	W.sway += (uint32_t)(0.45f * 4294967296.0f / 1000.0f);
+	const float d0 = W.d[0], d1 = W.d[1];
+	W.d[0] = 96.0f + 48.0f * quarter(W.sway);
+	W.d[1] = 96.0f + 48.0f * quarter(W.sway + 0x40000000u);
+	const int i0 = (int)d0, i1 = (int)d1;
+	const float *t0 = &SWAY[0][W.at + BACK - i0 - 1 - (W.at >= i0 + 1 ? BACK : 0)], *t1 = &SWAY[1][W.at + BACK - i1 - 1 - (W.at >= i1 + 1 ? BACK : 0)];
+	float r0 = 1.0f - (d0 - (float)i0), r1 = 1.0f - (d1 - (float)i1);
+	const float m0 = (d0 - W.d[0]) * (2.0f / (float)N), m1 = (d1 - W.d[1]) * (2.0f / (float)N);
+	float *const w0 = &SWAY[0][W.at], *const w1 = &SWAY[1][W.at];
 	/* the sine and the bass under it, and the low voice that answers. (As loud against each other as The Living LFO's) */
 	const uint32_t is = (uint32_t)(deep(W.hz[0]) * TURNS), il = (uint32_t)(W.low_hz * TURNS), iy = (uint32_t)(W.says_hz * TURNS);
+	uint32_t back0 = (uint32_t)(2.0f * d0 * (float)is), back1 = (uint32_t)(2.0f * d1 * (float)is);
+	const int32_t on0 = (int32_t)(-4.0f * m0 * (float)is), on1 = (int32_t)(-4.0f * m1 * (float)is);
 	const float g1[2] = {0.1693f * a * SR / (1073741824.0f * W.least), 0.30f * a};
-	const float bass = 0.62f * level * W.env * W.low_env, answer = 0.85f * c[CP_LEVEL] * drama.dry * W.says_vel * W.says_vel * W.says_env;
+	const float bass = UNDER_IT * level * W.env * W.low_env * W.low_vel, answer = c[CP_LEVEL] * drama.dry * W.says_vel * W.says_vel * W.says_env;
 	/* (six points a ms, and straight lines between them: they are far below what that spoils) */
-	float g = W.g[0], z = W.z;
+	float g = W.g[0], zl = W.zl, zr = W.zr, zb = W.zb;
 	const float dg = (g1[0] - g) * (1.0f / (float)N), ds = (g1[1] - W.g[1]) * (1.0f / 6.0f);
 	const float ke = 1.4f * c[CP_ECHO], kv = 1.4f * c[CP_VERB];
+	float u0 = W.wet[0], u1 = W.wet[1];
 	float s = W.g[1], l0 = W.ls[0], b0 = W.bs[0], l1 = W.ls[1], b1 = W.bs[1];
 	/* (what is left of the input after the filter's two, sorted by what each is of) */
 	const float gx = hi, gl = lo - hi, gb = (ba - hi) * q;
-	const int both = bass > 0.0f || answer > 0.0f;
 	for (int n = 0; n < N; n += 4) {
 		s += ds;
 		W.sub += 4u * is;
-		float to = s * quarter(W.sub);
-		if (both) {
-			W.low += 4u * il;
+		back0 += (uint32_t)on0;
+		back1 += (uint32_t)on1;
+		float to = DRY * quarter(W.sub), tl = s * (to + WET * quarter(W.sub - back0)), tr = s * (to + WET * quarter(W.sub - back1)), tb = 0.0f;
+		if (answer > 0.0f) {
 			W.says += 4u * iy;
-			to += bass * quarter(W.low) + answer * quarter(W.says);
+			to = answer * quarter(W.says);
+			tl += to;
+			tr += to;
 		}
-		const float dz = 0.25f * (to - z);
-		for (int i = n; i < n + 4; i++) {
-			z += dz;
-			float yl = z, yr = z;
+		if (bass > 0.0f) {
+			W.low += 4u * il;
+			tb = bass * quarter(W.low);
+		}
+		const float dl = 0.25f * (tl - zl), dr = 0.25f * (tr - zr), db = 0.25f * (tb - zb);
+		for (int i = n; i < n + 4; i += 2) {
+			float yl0 = 0.0f, yr0 = 0.0f, yl1 = 0.0f, yr1 = 0.0f;
 			if (saws) {
-				const int32_t x = left[i + 1] - left[i], y = right[i + 1] - right[i], k = mid[i + 1] - mid[i], k3 = k - (k >> 2);
+				/* one sample of a side's saws, through its filter */
+#define SIDE(o, m, side, j, l, b) do { \
+					const float x = (float)(side[(j) + 1] - side[j] + (m)) * g; \
+					l += f * b; \
+					o = gx * x + gl * l + gb * b; \
+					b += f * (x - l - q * b); } while (0)
+				int32_t k = mid[i + 1] - mid[i];
+				k = (k >> 1) + (k >> 3);
 				g += dg;
-				const float xl = (float)(x + k3) * g, xr = (float)(y + k3) * g;   /* (wide: The Living LFO's great reverb made it so) */
-				l0 += f * b0;
-				yl += gx * xl + gl * l0 + gb * b0;
-				b0 += f * (xl - l0 - q * b0);
-				l1 += f * b1;
-				yr += gx * xr + gl * l1 + gb * b1;
-				b1 += f * (xr - l1 - q * b1);
+				SIDE(yl0, k, left, i, l0, b0);
+				SIDE(yr0, k, right, i, l1, b1);
+				k = mid[i + 2] - mid[i + 1];
+				k = (k >> 1) + (k >> 3);
+				g += dg;
+				SIDE(yl1, k, left, i + 1, l0, b0);
+				SIDE(yr1, k, right, i + 1, l1, b1);
+				const int j = i >> 1;
+				w0[j] = yl0 + yl1;
+				w1[j] = yr0 + yr1;
+				r0 += m0;
+				r1 += m1;
+				const float a0 = (0.25f * WET) * (t0[j] + r0 * (t0[j + 1] - t0[j])), a1 = (0.25f * WET) * (t1[j] + r1 * (t1[j + 1] - t1[j]));
+				yl0 = DRY * yl0 + a0 + u0;
+				yr0 = DRY * yr0 + a1 + u1;
+				yl1 = DRY * yl1 + a0 + a0;
+				yr1 = DRY * yr1 + a1 + a1;
+				u0 = a0;
+				u1 = a1;
 			}
-			hl[i] += yl;
-			hr[i] += yr;
-			if (i & 1) {            /* (the sends take every other sample, twice as loud: texs.c, mix) */
-				const float sum = yl + yr;
-				e[i] += ke * sum;
-				v[i] += kv * sum;
-			}
+			zl += dl;
+			zr += dr;
+			zb += db;
+			hl[i] += yl0 + zl + zb;
+			hr[i] += yr0 + zr + zb;
+			zl += dl;
+			zr += dr;
+			zb += db;
+			yl1 += zl;
+			yr1 += zr;
+			hl[i + 1] += yl1 + zb;
+			hr[i + 1] += yr1 + zb;
+			/* (the sends take every other sample, twice as loud: texs.c, mix) */
+			const float sum = yl1 + yr1 + 0.1f * zb;
+			e[i + 1] += ke * sum;
+			v[i + 1] += kv * sum;
 		}
-		z = to;
+		zl = tl;
+		zr = tr;
+		zb = tb;
 	}
-	W.z = z;
+	/* (its first ms again after its last, so that a tap never has to turn back) */
+	if (W.at <= N / 2)
+		for (int i = 0; i < N / 2; i++) {
+			SWAY[0][W.at + BACK + i] = w0[i];
+			SWAY[1][W.at + BACK + i] = w1[i];
+		}
+	W.at += N / 2;
+	W.at -= W.at == BACK ? BACK : 0;
+	W.zl = zl;
+	W.zr = zr;
+	W.zb = zb;
+	W.wet[0] = u0;
+	W.wet[1] = u1;
 	W.g[0] = g1[0];
 	W.g[1] = g1[1];
 	saws_on = W.on || W.env > 0.0f || W.says_env > 0.0f || W.says_ms > 0;
@@ -296,8 +382,11 @@ void saws_init(uint32_t seed)
 		for (int j = 0; j < 5; j++)
 			W.ph[t][j] = (uint32_t)pick(1 << 20) << 12;
 	}
+	W.d[0] = W.d[1] = 96.0f;
+	for (int i = 0; i < BACK + N; i++)
+		SWAY[0][i] = SWAY[1][i] = 0.0f;
 	W.low_hz = W.says_hz = 50.0f;
-	W.swell = W.tame = 1.0f;
+	W.swell = 1.0f;
 	W.moving = 1;
 }
 
@@ -378,7 +467,7 @@ static void bell(int note, float amp)
 		decays(o, KEEP[u > 0.0f][i]);
 	}
 	/* (as far under the pad as there, at every stop: the notes that swell in pile up) */
-	static const float UNDER[4] = {1.0f, 0.85f, 0.32f, 0.35f};
+	static const float UNDER[4] = {1.0f, 0.85f, 0.43f, 0.47f};
 	v->amp = amp * UNDER[vw.stop < 0 ? -vw.stop : 0] * (tilt > 1.0f ? 1.0f : tilt < 0.55f ? 0.55f : tilt);
 	v->env = v->gl = v->gr = 0.0f;
 	v->rise = 1.0f / in;
@@ -431,7 +520,7 @@ void bells_mix(float *hl, float *hr, float *e, float *v)
 {
 	static struct bell_ none;
 	const float *c = pt.ch[2];
-	const float to = 0.024f * c[CP_LEVEL] * drama.dry * gain[2], dg = (to - bells_g) * (1.0f / (float)N), ke = 2.5f * c[CP_ECHO], kv = 14.0f * c[CP_VERB];
+	const float to = 0.0265f * c[CP_LEVEL] * drama.dry * gain[2], dg = (to - bells_g) * (1.0f / (float)N), ke = 2.5f * c[CP_ECHO], kv = 14.0f * c[CP_VERB];
 	float l[N], r[N], g = bells_g;
 	struct bell_ *one = 0;
 	for (int i = 0; i < N; i++)
