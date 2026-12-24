@@ -1,0 +1,249 @@
+--- a/firmware/living_lfo/glag/glag_engine.c
++++ b/firmware/living_lfo/glag/glag_engine.c
+@@ -1867,13 +1867,26 @@
+ 	sets[ns][0] = n9; sets[ns][1] = chord_pc[1]; sets[ns][2] = n6; col[ns++] = 1;
+ 	static const int8_t PERM[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+ 	int best = *bestp;
++	/* each voice's way to each pitch class is worked out once and kept (the shapes share them) */
++	float from[3];
++	int8_t at[3][12];
++	for (int k = 0; k < 3; k++) {
++		from[k] = c->v[k].note > 0.0f ? c->v[k].note : (float)(ctr + 4 * k);
++		for (int j = 0; j < 12; j++)
++			at[k][j] = 0;
++	}
+ 	for (int st = s0; st < (s1 < ns ? s1 : ns); st++)
+ 		for (int pm = 0; pm < 6; pm++) {
+ 			int cand[3], cost = 0;
+ 			for (int k = 0; k < 3; k++) {
+-				float from = c->v[k].note > 0.0f ? c->v[k].note : (float)(ctr + 4 * k);
+-				cand[k] = place(sets[st][PERM[pm][k]], from, lo, hi);
+-				int d = cand[k] - (int)(from + 0.5f);
++				const int pc = sets[st][PERM[pm][k]];
++				if ((unsigned)pc < 12u) {
++					if (!at[k][pc])
++						at[k][pc] = (int8_t)place(pc, from[k], lo, hi);
++					cand[k] = at[k][pc];
++				} else
++					cand[k] = place(pc, from[k], lo, hi);
++				int d = cand[k] - (int)(from[k] + 0.5f);
+ 				cost += d * d;
+ 			}
+ 			int mn = cand[0], mx = cand[0];
+@@ -1887,17 +1900,16 @@
+ 				cost += 200;
+ 			int dc = (mn + mx) / 2 - (ctr + 5);
+ 			cost += dc * dc / 3 + col[st] * 14;
++			if (cost >= best)                    /* (what is still to come only adds) */
++				continue;
+ 			/* never a voicing it had lately: its last four are remembered (in loop[2]); the same
+ 			 * notes again cost too much, the older the less */
+ 			if (differ || c->v[0].note > 0.0f)
+ 				for (int h = 0; h < 4; h++) {
+-					int same = c->loop[2][3 * h] > 0;
+-					for (int k = 0; k < 3; k++) {
+-						int x = cand[k], hit = 0;
+-						for (int j = 0; j < 3; j++)
+-							hit |= x == c->loop[2][3 * h + j];
+-						same &= hit;
+-					}
++					const int8_t *was = &c->loop[2][3 * h];
++					int same = was[0] > 0;
++					for (int k = 0; k < 3 && same; k++)
++						same = cand[k] == was[0] || cand[k] == was[1] || cand[k] == was[2];
+ 					if (same)
+ 						cost += 5000 - 1000 * h;
+ 				}
+--- a/firmware/living_lfo/glag/glag_new2.h
++++ b/firmware/living_lfo/glag/glag_new2.h
+@@ -943,42 +943,79 @@
+ 	}
+ 	S->st_a += (S->st_want - S->st_a) * 0.01f;
+ 	const float gl = 1.3f * (1.0f - pan), gr = 1.3f * pan;
++	/* (the same sums as sample by sample, a part at a time with its state in registers: a third cheaper) */
++	float nz[VSUB], xs[VSUB];
++	uint32_t rng = S->rng;
+ 	for (uint32_t j = 0; j < VSUB; j++) {
+-		const float n = nb_noise(&S->rng);
+-		float x = 0.0f, l = 0.0f, r = 0.0f;
+-		if (swe > 0.0f) {
+-			const float y = S->sw_ba * S->sw_y1 - S->sw_bb * S->sw_y2 + S->sw_bg * n * swe;
+-			S->sw_y2 = S->sw_y1; S->sw_y1 = y;
+-			l += y * gl;
+-			r += y * gr;
+-		}
+-		if (S->tp_a > 1e-4f || S->dr_a > 1e-4f) {
+-			const float y = S->tp_ba * S->tp_y1 - S->tp_bb * S->tp_y2 + S->tp_bg * n * (S->tp_a + S->dr_a);
+-			S->tp_y2 = S->tp_y1; S->tp_y1 = y;
+-			x += y;
+-			S->tp_a *= S->tp_k;
+-			S->dr_a *= S->dr_k;
+-		}
+-		if (S->rd_a > 1e-4f) {
+-			const float y = S->rd_aa * S->rd_y1 - S->rd_ab * S->rd_y2 + S->rd_ag * n * S->rd_a;
+-			const float z = S->rd_ba * S->rd_z1 - S->rd_bb * S->rd_z2 + S->rd_bg * n * S->rd_a;
+-			S->rd_y2 = S->rd_y1; S->rd_y1 = y;
+-			S->rd_z2 = S->rd_z1; S->rd_z1 = z;
+-			l += 0.9f * (y + z);
+-			r += 1.5f * (y + z);                       /* (the ride a little to the right) */
+-		}
+-		if (S->kk_a > 1e-4f) {
+-			x += S->kk_a * sin_u((uint32_t)(S->kk_ph * 4294967296.0f));
++		nz[j] = nb_noise(&rng);
++		xs[j] = 0.0f;
++	}
++	S->rng = rng;
++	if (S->tp_a > 1e-4f || S->dr_a > 1e-4f) {
++		float ta = S->tp_a, da = S->dr_a, y1 = S->tp_y1, y2 = S->tp_y2;
++		const float tk = S->tp_k, dk = S->dr_k, ba = S->tp_ba, bb = S->tp_bb, bg = S->tp_bg;
++		for (uint32_t j = 0; j < VSUB && (ta > 1e-4f || da > 1e-4f); j++) {
++			const float y = ba * y1 - bb * y2 + bg * nz[j] * (ta + da);
++			y2 = y1; y1 = y;
++			xs[j] += y;
++			ta *= tk;
++			da *= dk;
++		}
++		S->tp_a = ta; S->dr_a = da; S->tp_y1 = y1; S->tp_y2 = y2;
++	}
++	if (S->kk_a > 1e-4f)
++		for (uint32_t j = 0; j < VSUB && S->kk_a > 1e-4f; j++) {
++			xs[j] += S->kk_a * sin_u((uint32_t)(S->kk_ph * 4294967296.0f));
+ 			S->kk_ph += S->kk_f * (1.0f / VSR);
+ 			S->kk_ph -= S->kk_ph >= 1.0f ? 1.0f : 0.0f;
+ 			S->kk_f += (46.0f - S->kk_f) * 0.0006f;
+ 			S->kk_a *= S->kk_k;
+ 		}
+-		S->st_y += 0.2f * (n - S->st_y);                /* the stir: soft, low-passed */
+-		x += S->st_y * S->st_a;
+-		A[j] += x + l;
+-		B[j] += x + r;
++	{                                                    /* the stir: soft, low-passed */
++		float sy = S->st_y;
++		const float sa = S->st_a;
++		for (uint32_t j = 0; j < VSUB; j++) {
++			sy += 0.2f * (nz[j] - sy);
++			xs[j] += sy * sa;
++		}
++		S->st_y = sy;
+ 	}
++	float ls[VSUB], rs[VSUB];
++	if (swe > 0.0f) {
++		float y1 = S->sw_y1, y2 = S->sw_y2;
++		const float ba = S->sw_ba, bb = S->sw_bb, bg = S->sw_bg;
++		for (uint32_t j = 0; j < VSUB; j++) {
++			const float y = ba * y1 - bb * y2 + bg * nz[j] * swe;
++			y2 = y1; y1 = y;
++			ls[j] = y * gl;
++			rs[j] = y * gr;
++		}
++		S->sw_y1 = y1; S->sw_y2 = y2;
++	}
++	const int ride = S->rd_a > 1e-4f;
++	if (ride) {
++		if (!(swe > 0.0f))
++			for (uint32_t j = 0; j < VSUB; j++)
++				ls[j] = rs[j] = 0.0f;
++		for (uint32_t j = 0; j < VSUB; j++) {
++			const float y = S->rd_aa * S->rd_y1 - S->rd_ab * S->rd_y2 + S->rd_ag * nz[j] * S->rd_a;
++			const float z = S->rd_ba * S->rd_z1 - S->rd_bb * S->rd_z2 + S->rd_bg * nz[j] * S->rd_a;
++			S->rd_y2 = S->rd_y1; S->rd_y1 = y;
++			S->rd_z2 = S->rd_z1; S->rd_z1 = z;
++			ls[j] += 0.9f * (y + z);
++			rs[j] += 1.5f * (y + z);                   /* (the ride a little to the right) */
++		}
++	}
++	if (ride || swe > 0.0f)
++		for (uint32_t j = 0; j < VSUB; j++) {
++			A[j] += xs[j] + ls[j];
++			B[j] += xs[j] + rs[j];
++		}
++	else
++		for (uint32_t j = 0; j < VSUB; j++) {
++			A[j] += xs[j];
++			B[j] += xs[j];
++		}
+ 	if (S->sw_ph < 1.0f)
+ 		S->sw_ph += S->sw_dt * (float)VSUB;
+ 	return 1;
+@@ -1230,7 +1267,8 @@
+ static const prog_step PG_HIJAZ_B[] = {{5, 3, {0, 3, 7}, 0, 2}, {10, 3, {0, 3, 7}, 0, 1}, {1, 3, {0, 4, 7}, 0, 1}};
+ /* 78 the cumbia's bridge: III, VII, i, V7 */
+ static const prog_step PG_CHICHA_B[] = {{3, 3, {0, 4, 7}, 0, 1}, {10, 3, {0, 4, 7}, 0, 1}, {0, 3, {0, 3, 7}, 0, 1}, {7, 4, {0, 4, 7, 10}, 0, 1}};
+-static const struct { const prog_step *s; uint8_t n; } PROGS[78] = {
++#include "../../quadrants/descents/ds_progs.h"
++static const struct { const prog_step *s; uint8_t n; } PROGS[85] = {
+ 	{PG_LIFT, 2}, {PG_RAIN, 11}, {PG_PINES, 5}, {PG_DOOM, 4}, {PG_CLICHE, 6}, {PG_WALL, 5}, {PG_BALLAD, 8}, {PG_CLICHE2, 10},
+ 	{PG_ROYAL, 4}, {PG_MARUSA, 5}, {PG_TURN, 4}, {PG_VAMP, 2}, {PG_COAST, 4}, {PG_LETTER, 8}, {PG_FALL, 6}, {PG_CIRCLE, 7},
+ 	{PG_TWOFIVE, 8}, {PG_TECHNO, 3}, {PG_DIMBALLAD, 8}, {PG_WALKDOWN, 4},
+@@ -1242,7 +1280,7 @@
+ 	{PG_LAGOS, 3}, {PG_ADDIS, 3}, {PG_MBIRA, 3}, {PG_GNAWA, 1}, {PG_SEBENE, 4}, {PG_KORA, 2}, {PG_LESNOTO, 3}, {PG_KOPAN, 3},
+ 	{PG_HIJAZ, 3}, {PG_RAGA, 1}, {PG_PELOG, 1}, {PG_CHICHA, 3},
+ 	{PG_LAGOS_B, 4}, {PG_ADDIS_B, 3}, {PG_MBIRA_B, 4}, {PG_GNAWA_B, 2}, {PG_RUMBA, 3}, {PG_KORA_B, 3}, {PG_LESNOTO_B, 4}, {PG_KOPAN_B, 4},
+-	{PG_HIJAZ_B, 3}, {PG_CHICHA_B, 4}};
++	{PG_HIJAZ_B, 3}, {PG_CHICHA_B, 4}, DS_PROGS};
+ static uint8_t ph_style = 1;                       /* the phrasing: 0 A (as first written), 1 B (after the listening notes) */
+ static uint8_t ph_piece;                           /* the noir piece playing (1..7, 138 on), for its manner */
+ void gl_phrase_style(int st) { ph_style = (uint8_t)st; }
+@@ -2796,17 +2834,20 @@
+  * cello) answers in the gap at the next bar with the lead's last notes, lower, and the lead waits a
+  * bar for it. More answering the fuller it gets. The brushes follow the arc too: the taps come in
+  * as it fills, and at its sparest they fade almost out before coming back */
+-static const int8_t C_LEAD[40] = {-1, 0, 0, 0, 1, 0, 2, 1, 3, 3, -1, 3, 3, 2, 3, -1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
++static int8_t C_LEAD[40] = {-1, 0, 0, 0, 1, 0, 2, 1, 3, 3, -1, 3, 3, 2, 3, -1, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
+                                   0, 3, 2, 3, 3, 3, 3, 3};   /* by piece: the lead's channel */
+-static const int8_t C_RESP[40] = {-1, 1, 3, 3, 3, 1, -1, 2, 2, 2, -1, 2, 2, 3, 2, -1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
++static int8_t C_RESP[40] = {-1, 1, 3, 3, 3, 1, -1, 2, 2, 2, -1, 2, 2, 3, 2, -1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+                                   -1, -1, -1, 2, -1, -1, -1, -1};  /* and its responder's (-1 none) */
+ static const uint8_t C_FLOOR[40] = {0, 0, 0, 20, 0, 0, 0, 45, 30, 25, 0, 25, 30, 25, 25, 0, 20, 20, 20, 20, 20, 20, 20, 20, 15, 15, 15, 15, 15, 15, 15, 15,
+                                     25, 20, 30, 20, 35, 30, 25, 25}; /* (Velvet Doom never quite empty; the hook never long gone; city pop's leads keep singing) */
+ static float ph_p = 0.5f;                                    /* the arc, now (0 sparest .. 1 fullest) */
+ static struct { int8_t notes[6], rh[6], ct[6]; uint8_t n, pending; } conv;
+ static int ph_resp_start;
++static float ds_int = -1.0f;                                  /* (a descent sets the arc itself; -1 not) */
+ static float c_int(void)
+ {
++	if (ds_int >= 0.0f)
++		return ds_int;
+ 	if (cp2_on)
+ 		return clampf(cp2_p, 0.0f, 1.0f);              /* (City Pop II: the section sets the arc) */
+ 	static const float KX[7] = {0.0f, 35.0f, 75.0f, 110.0f, 150.0f, 195.0f, 240.0f};
+@@ -4457,17 +4498,33 @@
+ 			}
+ 			v->pc3 = p3;
+ 			v->pc4 = p4;
+-		} else
++		} else {
++			/* (the same two saws: their corners are only rounded in the samples beside a wrap, their
++			 * level goes into the filter's first step, and the side gains into the ramp) */
++			const float hk = k * (0.5f / 2147483648.0f), r1 = 1.0f / (float)ic, r2 = 1.0f / (float)ic2, hb = 0.5f * k;
++			float al = amp * gl;
++			const float ail = ai * gl, sr = gr / gl;
+ 			for (uint32_t j = 0; j < VSUB; j++) {
+-				const float s = 0.5f * (nb_saw(pc, ic) + nb_saw(pc2, ic2));
+-				y1 += k * (s - y1);
++				float s = hk * ((float)(int32_t)(pc ^ 0x80000000u) + (float)(int32_t)(pc2 ^ 0x80000000u));
++				if (__builtin_expect(pc + ic < 2u * ic, 0)) {
++					const float x = (float)(int32_t)pc * r1;     /* -1 .. 0 before the wrap, 0 .. 1 after */
++					s -= hb * (x < 0.0f ? x * x + x + x + 1.0f : x + x - x * x - 1.0f);
++				}
++				if (__builtin_expect(pc2 + ic2 < 2u * ic2, 0)) {
++					const float x = (float)(int32_t)pc2 * r2;
++					s -= hb * (x < 0.0f ? x * x + x + x + 1.0f : x + x - x * x - 1.0f);
++				}
++				y1 += s - k * y1;
+ 				y2 += k * (y1 - y2);
+-				A[j] += y2 * amp * gl;
+-				B[j] += y2 * amp * gr;
++				const float o = y2 * al;
++				A[j] += o;
++				B[j] += o * sr;
+ 				pc += ic;
+ 				pc2 += ic2;
+-				amp += ai;
++				al += ail;
+ 			}
++			amp += ai * (float)VSUB;
++		}
+ 		v->pc = pc;
+ 		v->pc2 = pc2;
+ 		v->amp = amp;
