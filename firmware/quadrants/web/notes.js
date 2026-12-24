@@ -8,7 +8,9 @@
 const NOTES = [
   { sum: "Slow chords in a low hum, rain on the roof, and someone hammering far away.",
     does: [
-      ["Pads", "Hum: three soft tones, equally loud, that play every chord just as it was drawn. The fifth is at the bottom, then the third, then the root. Halfway through its time each chord falls an octave, and the second of each phrase closes up as it falls. In the last phrase the root is at the bottom and nothing falls. Two filters open and shut gently, one on the lowest note and one on the two above, each in a time that wanders, from about 3 to 30 seconds a turn. The warble between its two sides slows down and speeds up too, from about one swell in six seconds to three in four, and now and then it sputters: three to seven soft dips in a row. The lowest note is 24.5 Hz, so a small speaker only gives its overtones."],
+      ["Pads", "Hum: two voices of three soft tones, which play two loops of chords at once, note for note as they were drawn. The first is long. The fifth is at the bottom, then the third, then the root; halfway through its time each chord falls an octave, and the second of each phrase closes up as it falls. The second is six chords on their roots, a quarter as long, but an octave higher, so that the two don't growl. Its loop is 15 seconds and the first's 3:15, so they keep sliding against each other."],
+      ["Their shapes", "Every note is shaped by its own length, a little differently in each chord. The first voice swells, from the bottom note up: about 0.2 to 3.5 seconds to its loudest, then it sinks to a half or so. The second is struck: loudest within a quarter of a second, then it falls to about a third. Both are brightest where they are loudest."],
+      ["Their filters", "Each voice has a filter that opens and shuts gently in a time that wanders, from about 3 to 30 seconds a turn. The warble between its two sides slows down and speeds up too, from about one swell in six seconds to three in four, and now and then a voice sputters: three to seven soft dips in a row. The lowest note is 24.5 Hz, so a small speaker only gives its overtones."],
       ["Texture", "Tuned rain, heard from inside the house. A low wash in gusts, and soft drops, most of them faint, that slow down and speed up between about 2 and 40 a second. Ten times a minute or so they sputter: three to nine in a row, closing up or thinning out, then a moment of nothing. A drop is one blow on something that sounds on for 10 to 30 ms, between 160 and 380 Hz, with no noise in it and its mids and highs taken off from 500 Hz up. The wash goes through a low pass at 1.26 kHz, 60% of the way from 20 Hz to 20 kHz. Its tuned drips need F3 higher than it is here, so they don't play."],
       ["Hammer", "Soft. Groups of three, four or six knocks, three of them in the time of four beats, tuned to the chord's root and nearly all reverb."],
       ["Rests", "None of its own. Off-world is the only other harbor without a rest pattern."]],
@@ -20,11 +22,12 @@ const NOTES = [
       ["Living LFO", "The same corner, the same name and the same key, D Dorian."],
       ["Living LFO v8", "The hammer: “3, 4 or 6 knocks a third slower than the grid, in 3 against the 4, mostly in the reverb”. Its code was carried over, and tuned to the chord."],
       ["Quadrants 0.8", "The hum. Glag's Drone played here until then, as it did in Hammer room and does in Bouncing."],
-      ["Quadrants 0.11", "The chords, asked for with two piano rolls and copied from them note by note: the long one is the first four phrases, the short one the fifth. The rain, asked for darker, as it sounds indoors. Before, it was a hiss centred on 2.3 kHz."],
+      ["Quadrants 0.11", "The chords, asked for with two piano rolls and copied from them note by note: the long one, and after it the short one. The rain, asked for darker, as it sounds indoors. Before, it was a hiss centred on 2.3 kHz."],
       ["Quadrants 0.11.1", "The piano rolls' tempo, 90 BPM, and their own times: chords change where they do there, not on the bar lines. The drops lost their noise, and drops and wash are at 60% of the volume they had."],
       ["Quadrants 0.11.2", "The hum's two filters, its uneven warble, the drops' uneven pace, and a hiss taken out of the hum: its low notes let the steps of its wave be heard."],
+      ["Quadrants 0.12", "The two piano rolls at once, as two voices, where the short one had come after the long one. The short one an octave up, and envelopes for both: before, a note rose and then stayed as loud as it was."],
       ["Quadrants stage 4", "The first rain, one of the four textures made for F3."],
-      ["Proposed", "The short roll after the long one, and at first the rain."]] },
+      ["Proposed", "At first the rain."]] },
   { sum: "The hammer close up, over iron that groans under a bow, with holes cut in both.",
     does: [
       ["Pads", "Bowed iron: the first four partials of an iron bar, on the chord's root. Each gets louder and softer on its own, as a bow presses more or less. It swells in over 2.5 seconds, then darkens over three."],

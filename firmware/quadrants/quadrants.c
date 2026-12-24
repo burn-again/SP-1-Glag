@@ -57,7 +57,7 @@ const chord_def CHORDS[] = {
 	{{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}}, {{2, 2, 7, 7, 10}, 7, "v", 2, {7, 7, 10, 10, 14, 14, 19}}, {{3, 3, 7, 10, 10}, 3, FLAT "III", 1, {3, 3, 7, 7, 10, 10, 15}},
 	{{2, 2, 7, 7, 10}, 7, "v", 1, {7, 7, 10, 10, 14, 14, 19}}, {{2, 5, 5, 10, 10}, 10, FLAT "VII", 4, {10, 10, 14, 14, 17, 17, 22}}, {{2, 2, 7, 7, 10}, 7, "v", 4, {7, 7, 10, 10, 14, 14, 19}},
 };
-const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 108};
+const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 102, 108};
 
 loop_t lp[QD_ALL];
 qd_view vw;
@@ -149,30 +149,33 @@ void chord_seven(const chord_def *c, int key, int n[7])
 		n[i] = base + t[i];
 }
 /* Room tone's chords, note for note: the fifth at the bottom, the third, the root on top, a sixth between each; for the second
- * half of its time each is an octave lower, and the second of each phrase then lies close. The second roll's stand on their roots and stay */
+ * half of its time each is an octave lower, and the second of each phrase then lies close. The second roll's stand on their roots and stay;
+ * they are played over the first's, and an octave up from where they were drawn, or the two would growl */
 int chord_drawn(const chord_def *c, int key, int half, int out[3])
 {
 	const int i = (int)(c - PROG(QD_ROOM));
 	int n[7];
-	if (i < 0 || i >= CHORDS_IN(QD_ROOM))
+	if (i < 0 || i >= CHORDS_IN(QD_ROOM) + CHORDS_IN(QD_SECOND))
 		return 0;
 	if (!out)
 		return i < 24 ? 2 : 1;          /* (in how many halves) */
 	chord_seven(c, key, n);
 	const int close = half && c->bars == 2, d = half ? 12 : 0;
-	out[0] = i >= 24 ? n[0] - 24 : n[4] - 24 - d;
-	out[1] = i >= 24 ? n[4] - 24 : close ? n[0] - 24 : n[2] - 12 - d;
-	out[2] = i >= 24 ? n[2] - 12 : close ? n[2] - 24 : n[0] - d;
+	out[0] = i >= 24 ? n[0] - 12 : n[4] - 24 - d;
+	out[1] = i >= 24 ? n[4] - 12 : close ? n[0] - 24 : n[2] - 12 - d;
+	out[2] = i >= 24 ? n[2] : close ? n[2] - 24 : n[0] - d;
 	return 1;
 }
 /* when they change, in sixteenths from the chord's start: at its half, or its end. The rolls' own times at 90 BPM, off the bar lines as
  * they are there, to the nearest sixteenth: their shortest chord is 8/7 of a bar in the first and 5/14 in the second */
+static const uint8_t DRAWN[7] = {0, 8, 12, 14, 16, 24, 32};     /* in half chords */
+static int drawn(int a, int b, int m) { return (b * m + 3) / 7 - (a * m + 3) / 7; }
 int drawn_steps(const chord_def *c, int half)
 {
-	static const uint8_t AT[7] = {0, 8, 12, 14, 16, 24, 32};        /* in half chords */
-	const int i = (int)(c - PROG(QD_ROOM)), p = i / 6 * 32 % 128, a = p + AT[i % 6], b = p + AT[i % 6 + 1], m = i < 24 ? 64 : 20;
-	return ((half ? (a + b) / 2 : b) * m + 3) / 7 - (a * m + 3) / 7;
+	const int i = (int)(c - PROG(QD_ROOM)), p = i / 6 * 32, a = p + DRAWN[i % 6], b = p + DRAWN[i % 6 + 1];
+	return drawn(a, half ? (a + b) / 2 : b, 64);
 }
+int second_steps(int chord, int turn) { return drawn(turn % 7 * 32 + DRAWN[chord], turn % 7 * 32 + DRAWN[chord + 1], 20); }
 int in_chord(int note)
 {
 	const chord_def *c = &PROG(vw.prog)[vw.chord];
@@ -358,6 +361,21 @@ static void off(int l)
 		qd_note_hook(l, lp[l].off_note, 0, now_ms);
 }
 void let_go(int l) { off(l); }
+void second(int i, int note)
+{
+	static uint8_t was[QD_LANES];
+	if (note)
+		air_note(QD_LANES + i, note, i ? 84 : 92);
+	else
+		air_end(QD_LANES + i);
+	if (qd_note_hook) {
+		if (was[i])
+			qd_note_hook(QD_ALL + i, was[i], 0, now_ms);
+		if (note)
+			qd_note_hook(QD_ALL + i, note, i ? 84 : 92, now_ms);
+	}
+	was[i] = (uint8_t)note;
+}
 void patch_soon(void) { jobs |= 4; }
 void lent(int l, int note, int vel, int ms)
 {

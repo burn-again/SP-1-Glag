@@ -13,8 +13,8 @@ static const qd_view *q;
 static int16_t b[192];
 static uint32_t blocks;                 /* 2 ms each */
 static float at[4];
-static int sounding[QD_ALL], started[QD_ALL], stuck;
-static uint32_t since[QD_ALL];
+static int sounding[QD_ALL + QD_LANES], started[QD_ALL + QD_LANES], stuck;      /* (and the hum's second voice) */
+static uint32_t since[QD_ALL + QD_LANES];
 static void hook(int l, int note, int vel, uint32_t ms)
 {
 	(void)note;

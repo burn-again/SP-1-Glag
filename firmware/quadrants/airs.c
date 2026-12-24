@@ -3,7 +3,7 @@
  * harbor's own envelope, filter, gate and dropouts (char.c), which Glag's Choir and Cello, with envelopes of their own,
  * would not.
  *
- * Three voices at most, two oscillators each, one on either side. An oscillator reads one turn of a wave from a table,
+ * Three voices at most (the hum has six), two oscillators each, one on either side. An oscillator reads one turn of a wave from a table,
  * drawn from its overtones when the pad is put on. The table has two columns: the wave with its filter shut, and open.
  * A voice's filter is where it reads between the two, so it costs nothing. Two pads have waves that never stay the same:
  * they read one column while the other is drawn afresh, then go over to it. And one is only noise, through resonances on
@@ -16,6 +16,7 @@
 #define N 24                            /* a ms */
 #define HALF (SR / 2.0f)                /* the wind is low: worked out at 12 kHz */
 #define LINES QD_LANES
+#define SIX (2 * LINES)                 /* the hum's: two voices of three notes */
 #define WAVE 512
 #define TOP 12                          /* overtones */
 #define TURNS (4294967296.0f / SR)      /* Hz to a phase's step */
@@ -62,10 +63,12 @@ typedef struct {
 	float z[2], to[2];              /* how loud each oscillator is by itself, and where that is going */
 	float drift, drift_to;
 	uint32_t ga, gb;                /* what each oscillator plays of the two columns */
+	uint32_t ia, ib, dg;            /* the hum's: its oscillators' steps, and its gains' */
+	float a, dec, s;                /* the hum's: its own shape */
 	float y1[2], y2[2], c[2], r[2], k[2]; /* the wind's resonances */
 } air;
-static air V[LINES];
-static union { int16_t at[WAVE][2]; uint32_t word[WAVE]; } W;
+static air V[SIX];
+static union { int16_t at[WAVE + 1][2]; uint32_t word[WAVE + 1]; } W;   /* (the last is the first again) */
 static float over[2][TOP];              /* the overtones a table is drawn from */
 static float point[TOP], mean;          /* the wandering wave's */
 static struct {
@@ -139,6 +142,7 @@ static void draw(int n, int cols)
 			s = next;
 		}
 		put(x, cols == 2 ? y : x, cols == 2);
+		W.word[WAVE] = W.word[0];
 	}
 }
 /* the wandering wave: twelve points, joined smoothly, and as much of a plain sine as its filter is shut */
@@ -184,7 +188,7 @@ static void put_on(void)
 	S.low = S.low2 = S.last[0] = S.last[1] = 0;
 	S.wake = 0.0016f / K[S.kind].every;
 	S.lean = 0.004f / K[S.kind].every;
-	for (int i = 0; i < LINES; i++) {
+	for (int i = 0; i < SIX; i++) {
 		V[i].stage = 0;
 		V[i].now = V[i].env = 0.0f;
 		V[i].ga = V[i].gb = 0;
@@ -224,6 +228,12 @@ void air_shape(float a, float r)
 	S.f1 = chr.f1;
 	S.turn = fall(chr.ft > 0.02f ? chr.ft : 0.02f);
 }
+void air_own(int i, float a, float d, float s)
+{
+	V[i].a = 0.002f / (a > 0.03f ? a : 0.03f);      /* (in two ms) */
+	V[i].dec = fall(0.5f * d);
+	V[i].s = s;
+}
 void air_note(int i, int note, int vel)
 {
 	air *v = &V[i];
@@ -247,7 +257,8 @@ void air_end(int i)
 	if (V[i].stage)
 		V[i].stage = 3;
 }
-int airs_busy(void) { return V[0].stage || V[1].stage || V[2].stage || S.wait || (S.at < WAVE && (S.fresh || !MOVES(S.kind))); }
+static int sounds(void) { return V[0].stage || V[1].stage || V[2].stage || V[3].stage || V[4].stage || V[5].stage; }
+int airs_busy(void) { return sounds() || S.wait || (S.at < WAVE && (S.fresh || !MOVES(S.kind))); }
 /* a ms of one voice: its shape, its pitch, where its oscillators are */
 static float shape(air *v)
 {
@@ -300,72 +311,131 @@ static void run(air *v, uint32_t ia, uint32_t ib, uint32_t da, uint32_t db)
 	v->ga = ga;
 	v->gb = gb;
 }
-/* the same for the hum, whose notes are so low that the table's 512 steps are heard as hiss: from each point on a line to the next.
- * With nothing above 1.6 kHz in them, they are worked out at 12 kHz, as the wind is */
-static inline int32_t between(const uint32_t *w, uint32_t p, uint32_t g)
+/* ---- the hum: two voices of three notes. They are low, with nothing above 2 kHz in them, so their oscillators are worked out at 6 kHz
+ * and what they add up to is brought up to 12; and their shapes and pitches every 2 ms, the first voice's in one and the
+ * second's in the next ---- */
+#define SECOND 0.80f                    /* the second voice, against the first */
+static uint8_t turn_;
+static int32_t low_[5 + N / 4][2];      /* the sum at 6 kHz, after the five before */
+/* one oscillator, a ms. Notes this low are heard as hiss if the table is read in steps: from each point on a line to the next */
+static __attribute__((noinline)) uint32_t osc(uint32_t p, uint32_t inc, uint32_t g, uint32_t dg, int32_t *o)
 {
-	const int32_t x = both(w[p >> 23], g, 0), y = both(w[((p >> 23) + 1u) & (WAVE - 1u)], g, 0);
-	return x + (int32_t)(((int64_t)(y - x) * (int32_t)(p >> 7 & 0xFFFFu)) >> 16);
-}
-static void run_low(air *v, uint32_t ia, uint32_t ib, uint32_t da, uint32_t db)
-{
-	uint32_t pa = v->pa, pb = v->pb, ga = v->ga, gb = v->gb;
-	const uint32_t *w = W.word;
-	ia += ia;
-	ib += ib;
-	for (int i = 1; i < N; i += 4) {
-		ga = plus(ga, da);
-		gb = plus(gb, db);
-		sum[i][0] += between(w, pa, ga);
-		sum[i][1] += between(w, pb, gb);
-		sum[i + 2][0] += between(w, pa + ia, ga);
-		sum[i + 2][1] += between(w, pb + ib, gb);
-		pa += 2u * ia;
-		pb += 2u * ib;
+	for (int32_t *end = o + 2 * (N / 4); o != end; o += 4) {
+#define LINE(k) { const uint32_t *e = W.word + (p >> 23); const int32_t x = both(e[0], g, 0), y = both(e[1], g, 0) - x; \
+		o[k] += x + 2 * (int32_t)(((int64_t)y * (int32_t)(p << 9 >> 1)) >> 32); p += inc; }
+		g = plus(g, dg);
+		LINE(0)
+		LINE(2)
 	}
-	v->pa = pa;
-	v->pb = pb;
-	v->ga = ga;
-	v->gb = gb;
+	return p;
 }
-/* and its two filters, one for the lowest note and one for the two above: each opens and shuts in a time of its own that
- * wanders, 3 to 30 seconds a turn, and the beat of its two oscillators slows down and speeds up with it (pace, of the beat
- * in the table). A ms of one; 0 shut to 1 open */
+/* its two filters, one for each voice: each opens and shuts in a time of its own that wanders, 3 to 30 seconds a turn, and the beat
+ * of its two oscillators slows down and speeds up with it (pace, of the beat in the table). Two ms of one; 0 shut to 1 open */
 static struct { uint32_t ph, inc; float rate, to, pace; uint8_t n; } slow_[2];
 static float wander(int i)
 {
-	if (slow_[i].n++ % 64u == 0u) {         /* (its speed, sixteen times a second) */
+	if (slow_[i].n++ % 32u == 0u) {         /* (its speed, sixteen times a second) */
 		if (unit() < 0.016f)
 			slow_[i].to = white();
 		slow_[i].rate += (slow_[i].to - slow_[i].rate) * 0.038f;
 		slow_[i].pace = exp2_(1.2f * slow_[i].rate);
-		slow_[i].inc = (uint32_t)(4294967.296f * (i ? 0.13f : 0.075f) * slow_[i].pace);
+		slow_[i].inc = (uint32_t)(2.0f * 4294967.296f * (i ? 0.13f : 0.075f) * slow_[i].pace);
 	}
 	slow_[i].ph += slow_[i].inc;
 	return 0.5f + 0.5f * sine(slow_[i].ph);
 }
-/* every eight seconds or so one of the two sputters: three to seven soft dips of 4 dB, a tenth to a quarter of a second each, closer and
- * closer or further and further apart. A ms of it: how loud */
-static struct { uint32_t ph, inc; float turn; int left, who; } dip;
-static float sputter(void)
+/* every sixteen seconds or so a voice sputters: three to seven soft dips of 4 dB, a tenth to a quarter of a second each, closer and
+ * closer or further and further apart. Two ms of it: how loud */
+static struct { uint32_t ph, inc; float turn; int left; } dip[2];
+static float sputter(int i)
 {
-	if (!dip.left) {
+	if (!dip[i].left) {
 		if (unit() < 0.00012f) {
-			dip.left = 3 + (int)(5.0f * unit());
-			dip.who = unit() < 0.5f;
-			dip.inc = (uint32_t)(4294967296.0f / (110.0f + 150.0f * unit()));
-			dip.turn = 0.84f + 0.36f * unit();
+			dip[i].left = 3 + (int)(5.0f * unit());
+			dip[i].inc = (uint32_t)(2.0f * 4294967296.0f / (110.0f + 150.0f * unit()));
+			dip[i].turn = 0.84f + 0.36f * unit();
 		}
 		return 1.0f;
 	}
-	const uint32_t was = dip.ph;
-	dip.ph += dip.inc;
-	if (dip.ph < was) {
-		dip.ph = 0;
-		dip.left--;
-		dip.inc = (uint32_t)((float)dip.inc * dip.turn);
+	const uint32_t was = dip[i].ph;
+	dip[i].ph += dip[i].inc;
+	if (dip[i].ph < was) {
+		dip[i].ph = 0;
+		dip[i].left--;
+		dip[i].inc = (uint32_t)((float)dip[i].inc * dip[i].turn);
 	}
-	return 0.8f + 0.2f * sine(dip.ph + 0x40000000u);
+	return 0.8f + 0.2f * sine(dip[i].ph + 0x40000000u);
+}
+/* two ms of a note's shape, its own: S's are for the pads whose notes are all alike */
+static float shape_own(air *v)
+{
+	if (S.wait > 1)
+		v->env *= 0.49f;
+	else if (v->stage == 1) {
+		if ((v->env += v->a) >= 1.0f) {
+			v->env = 1.0f;
+			v->stage = 2;
+		}
+	} else if (v->stage == 2)
+		v->env = v->s + (v->env - v->s) * v->dec;
+	else if ((v->env *= S.rel * S.rel) < 0.0006f) {
+		v->env = 0.0f;
+		v->stage = 0;
+	}
+	v->open = S.f1 + (v->open - S.f1) * S.turn * S.turn;
+	v->t++;
+	return v->env;
+}
+static void hum(float level, float tone, float slide)
+{
+	const air_def *d = &K[AIR_HUM];
+	const int two = turn_ ^= 1;
+	const float filter = 0.25f + 0.75f * wander(two), dips = sputter(two), beat = d->beat * slow_[two].pace;
+	for (int i = 0; i < LINES; i++) {
+		air *p = &V[two * LINES + i];
+		if (!p->stage) {
+			p->ga = p->dg = 0;
+			continue;
+		}
+		const float to = shape_own(p) * p->vel * level * d->loud[i] * dips * (two ? SECOND : 1.0f);
+		/* (brightest where it is loudest; the first voice opens slowly besides) */
+		float x = tone * filter * (0.3f + 0.7f * p->env) * (two ? S.f1 : 0.12f + 0.88f * p->open);
+		x = x > 1.0f ? 1.0f : x;
+		if (unit() < 2.0f * S.wake)             /* what comes and goes by itself */
+			p->to[0] = unit();
+		p->z[0] += (p->to[0] - p->z[0]) * 2.0f * S.lean;
+		if (((unsigned)p->t & 31u) == (unsigned)i)
+			p->drift_to = white();
+		p->drift += (p->drift_to - p->drift) * 0.012f;
+		float hz = p->hz * (1.0f + d->wow * p->drift);
+		if (p->off != 0.0f) {
+			hz *= exp2_(p->off * (1.0f / 12.0f));
+			p->off *= slide;
+			p->off = p->off < 0.02f && p->off > -0.02f ? 0.0f : p->off;
+		}
+		const float z = to * (1.0f - d->part * (1.0f - p->z[0]));
+		p->ia = (uint32_t)(hz * (4.0f * TURNS));
+		p->ib = (uint32_t)((hz + beat) * (4.0f * TURNS));
+		p->dg = pair(p->ga, z * (1.0f - x), z * x);     /* (six steps: two ms of them) */
+	}
+	for (int i = 0; i < 5; i++) {
+		low_[i][0] = low_[i + N / 4][0];
+		low_[i][1] = low_[i + N / 4][1];
+	}
+	for (int i = 5; i < 5 + N / 4; i++)
+		low_[i][0] = low_[i][1] = 0;
+	for (air *p = V; p != V + SIX; p++)
+		if (p->ga | p->dg) {
+			p->pa = osc(p->pa, p->ia, p->ga, p->dg, &low_[5][0]);
+			p->pb = osc(p->pb, p->ib, p->ga, p->dg, &low_[5][1]);
+			p->ga = plus(plus(plus(p->ga, p->dg), p->dg), p->dg);
+		}
+	for (int k = 0; k < 2; k++)             /* to 12 kHz: a sample, and what lies between it and the next */
+		for (int i = 0; i < N / 4; i++) {
+			const int32_t *x = &low_[i][k];
+			sum[4 * i + 1][k] = x[4];
+			sum[4 * i + 3][k] = ((x[4] + x[6]) >> 8) * 150 - ((x[2] + x[8]) >> 8) * 25 + ((x[0] + x[10]) >> 8) * 3;
+		}
 }
 /* one of the wind's resonances; how loud its noise must be for the sound to be as loud at any pitch */
 static float narrow(float hz, float wide, float *c, float *r)
@@ -425,7 +495,7 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 			draw(8, MOVES(S.kind) ? 1 : 2);
 		S.fresh = S.fresh && S.at < WAVE;
 	}
-	if (!S.kind || !(V[0].stage || V[1].stage || V[2].stage))
+	if (!S.kind || !sounds())
 		return;
 	const air_def *d = &K[S.kind];
 	const float *c = pt.ch[3];
@@ -439,20 +509,16 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 		for (int i = 0; i < N / 2; i++)
 			hiss[i] = white();
 	float breath = 0.0f, open_ = 0.0f;
-	const int hum = S.kind == AIR_HUM;
-	float filter[2] = {1.0f, 1.0f};
-	for (int i = 0; i < 2 && hum; i++)
-		filter[i] = 0.25f + 0.75f * wander(i);
-	const float dips = hum ? sputter() : 1.0f;
-	for (int i = 0; i < LINES; i++) {
+	if (S.kind == AIR_HUM)
+		hum(level, tone, slide * slide);
+	for (int i = 0; i < LINES && S.kind != AIR_HUM; i++) {
 		air *p = &V[i];
 		if (!p->stage)
 			continue;
 		float to = shape(p) * p->vel * level * d->loud[i];
 		float open = tone * (0.12f + 0.88f * p->open);
-		open = (open > 1.0f ? 1.0f : open) * filter[i > 0];
+		open = open > 1.0f ? 1.0f : open;
 		open_ = open > open_ ? open : open_;
-		to *= dip.who == (i > 0) ? dips : 1.0f;
 		if (S.kind == AIR_WIND) {               /* each note loudest in its turn, once a bar */
 			float x = bar - (float)i * (1.0f / 3.0f);
 			x += x < 0.0f ? 1.0f : 0.0f;
@@ -489,10 +555,10 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 		}
 		const float za = 1.0f - d->part * (1.0f - p->z[0]), zb = d->apart ? 1.0f - d->part * (1.0f - p->z[1]) : za;
 		const float x = MOVES(S.kind) ? S.col ? S.go : 1.0f - S.go : open;
-		(hum ? run_low : run)(p, (uint32_t)(hz * d->a[i] * TURNS), (uint32_t)((hz * d->b[i] + d->beat * (hum ? slow_[i > 0].pace : 1.0f)) * TURNS), pair(p->ga, to * za * (1.0f - x), to * za * x), pair(p->gb, to * zb * (1.0f - x), to * zb * x));
+		run(p, (uint32_t)(hz * d->a[i] * TURNS), (uint32_t)((hz * d->b[i] + d->beat) * TURNS), pair(p->ga, to * za * (1.0f - x), to * za * x), pair(p->gb, to * zb * (1.0f - x), to * zb * x));
 		breath += to;
 	}
-	if (S.kind == AIR_WIND || hum)          /* (the samples between) */
+	if (S.kind == AIR_WIND || S.kind == AIR_HUM)
 		for (int i = 0; i < N; i += 2)
 			for (int k = 0; k < 2; k++) {
 				sum[i][k] = (S.last[k] >> 1) + (sum[i + 1][k] >> 1);
@@ -547,15 +613,15 @@ void airs_init(uint32_t seed)
 	slow_[1].ph = seed * 2654435761u;
 	slow_[0].rate = slow_[0].to = slow_[1].rate = slow_[1].to = 0.0f;
 	slow_[0].n = 0;
-	slow_[1].n = 32;                        /* (never both in one ms) */
+	slow_[1].n = 16;                        /* (never both in one ms) */
 	slow_[0].inc = slow_[1].inc = 0;
 	slow_[0].pace = slow_[1].pace = 1.0f;
-	dip.ph = 0;
-	dip.left = dip.who = 0;
+	dip[0].ph = dip[1].ph = 0;
+	dip[0].left = dip[1].left = turn_ = 0;
 	S.kind = S.next = S.wait = S.late = S.fresh = S.col = 0;
 	S.at = WAVE;
 	S.slow = seed & 0xFFFu;
-	for (int i = 0; i < LINES; i++) {
+	for (int i = 0; i < SIX; i++) {
 		static const air Z;
 		V[i] = Z;
 	}

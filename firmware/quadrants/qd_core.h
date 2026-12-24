@@ -37,8 +37,9 @@ extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS], TEX[QD_PRESETS], PAD[
 /* a chord: five pitch classes above the key, and its root. Off-world's also have the bars each lasts (0: the harbor's), and
  * their seven tones as The Living LFO has them: root, ninth, third, fourth, fifth, sixth, seventh, in semitones over the
  * key. A progression is as many chords as it likes */
-#define QD_PROGS 18
+#define QD_PROGS 19
 #define QD_ROOM 17                      /* Room tone's: more chords than a row has steps */
+#define QD_SECOND 18                    /* and its second voice's, right after them: played over them (pads.c) */
 enum { QP_DOWN = 14, QP_NOIR, QP_UP };     /* noir.c's: the pivot down, the noir's own line, the pivot back up */
 typedef struct { uint8_t pc[5], root; const char *name; uint8_t bars; int8_t seven[7]; } chord_def;
 extern const chord_def CHORDS[];
@@ -48,6 +49,7 @@ extern const uint8_t PROG_AT[QD_PROGS + 1];     /* where each begins */
 void chord_seven(const chord_def *c, int key, int n[7]);        /* those tones' MIDI notes, the root from A2 to G sharp 3 less what is over a tritone */
 int chord_drawn(const chord_def *c, int key, int half, int out[3]);      /* Room tone's, as its hum plays them (0: another's); out 0: how many halves such a chord has */
 int drawn_steps(const chord_def *c, int half);          /* its sixteenths, or those of its first half */
+int second_steps(int chord, int turn);  /* those of a chord of the second voice's, on its turn'th time round */
 
 /* a line as rolled. The seed sets these; the presets read them */
 #define ROOT (-1)
@@ -267,6 +269,8 @@ enum { AIR_HUM = 1, AIR_IRON, AIR_CHOIR, AIR_WIND, AIR_WAVE, AIR_CHORD, AIR_REED
 void airs_init(uint32_t seed);
 void air_wear(int kind);                /* from now on this one; 0: none of them */
 void air_shape(float a, float r);       /* its notes' shape: home's (chr), but a seconds up and r to nothing */
+void air_own(int i, float a, float d, float s);         /* the hum's next one, its own: seconds up, seconds down to where it stays, and where that is */
+void second(int i, int note);           /* a note of the hum's second voice, 0..2; 0 lets it go */
 void air_note(int i, int note, int vel);
 void air_end(int i);
 int airs_busy(void);

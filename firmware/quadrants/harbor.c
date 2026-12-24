@@ -64,7 +64,7 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
 #define C_FAST 4.0f                     /* x2 and x4: more notes */
 static const float C_ARP[16] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 5.5f, 9.2f, 9.7f, 3.6f, 5.8f, 5.6f, 8.7f, 12.0f, 6.9f}, C_TEX = 5.0f, C_BOX = 3.5f;
 static const float C_KIT[QD_HEAVY + QD_LIGHT] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f, 5.0f, 6.8f, 6.0f, 4.3f, 5.7f, 4.4f, 4.2f, 7.6f, 6.8f, 7.1f, 5.0f, 5.0f, 6.7f, 7.7f};
-static const float C_PAD[18] = {5.4f, 15.6f, 10.9f, 7.5f, 6.6f, 5.2f, 9.9f, 6.8f, 8.4f, 6.9f, 7.8f, 8.3f, 8.4f, 8.4f, 8.3f, 8.6f, 8.6f, 12.0f}, C_PAD2[18] = {5.4f, 10.4f, 7.3f, 5.0f, 5.2f, 5.2f, 7.7f, 6.8f, 7.0f, 5.5f, 6.4f, 6.9f, 7.0f, 7.0f, 6.9f, 7.2f, 6.1f, 10.7f};      /* all its notes; two */
+static const float C_PAD[18] = {5.4f, 15.6f, 10.9f, 7.5f, 6.6f, 5.2f, 9.4f, 6.8f, 8.4f, 6.9f, 7.8f, 8.3f, 8.4f, 8.4f, 8.3f, 8.6f, 8.6f, 12.0f}, C_PAD2[18] = {5.4f, 10.4f, 7.3f, 5.0f, 5.2f, 5.2f, 8.0f, 6.8f, 7.0f, 5.5f, 6.4f, 6.9f, 7.0f, 7.0f, 6.9f, 7.2f, 6.1f, 10.7f};      /* all its notes; two */
 
 struct sea_ sea;
 static struct {

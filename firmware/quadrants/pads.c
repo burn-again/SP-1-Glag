@@ -121,6 +121,15 @@ static void show(int i, int note, int half)     /* a voice's row: a step for eac
 	for (int s = 0; s < n; s++)
 		v->on[s] = v->note[s] ? 1 : 2;
 }
+static int halves(void) { return KIND == HUM ? chord_drawn(&PROG(vw.prog)[vw.chord], 0, 0, 0) : 0; }
+/* The hum's notes have shapes of their own, as long as the notes are: between struck, with its loudest at once and then falling, and
+ * swelling. Its first voice is nearer the one, from the bottom note up, and its second nearer the other; how near, each chord decides */
+static float manner[2];
+static void own(int two, int i, float secs)
+{
+	const float u = manner[two], a = secs * (0.015f + 0.40f * u * u) * (two ? 1.0f : 0.7f + 0.35f * (float)i) * chr.a * (1.0f / 2.5f);
+	air_own(two ? QD_LANES + i : i, a > 6.0f ? 6.0f : a < 0.04f ? 0.04f : a, secs * (0.9f + 0.6f * u), (0.28f + 0.4f * u) * chr.s);
+}
 static void now_as(int key, const chord_def *c, int half)       /* this chord's notes, from now on */
 {
 	const uint32_t s = sig(key, c, half);
@@ -133,6 +142,12 @@ static void now_as(int key, const chord_def *c, int half)       /* this chord's 
 	}
 	P.sig = s;
 	P.planned = P.shape = 0;
+	if (halves()) {
+		manner[0] = 0.55f + 0.45f * rf();
+		for (int i = 0; i < QD_LANES; i++)
+			if (lp[A + i].off_ms > 0 && lp[A + i].off_note == P.want[i])
+				let_go(A + i);          /* (drawn as two notes: struck again) */
+	}
 	if (HELD)
 		for (int i = 0; i < QD_LANES; i++) {
 			show(i, P.want[i], half);
@@ -141,7 +156,6 @@ static void now_as(int key, const chord_def *c, int half)       /* this chord's 
 }
 /* Room tone's chords fall an octave halfway through, and to the hum each half is a chord of its own: how many it has, whether
  * this is the second, and its seconds */
-static int halves(void) { return KIND == HUM ? chord_drawn(&PROG(vw.prog)[vw.chord], 0, 0, 0) : 0; }
 static int half_now(uint32_t k) { return halves() == 2 && k - sea.from >= sea.mid; }
 static float half_s(void) { return 0.001f * beat_ms() * (float)(sea.next - sea.from) / (float)halves(); }
 /* what comes next, and in how many sixteenths */
@@ -206,10 +220,12 @@ static void plan(void)
 	P.planned = P.shape = 1;
 }
 /* one voice at a time, a few ms apart, away from the arps' and the drums' own */
+static void second_tick(void);
 static void held_tick(uint32_t inc)
 {
 	(void)inc;
 	plan();
+	second_tick();
 	if (P.woke)
 		P.woke--;
 	if (P.cool) {
@@ -238,6 +254,8 @@ static void held_tick(uint32_t inc)
 		}
 		if (!on_ && go && !P.parked && !P.woke && !sea.hold_pad && may(3)) {
 			P.shape = P.shape == 2 ? 0 : P.shape;
+			if (halves())
+				own(0, i, half_s());
 			on(A + i, go, i ? 84 : 92, 1 << 29);
 			if (!i)
 				cast(3, 3, 1500);
@@ -245,6 +263,80 @@ static void held_tick(uint32_t inc)
 			return;
 		}
 	}
+}
+/* ---- the hum's second voice: the second of Room tone's two rolls, six chords of a quarter of the length, round and round over the
+ * first's and at its own length, so that the two never lie the same way twice in 16 minutes. Nothing falls between its notes ---- */
+static struct { uint32_t from, next; uint8_t at, turn, slow, cool, todo; uint8_t want[QD_LANES], on[QD_LANES]; } B;
+static uint32_t second_len(void) { return (uint32_t)second_steps(B.at, B.turn) << B.slow; }
+static void second_ends(void)
+{
+	for (int i = 0; i < QD_LANES; i++) {
+		if (B.on[i])
+			second(i, 0);
+		B.on[i] = 0;
+	}
+}
+static void second_beat(uint32_t k)
+{
+	const uint8_t slow = vw.stop <= -3 ? 2 : vw.stop == -2 ? 1 : 0;
+	if (halves() != 2) {
+		second_ends();
+		B.next = 0;
+		return;
+	}
+	if (!B.next)
+		B.at = B.turn = 0;
+	else {
+		B.todo = 1;                     /* (the processor may have taken a note, or given it back) */
+		if (slow != B.slow) {
+			B.slow = slow;
+			B.next = B.from + second_len();
+		}
+		if (k < B.next && k >= B.from)
+			return;
+		B.at = (uint8_t)((B.at + 1) % 6);
+		B.turn = (uint8_t)((B.turn + !B.at) % 7);
+	}
+	B.slow = slow;
+	B.from = k;
+	B.next = k + second_len();
+	int n[3];
+	chord_drawn(&PROG(QD_SECOND)[B.at], vw.key, 0, n);
+	B.todo = 1;
+	manner[1] = 0.45f * rf();
+	for (int i = 0; i < QD_LANES; i++) {
+		B.want[i] = (uint8_t)n[i];
+		B.on[i] = 0;                    /* (struck again, from where it is) */
+	}
+}
+static void second_tick(void)
+{
+	if (!B.next || (!B.todo && !(P.parked || sea.hold_pad || chr.alone)))
+		return;
+	if (P.parked || sea.hold_pad || chr.alone) {
+		second_ends();
+		B.todo = 1;
+		return;
+	}
+	if (B.cool) {
+		B.cool--;
+		return;
+	}
+	if (count() < 3 && B.on[2]) {
+		second(2, 0);
+		B.on[2] = 0;
+	}
+	for (int i = 0; i < count(); i++) {
+		const int go = B.want[i] - guest.sink;
+		if (B.on[i] != go && !P.woke && may(3)) {
+			own(1, i, 0.001f * beat_ms() * (float)(B.next - B.from));
+			second(i, go);
+			B.on[i] = (uint8_t)go;
+			B.cool = 4;
+			return;
+		}
+	}
+	B.todo = P.woke > 0 || !may(3);
 }
 /* ---- the ones that are struck ---- */
 static void struck(uint32_t k, float vel, float sixteenths)
@@ -381,9 +473,10 @@ void pads_beat(uint32_t k)
 		return;                         /* (Glag's comping has the chords) */
 	if (KIND == SAWS)
 		saws_beat(k);
-	else if (HELD)
+	else if (HELD) {
 		held_step(k);
-	else
+		second_beat(k);
+	} else
 		rhodes_chord(k);
 }
 void pads_lead(void)
@@ -408,6 +501,8 @@ static void rolled(void)
 	P.sig = 0;
 	P.planned = P.shape = P.cool = P.len = P.todo = 0;
 	P.woke = 0;
+	second_ends();
+	B.next = 0;
 }
 static void patch(float *c)
 {
@@ -447,7 +542,7 @@ const preset_def PAD[QD_PRESETS] = {
 	{GV_MARIMBA, 0.50f, 0.4f, 0.30f, 0.40f, STRIKE, rolled, stab_step, rhodes_tick, patch},
 	{GV_RHODES, 0.50f, 0.5f, 0.20f, 0.30f, STRIKE, rolled, comp_step, rhodes_tick, patch},
 #define AIR(level, echo, verb) {GV_MARIMBA, level, 0.5f, echo, verb, HOLD, rolled, nothing, held_tick, patch}
-	AIR(0.27f, 0.20f, 0.45f),               /* the hum */
+	AIR(0.30f, 0.20f, 0.45f),               /* the hum */
 	AIR(0.42f, 0.25f, 0.60f),               /* bowed iron */
 	AIR(0.29f, 0.30f, 0.60f),               /* the choir */
 	AIR(0.24f, 0.30f, 0.45f),               /* the turning wind */

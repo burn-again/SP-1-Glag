@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.11.2, "Rain on the roof"; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.12, "Two voices"; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -11,10 +11,13 @@ Notes are made, bent and played inside the instrument. No MIDI comes in or goes 
 
 Every harbor has an arp and a pad that no other has, on a voice that no other has.
 
-Nobody has heard 0.11.2 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
+Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**New in 0.11.2,** also in Room tone: the hum has two wandering filters, one on the lowest note and one on the two above, and no longer hisses. Its warble
+**New in 0.12,** in Room tone (0000): the hum's [two piano rolls](#room-tones-chords) play at once, as two voices, each with its own loop, envelope and wandering filter. The first swells and
+the second is struck.
+
+**New in 0.11.2,** also in Room tone: the hum has two wandering filters and no longer hisses. Its warble
 slows down, speeds up and sputters, and so do the rain's drops.
 
 **New in 0.11.1,** also in Room tone: its tempo is 90 BPM, the piano rolls', and the chords change where they do there. The rain's drops are smooth, with no noise in them,
@@ -62,21 +65,23 @@ Between harbors each slider drifts by itself, most of all near its middle.
 
 ## Room tone's chords
 
-| Phrase | Chords |
+| | Chords |
 |---|---|
-| 1 | Em F Dm F Am F |
-| 2 | Dm Em C Em G Em |
-| 3 | G Am F Am C Am |
-| 4 | F G Em G Bdim G |
-| 5 | G Am F Am C Am |
+| First voice | Em F Dm F Am F |
+| | Dm Em C Em G Em |
+| | G Am F Am C Am |
+| | F G Em G Bdim G |
+| Second voice | G Am F Am C Am |
 
-The first four phrases are one piano roll, the fifth the other. Their shortest chord is 8/7 of a bar in the first and 5/14 in the second, at 90 BPM: 3.05 and 0.95 seconds. In every
-phrase the six chords last four, two, one, one, four and four times that, so they are off the bar lines, as they are there. Each starts within 0.11 s of its place on
-the rolls' rulers, on the nearest sixteenth (`drawn_steps`). Once through is 3:30.
-In the first four the fifth is at the bottom, then the third, then the root, a sixth between each. Halfway through its time a chord falls an octave, and the
-second of each phrase closes up as it falls. In phrase 5 the root is at the bottom, and nothing falls. The lowest note is 24.5 Hz, the highest 262. `chord_drawn` in `quadrants.c` places the notes.
+Two piano rolls, at once and each at its own length. Their shortest chord is 8/7 of a bar in the first and 5/14 in the second, at 90 BPM: 3.05 and 0.95 seconds. In every
+row the six chords last four, two, one, one, four and four times that, so they are off the bar lines, as they are there. Each starts on the nearest sixteenth to its place on
+the rolls' rulers (`drawn_steps`, `second_steps`), at most 0.13 s away. The first voice's loop is 3:15 and the second's 15.2 seconds: 5 of the one are 64 of the other, 16 minutes.
+In the first voice the fifth is at the bottom, then the third, then the root, a sixth between each. Halfway through its time a chord falls an octave, and the
+second of each row closes up as it falls. The second voice's chords stand on their roots and stay. It plays **an octave higher than drawn**: where it was drawn, the two had notes under
+131 Hz less than 25 Hz apart 95 % of the time, and an octave up 58 %. The first goes from 24.5 Hz to 262, the second from 87 to 330. `chord_drawn` in `quadrants.c` places the notes.
 
-Not the rolls': how loud and how long each note swells is the hum's own: up in 30 % of its time, 2.5 s at most, and let go a moment before the next.
+Not the rolls': the notes' shapes (`own` in `pads.c`). They go by the note's length, and each chord decides anew how far a voice leans from struck to swelling: the first voice is loudest after 10 to 58 % of
+a note and sinks to 0.5 to 0.7 of that, the second after 1 to 10 % and to 0.3 to 0.45. The first lets go a moment before the next chord; the second's notes run into each other.
 
 At 1/4 and 1/8 a chord lasts two and four times as long. The hammer and the slow visitor take their notes from these chords too.
 
@@ -368,7 +373,7 @@ Glag's own Choir and Cello keep to envelopes of their own, which is why those tw
 
 | Pad | Code | How it is made |
 |---|---|---|
-| Hum | 0000 | one tone and a few overtones; two oscillators 0.15 to 0.8 Hz apart, wandering; now and then three to seven soft dips in a row; three notes as loud as each other, which each come and go by a third; two slow filters whose speeds wander, one on the lowest note and one on the two above. Its table is read on a line between its points, at 12 kHz: in steps, notes this low hiss |
+| Hum | 0000 | two voices of three notes, each one tone and a few overtones; two oscillators 0.15 to 0.8 Hz apart, wandering; each voice with a slow filter whose speed wanders, and now and then three to seven soft dips in a row; an envelope of each note's own, which the filter follows. Its table is read on a line between its points: in steps, notes this low hiss. The six notes are worked out at 6 kHz and brought up together |
 | Bowed iron | 0001 | an iron bar's partials, 1, 1.51, 2.42 and 3.76, each with a loudness that wanders |
 | Choir | 0011 | overtones shaped as oo and as ah, a vibrato that comes in late |
 | Turning wind | 0100 | white noise through resonances on the chord, each loudest in turn, once a bar |
@@ -438,7 +443,7 @@ Average / worst block:
 
 | Place | x1 | 1/8, with its visitor | x4, with its visitor |
 |---|---|---|---|
-| Room tone | 50.3 / 56.7 | 57.3 / 60.6 | 52.1 / 59.9 |
+| Room tone | 49.7 / 56.1 | 56.7 / 60.0 | 51.5 / 59.3 |
 | Hammer room | 42.5 / 47.1 | 47.2 / 51.2 | 43.3 / 47.9 |
 | Off-world | 49.5 / 55.2 | 52.9 / 59.3 | 48.5 / 55.3 |
 | Doom | 49.1 / 55.0 | 52.0 / 58.5 | 49.3 / 55.4 |
@@ -474,7 +479,7 @@ Down to noir:
 | from noir into another harbor | 52.4 / 63.5 |
 | noir with a punch-in | 51.7 to 55.3 / 58.1 to 62.3 |
 
-Off-world, Clashing loops, City pop, Everything and noir were measured for 0.10, Room tone for 0.11.2. The rest is 0.9.1's, and a little lower now: Glag clears its buffers faster.
+Off-world, Clashing loops, City pop, Everything and noir were measured for 0.10, Room tone for 0.12. The rest is 0.9.1's, and a little lower now: Glag clears its buffers faster.
 
 To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
 chord, the kit's map, the sea and the patch are spread over the blocks between. A part that changes is dealt its new lines over
@@ -532,7 +537,7 @@ each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's m
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 494 KB of flash (55%), 248,940 of 262,144 B of RAM (95%).
+Firmware: 497 KB of flash (56%), 249,580 of 262,144 B of RAM (95%).
 
 ## Files
 
