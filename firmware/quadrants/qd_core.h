@@ -255,6 +255,8 @@ void saws_how(int alone, int thin);     /* the root alone; twelve saws, from the
 void saws_bass(int fifth, int ms);      /* the bass, for so long: the root, or the fifth below it */
 extern uint8_t saws_on;                 /* anything of it sounds */
 void saws_mix(float *hl, float *hr, float *e, float *v);
+extern uint8_t bells_on;                /* a note of its music box does */
+void bells_mix(float *hl, float *hr, float *e, float *v);
 extern const lane_def BOX[QD_LANES], TENOR[QD_LANES];
 void box_rolled(void);
 void box_step(uint32_t k);

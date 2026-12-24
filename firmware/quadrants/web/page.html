@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.9</title>
-<meta name="claude:search" content="Quadrants 0.9: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.9.1</title>
+<meta name="claude:search" content="Quadrants 0.9.1: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Shows the rocker stops, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -134,7 +134,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.9</small></h1>
+  <div><h1>Quadrants <small>0.9.1</small></h1>
   <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. The page runs the same C files as the SP-1 firmware.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
@@ -312,7 +312,7 @@ const TEXS = [
     l: [["Rain, a gust a beat", 8, 60], ["Drops, 16 steps", 16, 60], ["Drips, 11 at half speed", 11, 72]] },
   { n: "Frozen chords", w: "It catches a second of the reverb early in each chord and holds it as a drone.",
     l: [["The drone and its chop", 16, 60], ["An octave down, 4 beats", 4, 60], ["An octave up, 7 at half speed", 7, 60]] },
-  { n: "Music box", w: "Six to eight notes of the chord, up and turning back, ending on a question; then six to fourteen seconds of nothing. A note every 0.36 s, whatever the rocker does.",
+  { n: "Music box", w: "Six to eight notes of the chord, up and turning back, ending on a question; then six to fourteen seconds of nothing. A note every 0.36 s, whatever the rocker does. Slower, each one swells in.",
     l: [["The phrase", 8, 67], ["The music box has one line", 1, 60], ["The music box has one line", 1, 60]] },
 ];
 const held = [["The root, a step a chord", 4, 26], ["A colour of the chord", 4, 45], ["Another, higher", 4, 45]], struck = [["The root", 16, 45], ["A colour of the chord", 16, 48], ["Another, higher", 16, 48]];
@@ -345,7 +345,7 @@ const GLUES = [["", ""], ["Wash", "no new notes, and the last one goes into the 
 const GUESTS = [
   ["The room hums a slow tune, a note a bar.", "A distant hammer knocks three against four."],
   ["Every blow leaves a gong ringing.", "The blows bounce closer until they blur, then one alone."],
-  ["The tenor plays a phrase at its own pace, and the music box answers with three or four notes.", "The chord is chopped, five in sixteen."],
+  ["The tenor plays a phrase at its own pace, and now and then the music box follows one of its notes.", "The chord is chopped, five in sixteen."],
   ["A bass walks down in half steps, through a tuned echo.", "The chord trembles faster and faster, then holds."],
   ["Single drums ring as gongs.", "It turns every bar, on 5, 7, 11 and 13 steps."],
   ["The last beat comes back backwards.", "The last eighth repeats, shorter each time."],

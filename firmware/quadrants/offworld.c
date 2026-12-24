@@ -283,11 +283,13 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 	saws_on = W.on || W.env > 0.0f || W.says_env > 0.0f || W.says_ms > 0;
 	W.ls[0] = l0; W.bs[0] = b0; W.ls[1] = l1; W.bs[1] = b1;
 }
+static void bells_init(void);
 void saws_init(uint32_t seed)
 {
 	static const struct saws_ Z;
 	W = Z;
-	saws_on = 0;
+	saws_on = bells_on = 0;
+	bells_init();
 	rn = seed ^ 0xA54FF53Au;
 	for (int t = 0; t < TONES; t++) {
 		W.hz[t] = W.to[t] = 100.0f;
@@ -324,19 +326,168 @@ static int degree(int d)
 }
 
 /* ================================================================ the music box (a texture)
- * Off-world's phrases: six to eight of the chord's tones and colours over G4, up and turning back, ending on a question. A
- * note every 0.36 s with a touch of swing, whatever the rocker does, then 6 to 14 s of nothing. Glag's music box. */
+ * The Living LFO's, by its own rules (../living_lfo/web/ll_synth.c, tw_start and note_on). Its phrases: six to eight of the
+ * chord's tones and colours over G4, up and turning back, ending on a question. A note every 0.36 s with a touch of swing,
+ * whatever the rocker does, then 6 to 14 s of nothing. At 1/4 and 1/8 another may follow a new chord or a note of the
+ * tenor's; and the slower, the softer its notes come in: over 0.17 s at 1/2, 0.67 s at 1/4, 1.5 s at 1/8. */
 static const int8_t PHRASE[4][8] = {{0, 2, 4, 7, 8, 7, 4, 6}, {4, 2, 4, 6, 7, 6, 8, -1}, {7, 4, 2, 4, 5, 4, 8, -1}, {2, 4, 6, 4, 7, 6, 5, -1}};
-/* and its short ones, after the tenor's at the slow end: three or four, never home */
-static const int8_t ASK[5][4] = {{4, 6, 8, -1}, {2, 4, 5, -1}, {6, 4, 8, -1}, {4, 2, 3, -1}, {7, 6, 4, 5}};
 const lane_def BOX[QD_LANES] = {
 	{8, 1, 0, 1, 8, 0, 0.02f, 0.20f, 1.0f, 1, 1}, {1, 16, 0, 1, 1, 0, 2.0f, 3.0f, 1.0f, 1, 1}, {1, 16, 0, 1, 1, 0, 2.0f, 3.0f, 1.0f, 1, 1}};
-static struct { uint8_t n, k; float wait; } X;
-static void box_start(const int8_t *f, int most)
+
+/* ---- its voice: Glag's music box (../living_lfo/glag/glag_new.h, mbox_control) as The Living LFO sets it, a sine and two
+ * partials that are soon gone. Each is a resonator, two multiplications a sample with its decay in them; Glag's low-pass is in
+ * how loud each one is; and every note has a place of its own between the sides ---- */
+#define NOTES 8
+typedef struct { float a, b, c, d; } ring_;     /* the last sample, the one before, and what they are multiplied by */
+static struct bell_ {
+	ring_ o[3];
+	float amp, env, rise, l, r;     /* how loud; how far it has come in, and by how much a ms */
+	float gl, gr;                   /* the sides' gains, as they were */
+	int ms, more;                   /* until it is too soft to hear, and until its partials are */
+	uint8_t on;
+} B[NOTES];
+static float bells_g;                   /* the box's gain, as it was */
+uint8_t bells_on;
+static float cosine(float w)            /* 0 .. 2 */
 {
+	const float x = w * w;
+	return 1.0f - x * (0.5f - x * (4.1666667e-2f - x * (1.3888889e-3f - x * (2.4801587e-5f - x * (2.7557319e-7f - x * 2.0876757e-9f)))));
+}
+/* what a sample leaves of it: 60 dB down in 1.57 s, and the partials in 0.4 and 0.2 s besides */
+#define STAYS 0.99981657f
+static const float KEEP[2][3] = {{STAYS, 0.99909742f, 0.99837820f}, {1.0f, 0.99928070f, 0.99856192f}};       /* (not while it comes in) */
+static void decays(ring_ *o, float r) { o->c *= r; o->d *= r * r; }
+static void bell(int note, float amp)
+{
+	static const float AT[3] = {1.0f, 2.756f, 5.404f};
+	struct bell_ *v = &B[0];
+	for (int i = 1; i < NOTES && v->on; i++)
+		if (!B[i].on || B[i].ms < v->ms)
+			v = &B[i];
+	const float u = vw.stop < 0 ? (float)-vw.stop * (1.0f / 3.0f) : 0.0f, in = 4.0f + 1500.0f * u * u;       /* ms */
+	const float n = (float)note, tilt = 1.0f - (n - 60.0f) * 0.02f, w = hz_of(note) * (6.2831853f / SR);
+	const float k = 0.245f * exp2_((48.0f - n) * (1.0f / 24.0f)), G[3] = {1.0f, k, 0.5f * k};       /* (the partials fall away above C3) */
+	for (int i = 0; i < 3; i++) {
+		const float c = cosine(w * AT[i]), pole = 0.48804f;             /* 2740 Hz */
+		const float low = (1.0f - pole) * __builtin_sqrtf(1.0f / (1.0f - 2.0f * pole * c + pole * pole));
+		ring_ *o = &v->o[i];
+		o->a = 0.0f;                    /* it starts from its zero */
+		o->b = -G[i] * low * __builtin_sqrtf(1.0f - c * c);
+		o->c = 2.0f * c;
+		o->d = 1.0f;
+		decays(o, KEEP[u > 0.0f][i]);
+	}
+	/* (as far under the pad as there, at every stop: the notes that swell in pile up) */
+	static const float UNDER[4] = {1.0f, 0.85f, 0.32f, 0.35f};
+	v->amp = amp * UNDER[vw.stop < 0 ? -vw.stop : 0] * (tilt > 1.0f ? 1.0f : tilt < 0.55f ? 0.55f : tilt);
+	v->env = v->gl = v->gr = 0.0f;
+	v->rise = 1.0f / in;
+	v->ms = (int)in + 1350;
+	v->more = u > 0.4f ? 0 : 250;           /* (coming in for longer than that, nobody hears them) */
+	v->on = bells_on = 1;
+	const uint32_t at = (uint32_t)(4294967296.0f * (0.05f + 0.15f * unit()));     /* up to six tenths to a side */
+	v->l = quarter(at + 0x40000000u);
+	v->r = quarter(at);
+}
+/* a note while it comes in or its partials sound */
+static void young(float *l, float *r, struct bell_ *v, float dl, float dr)
+{
+	float a0 = v->o[0].a, b0 = v->o[0].b, a1 = v->o[1].a, b1 = v->o[1].b, a2 = v->o[2].a, b2 = v->o[2].b, gl = v->gl, gr = v->gr;
+	const float c0 = v->o[0].c, d0 = v->o[0].d, c1 = v->o[1].c, d1 = v->o[1].d, c2 = v->o[2].c, d2 = v->o[2].d;
+#define RING(x, y, c, d) y = c * x - d * y      /* the sample after x, in place of y */
+	for (int i = 0; i < N; i += 2) {
+		RING(a0, b0, c0, d0); RING(a1, b1, c1, d1); RING(a2, b2, c2, d2);
+		float y = b0 + b1 + b2;
+		gl += dl; gr += dr;
+		l[i] += gl * y; r[i] += gr * y;
+		RING(b0, a0, c0, d0); RING(b1, a1, c1, d1); RING(b2, a2, c2, d2);
+		y = a0 + a1 + a2;
+		gl += dl; gr += dr;
+		l[i + 1] += gl * y; r[i + 1] += gr * y;
+	}
+	v->o[0].a = a0; v->o[0].b = b0; v->o[1].a = a1; v->o[1].b = b1; v->o[2].a = a2; v->o[2].b = b2;
+}
+/* two that only ring */
+static void old(float *l, float *r, struct bell_ *v, struct bell_ *w)
+{
+	float a0 = v->o[0].a, b0 = v->o[0].b, a1 = w->o[0].a, b1 = w->o[0].b;
+	const float c0 = v->o[0].c, d0 = v->o[0].d, c1 = w->o[0].c, d1 = w->o[0].d, l0 = v->gl, r0 = v->gr, l1 = w->gl, r1 = w->gr;
+	for (int i = 0; i < N; i += 2) {
+		RING(a0, b0, c0, d0); RING(a1, b1, c1, d1);
+		l[i] += l0 * b0 + l1 * b1; r[i] += r0 * b0 + r1 * b1;
+		RING(b0, a0, c0, d0); RING(b1, a1, c1, d1);
+		l[i + 1] += l0 * a0 + l1 * a1; r[i + 1] += r0 * a0 + r1 * a1;
+	}
+	v->o[0].a = a0; v->o[0].b = b0; w->o[0].a = a1; w->o[0].b = b1;
+}
+static void bells_init(void)
+{
+	for (int i = 0; i < NOTES; i++)
+		B[i].on = 0;
+	bells_g = 0.0f;
+}
+/* (most of it is reverb, as there: ten times what the others send) */
+void bells_mix(float *hl, float *hr, float *e, float *v)
+{
+	static struct bell_ none;
+	const float *c = pt.ch[2];
+	const float to = 0.024f * c[CP_LEVEL] * drama.dry * gain[2], dg = (to - bells_g) * (1.0f / (float)N), ke = 2.5f * c[CP_ECHO], kv = 14.0f * c[CP_VERB];
+	float l[N], r[N], g = bells_g;
+	struct bell_ *one = 0;
+	for (int i = 0; i < N; i++)
+		l[i] = r[i] = 0.0f;
+	bells_on = 0;
+	for (int i = 0; i < NOTES; i++) {
+		struct bell_ *b = &B[i];
+		if (!b->on)
+			continue;
+		if (b->env < 1.0f && (b->env += b->rise) >= 1.0f) {
+			b->env = 1.0f;
+			if (b->o[0].d == 1.0f)
+				decays(&b->o[0], STAYS);
+		}
+		const float a = b->amp * b->env, gl = a * b->l, gr = a * b->r;
+		if (b->more > 0) {
+			b->more--;
+			young(l, r, b, (gl - b->gl) * (1.0f / (float)N), (gr - b->gr) * (1.0f / (float)N));
+			b->gl = gl;
+			b->gr = gr;
+		} else {
+			b->gl = gl;
+			b->gr = gr;
+			if (one)
+				old(l, r, one, b);
+			one = one ? 0 : b;
+		}
+		b->on = --b->ms > 0;
+		bells_on = 1;
+	}
+	if (one)
+		old(l, r, one, &none);
+	for (int i = 0; i < N; i++) {
+		g += dg;
+		const float x = g * l[i], y = g * r[i];
+		hl[i] += x;
+		hr[i] += y;
+		if (i & 1) {                    /* (as the saws' sends) */
+			e[i] += ke * (x + y);
+			v[i] += kv * (x + y);
+		}
+	}
+	bells_g = to;
+}
+
+/* ---- its phrases ---- */
+static struct {
+	uint8_t n, k, chord;            /* a phrase's notes, and how many it has played; the chord there was */
+	float wait, own;                /* ms to its next note; to the next phrase of its own accord */
+	int cool;                       /* until one may be asked for */
+} X;
+static void box_start(int ms)
+{
+	const int8_t *f = PHRASE[pick(4)];
 	int off = 0;
-	X.n = X.k = 0;
-	for (; X.n < most && f[X.n] >= 0; X.n++) {
+	for (X.n = X.k = 0; X.n < 8 && f[X.n] >= 0; X.n++) {
 		const int raw = degree(f[X.n]);
 		int m = raw;
 		if (!X.n) {
@@ -355,40 +506,64 @@ static void box_start(const int8_t *f, int most)
 	vw.lane[6].starts++;
 	for (int i = 0; i < 8; i++)
 		vw.lane[6].on[i] = i < X.n ? 1 : 2;
-	X.wait = 0.0f;
+	X.wait = (float)ms;
+	X.cool = 1500;
+}
+/* at 1/4 and 1/8, one time in so many, a phrase in so many ms */
+static void box_ask(float chance, int ms)
+{
+	if (vw.stop <= -2 && vw.preset[2] == OFF_BOX && X.k >= X.n && X.cool <= 0 && fs[2] > 0.05f && may(2) && unit() < chance)
+		box_start(ms);
+}
+/* a note of the tenor's, so many ms long */
+static void box_heard(int ms)
+{
+	const int in = (int)(0.35f * (float)ms);
+	box_ask(0.15f, in < 300 ? 300 : in > 2500 ? 2500 : in);
 }
 void box_rolled(void)
 {
 	X.n = X.k = 0;
-	X.wait = 3000.0f;
+	X.own = 3000.0f;
+	X.cool = 0;
+	X.chord = 255;
 	for (int l = 6; l < 9; l++)
 		for (int s = 0; s < 16; s++)
 			vw.lane[l].note[s] = 0;
 }
-void box_step(uint32_t k) { (void)k; }
+void box_step(uint32_t k)
+{
+	const uint8_t c = (uint8_t)(16u * vw.prog + vw.chord);
+	if (X.chord != c && X.chord != 255)
+		box_ask(0.3f, 600);
+	X.chord = c;
+	if (!(k & (vw.stop == -3 ? 31u : 15u)))
+		box_ask(0.008f, 100);
+}
 void box_tick(uint32_t inc)
 {
 	(void)inc;
+	if (X.k >= X.n) {                       /* nothing: until its time comes */
+		X.cool -= X.cool > 0;
+		if ((X.own -= gl_speed) > 0.0f)
+			return;
+		X.own = 500.0f;
+		if (fs[2] <= 0.05f || !may(2))
+			return;
+		X.own = 6000.0f + 8000.0f * unit();
+		box_start(0);
+	}
 	if ((X.wait -= gl_speed) > 0.0f)
 		return;
-	if (X.k >= X.n) {
-		X.wait = 500.0f;
-		/* (when the processor is full it waits for the tenor's breath: the two then never start together) */
-		if (fs[2] > 0.05f && may(2) && !(vw.lean >= 2 && vw.preset[0] == OFF_LINES && fs[0] > 0.04f && T.part))
-			box_start(PHRASE[pick(4)], 8);
-		return;
-	}
+	const int last = X.k + 1 == X.n, note = vw.lane[6].note[X.k];
 	vw.lane[6].pos = X.k;
-	on(6, vw.lane[6].note[X.k], X.k + 1 == X.n ? 62 : 72, 300);
-	X.wait += ++X.k == X.n ? 6000.0f + 8000.0f * unit() : X.k & 1u ? 400.0f : 320.0f;
+	if (may(2)) {
+		bell(note, last ? 0.85f : 1.0f);
+		shown(6, note, last ? 62 : 72, 300);
+	}
+	X.wait += ++X.k & 1u ? 400.0f : 320.0f;
 }
-void box_patch(float *c)
-{
-	c[CP_LEVEL] = TEX[OFF_BOX].level * ramp01(fs[2], 0.02f, 0.70f);
-	c[CP_TONE] = 0.42f;
-	c[CP_LENGTH] = 0.65f;
-	c[CP_PAN] = 0.5f + 0.3f * (vw.lane[6].lfo - 0.5f);
-}
+void box_patch(float *c) { c[CP_LEVEL] = TEX[OFF_BOX].level * ramp01(fs[2], 0.02f, 0.70f); }
 
 /* ================================================================ the tenor (an arp)
  * The Living LFO's phrase writer (Glag's, there): a motif of one to five notes that comes to rest on the chord's third,
@@ -694,6 +869,7 @@ void tenor_step(uint32_t k_)
 	T.last = m;
 	T.k++;
 	T.wait = d;
+	box_heard(T.ms);
 }
 void tenor_tick(uint32_t inc)
 {
@@ -708,7 +884,7 @@ void tenor_patch(float *c)
 	c[CP_PAN] = 0.5f;
 }
 
-/* ---- at the slow end: the tenor, at its own pace, and then a few notes of the music box ---- */
+/* ---- at the slow end: the tenor, at its own pace, and the music box may follow a note of its ---- */
 static motif Q;
 static uint8_t q_at, q_k;
 void off_ask(void)
@@ -720,17 +896,12 @@ void off_ask(void)
 }
 void off_beat(int t)                            /* sixteenth t of it */
 {
-	if (t != q_at || q_k > Q.n)
+	if (t != q_at || q_k >= Q.n)
 		return;
 	sets();
-	if (q_k == Q.n) {
-		q_k++;
-		if (vw.preset[2] == OFF_BOX)
-			box_start(ASK[pick(5)], 4);
-		return;
-	}
-	const int last = q_k == Q.n - 1, d = Q.len[q_k];
-	lent(0, motif_note(&Q, q_k, T.role[Q.role]), last ? 88 : 80, (int)((float)(4 * d) * beat_ms() * (last ? 1.0f : 0.95f)));
-	q_at = (uint8_t)(q_at + 4 * (last ? 4 : d));
+	const int last = q_k == Q.n - 1, d = Q.len[q_k], ms = (int)((float)(4 * d) * beat_ms() * (last ? 1.0f : 0.95f));
+	lent(0, motif_note(&Q, q_k, T.role[Q.role]), last ? 88 : 80, ms);
+	box_heard(ms);
+	q_at = (uint8_t)(q_at + 4 * d);
 	q_k++;
 }

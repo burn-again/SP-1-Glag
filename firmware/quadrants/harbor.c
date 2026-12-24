@@ -17,7 +17,7 @@ static const qd_harbor H[QD_HARBORS] = {
 	/* name, scale, key, chords, BPM, bars a chord, {arp, kit, texture, pad} */
 	{"Room tone", "Dorian", 2, VAMP, 60, 4, {NO, NO, RAIN_, HUM_}},
 	{"Hammer room", "Phrygian", 4, PHRYGIAN, 52, 2, {NO, NO, NO, IRONS_}},
-	{"Off-world", "Ionian", 11, RAIN, 60, 4, {NO, NO, BOX_, SAWS_}},
+	{"Off-world", "Lydian", 11, RAIN, 60, 4, {NO, NO, BOX_, SAWS_}},
 	{"Doom", "Aeolian", 4, DOOM, 48, 2, {NO, NO, FROZEN_, CHOIR_}},
 	{"Rotating kit", "Dorian", 7, VAMP, 92, 4, {NO, TURNING_, NO, NO}},
 	{"Cut-up kit", "Phrygian", 2, PHRYGIAN, 96, 4, {NO, RATCHETS_, NO, NO}},

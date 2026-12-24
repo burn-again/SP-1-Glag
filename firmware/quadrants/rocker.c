@@ -356,7 +356,7 @@ void guest_patch(void)
 	static const float LEN[6] = {0.30f, 0.25f, 0.10f, 0.0f, -0.15f, -0.40f};
 	float *c = pt.ch[0];
 	add(&c[CP_LENGTH], LEN[vw.stop + 3]);
-	if (vw.stop <= -2)
+	if (vw.stop <= -2 && vw.chr != 2)       /* (Off-world's is long at every stop) */
 		add(&pt.g[GP_REVERB], 0.15f);
 	if (vw.stop == -3) {                    /* the drone opens and thickens */
 		add(&pt.ch[3][CP_TONE], 0.15f);

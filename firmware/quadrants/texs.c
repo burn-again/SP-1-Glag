@@ -663,6 +663,8 @@ static __attribute__((noinline)) void others(float *hl, float *hr, float *e, flo
 		airs_mix(hl, hr, e, v);
 	if (saws_on)
 		saws_mix(hl, hr, e, v);
+	if (bells_on)
+		bells_mix(hl, hr, e, v);
 }
 static void mix(float *hl, float *hr, float *e, float *v, int n)
 {
@@ -764,5 +766,5 @@ const preset_def TEX[QD_PRESETS] = {
 	{GV_MARIMBA, 0, 0.5f, 0, 0, SMOKE, smoke_rolled, smoke_step, smoke_tick, none},
 	{GV_MARIMBA, 0, 0.5f, 0, 0, STORM, storm_rolled, storm_step, 0, none},
 	{GV_MARIMBA, 0, 0.5f, 0, 0, ICE, ice_rolled, ice_step, ice_tick, none},
-	{GV_MBOX, 0.60f, 0.4f, 0.35f, 0.60f, BOX, box_rolled, box_step, box_tick, box_patch},  /* (offworld.c; the only one on its channel) */
+	{GV_MARIMBA, 0.60f, 0.5f, 0.35f, 0.60f, BOX, box_rolled, box_step, box_tick, box_patch},        /* (offworld.c) */
 };

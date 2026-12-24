@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.9, "Off-world"; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.9.1, "Off-world"; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -11,10 +11,11 @@ Notes are made, bent and played inside the instrument. No MIDI comes in or goes 
 
 Every harbor has an arp and a pad that no other has, on a voice that no other has.
 
-Nobody has heard 0.9 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
+Nobody has heard 0.9.1 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**New in 0.9:** 0010, until now Lush synths, is the Living LFO's off-world. The other fifteen harbors play the same samples as in 0.8.
+**New in 0.9:** 0010, until then Lush synths, is the Living LFO's off-world. **In 0.9.1** its music box plays by the Living LFO's own rules (below).
+The other fifteen harbors play the same samples as in 0.8.
 
 ## The harbors
 
@@ -24,7 +25,7 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 |---|---|---|---|---|---|---|---|
 | 0000 | Room tone | D Dorian | 60 | | the hammer | Hum | Tuned rain |
 | 0001 | Hammer room | E Phrygian | 52 | | the hammer | Bowed iron | |
-| 0010 | Off-world | B Ionian | 60 | | | Off-world's saws | Music box |
+| 0010 | Off-world | B Lydian | 60 | | | Off-world's saws | Music box |
 | 0011 | Doom | E Aeolian | 48 | | | Choir, low | Frozen chords |
 | 0100 | Rotating kit | G Dorian | 92 | | Rotating kit | | |
 | 0101 | Cut-up kit | D Phrygian | 96 | | Ratchets and zaps | | |
@@ -131,7 +132,7 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 |---|---|---|
 | 0000 | the room hums a tune of chord tones | a distant hammer, three against four |
 | 0001 | a gong under every blow | the blows close up until they blur, then one alone |
-| 0010 | the tenor at its own pace, then the music box asks | the chord is chopped, 5 in 16, turning every bar |
+| 0010 | the tenor at its own pace; the music box may follow a note of its | the chord is chopped, 5 in 16, turning every bar |
 | 0011 | a bass walks down in half steps through an echo tuned to the root | the chord trembles faster and faster, then holds |
 | 0100 | single drums ring as gongs | lines of 13, 11 and 7 steps, turning every bar |
 | 0101 | the last beat comes back backwards | the last eighth repeats, shorter each time |
@@ -337,7 +338,7 @@ Three lines each, with their own dice, but for the music box, which has one. The
 | 2 | Tape haze | the echo's own tape, 4.1 s | read at half speed, backwards, and at a quarter speed, with wow. High up the haze goes back onto the tape. Four minutes of that at full does not build up |
 | 3 | Tuned rain | noise and sines | rain in gusts, drops close by, and drips that each rise into a note of the chord. High up, a downpour |
 | 4 | Frozen chords | a second of the reverb | caught early in each chord and held as a drone, with an octave below and bright pieces above. High up it is chopped by its row |
-| 5 | Music box | Glag's voice | 0010: one of four phrases of six to eight of the chord's notes, a note every 0.36 s at every rocker stop, then 6 to 14 s of nothing |
+| 5 | Music box | its own voice, after Glag's | 0010: one of four phrases of six to eight of the chord's notes, a note every 0.36 s at every rocker stop, then 6 to 14 s of nothing |
 
 - **Out-of-tune catches.** A zap mid-sweep in the reverb would drone for a whole chord, so Frozen chords
   listens on 24 notes while it catches, and tries again when too little of it is on the chord. A drone can
@@ -347,6 +348,13 @@ Three lines each, with their own dice, but for the music box, which has one. The
 - **A ceiling** turns the textures down for a moment when several pieces catch the same loud hit.
 - **Their step** comes 5 ms after the others', so that no 2 ms block has to start everything.
 - **Their memory** is the 32 KB Glag keeps for a reverse reverb, which this instrument does not use.
+
+**The music box** (`offworld.c`) is the Living LFO's (`tw_start` and `note_on` in its `ll_synth.c`): the same phrases, pace, range and
+rests. At 1/4 and 1/8 another phrase may follow: 0.6 s after a new chord (30 in 100), during a note of the tenor's (15 in 100), or now and then of
+itself. The notes come in over 4 ms, 0.17 s at 1/2, 0.67 s at 1/4 and 1.5 s at 1/8, die away in 1.57 s, and each has its own place between the
+sides. Against the pad, between 354 and 1414 Hz, it is 11 to 12 dB down at every stop, and the Living LFO's 11.5 to 12.6. At 1/4 and 1/8 it stays
+narrower than there (the sides 4 dB under the middle, there level). A note is three resonators for its first quarter of a second, then one: 4.7
+points while a phrase plays, where Glag's voice cost 5.2. Off-world's reverb is long at every stop, so the slow ones no longer add to it.
 
 ## Flashing
 
@@ -372,28 +380,28 @@ Average / worst block:
 
 | Place | x1 | 1/8, with its visitor | x4, with its visitor |
 |---|---|---|---|
-| Room tone | 46.1 / 49.8 | 52.6 / 56.8 | 48.1 / 52.6 |
+| Room tone | 46.0 / 49.7 | 52.6 / 56.8 | 48.0 / 52.6 |
 | Hammer room | 42.5 / 47.1 | 47.2 / 51.2 | 43.3 / 47.9 |
-| Off-world | 49.4 / 56.3 | 53.1 / 59.4 | 48.2 / 56.8 |
-| Doom | 49.1 / 55.0 | 51.9 / 58.5 | 49.3 / 55.4 |
+| Off-world | 48.0 / 53.4 | 51.3 / 57.8 | 46.7 / 50.2 |
+| Doom | 49.1 / 55.0 | 52.0 / 58.5 | 49.3 / 55.4 |
 | Rotating kit | 42.5 / 49.0 | 46.2 / 49.6 | 44.9 / 52.1 |
-| Cut-up kit | 39.4 / 45.9 | 44.6 / 53.8 | 39.5 / 49.3 |
+| Cut-up kit | 39.4 / 45.9 | 44.7 / 53.8 | 39.5 / 49.3 |
 | Dub | 47.6 / 59.4 | 43.1 / 54.5 | 50.6 / 61.0 |
-| Heavy dub | 50.8 / 58.9 | 48.6 / 54.6 | 49.5 / 57.6 |
-| Clashing loops | 41.6 / 49.8 | 52.5 / 56.4 | 42.3 / 47.5 |
-| Bouncing | 48.0 / 56.4 | 48.1 / 54.5 | 46.2 / 56.9 |
+| Heavy dub | 50.8 / 58.9 | 48.6 / 54.7 | 49.5 / 57.6 |
+| Clashing loops | 41.7 / 49.8 | 52.5 / 56.4 | 42.3 / 47.5 |
+| Bouncing | 48.1 / 56.5 | 48.1 / 54.5 | 46.2 / 56.9 |
 | Lush arps | 57.4 / 61.1 | 55.7 / 60.4 | 53.0 / 58.4 |
-| Doom strums | 54.4 / 59.4 | 53.4 / 57.5 | 54.2 / 58.1 |
+| Doom strums | 54.4 / 59.4 | 53.4 / 57.5 | 54.3 / 58.1 |
 | Bells and skins | 41.0 / 49.7 | 46.9 / 52.7 | 44.4 / 53.1 |
-| Taking turns | 47.3 / 60.3 | 44.6 / 57.4 | 46.1 / 62.2 |
+| Taking turns | 47.3 / 60.3 | 44.6 / 57.5 | 46.1 / 62.2 |
 | City pop | 52.4 / 61.8 | 51.4 / 64.1 | 56.1 / 65.4 |
 | Everything | 55.0 / 64.5 | 52.8 / 61.8 | 50.6 / 62.4 |
 | The middle | 47.7 / 57.0 | 47.7 / 56.6 | 46.8 / 61.3 |
-| Eight places at sea | 46.3 to 52.9 / 58.4 to 65.5 | | |
+| Eight places at sea | 46.3 to 53.0 / 53.9 to 65.5 | | |
 | Fourteen homes, a slider or two pushed | 45.6 to 56.1 / 56.8 to 66.2 | | |
-| Four ways into another harbor, over its four bars | 44.7 to 55.9 / 60.3 to 66.1 | | |
-| FFWD's build | 53.1 to 53.3 / 60.2 to 65.1 | | |
-| The punch-ins | 49.4 to 52.8 / 54.5 to 58.5 | | |
+| Four ways into another harbor, over its four bars | 44.7 to 55.9 / 60.3 to 66.2 | | |
+| FFWD's build | 53.1 to 53.4 / 60.2 to 65.1 | | |
+| The punch-ins | 49.4 to 52.9 / 54.5 to 58.5 | | |
 
 To keep the worst block down, the parts take each sixteenth one after another, 2 ms apart, and the sums for the next
 chord, the kit's map, the sea and the patch are spread over the blocks between. A part that changes is dealt its new lines over
@@ -449,7 +457,7 @@ each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's m
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 474 KB of flash (53%), 245,612 of 262,144 B of RAM (93%).
+Firmware: 476 KB of flash (53%), 246,380 of 262,144 B of RAM (94%).
 
 ## Files
 

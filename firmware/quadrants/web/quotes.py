@@ -40,6 +40,8 @@ def requests(tag):
         return [flat(m) for t, m in messages if t >= "2026-12-23"] + [flat(t) for t in given if not re.search(r"^=====", t, re.M)]
     if tag == "Request for Quadrants 0.7":
         return [flat(m) for t, m in messages if t >= "2026-12-23T19"]
+    if tag == "Request for Quadrants 0.9.1":
+        return [flat(m) for t, m in messages if t >= "2026-12-24T05"]
     if tag == "Request for Quadrants 0.9":
         return [flat(m) for t, m in messages if t >= "2026-12-24"]
     v = tag.split()[-1]
