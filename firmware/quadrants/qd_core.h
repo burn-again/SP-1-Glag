@@ -209,7 +209,6 @@ int noir_ends(int *key);                /* does City pop come back at the next b
 extern struct drama_ {
 	uint8_t lead;                   /* parts (bits) whose turn begins on this sixteenth: they are to play something */
 	uint8_t home;                   /* the return after a pause: on the root, with a kick or the hammer */
-	uint8_t roll;                   /* the kit rolls */
 	int8_t lift;                    /* semitones the arps are up */
 	float dry;                      /* the dry sound under a punch-in */
 } drama;
@@ -223,7 +222,6 @@ float drama_push(void);
 int drama_lands(void);
 int drama_waits(void);                  /* FFWD's build, or its drop, is on */
 void perc_lead(int home);               /* percs.c: a hit, now, whatever the pattern has */
-void perc_roll(uint32_t k);             /* the kit's roll, in a bar that ends in a pause */
 
 /* ---- room.c: the hammer ---- */
 void room_init(uint32_t seed);

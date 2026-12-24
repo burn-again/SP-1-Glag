@@ -85,7 +85,7 @@ void drama_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
 	const float d = vw.x[3];
-	drama.roll = drama.lead = drama.home = 0;
+	drama.lead = drama.home = 0;
 	if (noir.on) {                          /* (nothing stops there: noir.c opens and shuts the parts) */
 		drama.lift = 0;
 		return;
@@ -103,7 +103,6 @@ void drama_step(uint32_t k)
 		open = whose((int)(at / len), up_now());
 		quick = 1;
 		drama.lift = at < 16u ? 0 : 12;
-		drama.roll = at >= 32u;
 	} else
 		drama.lift = 0;
 	if (sea.to != QD_NONE && !D.building)   /* nothing stops on the way into another harbor */

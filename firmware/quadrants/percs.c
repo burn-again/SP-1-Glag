@@ -95,18 +95,6 @@ void perc_ring(int note, float vel, int ms)
 	gl_gong_hit(0, slot, note, vel);
 	shown(slot, note, (int)(127.0f * clamp01(vel)), ms);
 }
-/* the bar before a pause: from its middle, toms down the chord, closer together and louder. In a glue, all of it */
-void perc_roll(uint32_t k)
-{
-	const int s = (int)(k % 16u);
-	if (F < 0.2f || vw.preset[1] == 2 || vw.preset[1] == 3 || s < (chr.glue ? 0 : 6) || (s < 10 && s % 2))
-		return;
-	if (vw.preset[1] >= QD_HEAVY) {
-		light_drum(s % 4 == 3 ? 1 : 10, tone_note(45, (15 - s) / 2), F * (0.35f + 0.045f * (float)(s - 2)));
-		return;
-	}
-	hit(B, s % 4 == 3 ? 1 : 10, 0, tone_note(45, (15 - s) / 2), F * (0.35f + 0.045f * (float)(s - 2)), 0.45f, 0.16f, 0.2f, 80);
-}
 /* ================================================================ 1: ratchets and zaps
  * A low thump on the chord's root. Over it bursts of three to eleven hits on a tuned string drum,
  * or on the snare's wires, each gap shorter than the last, some climbing or falling through the

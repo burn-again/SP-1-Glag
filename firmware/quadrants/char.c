@@ -126,11 +126,8 @@ int char_glue(uint32_t s, int up)
 		drama.lead = s == 0u || s == 3u || s == 10u ? ALL : 0;
 		break;
 	case G_KIT:
-		open = D;
-		break;
 	case G_FILL:
 		open = D;
-		drama.roll = 1;
 		break;
 	case G_ROOT:
 		if ((up & P) && held) {

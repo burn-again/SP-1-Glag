@@ -492,8 +492,6 @@ static void beat_of(int q, uint32_t k)
 			arps_lead(drama.home);
 		break;
 	case 1:
-		if (drama.roll)
-			perc_roll(k);
 		if (drama.lead & 2)
 			perc_lead(drama.home);
 		if (drama.home && fs[1] < 0.3f)

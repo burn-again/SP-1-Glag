@@ -11,8 +11,8 @@
 
 /* ---- the sounds ---- */
 enum { NO_, KICK_LOW, SKIN_LOW, SKIN_HIGH, SKIN_SOFT, LITTLE_BELL, KICK_HARD, RUNG, RUNG_LONG, SIZZLE, THUMP, GATED, SNAP_, HISS, BACKWARDS_HISS,
-       WOOD, BEADS, CRACK, TWANG, GROWL, HEART, HEART_SOFT, HAND, HAND_HIGH, MARACA, MARACA_SOFT, KICK_CLEAN, SNARE_BODY, SNARE, SNARE_SOFT, HAT,
-       TAMBOURINE, DRIP, DRIP_LONG, BLOW, IRON, IRON_SMALL, SCRAPE, BREATH, WAVES, DUST, LOW_DRUM, SWELL, TICK_SKIN, TICK_WOOD, TICK_BELL,
+       BEADS, CRACK, TWANG, GROWL, HEART, HEART_SOFT, HAND, HAND_HIGH, MARACA, MARACA_SOFT, KICK_CLEAN, SNARE_BODY, SNARE, SNARE_SOFT, HAT,
+       TAMBOURINE, DRIP, DRIP_LONG, BLOW, IRON, IRON_SMALL, SCRAPE, BREATH, WAVES, DUST, LOW_DRUM, SWELL, TICK_SKIN, TICK_BELL,
        LAND, LAND_HIGH, TAP_SOFT, BELL, JINGLE, STRING_DRUM, STRING_LOW, BRUSH };
 enum { SKIN, BAR, BELLS, METAL };
 enum { LOW, BAND, HIGH };
@@ -36,7 +36,6 @@ static const drum_def SND[] = {
 	[HISS] = {NOISE_, HIGH, 0, 0, 0.224f, 0.045f, 0, 0, 4800.0f, 0, 0.9f, 0},
 	[BACKWARDS_HISS] = {NOISE_, HIGH, 0, 0, 0.0832f, 0.012f, 0.16f, 0, 3400.0f, 0.5f, 0.8f, 0},
 	/* Everything: eight of them, one for each neighbourhood of a cell */
-	[WOOD] = {MODES_, BAR, 0, 0, 0.57f, 0.16f, 0, 0, 0.9f, 0, 0, 0.08f},
 	[BEADS] = {SHAKER_, 0, 0, 0, 0.15f, 0.06f, 0.01f, 0.01f, 2600.0f, 4300.0f, 0.93f, 0},
 	[CRACK] = {NOISE_, BAND, 0, 0, 0.79f, 0.13f, 0, 0.004f, 2100.0f, 0.5f, 0.8f, 0},
 	[TWANG] = {STRING_, 0, 0, 0, 0.81f, 0.35f, 0, 0, 0.80f, 0, 0, 0},
@@ -72,7 +71,6 @@ static const drum_def SND[] = {
 	[SWELL] = {NOISE_, HIGH, 0, 0, 0.070f, 1.40f, 2.3f, 0, 2600.0f, 0.6f, 0.6f, 0},
 	/* Clashing loops: each loop has something to tick on */
 	[TICK_SKIN] = {MODES_, SKIN, 0, 0, 0.69f, 0.09f, 0, 0, 0.9f, 0, 0, 0.20f},
-	[TICK_WOOD] = {MODES_, BAR, 0, 0, 0.75f, 0.06f, 0, 0, 1.0f, 0, 0, 0.12f},
 	[TICK_BELL] = {MODES_, BELLS, 0, 0, 0.32f, 0.16f, 0, 0, 0.9f, 0, 0, 0},
 	/* Bouncing: the balls land */
 	[LAND] = {MODES_, SKIN, 0, 0, 0.76f, 0.28f, 0, 0, 0.8f, 0, 0, 0.25f},
@@ -125,8 +123,8 @@ static const kit_def KIT_[QD_LIGHT] = {
 	/* 0111, filtered noise: a one-drop, kick and snare together on the third beat, the bar's first beat all but empty */
 	{GROOVE_, 16, {{THUMP, THUMP, 1, 0, 0.55f, 0.55f, 0.03f, 0.10f}, {GATED, SNAP_, 1, 0, 0.55f, 0.50f, 0.10f, 0.45f}, {HISS, BACKWARDS_HISS, 1, 0, 0.62f, 0.42f, 0.18f, 0.20f}},
 	 {{45, 99, 99, 99, 99, 99, 99, 99, 0, 99, 99, 50, 99, 99, 25, 99}, {99, 99, 99, 99, 99, 99, 99, 170, 0, 99, 99, 99, 130, 99, 99, 145}, {10, 99, 20, 130, 10, 99, 20, 99, 10, 99, 20, 125}}},
-	/* 1111, a row of sixteen cells, a new generation each bar: a cell and its neighbours pick one of eight drums */
-	{CELLS_, 16, {{KICK_LOW, TWANG, 1, 0, 0.55f, 0.55f, 0.05f, 0.10f}, {CRACK, SKIN_HIGH, 1, 0, 0.45f, 0.60f, 0.12f, 0.18f}, {WOOD, BEADS, 1, 0, 0.60f, 0.40f, 0.22f, 0.20f}}, {{0}}},
+	/* 1111, a row of sixteen cells, a new generation each bar: a cell and its neighbours pick one of five drums, or none */
+	{CELLS_, 16, {{KICK_LOW, TWANG, 1, 0, 0.55f, 0.55f, 0.05f, 0.10f}, {CRACK, SKIN_HIGH, 1, 0, 0.45f, 0.60f, 0.12f, 0.18f}, {NO_, BEADS, 1, 0, 0.60f, 0.40f, 0.22f, 0.20f}}, {{0}}},
 	/* 0110, hands on skins: a heartbeat, a soft beat before each of its two; a high drum talking over it; maracas */
 	{GROOVE_, 16, {{HEART, HEART_SOFT, 1, 0, 0.55f, 0.55f, 0.03f, 0.12f}, {HAND, HAND_HIGH, 1, 0, 0.62f, 0.40f, 0.20f, 0.25f}, {MARACA, MARACA_SOFT, 1, 0, 0.38f, 0.62f, 0.05f, 0.10f}},
 	 {{20, 99, 99, 99, 99, 99, 115, 99, 0, 99, 99, 99, 99, 99, 115, 99}, {99, 170, 10, 99, 99, 155, 20, 145, 99, 185, 10, 160, 99, 140, 20, 130}, {120, 150, 0, 140, 120, 150, 0, 140, 120, 150, 0, 140, 120, 150, 0, 140}}},
@@ -142,8 +140,8 @@ static const kit_def KIT_[QD_LIGHT] = {
 	{DICE_, 16, {{BREATH, BREATH, 1, 0, 0.60f, 0.35f, 0.25f, 0.45f}, {WAVES, WAVES, 1, 0, 0.35f, 0.60f, 0.10f, 0.35f}, {DUST, DUST, 1, 0, 0.50f, 0.50f, 0.35f, 0.35f}}, {{0}}},
 	/* 0011, one low drum, a cymbal that swells for half a bar into the next, a growl */
 	{DICE_, 16, {{LOW_DRUM, LOW_DRUM, 1, 0, 0.55f, 0.55f, 0.05f, 0.25f}, {SWELL, SWELL, 1, 0, 0.45f, 0.45f, 0.05f, 0.35f}, {GROWL, GROWL, 1, 0, 0.40f, 0.50f, 0.25f, 0.35f}}, {{0}}},
-	/* 1000, every note of each loop ticks on a drum of its own */
-	{FOLLOW_, 16, {{TICK_SKIN, TICK_SKIN, 1, 0, 0.60f, 0.40f, 0.10f, 0.15f}, {TICK_WOOD, TICK_WOOD, 1, 0, 0.38f, 0.60f, 0.15f, 0.15f}, {TICK_BELL, TICK_BELL, 1, 0, 0.50f, 0.50f, 0.25f, 0.25f}}, {{0}}},
+	/* 1000, every note of the low and the high loop ticks on a drum of its own */
+	{FOLLOW_, 16, {{TICK_SKIN, TICK_SKIN, 1, 0, 0.60f, 0.40f, 0.10f, 0.15f}, {NO_, NO_, 1, 0, 0.38f, 0.60f, 0.15f, 0.15f}, {TICK_BELL, TICK_BELL, 1, 0, 0.50f, 0.50f, 0.25f, 0.25f}}, {{0}}},
 	/* 1001, the balls land on skins */
 	{FOLLOW_, 16, {{LAND, LAND, 1, 0, 0.55f, 0.50f, 0.10f, 0.25f}, {LAND_HIGH, LAND_HIGH, 1, 0, 0.35f, 0.60f, 0.15f, 0.25f}, {LAND_HIGH, LAND_HIGH, 1, 0, 0.60f, 0.35f, 0.20f, 0.25f}}, {{0}}},
 	/* 1010, bells and a tambourine in the players' twelve */
@@ -174,7 +172,7 @@ static void levels(void)
 /* ---- one hit ---- */
 static void strike(int l, int snd, int note, float vel)
 {
-	if (!may(1) || vel < 0.03f || (noir.on && noir.sparse && noir.kit && l != A))
+	if (!snd || !may(1) || vel < 0.03f || (noir.on && noir.sparse && noir.kit && l != A))
 		return;
 	if (!drums_busy())
 		levels();
@@ -198,7 +196,7 @@ static void play(int l, int s, int soft, float accent)
 		K.rake.v = v;
 		K.rake.t = lp[l].tone[s];
 	}
-	if (rf() < 0.125f)
+	if (rf() < 0.125f && (soft ? KD->lane[i].other : KD->lane[i].snd))
 		cast(15, 1, 150);
 }
 
@@ -301,17 +299,20 @@ static void cells(uint32_t k)
 		const float most = v->level >= 0.02f ? dens(l) : -1.0f;
 		v->pos = (uint8_t)s;
 		v->starts += s == 0;
-		int soft = 0;
+		int soft = 0, now = 0;
 		/* (this step; and all sixteen of one line, the lines in turn: they are only to look at) */
 		const int all = (s % 3) == l - A;
 		for (int i = all ? 0 : s; i < (all ? 16 : s + 1); i++) {
 			const int n = (K.row >> ((i + 15) & 15) & 1) << 2 | (K.row >> i & 1) << 1 | (K.row >> ((i + 1) & 15) & 1);
 			const int one = i == 0 && l == A, me = one || (WHAT[n].l == l - A && !(i == 0));
-			v->on[i] = !me ? 0 : one ? (most >= 0.0f ? 1 : 2) : lp[l].when[i] <= most ? 1 : 2;
-			if (i == s)
+			const int on = !me ? 0 : one ? (most >= 0.0f ? 1 : 2) : lp[l].when[i] <= most ? 1 : 2;
+			v->on[i] = (uint8_t)(l == A + 2 && !WHAT[n].soft ? 0 : on);      /* (its line's first drum is none) */
+			if (i == s) {
 				soft = !one && WHAT[n].soft;
+				now = on == 1;
+			}
 		}
-		if (v->on[s] == 1)
+		if (now)
 			play(l, s, soft, s % 4 == 0 ? 1.0f : 0.65f + 0.3f * lp[l].odd[s]);
 	}
 }
@@ -410,10 +411,10 @@ void perc_tap(int l, float vel)
 	if (KD->how == FOLLOW_) {
 		to->pos = (uint8_t)(from->pos % ld(A + l)->len);
 		for (int i = 0, n = from->pos % 4 == 0 ? ld(A + l)->len : 0; i < n; i++)
-			to->on[i] = i < from->len ? from->on[i] : 0;
+			to->on[i] = i < from->len && KD->lane[l].snd ? from->on[i] : 0;
 	}
 	if (v > w ? lp[A + l].odd[from->pos & 15] <= dens(A + l) : w > 0.03f)
-		strike(A + l, KD->how == FOLLOW_ ? KD->lane[l].snd : l == 0 ? SKIN_SOFT : l == 1 ? TICK_WOOD : TICK_SKIN, tone_note(l == 2 ? 72 : l ? 64 : 52, from->pos % 5), v > w ? v : w);
+		strike(A + l, KD->how == FOLLOW_ ? KD->lane[l].snd : l == 0 ? SKIN_SOFT : l == 1 ? NO_ : TICK_SKIN, tone_note(l == 2 ? 72 : l ? 64 : 52, from->pos % 5), v > w ? v : w);
 }
 void light_patch(float *c)
 {
