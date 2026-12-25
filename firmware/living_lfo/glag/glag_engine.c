@@ -558,6 +558,13 @@ static float pump_prev[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};   /* each channel's d
 #ifdef GL_HOST_PADS
 static float host_gain[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};
 void gl_ch_gain(int ch, float g) { host_gain[(unsigned)ch % GL_NCH] = g; }
+static float host_dry[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};       /* and what is heard of it past its sends to the echo and the reverb */
+void gl_ch_dry(int ch, float g) { host_dry[(unsigned)ch % GL_NCH] = g; }
+#define HOST_DRY(c) * host_dry[c]
+#define OFF_ONE(x) ((x) != 1.0f)         /* (a host may turn a channel up as well) */
+#else
+#define HOST_DRY(c)
+#define OFF_ONE(x) ((x) < 1.0f)
 #endif
 static float str_up_prev[GL_NCH][2][3];      /* (Strings' light path: its upsampler's memory, each channel) */
 static int w_pingpong, key_off, mode_swap, form_fill;
@@ -6035,7 +6042,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				pump_prev[c] = pc;
 				continue;
 			}
-			if (pc < 1.0f || pump_prev[c] < 1.0f) {
+			if (OFF_ONE(pc) || OFF_ONE(pump_prev[c])) {
 				/* the pump's duck, gliding sample by sample from the last block's: a duck in
 				 * steps of a millisecond would click once the drums no longer cover it */
 				float p0 = pump_prev[c], pd = (pc - p0) * (1.0f / VSUB);
@@ -6065,7 +6072,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				VV = VD;
 			}
 			if (!st) {
-				const float gd = g * tide_d[c] * arc_d[c];   /* (the dry level; the sends go on at g) */
+				const float gd = g * tide_d[c] * arc_d[c] HOST_DRY(c);   /* (the dry level; the sends go on at g) */
 				float al = (1.0f - pan) * gd, ar = pan * gd;
 #ifdef GL_HOST_CROSS
 				if (es == 0.0f) {                /* (nothing for the echo: the same sums without it) */
@@ -6095,7 +6102,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			if (vo == GV_KIT)
 				es *= 2.0f, vs *= 2.0f;                  /* (its sides at half: its sends as a mono voice's) */
 			float pa = clampf(pan - sp, 0.0f, 1.0f), pb = clampf(pan + sp, 0.0f, 1.0f);
-			const float gd = g * tide_d[c] * arc_d[c];
+			const float gd = g * tide_d[c] * arc_d[c] HOST_DRY(c);
 			float al = (1.0f - pa) * gd, ar = pa * gd, bl = (1.0f - pb) * gd, br = pb * gd;
 #ifdef GL_HOST_CROSS
 			if (es == 0.0f && !(cho_share && (vo == GV_STRINGS || vo == GV_KIT))) {

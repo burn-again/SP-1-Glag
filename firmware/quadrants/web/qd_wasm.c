@@ -31,7 +31,7 @@ int memcmp(const void *a, const void *b, size_t n)
 #define LOGN 256
 static int16_t pcm[2 * FRAMES];
 /* what the page looks at, HEAD numbers and then LANEW a line: web/page.html's names for them */
-#define HEAD 80
+#define HEAD 88
 static float st[HEAD + QD_ALL * LANEW], lg[LOGN * 4];
 static int ln;
 static uint32_t ms;                     /* since qw_init: the clock the notes are timed by */
@@ -54,6 +54,10 @@ EXPORT void qw_buttons(uint32_t down) { qd_buttons(down); }
 EXPORT void qw_rock(int stop) { qd_rock(stop); }
 EXPORT void qw_evolve(int how) { qd_evolve(how); }
 EXPORT void qw_swap(void) { qd_swap(); }
+EXPORT void qw_flip(void) { qd_flip(); }
+EXPORT int qw_side_has(int h) { return qd_side_has(h); }
+EXPORT const char *qw_side_name(int h, int scale) { return qd_side_name(h, scale); }
+EXPORT int qw_side_number(int h, int k) { return qd_side_number(h, k); }
 EXPORT int qw_character(int h, int k) { return qd_character(h, k); }
 EXPORT void qw_hands(void) { qd_hands(); }
 EXPORT void qw_skip(int n) { ms += (uint32_t)n; qd_skip((uint32_t)n); }
@@ -73,8 +77,9 @@ EXPORT float *qw_state(void)
 		st[i] = h[i];
 	for (int i = 0; i < 16; i++)
 		st[48 + i] = qd_place(i / 4, i % 4);
-	const float more[16] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest, v->to, v->turn, v->hard, v->soft, v->remix, v->noir, v->noir_bar, v->evolve, v->evolve_s, v->lift};
-	for (int i = 0; i < 16; i++)
+	const float more[24] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest, v->to, v->turn, v->hard, v->soft, v->remix, v->noir, v->noir_bar, v->evolve, v->evolve_s, v->lift,
+		v->side, v->side_to, v->flipped};
+	for (int i = 0; i < 24; i++)
 		st[64 + i] = more[i];
 	for (int l = 0; l < QD_ALL; l++) {
 		const qd_lane_view *p = &v->lane[l];

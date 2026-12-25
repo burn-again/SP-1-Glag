@@ -572,6 +572,14 @@ static nvoice *voice_note(chan *c, int ch, int note, float vel, float gate)
 		guitar_pluck(c, note, 1.6f * vel, gate, note < 60);
 		break;
 #endif
+#ifdef GL_HOST_PADS
+	case GV_PROPHET:                        /* (as its own player's held chord: it swells, and stays while the key does) */
+		v = alloc(c, held[ch & 3].n);
+		if (!sounding(v))
+			make_room(v);
+		prophet_note(c, ch, v, note, 0.75f * vel, gate, 0.0f);
+		break;
+#endif
 	case GV_RHODES:
 #ifdef GL_HOST_PADS
 		v = alloc(c, held[ch & 3].n);
@@ -790,6 +798,10 @@ static void midi_tick(float dt)
 				         c->voice == GV_TRUMPET || c->voice == GV_SAX || c->voice == GV_CELLO ||
 				         c->voice == GV_UPRIGHT || c->voice == GV_RHODES)
 					v->hold = 0.0f;
+#ifdef GL_HOST_PADS
+				else if (c->voice == GV_PROPHET)
+					v->stage = ST_REL;
+#endif
 			}
 		}
 		mq_r++;

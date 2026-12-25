@@ -1,0 +1,45 @@
+# Side B
+
+A second harbor at each slider position. Side A is 0.12, sample for sample. **On trial, page only: 0.15.** All of it is a
+first draft; nobody has listened to it, and none of it has run on an SP-1. The released firmware is still 0.12, without side B.
+
+"••" tapped twice turns the harbor over (the page has a button too); one tap still shows the battery. It takes four bars from
+the next bar line, over two pivot chords: the first shares its notes with both keys, the second belongs to the new one, and the
+echo and the reverb are wide open on the way. The side then stays as the sliders go from harbor to harbor, a place saved on
+T1 to T4 keeps its side, and so a recorded mix can move between the two. For a second T1 and T2 light for side A, T3 and T4 for
+side B. "••" and PLAY gives new lines.
+
+| Code | Side A | Side B | Key | BPM | What plays |
+|---|---|---|---|---|---|
+| 0000 | Room tone | Long Notes | F Lydian | 60 | seven single notes, each alone on a loop of 17 to 32 s |
+| 0001 | Hammer room | Two Hits and a Room | C Aeolian | 58 | a bass note every 11 beats, a muted snare every 17, an echo tuned to the root |
+| 0010 | Off-world | Tide | E♭ Aeolian | 56 | two loops of chords that are all swell, 46 and 29 s, over a sub |
+| 0011 | Doom | Murk | F♯ Hungarian minor | 50 | a call and a lower answer, 7 and 9 bars |
+| 0100 | Rotating kit | Brush Hands | B♭ minor | 62 | a circle, taps and a soft kick, in 16, 13 and 21 beats |
+| 0101 | Cut-up kit | Geiger | B Phrygian | 100 | the kit by chance, in 5, 7 and 11 |
+| 0111 | Heavy dub | Black Hour | G Aeolian | 44 | brushes in circles, a chord with no root, whole bars of nothing |
+| 1000 | Clashing loops | Glass, Lower | E Hirajōshi | 72 | vibes in 11 and 17 eighths, a ribbon that answers two octaves down |
+| 1001 | Bouncing, with stops | Upright, Alone | C♯ minor | 48 | a bass that walks into each chord, 8⅓ bars; a far trumpet, 11 |
+| 1101 | Parts taking turns | Off-Kilter City | A Aeolian | 102 | a given groove: bass 129⅓ sixteenths, drums 80, flute 160 |
+
+0110, 1010, 1011, 1100, 1110 and 1111 have none yet: there side A plays on.
+
+**The groove's notes are not in this repository.** They are in `groove.h`, which git ignores. Without that file everything
+builds, and 1101 has no side B.
+
+## How it works
+
+`side.c` is the player and the way over, `sides.h` the harbors: a row each, and a table of lines. A line is one thing that goes
+round on a loop of its own length: a note, chords, a phrase, a table of hits, hits by chance, an answer to another line, a
+walking bass, or something another line sets off. Lengths are in 1/60 of a sixteenth, and nothing is snapped to the bar.
+
+- **Leaning.** In a loop of two bars or less something changes every time round. One chord at a time goes up an octave, a fifth
+  or a seventh in the harbor's scale, never the same twice running, and comes back.
+- **Shapes and filters.** Each chord gets an envelope of its own, by its length, between struck and swelling. Each voice has a
+  filter that wanders at a pace that itself wanders, and now and then sputters.
+- **Range.** Nothing goes over D5 (74), except the groove's flute, which stays as it was played. When two voices are too low
+  together, one goes up an octave.
+- **Meetings.** With F4 up, when two loops are about to end together, the rest drops out before it and returns on it. The
+  groove is left alone.
+- **The rocker.** Every stop has a move of its own (`.at` in the harbor's row) besides the pace. x1 undoes it. Chords change
+  no slower than at 1/4 and no faster than at x1.

@@ -99,7 +99,7 @@ void char_bar(void)
 {
 	if (chr.glue)
 		done();
-	if (drama_glue() && !noir.on && sea.to == QD_NONE && vw.due == QD_NONE) {
+	if (drama_glue() && !noir.on && sea.to == QD_NONE && vw.due == QD_NONE && !side.busy && !side.soon) {
 		chr.glue = R[chr.now].glue;
 		patch_soon();
 	}

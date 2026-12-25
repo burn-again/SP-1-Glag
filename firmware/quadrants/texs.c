@@ -731,6 +731,8 @@ static __attribute__((noinline)) void others(float *hl, float *hr, float *e, flo
 		saws_mix(hl, hr, e, v);
 	if (bells_on)
 		bells_mix(hl, hr, e, v);
+	if (side.dirt > 0.001f)
+		side_mix(hl, hr);
 }
 static void mix(float *hl, float *hr, float *e, float *v, int n)
 {

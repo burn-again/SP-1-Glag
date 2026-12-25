@@ -149,6 +149,7 @@ static void swap_one(int heard)
 }
 
 /* ---- what it costs ---- */
+#define C_PIVOT 8.5f
 static float cost(int lean)
 {
 	/* (the dropouts, where they are thick, take a third off the arps and the kit) */
@@ -172,12 +173,14 @@ static float cost(int lean)
 	}
 	if (vw.x[1] * vw.x[3] > 0.034f)
 		c += 0.7f;                      /* the pump */
+	if (side.soon || (side.busy && side.a > 0.0f))          /* the pivots' Rhodes, on the way to side B or back */
+		c += C_PIVOT;
 	return c + (sea.hammer > 0.05f ? 0.8f : 0.0f);
 }
 static void budget(void)
 {
 	int need = 0;
-	while (need < 3 && cost(need) > LIMIT)
+	while (need < 3 && (cost(need) > LIMIT || (need < 2 && (side.soon || side.busy))))
 		need++;
 	if (need >= vw.lean) {
 		vw.lean = (uint8_t)need;
@@ -255,6 +258,11 @@ static float log2_(float x)
 /* the tempo is home's, and goes over to the new harbor's all through the four bars */
 static void tempo(int at_once)
 {
+	if (side.busy) {                        /* (over to side B, or back from it) */
+		vw.bpm = side_bpm();
+		S.tempo = LOG_BPM[chr.now];
+		return;
+	}
 	float t = LOG_BPM[chr.now];
 	if (sea.to != NO)
 		t = S.t0 + (LOG_BPM[sea.to] - S.t0) * clamp01(along() * (1.0f / 64.0f));
@@ -310,7 +318,7 @@ static void faders(void)
 			S.lv[q] = S.fresh ? level_in(q, chr.now, vw.x) : noir.on ? noir_level(q, S.lv[q], level_in(q, POP_, vw.x)) :
 				ahead(S.lv[q], level_in(q, chr.now, vw.x), quick);
 		/* (a more percussive remix plays more notes: they come down, to stay as loud) */
-		fader[q] = S.lv[q] * grow * (q ? 1.0f : 1.0f - 0.35f * sea.hard);
+		fader[q] = S.lv[q] * grow * (q ? 1.0f : 1.0f - 0.35f * sea.hard) * side.a;
 	}
 	if ((vw.lean >= 1 && vw.preset[2] != BOX_) || sea.punch)        /* (a punch-in all but mutes the texture: it sits out) */
 		fader[2] = 0.0f;
@@ -337,6 +345,7 @@ static int corner(void)
 	}
 	return h;
 }
+int sea_corner(void) { return corner(); }
 /* when each part changes hands */
 static void hands_at(void)
 {
@@ -390,10 +399,12 @@ void sea_tick(void)
 {
 	if (S.fresh)
 		return;
-	entered();
+	if (!side.busy)
+		entered();
+	side_tick_a();
 	tempo(0);
 	faders();
-	noir_tick(sea.to != NO ? along() : 0.0f);
+	noir_tick(sea.to != NO ? along() : side.busy ? (float)side.t : 0.0f);
 	budget();
 	char_tick();
 }
@@ -509,6 +520,7 @@ static void crossing(uint32_t k)
 void sea_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
+	side_a(k);
 	if (s == 0u) {
 		vw.arc = (uint8_t)((vw.arc + (k != 0u)) % 8u);
 		char_bar();
@@ -521,7 +533,7 @@ void sea_step(uint32_t k)
 	if (sea.to != NO)
 		crossing(k);
 	if (s == 0u) {
-		if (sea.to == NO && vw.due != NO && !chr.glue) {
+		if (sea.to == NO && vw.due != NO && !chr.glue && !side.busy) {
 			arrive(k);
 			crossing(k);
 		}
@@ -544,9 +556,9 @@ void sea_step(uint32_t k)
 		chord(k, vw.chord + 1);
 		notes_now();
 	}
-	if (s == 15u && sea.to == NO)
+	if (s == 15u && sea.to == NO && !side.busy)
 		swap_one(1);
-	else if (s % 4u == 2u)
+	else if (s % 4u == 2u && !side.busy)
 		swap_one(0);
 	time_step(k);
 	noir_step(k);
@@ -582,7 +594,7 @@ void sea_patch(void)
 	pt.ch[1][CP_VERB] = clamp01(PERC[vw.preset[1]].verb + 0.30f * c);
 	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d + (chr.now == 2 ? 0.25f : 0.0f);        /* (Off-world: a longer tail) */
 	pt.g[GP_DELAY] = 0.35f + 0.15f * b + 0.25f * d;
-	sea.hammer = chr.now > 3 || chr.now == 2 ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d);        /* (three harbors have one) */
+	sea.hammer = chr.now > 3 || chr.now == 2 ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d) * side.a;        /* (three harbors have one) */
 	const float p = 0.6f * b * d;
 	gl_world(GW_PUMP, p > 0.02f ? p : 0.0f);
 	char_patch();
@@ -648,6 +660,35 @@ int sea_begin(void)
 	S.fresh = 0;
 	budget();
 	return 1;
+}
+/* side A comes back after side B: as at the start, but that the clock and the hands go on, and that it fades in (side.a) */
+void sea_land(int h, uint32_t k)
+{
+	where(1);
+	drama_init(vw.seed);
+	time_init(vw.seed + (uint32_t)vw.stop_to);
+	S.home.up = S.was.up = 0;
+	S.home.prog = S.was.prog = NO;
+	sea.to = vw.to = vw.due = NO;
+	S.free = 1.0f;
+	S.spare = k;
+	for (int q = 0; q < QD_QUADS; q++)
+		sea.at[q] = (uint8_t)h;
+	char_start(h);
+	take_key(h, k);
+	vw.entries++;
+	parts_from(k);
+	for (int q = 0; q < QD_QUADS; q++) {
+		const int p = wanted(q);
+		if (p == NO || !swap_to(q, p))
+			part_again(q);
+		deal_all();
+		fs[q] = fader[q] = 0.0f;
+		S.lv[q] = level_in(q, h, vw.x);
+	}
+	lens_now();
+	paces_now();
+	budget();
 }
 void sea_hold(int q, int p)
 {

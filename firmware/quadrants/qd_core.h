@@ -37,15 +37,17 @@ extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS], TEX[QD_PRESETS], PAD[
 /* a chord: five pitch classes above the key, and its root. Off-world's also have the bars each lasts (0: the harbor's), and
  * their seven tones as The Living LFO has them: root, ninth, third, fourth, fifth, sixth, seventh, in semitones over the
  * key. A progression is as many chords as it likes */
-#define QD_PROGS 19
+#define QD_PROGS 24                     /* (from 19 on, side B's) */
+#define QP_PIVOT QD_PROGS               /* the way over between the sides: two chords made for it (side.c) */
 #define QD_ROOM 17                      /* Room tone's: more chords than a row has steps */
 #define QD_SECOND 18                    /* and its second voice's, right after them: played over them (pads.c) */
 enum { QP_DOWN = 14, QP_NOIR, QP_UP };     /* noir.c's: the pivot down, the noir's own line, the pivot back up */
 typedef struct { uint8_t pc[5], root; const char *name; uint8_t bars; int8_t seven[7]; } chord_def;
 extern const chord_def CHORDS[];
 extern const uint8_t PROG_AT[QD_PROGS + 1];     /* where each begins */
-#define PROG(p) (&CHORDS[PROG_AT[p]])
-#define CHORDS_IN(p) (PROG_AT[(p) + 1] - PROG_AT[p])
+extern chord_def pivot_[2];
+#define PROG(p) ((p) == QP_PIVOT ? (const chord_def *)pivot_ : &CHORDS[PROG_AT[p]])
+#define CHORDS_IN(p) ((p) == QP_PIVOT ? 2 : PROG_AT[(p) + 1] - PROG_AT[p])
 void chord_seven(const chord_def *c, int key, int n[7]);        /* those tones' MIDI notes, the root from A2 to G sharp 3 less what is over a tritone */
 int chord_drawn(const chord_def *c, int key, int half, int out[3]);      /* Room tone's, as its hum plays them (0: another's); out 0: how many halves such a chord has */
 int drawn_steps(const chord_def *c, int half);          /* its sixteenths, or those of its first half */
@@ -103,6 +105,9 @@ void patch_soon(void);                  /* the patch, as soon as there is a quie
 int may(int q);                         /* may this part start a note now? */
 void let_go(int l);                     /* a held note's end */
 int swap_to(int q, int p);              /* a part onto another preset, the clock running on: its lines anew */
+uint32_t qd_now(void);                  /* ms since the start */
+void parts_off(void);                   /* every note of side A's ends */
+void part_again(int q);                 /* a part puts its instrument on again: something else has had its channel */
 void deal_all(void);                    /* those lines at once, not over the next five ms */
 float exp2_(float x);
 
@@ -140,6 +145,38 @@ float sea_level(int q, int h);          /* the level part q has in harbor h with
 int sea_wanted(int q);                  /* the preset a part should play, or QD_NONE */
 void sea_fifth(int up);                 /* the key up so many semitones, on the next bar line */
 void sea_build(int on);                 /* FFWD held; let go, the drop (drama.c) */
+
+int sea_corner(void);                   /* the harbor all four sliders are at or on their way to, or -1 */
+void sea_land(int h, uint32_t k);       /* side A again, in harbor h, its first sixteenth k */
+
+/* ---- side.c: the other side of each harbor ---- */
+extern struct side_ {
+	uint8_t on;                     /* side B has the players */
+	uint8_t busy, soon, take;       /* the four bars over; they begin at the next bar line; side B takes the players now */
+	uint8_t at, key;                /* the harbor that is wanted; the key it is in */
+	uint8_t fifth;                  /* semitones the key is to be up, on side B */
+	uint32_t k0;                    /* the bar line the way over began on */
+	int t;                          /* sixteenths into it */
+	float a, out;                   /* how loud side A is, 1 but on the way; and side B */
+	float dirt;                     /* Murk's */
+} side;
+void side_init(void);
+int side_has(int h);
+void side_a(uint32_t k);                /* a sixteenth of side A's begins */
+void side_step(uint32_t k);             /* one of side B's does */
+void side_take(void);
+void side_play(uint32_t u);             /* each ms while playing: units of a loop, in 1/65536 */
+void side_ms(void);
+void side_held(void);
+void side_room(void);
+void side_tick(void);                   /* 50 times a second */
+void side_patch(void);
+void side_tick_a(void);                 /* and on side A, on the way */
+void side_patch_a(void);
+float side_bpm(void);
+void side_seed(uint32_t seed);
+void side_mix(float *hl, float *hr);
+int panel_side(void);                   /* the side that is wanted: 1 B */
 
 /* ---- char.c: what stays with the sound until another harbor is entered ---- */
 enum { G_WASH = 1, G_STOP, G_FILTER, G_SLOWING, G_KIT, G_STUTTER, G_THROW, G_ROOT, G_HITS, G_VAMP, G_FILL };

@@ -83,7 +83,7 @@ void noir_step(uint32_t k)
 	const uint32_t s = k % 16u;
 	if (N.armed && s == 0u) {
 		N.armed = 0;
-		if (sea.to != NO) {
+		if (sea.to != NO || side.busy) {
 			over();
 			return;
 		}
@@ -96,7 +96,7 @@ void noir_step(uint32_t k)
 		paces_now();
 	}
 	if (!noir.on) {
-		if (s == 15u && vw.stop < 0 && !noir.mute && chr.now == POP && vw.harbor == POP && sea.to == NO && vw.due == NO && !chr.glue && sea_plain()) {
+		if (s == 15u && vw.stop < 0 && !noir.mute && chr.now == POP && vw.harbor == POP && sea.to == NO && vw.due == NO && !chr.glue && !side.busy && !side.soon && sea_plain()) {
 			N.armed = 1;
 			N.key = vw.key;
 			gl_cross_begin(vw.key, 3);
@@ -108,7 +108,7 @@ void noir_step(uint32_t k)
 		sea_back(N.key, k);
 		return;
 	}
-	if (sea.to != NO)
+	if (sea.to != NO || side.busy)
 		gl_cross_want(GL_CROSS_STAY);
 	else {
 		N.going = 0;
@@ -161,7 +161,7 @@ float noir_level(int q, float now, float own)
 /* 50 times a second: its space, the sliders, and the way out */
 void noir_tick(float t)
 {
-	const int away = sea.to != NO;
+	const int away = sea.to != NO || side.busy;
 	if (!noir.on) {                         /* (back home, over five seconds, as what the dub added to them goes) */
 		if (N.now > 0.0f)
 			gl_cross_room(N.now = N.now > 0.004f ? N.now - 0.004f : 0.0f);

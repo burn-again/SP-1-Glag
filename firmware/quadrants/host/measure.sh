@@ -18,7 +18,7 @@ if [ "$1" = one ]; then              # (one NAME AT PINS SEED WARM MEAS [FLAGS],
 	shift 7
 	Q="$HERE/.."
 	arm-none-eabi-gcc $F -nostdlib -w "-DSCN_AT=$AT" "-DSCN_PINS=$PINS" -DSCN_SEED="$SEED" -DWARM="$WARM" -DMEAS="$MEAS" "$@" -T "$LL/link.ld" -o "$OUTDIR/$N.elf" \
-		"$HERE/harness.c" $(for f in quadrants harbor char rocker panel drama arps percs texs pads room drums kits airs offworld noir; do echo "$Q/$f.c"; done) "$OUTDIR/glag.o" -lgcc 2>"$OUTDIR/$N.err" || { cat "$OUTDIR/$N.err"; exit 1; }
+		"$HERE/harness.c" $(for f in quadrants harbor char rocker panel drama arps percs texs pads room drums kits airs offworld noir side; do echo "$Q/$f.c"; done) "$OUTDIR/glag.o" -lgcc 2>"$OUTDIR/$N.err" || { cat "$OUTDIR/$N.err"; exit 1; }
 	python3 "$LL/dev_cpu.py" "$OUTDIR/$N.elf" "$OUTDIR/$N.json" >/dev/null
 	exit
 fi

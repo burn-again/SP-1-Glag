@@ -105,7 +105,7 @@ void drama_step(uint32_t k)
 		drama.lift = at < 16u ? 0 : 12;
 	} else
 		drama.lift = 0;
-	if (sea.to != QD_NONE && !D.building)   /* nothing stops on the way into another harbor */
+	if ((sea.to != QD_NONE || side.busy) && !D.building)   /* nothing stops on the way into another harbor */
 		open = ALL;
 	if (D.landing) {
 		if (drama.home)

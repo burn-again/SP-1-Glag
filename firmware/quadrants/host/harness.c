@@ -3,6 +3,7 @@
  * ../../living_lfo/host/cpu/dev_cpu.py. One scenario a build: SCN_AT the four sliders, SCN_PINS a preset for each
  * part or -1 (the nearest harbor's), SCN_SEED, SCN_STOP, SCN_HOLD the buttons held,
  * SCN_TO where the sliders go next, weighed SCN_SETTLE blocks later,
+ * SCN_SIDE side B (side.c), with the sliders then at SCN_PUSH and the rocker at SCN_STOPS,
  * SCN_ROCK the rocker's stop, -3 to 2: then the weighing starts when that end's visitor comes; or, with SCN_NOIR, at
  * bar SCN_BAR (from 1) of that part of City pop's way down, 1 the dub, 2 the drift, 3 the noir band; SCN_UP: there the
  * rocker goes back to x1, and it starts with the way up. WARM blocks unweighed, then MEAS blocks of 96 frames
@@ -82,6 +83,24 @@ int main(void)
 	qd_play(0);
 	for (int i = 0; i < 2000; i++)
 		qd_render(b, 96, 1.0f);
+#endif
+#ifdef SCN_SIDE
+	/* the other side: over without the sound, but that SCN_SIDE is 2: then the way over is weighed */
+	qd_flip();
+#if SCN_SIDE == 2
+	while (qd_look()->side_to == QD_NONE)
+		qd_render(b, 96, 1.0f);
+#else
+	while (!qd_look()->side || qd_look()->side_to != QD_NONE)
+		qd_skip(10);
+	static const float push[4] = {SCN_PUSH};
+	for (int i = 0; i < 4; i++)
+		qd_fader(i, push[i]);
+	qd_rock(SCN_STOPS);
+	qd_skip(6000);
+	for (int i = 0; i < 1000; i++)
+		qd_render(b, 96, 1.0f);
+#endif
 #endif
 #ifdef SCN_ROCK
 	for (int n = SCN_ROCK; n; n += n < 0 ? 1 : -1) {

@@ -56,8 +56,14 @@ const chord_def CHORDS[] = {
 	{{0, 0, 5, 5, 9}, 5, "IV", 1, {5, 5, 9, 9, 12, 12, 17}}, {{0, 3, 3, 9, 9}, 9, "vi" DIM, 4, {9, 9, 12, 12, 15, 15, 21}}, {{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}},
 	{{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}}, {{2, 2, 7, 7, 10}, 7, "v", 2, {7, 7, 10, 10, 14, 14, 19}}, {{3, 3, 7, 10, 10}, 3, FLAT "III", 1, {3, 3, 7, 7, 10, 10, 15}},
 	{{2, 2, 7, 7, 10}, 7, "v", 1, {7, 7, 10, 10, 14, 14, 19}}, {{2, 5, 5, 10, 10}, 10, FLAT "VII", 4, {10, 10, 14, 14, 17, 17, 22}}, {{2, 2, 7, 7, 10}, 7, "v", 4, {7, 7, 10, 10, 14, 14, 19}},
+	/* side B's (side.c): the scale itself; a Hungarian minor; three scales on one root; brushes; an upright */
+	{{0, 4, 6, 7, 11}, 0, "Imaj7" SHARP "11" NONE_},
+	{{0, 2, 3, 7, 11}, 0, "i(maj9)" NONE_}, {{0, 2, 3, 7, 8}, 8, FLAT "VImaj7" SHARP "11" NONE_}, {{0, 2, 6, 8, 8}, 2, "II7" FLAT "5" NONE_}, {{2, 6, 7, 11, 11}, 7, "Vmaj7" NONE_},
+	{{0, 2, 3, 7, 8}, 0, "Hiraj\xc5\x8dshi" NONE_}, {{0, 1, 5, 7, 8}, 0, "In" NONE_}, {{0, 1, 5, 7, 10}, 0, "Insen" NONE_},
+	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9" NONE_}, {{0, 2, 5, 7, 8}, 7, "V7sus" FLAT "9" NONE_},
+	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_}, {{0, 2, 5, 7, 10}, 7, "v11" NONE_},
 };
-const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 102, 108};
+const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 102, 108, 109, 113, 116, 120, 124};
 
 loop_t lp[QD_ALL];
 qd_view vw;
@@ -361,6 +367,7 @@ static void off(int l)
 		qd_note_hook(l, lp[l].off_note, 0, now_ms);
 }
 void let_go(int l) { off(l); }
+uint32_t qd_now(void) { return now_ms; }
 void second(int i, int note)
 {
 	static uint8_t was[QD_LANES];
@@ -615,6 +622,7 @@ static void patch(void)
 	/* the percussion's channel is let go when its fader is down and its last hit has rung out */
 	pt.ch[1][CP_LEVEL] = fs[1] > 0.02f || now_ms - last_hit < 12000u ? ps[1]->level : 0.0f;
 	sea_patch();
+	side_patch_a();
 	pt.g[GP_TEMPO] = vw.bpm < 120.0f ? (vw.bpm - 20.0f) * 0.01f : 1.0f;
 }
 static void post(void)
@@ -623,9 +631,59 @@ static void post(void)
 	gl_post_patch(&pt);
 }
 
+/* side B's ms (side.c): the same clock and the same jobs, its own notes */
+static void ms_b(void)
+{
+	side_ms();
+	if (wait_ms)
+		wait_ms--;
+	else if (vw.playing) {
+		static uint32_t rest;
+		const uint32_t inc = (uint32_t)(vw.bpm * 286331.0f * gl_speed), was = clock_ph;
+		clock_ph += inc;
+		if (clock_ph < was) {
+			const uint32_t k = vw.step;
+			vw.step = k + 1u;
+			tick++;
+			since = 0;
+			side_step(k);
+			if (!side.on) {         /* (side A has them again) */
+				now_ms++;
+				return;
+			}
+		}
+		const uint64_t u = (uint64_t)inc * 60u + rest;          /* 60 units a sixteenth */
+		rest = (uint32_t)u & 0xFFFFu;
+		side_play((uint32_t)(u >> 16));
+		side_room();
+	}
+	jobs |= now_ms % 20u == 0u ? 3 : now_ms % 20u == 10u ? 4 : 0;
+	since += since < 9;
+	if (since > 3 && jobs) {
+		const uint8_t job = jobs & (uint8_t)-jobs;
+		jobs ^= job;
+		if (job == 1)
+			sea_where();
+		else if (job == 2)
+			side_tick();
+		else if (job == 4) {
+			side_patch();
+			pt.g[GP_TEMPO] = vw.bpm < 120.0f ? (vw.bpm - 20.0f) * 0.01f : 1.0f;
+			jobs |= 8;
+		} else
+			gl_post_patch(&pt);
+	}
+	now_ms++;
+}
 static void ms(void)
 {
 	panel_ms();
+	if (side.on) {
+		ms_b();
+		return;
+	}
+	if (side.busy)
+		side_held();
 	for (int q = 0; q < QD_QUADS; q++) {
 		const float was = fs[q];
 		fs[q] += (fader[q] - was) * 0.01f;
@@ -683,6 +741,11 @@ static void ms(void)
 		if (start_now || clock_ph < was) {
 			start_now = 0;
 			sixteenth();
+			if (side.take) {        /* the other side has them from here */
+				side_take();
+				now_ms++;
+				return;
+			}
 		}
 		parts();
 		for (qn = 0; qn < QD_QUADS; qn++) {
@@ -776,6 +839,7 @@ void qd_init(uint32_t seed)
 	for (int q = 0; q < QD_QUADS; q++)
 		wear(q, 0);
 	tick = 0;
+	side_init();
 	scissors = seed ^ 0x1F83D9ABu;
 	sea_init(seed);
 	recut();
@@ -791,6 +855,11 @@ void qd_init(uint32_t seed)
 }
 void qd_seed(uint32_t seed)
 {
+	if (side.on) {
+		vw.seed = seed;
+		side_seed(seed);
+		return;
+	}
 	for (int l = 0; l < QD_ALL; l++)
 		off(l);
 	roll(seed);                             /* (the key, the chord and the clock go on) */
@@ -798,10 +867,32 @@ void qd_seed(uint32_t seed)
 }
 void qd_wake(uint32_t seed)
 {
+	side_init();
 	qd_seed(seed);
 	gl_slow(0);
 	sea_init(seed);
 	qd_play(1);
+}
+void parts_off(void)
+{
+	for (int l = 0; l < QD_ALL; l++) {
+		off(l);
+		lp[l].again_ms = 0;
+	}
+	for (int i = 0; i < QD_LANES; i++)
+		second(i, 0);
+}
+void part_again(int q)
+{
+	const int p = vw.preset[q];
+	if (q == 2)
+		wear(q, p);
+	else {
+		for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++)
+			off(l);                 /* (while it is still known what they are on) */
+		vw.preset[q] = QD_NONE;
+		swap_to(q, p);
+	}
 }
 int swap_to(int q, int p)
 {
@@ -865,7 +956,7 @@ void qd_skip(uint32_t n)
 	noir.mute = 0;
 }
 const qd_view *qd_look(void) { return &vw; }
-static const chord_def *chord_of(int prog, int chord) { const unsigned p = (unsigned)prog % QD_PROGS; return &PROG(p)[(unsigned)chord % (unsigned)CHORDS_IN(p)]; }
+static const chord_def *chord_of(int prog, int chord) { const unsigned p = prog == QP_PIVOT ? QP_PIVOT : (unsigned)prog % QD_PROGS; return &PROG(p)[(unsigned)chord % (unsigned)CHORDS_IN(p)]; }
 const char *qd_chord_name(int prog, int chord) { return chord_of(prog, chord)->name; }
-int qd_chords(int prog) { const unsigned p = (unsigned)prog % QD_PROGS; return CHORDS_IN(p); }
+int qd_chords(int prog) { const unsigned p = prog == QP_PIVOT ? QP_PIVOT : (unsigned)prog % QD_PROGS; return CHORDS_IN(p); }
 int qd_chord_bars(int prog, int chord) { return chord_of(prog, chord)->bars; }

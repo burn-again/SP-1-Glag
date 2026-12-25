@@ -14,7 +14,9 @@ Every harbor has an arp and a pad that no other has, on a voice that no other ha
 Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**On trial, page only: 0.14 A/B/C.** In Room tone the page plays A, 0.12 as it is; B, with [the octaves on the move](#room-tones-chords), as in 0.13; or C, the same but up an octave, a 5th or a 7th. The firmware file is still
+**On trial, page only: 0.15, [side B](SIDE_B.md).** "••" tapped twice turns ten of the sixteen harbors over to another one, a first draft each. Side A is 0.12, sample for sample, and so is the firmware file.
+
+**On trial, page only: 0.14 A/B/C.** In Room tone that page (the 0.15 one plays A alone) has A, 0.12 as it is; B, with [the octaves on the move](#room-tones-chords), as in 0.13; or C, the same but up an octave, a 5th or a 7th. The firmware file is still
 0.12's; the source has B and C switched off (`qd_evolve`).
 
 **New in 0.12,** in Room tone (0000): the hum's [two piano rolls](#room-tones-chords) play at once, as two voices, each with its own loop, envelope and wandering filter. The first swells and
@@ -233,6 +235,7 @@ rests, and under the frozen reverb the chords too: that pays for it. A fifth up 
 | a slider moved during a mix or at a place | takes over that slider only |
 | PLAY tapped | start / stop |
 | PLAY held 0.6 s | the last mix off or on |
+| •• tapped twice | the other [side](SIDE_B.md) of the harbor. Page only so far |
 | RWD / FFWD tapped | time a stop slower or faster; for a second the side lights show it, one for the drone, all four for the rush |
 | RWD held | the record drags, pitch and all |
 | FFWD held, let go | a build, then about a beat of silence, then everything lands on the root |
