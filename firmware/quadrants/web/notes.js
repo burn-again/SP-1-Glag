@@ -401,10 +401,19 @@ const SIDE_B = {
     dark: [["Saxophone", "Short phrases and long rests."], ["Brushes", "A circle, a tap, a soft kick."], ["Upright bass", "Slow, on the roots."], ["Prophet", "Held chords: the floor of the room."]],
     to: [5, "minor", 56], glag: "Glag's own piece Smoke Blues, on two dub chords, and the way down from Glag's City to Noir. It began as a sketch Claude made in Glag, and here a second Glag plays it. With the sliders at home and the rocker at x1 it plays the sketch's part, but the change of tempo on the way in can make its dice fall another way. Nobody has listened to it here yet." },
   15: { sum: "Lesnoto Brass, in seven eighths. Let go, the boat pulls away: brushes, an upright, a Prophet and one trumpet.",
-    does: [["Bright", "Glag's Lesnoto Brass, seed 4258188276: kit, bass, trumpet and saxophone, in G minor at 75 BPM. Its seven eighths go round over the four beats of everything else. It stays bright until you let it go."], ["Letting go, at 1/4", "Four bars of two pivot chords with the echo open, then eight bars of drift as the tempo sinks. Here the seven eighths open into four beats."], ["The dark room", "Brushes, upright, a held Prophet and a trumpet, in C minor at 54 BPM."]],
+    does: [["Bright", "Glag's Lesnoto Brass, seed 4258188276: kit, bass, trumpet and saxophone, in G minor at 75 BPM. Its seven eighths go round over the four beats of everything else. It stays bright until you let it go."], ["Letting go, at 1/4", "Four bars of two pivot chords with the echo open, then eight bars of drift as the tempo sinks. Here the seven eighths open into four beats."], ["The dark room", "Brushes, upright, a held Prophet and a trumpet, still in G minor, at 54 BPM."]],
     move: ["At 1/2 the brass gets farther away over the water, and the drums and all but the bass get quieter. At 1/4 it lets go. At 1/8 the bow comes in: a cello in the Prophet's place, over brushes and a soft upright, slower still.", "The brass and the bass are chopped in sixteenths at x2 and in thirty-seconds at x4. The cuts come before the echo, so the echo rings on through them."],
     F: ["Up here. Down, the trumpet is quieter.", "Up here. Down, the drums are quieter.", "Up here. Down, the saxophone is quieter.", "Up here. Down, it is closer and drier."],
     who: [["Trumpet", "The tune."], ["Kit", "Seven eighths, as three, two and two."], ["Bass", "With the kit."], ["Saxophone", "Under the trumpet."]],
     dark: [["Trumpet", "Short phrases and long rests."], ["Brushes", "A circle, a tap, a soft kick."], ["Upright bass", "Slow, on the roots."], ["Prophet", "Held chords: the floor of the room."]],
-    to: [0, "minor", 54], glag: "Glag's own piece Lesnoto Brass, and the way down from Glag's City to Noir. It began as a sketch Claude made in Glag, and here a second Glag plays it. With the sliders at home and the rocker at x1 it plays the sketch's part, but the change of tempo on the way in can make its dice fall another way. Nobody has listened to it here yet." },
+    to: [7, "minor", 54], glag: "Glag's own piece Lesnoto Brass, and the way down from Glag's City to Noir. It began as a sketch Claude made in Glag, and here a second Glag plays it. With the sliders at home and the rocker at x1 it plays the sketch's part, but the change of tempo on the way in can make its dice fall another way. Nobody has listened to it here yet." },
+};
+/* The harbors of side A that a side B one plays now, as it is there; only the sliders begin elsewhere. like, which; was, what
+ * they were in 0.12 */
+const OVER_A = {
+  6: { like: 10, was: "Dub",
+    F: ["The two Glows are louder. In the dark room the vibes are louder, and play fuller phrases.", "Up here. Down, the sequencer is quieter, and so is the Rhodes later.", "Up here. Down, the strings are quieter, and so is the pad later.", "More echo and room."],
+    who: { 1: ["Nobody", ""] } },
+  7: { like: 15, was: "Heavy dub",
+    F: ["The trumpet is louder. In the dark room it also plays fuller phrases.", "Up here. Down, the drums are quieter.", "Up here. Down, the saxophone is quieter, and so is the Prophet later.", "Up here. Down, it is closer and drier."], who: {} },
 };

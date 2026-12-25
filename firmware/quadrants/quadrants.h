@@ -109,7 +109,7 @@ int qd_character(int h, int k);          /* a harbor's envelope, filter, gate, e
 void qd_evolve(int how);         /* Room tone's chords: 0 as drawn (as it starts), 1 octaves on the move, 2 an octave, a fifth or a seventh */
 void qd_swap(void);              /* and the two voices swapped as the second one's loop next begins */
 void qd_flip(void);                     /* the other side of the harbor, as "••" tapped twice (side.c) */
-int qd_side_has(int h);                 /* does harbor h have a side B yet */
+int qd_side_has(int h);                 /* does harbor h have a side B yet; h + 16: does side.c play its side A (and so for the next two) */
 const char *qd_side_name(int h, int scale);       /* that side's name, or its scale's */
 int qd_side_number(int h, int k);       /* k 0 its key, 1 its chords, 2 its tempo, 3 how many lines */
 void qd_rock(int stop);                 /* the page's buttons: the rocker straight to a stop, -3 (1/8) to 2 (x4) */

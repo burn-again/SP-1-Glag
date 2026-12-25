@@ -61,9 +61,13 @@ typedef struct {
 #ifndef QD_DESCENTS                     /* (with a second Glag; the SP-1 has not the room) */
 struct ds_ ds;
 #define DESCENT(r) 0
+#define OVER_A(h) ((void)(h), (const side_row *)0)
 #else
 #define DESCENT(r) ((r)->ds)
+#define OVER_A(h) ((h) == 6 ? &AT_A[0] : (h) == 7 ? &AT_A[1] : 0)
 #endif
+/* the row that plays harbor h on side b, or 0: side A's own parts do */
+static const side_row *row_of(int b, int h) { return b && SIDES[h].bpm ? &SIDES[h] : OVER_A(h); }
 
 struct side_ side = {.a = 1.0f};
 typedef struct {
@@ -98,6 +102,7 @@ static struct {
 	uint8_t piv[4], piv_n;          /* a pivot chord on its way in, a note at a time */
 	float piv_vel;
 	uint16_t thrown;                /* ms the drums go on into the echo */
+	const side_row *next;           /* what comes in, or 0: side A's own parts */
 } B;
 chord_def pivot_[2];
 static char pname[2][14];
@@ -115,11 +120,13 @@ static float sine(uint32_t p)
 static float ease(float x, float to, float most) { return x < to - most ? x + most : x > to + most ? x - most : to; }
 
 int side_has(int h) { return SIDES[h & 15].bpm != 0; }
-int qd_side_has(int h) { return side_has(h); }
-const char *qd_side_name(int h, int scale_) { return scale_ ? SIDES[h & 15].scale : SIDES[h & 15].name; }
+int side_over(int h) { return OVER_A(h) != 0; }
+static const side_row *named_(int h) { const side_row *r = row_of(h < 16, h & 15); return r ? r : SIDES; }
+int qd_side_has(int h) { return h < 16 ? side_has(h) : side_over(h & 15); }
+const char *qd_side_name(int h, int scale_) { return scale_ ? named_(h)->scale : named_(h)->name; }
 int qd_side_number(int h, int k)
 {
-	const side_row *r = &SIDES[h & 15];
+	const side_row *r = named_(h);
 	return k == 0 ? r->key : k == 1 ? r->prog : k == 2 ? r->bpm : r->n;
 }
 
@@ -686,16 +693,20 @@ static void meeting(void)
 
 /* ---- the way over: four bars ---- */
 static uint16_t turned(uint16_t m, int key) { return (uint16_t)((m << key | (m & 0xFFFu) >> (12 - key)) & 0xFFFu); }
-static uint16_t notes_of(int b, int h)          /* a harbor's scale, over C */
+static uint16_t notes_of(const side_row *r, int h)      /* a harbor's scale, over C */
 {
-	if (b && side.on && h == B.h && DESCENT(B.r) && ds.st > DS_LEAVING)     /* (down in the dark) */
-		return turned(B.r->mask2, ds.key);
-	const int p = b ? SIDES[h].prog : qd_harbor_at(h)->prog;
-	uint16_t m = b ? SIDES[h].mask : 0;
-	for (int c = 0; c < CHORDS_IN(p) && !(b && SIDES[h].mask); c++)
+	const int p = r ? r->prog : qd_harbor_at(h)->prog;
+	uint16_t m = r ? r->mask : 0;
+	for (int c = 0; c < CHORDS_IN(p) && !(r && r->mask); c++)
 		for (int i = 0; i < 5; i++)
 			m |= (uint16_t)(1u << PROG(p)[c].pc[i]);
-	return turned(m, b ? SIDES[h].key : qd_harbor_at(h)->key);
+	return turned(m, r ? r->key : qd_harbor_at(h)->key);
+}
+static uint16_t notes_now_(void)        /* and those of the one that plays */
+{
+	if (side.on && DESCENT(B.r) && ds.st > DS_LEAVING)      /* (down in the dark) */
+		return turned(B.r->mask2, ds.key);
+	return notes_of(side.on ? B.r : 0, side.on ? B.h : chr.now);
 }
 static int bits(uint16_t m) { int n = 0; for (; m; m &= (uint16_t)(m - 1)) n++; return n; }
 /* the first belongs to both keys, as far as it can; the second leads into the new one: its fifth, suspended, if that is in it */
@@ -760,21 +771,23 @@ static int wanted(void)
 		side.at = (uint8_t)c;
 	else if (vw.path != QP_MIX || side.at == NO)
 		side.at = (uint8_t)here;
-	const int b = panel_side() && side_has(side.at);
+	const side_row *r = row_of(panel_side(), side.at);
 	/* (and a descent that has let go begins again once the rocker is back) */
-	return side.on ? !b || side.at != B.h || (DESCENT(B.r) && ds.on && ds.st != DS_BRIGHT && vw.stop > -2) : b;
+	return side.on ? r != B.r || (DESCENT(B.r) && ds.on && ds.st != DS_BRIGHT && vw.stop > -2) : r != 0;
 }
 static void go(uint32_t k)
 {
-	const int h = side.at, b = panel_side() && side_has(h);
-	side.key = b ? SIDES[h].key : qd_harbor_at(h)->key;
-	pivots(side.on ? notes_of(1, B.h) : notes_of(0, chr.now), notes_of(b, h), side.key);
+	const int h = side.at;
+	const side_row *r = B.next = row_of(panel_side(), h);
+	side.key = r ? r->key : qd_harbor_at(h)->key;
+	pivots(notes_now_(), notes_of(r, h), side.key);
 	side.busy = 1;
 	side.soon = 0;
 	side.k0 = k;
 	side.t = 0;
 	B.to = vw.to = (uint8_t)h;
-	B.to_side = vw.side_to = (uint8_t)b;
+	B.to_side = r != 0;
+	vw.side_to = r == &SIDES[h];
 	B.b0 = vw.bpm;
 	vw.due = NO;
 	vw.turn = 1;
@@ -796,7 +809,8 @@ static void load(int h)
 {
 	all_off(0);
 	ds_leave();
-	const side_row *r = B.r = &SIDES[h];
+	const side_row *r = B.r = B.next;
+	vw.side = r == &SIDES[h];
 	B.h = vw.chr = vw.harbor = chr.now = (uint8_t)h;
 	vw.entries++;
 	memset(B.l, 0, sizeof B.l);
@@ -870,7 +884,7 @@ void side_a(uint32_t k)
 		part_again(PIV);
 	}
 }
-void side_take(void)                    /* and now it is side B's */
+static void take_(void)
 {
 	side.take = 0;
 	parts_off();
@@ -885,7 +899,7 @@ void side_take(void)                    /* and now it is side B's */
 	}
 	sea.hammer = 0.0f;
 	vw.glue = vw.guest = vw.noir = vw.lean = 0;
-	side.on = vw.side = 1;
+	side.on = 1;
 	side.out = B.dry = B.chop = B.eat = 1.0f;
 	B.head = B.build = 0;
 	B.sink = 0.0f;
@@ -900,7 +914,28 @@ void side_take(void)                    /* and now it is side B's */
 		B.sl[i] = vw.x[i];
 	load(B.to);
 	to_stop();
+}
+void side_take(void)                    /* and now it is side B's */
+{
+	take_();
 	middle();
+}
+/* the instrument begins in harbor h: at once, if that is one of side A's that this plays */
+int side_begin(int h)
+{
+	const side_row *r = OVER_A(h);
+	if (!r || row_of(panel_side(), h) != r)
+		return 0;
+	B.next = r;
+	B.to = side.at = (uint8_t)h;
+	take_();
+	B.own = 1;
+	vw.key = r->key;
+	vw.prog = r->prog;
+	vw.chord = 0;
+	vw.bpm = (float)r->bpm;
+	ds_enter(r->ds - 1, vw.bpm);
+	return 1;
 }
 #ifdef QD_DESCENTS
 static void ds_heard(int ch, int note, int vel, int kind);
@@ -1121,14 +1156,14 @@ static float along(void) { return (float)(int32_t)(vw.step - 1u - side.k0) + (fl
 static float over(float t) { return side.busy ? ramp01(t, 0.0f, 10.0f) * (1.0f - ramp01(t, 44.0f, 63.0f)) : 0.0f; }
 float side_bpm(void)
 {
-	const float to = B.to_side ? (float)SIDES[B.to].bpm : (float)qd_harbor_at(B.to)->bpm;
+	const float to = B.next ? (float)B.next->bpm : (float)qd_harbor_at(B.to)->bpm;
 	return B.b0 + (to - B.b0) * clamp01(along() * (1.0f / 64.0f));
 }
 /* side A, on the way: how loud it still is, or is again */
 void side_tick_a(void)
 {
 	if (side.busy)
-		side.a = B.to_side ? 1.0f - ramp01(along(), 0.0f, 30.0f) : ramp01(along(), 48.0f, 72.0f);
+		side.a = B.to_side ? (1.0f - ramp01(along(), 0.0f, 30.0f)) * (1.0f - 0.4f * over(along())) : ramp01(along(), 48.0f, 72.0f);     /* (less of it as the echo opens: no swell) */
 }
 static void wash(float w)
 {

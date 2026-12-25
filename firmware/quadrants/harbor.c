@@ -533,7 +533,7 @@ void sea_step(uint32_t k)
 	if (sea.to != NO)
 		crossing(k);
 	if (s == 0u) {
-		if (sea.to == NO && vw.due != NO && !chr.glue && !side.busy) {
+		if (sea.to == NO && vw.due != NO && !chr.glue && !side.busy && !side_over(vw.due)) {   /* (side.c's come in its own way) */
 			arrive(k);
 			crossing(k);
 		}

@@ -180,7 +180,7 @@ static const side_row SIDES[QD_HARBORS] = {
 	[0xB] = {.name = "The Sequencer Sleeps", .scale = "Phrygian", .key = 4, .prog = 0, .bpm = 104, .mask = 0x5AB, .ds = 1 + 1, .key2 = 9, .mask2 = 0x5AD, SPACE, .hammer = 1.7f, .ch = BARE},
 	[0xC] = {.name = "Rain Comes In", .scale = "Dorian", .key = 5, .prog = 0, .bpm = 96, .mask = 0x6AD, .ds = 1 + 5, .key2 = 0, .mask2 = 0x5AD, SPACE, .ch = BARE},
 	[0xE] = {.name = "Dub Goes Under", .scale = "Aeolian", .key = 9, .prog = 0, .bpm = 74, .mask = 0x5AD, .ds = 1 + 2, .key2 = 5, .mask2 = 0x5AD, SPACE, .ch = BARE},
-	[0xF] = {.name = "Last Ferry Home", .scale = "Aeolian", .key = 7, .prog = 0, .bpm = 75, .mask = 0x5AD, .ds = 1 + 0, .key2 = 0, .mask2 = 0x5AD, SPACE, .ch = BARE},
+	[0xF] = {.name = "Last Ferry Home", .scale = "Aeolian", .key = 7, .prog = 0, .bpm = 75, .mask = 0x5AD, .ds = 1 + 0, .key2 = 7, .mask2 = 0x5AD, SPACE, .ch = BARE},
 #endif
 	[0xD] = {.name = "Off-Kilter City", .scale = "Aeolian", .key = 9, .prog = 0, .bpm = 102, .n = 4, .line = CITY, .lead = NO, .bass = B_(0) | B_(1), .echo = 7,
 		.delay = 0.20f, .verb = 0.34f, .room = 0.30f, .mask = 0x5AD,
@@ -188,3 +188,10 @@ static const side_row SIDES[QD_HARBORS] = {
 		.bus = {{0.225f, 0.225f, 0.0f, 0.02f}, {0}, {0}},
 		.at = {{B_(2) | B_(3) | B_(1), 0, 100, 0, 5, FAR, 100}, {B_(2), 0, 100, 0, 4, FAR, 100}, {0, 0, 100, 0, 4, FAR, 60}, {0, 0, 100, 0, 4, CUT, 64}, {0, 0, 100, 0, 4, CUT, 32}}},
 };
+#ifdef QD_DESCENTS
+/* side A's harbors that a descent plays, in place of their own parts: 0110 (Dub before) and 0111 (Heavy dub) */
+static const side_row AT_A[] = {
+	{.name = "Glass Tower, Lamp Lit", .scale = "Ionian", .key = 2, .prog = 0, .bpm = 112, .mask = 0xAB5, .ds = 1 + 7, .key2 = 11, .mask2 = 0x5AD, SPACE, .ch = BARE},
+	{.name = "Last Ferry Home", .scale = "Aeolian", .key = 7, .prog = 0, .bpm = 75, .mask = 0x5AD, .ds = 1 + 6, .key2 = 7, .mask2 = 0x5AD, SPACE, .ch = BARE},
+};
+#endif

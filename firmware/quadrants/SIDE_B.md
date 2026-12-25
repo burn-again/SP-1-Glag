@@ -1,6 +1,6 @@
 # Side B
 
-A second harbor at each slider position. Side A is 0.12, sample for sample. **On trial, page only: 0.16.** All of it is a
+A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a). **On trial, page only: 0.17.** All of it is a
 first draft; nobody has listened to it, and none of it has run on an SP-1. The released firmware is still 0.12, without side B.
 
 "••" tapped twice turns the harbor over (the page has a button too); one tap still shows the battery. It takes four bars from
@@ -22,7 +22,7 @@ side B. "••" and PLAY gives new lines.
 | 1001 | Bouncing, with stops | Upright, Alone | C♯ minor | 48 | a bass that walks into each chord, 8⅓ bars; a far trumpet, 11 |
 | 1101 | Parts taking turns | Off-Kilter City | A Aeolian | 102 | a given groove: bass 129⅓ sixteenths, drums 80, flute 160 |
 
-The other six are the descents. Each starts bright, and at 1/4 it is let go and falls into a dark room in another key:
+The other six are the descents. Each starts bright, and at 1/4 it is let go and falls into a dark room, in another key (Last Ferry Home stays in its own):
 
 | Code | Side A | Side B | Begins as Glag's | Bright | Dark | Lands on |
 |---|---|---|---|---|---|---|
@@ -31,7 +31,24 @@ The other six are the descents. Each starts bright, and at 1/4 it is let go and 
 | 1011 | Doom strums | The Sequencer Sleeps | Rubycon | E Phrygian, 104 | A minor, 73 | vibes, pad, cello, bass |
 | 1100 | Bells and skins | Rain Comes In | Repetae | F Dorian, 96 | C minor, 69 | brushes, upright, sax, Prophet |
 | 1110 | City pop | Dub Goes Under | Smoke Blues, on two dub chords | A minor, 74 | F minor, 56 | brushes, upright, sax, Prophet |
-| 1111 | Everything | Last Ferry Home | Lesnoto Brass, seed 4258188276 | G minor, 75, in 7/8 | C minor, 54, in 4/4 | brushes, upright, Prophet, trumpet |
+| 1111 | Everything | Last Ferry Home | Lesnoto Brass, seed 4258188276 | G minor, 75, in 7/8 | G minor, 54, in 4/4 | brushes, upright, Prophet, trumpet |
+
+## Two of them on side A
+
+New in 0.17: Last Ferry Home plays on side A at 0111 (number 10), where Heavy dub was, and Glass Tower, Lamp Lit at 0110
+(number 14), where Dub was. Both are also still on side B, at 1111 and 1010. With the sliders at the new positions and the
+rocker at x1 they play the same notes as there. What the sliders do is laid out again, as others are up at home:
+
+| Slider | Last Ferry Home, 0111 | Glass Tower, 0110 |
+|---|---|---|
+| F1 | down; up, the trumpet is louder, and in the dark its phrases are fuller | down; up, the two Glows are louder; in the dark the vibes, with fuller phrases |
+| F2 | up; down, the drums are quieter | up; down, the sequencer is quieter; in the dark the Rhodes |
+| F3 | up; down, the saxophone is quieter; in the dark the Prophet | up; down, the strings are quieter; in the dark the pad |
+| F4 | up; down, closer and drier | down; up, more echo and room |
+
+Glass Tower's far brush, which its F2 brings in on side B, is not at 0110: F2 is up at home there. They arrive and leave
+over four bars and two pivot chords, as a turn to side B does. Heavy dub and Dub are still in the source and in the firmware
+file (0.12): the two need the second Glag, so only the page has them (`AT_A` in `sides.h`, under `QD_DESCENTS`).
 
 The groove's notes are in `groove.h`: a bass, a drum and a flute part at 102 BPM, as they were played.
 

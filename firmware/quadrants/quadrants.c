@@ -731,6 +731,11 @@ static void ms(void)
 		wait_ms = 45;
 		start_now = 1;
 		post();
+		if (side_begin(chr.now)) {
+			start_now = 0;
+			now_ms++;
+			return;
+		}
 	}
 	if (wait_ms)
 		wait_ms--;

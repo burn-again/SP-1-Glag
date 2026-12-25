@@ -14,7 +14,7 @@ extern struct ds_ {
 	uint16_t chord;                 /* a number: ds_chord() has its name */
 } ds;
 #ifdef QD_DESCENTS
-void ds_enter(int n, float bpm);        /* descent n from its start: its first note is a sixteenth from now */
+void ds_enter(int place, float bpm);    /* a descent (descents.c's DS_HOME) from its start: its first note is a sixteenth from now */
 void ds_leave(void);                    /* it is gone in a second and a half */
 void ds_off(void);
 void ds_roll(uint32_t seed);            /* new dice, from here on */

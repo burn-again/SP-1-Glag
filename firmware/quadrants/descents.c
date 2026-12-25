@@ -17,6 +17,7 @@ enum { FERRY, SEQUENCER, DUB, TOWER, CANVAS, RAIN };
 #endif
 #define FREE 4                          /* no slider's */
 typedef struct {
+	uint8_t n;                      /* which it is */
 	uint32_t seed;
 	uint8_t f[2][4];                /* which slider has each channel: in the first half, and in the dark */
 	uint8_t at;                     /* where the sliders are at home, a bit each, F1 the highest */
@@ -24,18 +25,21 @@ typedef struct {
 	float level;                    /* so that it is as loud as its neighbours */
 	uint8_t row[2][4];              /* what each channel is: 0 a line, 1 drums, 2 the bass, 3 chords */
 } ds_home;
-static const ds_home DS_HOME[] = {
-	[FERRY] = {4258188276u, {{1, FREE, 0, 2}, {1, FREE, 2, 0}}, 0xF, 0x7, 1.0f, {{1, 2, 0, 3}, {1, 2, 3, 0}}},
-	[SEQUENCER] = {1985u, {{0, 2, 2, FREE}, {0, 2, 0, FREE}}, 0xB, 0x6, 1.0f, {{0, 3, 3, 2}, {0, 3, 0, 2}}},
-	[DUB] = {303u, {{1, 0, 2, FREE}, {1, 0, 2, FREE}}, 0xE, 0xC, 1.0f, {{1, 0, 3, 2}, {1, 0, 3, 2}}},
-	[TOWER] = {303u, {{0, 0, 0, 2}, {FREE, 0, 2, 2}}, 0xA, 0xA, 1.0f, {{0, 0, 0, 3}, {2, 0, 3, 3}}},
-	[CANVAS] = {303u, {{1, 2, FREE, 2}, {1, 2, FREE, 0}}, 0x6, 0x3, 1.0f, {{1, 3, 2, 3}, {1, 3, 2, 0}}},
-	[RAIN] = {5150u, {{0, 0, 1, 2}, {0, FREE, 1, 2}}, 0xC, 0xC, 1.0f, {{0, 0, 1, 3}, {0, 2, 1, 3}}},
+static const ds_home DS_HOME[] = {       /* 0 to 5 on side B; then the two that are on side A as well, at 0111 and 0110 */
+	[FERRY] = {FERRY, 4258188276u, {{1, FREE, 0, 2}, {1, FREE, 2, 0}}, 0xF, 0x7, 1.0f, {{1, 2, 0, 3}, {1, 2, 3, 0}}},
+	[SEQUENCER] = {SEQUENCER, 1985u, {{0, 2, 2, FREE}, {0, 2, 0, FREE}}, 0xB, 0x6, 1.0f, {{0, 3, 3, 2}, {0, 3, 0, 2}}},
+	[DUB] = {DUB, 303u, {{1, 0, 2, FREE}, {1, 0, 2, FREE}}, 0xE, 0xC, 1.0f, {{1, 0, 3, 2}, {1, 0, 3, 2}}},
+	[TOWER] = {TOWER, 303u, {{0, 0, 0, 2}, {FREE, 0, 2, 2}}, 0xA, 0xA, 1.0f, {{0, 0, 0, 3}, {2, 0, 3, 3}}},
+	[CANVAS] = {CANVAS, 303u, {{1, 2, FREE, 2}, {1, 2, FREE, 0}}, 0x6, 0x3, 1.0f, {{1, 3, 2, 3}, {1, 3, 2, 0}}},
+	[RAIN] = {RAIN, 5150u, {{0, 0, 1, 2}, {0, FREE, 1, 2}}, 0xC, 0xC, 1.0f, {{0, 0, 1, 3}, {0, 2, 1, 3}}},
+	[6] = {FERRY, 4258188276u, {{1, FREE, 0, 2}, {1, FREE, 2, 0}}, 0x7, 0x7, 1.0f, {{1, 2, 0, 3}, {1, 2, 3, 0}}},
+	[7] = {TOWER, 303u, {{0, 0, 1, 2}, {FREE, 0, 1, 2}}, 0x6, 0xA, 1.0f, {{0, 0, 0, 3}, {2, 0, 3, 3}}},
 };
 struct ds_ ds;
 void (*ds_note)(int ch, int note, int vel, int kind);
 typedef struct { float t; uint8_t ch, how; int16_t note; uint32_t step; float vel; } later;     /* how: 0 its player's step, 1 this note */
 static struct {
+	const ds_home *home;
 	uint8_t n, head, playing, free, half;   /* free: on its own clock (host/descents.c) */
 	int8_t stop, was;
 	uint8_t since, fifth, ringing, brushed, echoed;
@@ -46,7 +50,7 @@ static struct {
 	later q[32];
 	int16_t out[96];
 	uint8_t open[4][3];             /* the notes that sound, for the view */
-} E;
+} E = {.home = DS_HOME};
 static float e_rnd(void) { E.rng = E.rng * 1664525u + 1013904223u; return (float)(E.rng >> 8) * (1.0f / 16777216.0f); }
 static int dark(void) { return D.st >= DS_DRIFT; }
 static float step_s(void) { return 15.0f / (ds.bpm > 20.0f ? ds.bpm : 20.0f); }
@@ -230,7 +234,7 @@ static void ds_hand_tick(uint32_t pos)
 	for (int c = 0; c < 4; c++) {
 		float gone = E.gt[c];
 		if (dark() && s == -3)                  /* its last voices; the Ferry's bass and the Sequencer's cello softer */
-			gone = !(DS_HOME[E.n].left >> c & 1) ? 0.0f : (E.n == FERRY && c == 1) || (E.n == SEQUENCER && c == 2) ? 0.55f : 1.0f;
+			gone = !(E.home->left >> c & 1) ? 0.0f : (E.n == FERRY && c == 1) || (E.n == SEQUENCER && c == 2) ? 0.55f : 1.0f;
 		else if (bright && s > 0 && (E.n == TOWER || E.n == DUB))       /* (more notes, no louder) */
 			gone *= s == 1 ? 0.86f : 0.72f;
 		E.g[c] += (gone - E.g[c]) * 0.004f;
@@ -267,7 +271,7 @@ static void ds_hand_tick(uint32_t pos)
 /* ---- the sliders ---- */
 static float ds_hand_gain(int c)
 {
-	const ds_home *h = &DS_HOME[E.n];
+	const ds_home *h = E.home;
 	const int f = h->f[dark()][c];
 	float g = E.g[c] * E.duck[c] * E.loud * E.gate * (c == D.d->ba || !E.far ? 1.0f : 1.0f - 0.72f * E.far);
 	if (f < 4) {
@@ -276,14 +280,14 @@ static float ds_hand_gain(int c)
 	}
 	return g;
 }
-static float room_(void) { return E.sl[3] - (DS_HOME[E.n].at & 1 ? 1.0f : 0.0f); }         /* F4: from where it is at home */
-static float ds_hand_verb(void) { return 0.18f * room_() + (DS_HOME[E.n].at >> 1 & 1 ? 0.0f : 0.12f * E.sl[2]) + 0.15f * E.far; }
+static float room_(void) { return E.sl[3] - (E.home->at & 1 ? 1.0f : 0.0f); }         /* F4: from where it is at home */
+static float ds_hand_verb(void) { return 0.18f * room_() + (E.home->at >> 1 & 1 ? 0.0f : 0.12f * E.sl[2]) + 0.15f * E.far; }
 static float ds_hand_echo(void) { return 0.18f * room_(); }
 
 /* ---- what it plays, for the view ---- */
 static void heard(void)
 {
-	const ds_home *h = &DS_HOME[E.n];
+	const ds_home *h = E.home;
 	for (int i = 0; i < nl_n; i++) {
 		const int c = (int)(nl_i[i] & 255u), note = (int)(nl_i[i] >> 8 & 255u), vel = (int)(nl_i[i] >> 16 & 255u), kind = (int)(nl_i[i] >> 24);
 		if (kind == 2)
@@ -324,8 +328,10 @@ const char *ds_chord(int chord)
 }
 
 /* ---- the calls ---- */
-void ds_enter(int n, float bpm)
+void ds_enter(int place, float bpm)
 {
+	const ds_home *home = &DS_HOME[place];
+	const int n = home->n;
 	static int8_t lead[40], resp[40];
 	static uint8_t once;
 	if (!once) {
@@ -350,15 +356,16 @@ void ds_enter(int n, float bpm)
 	E.fifth = fifth;
 	E.head = head;
 	E.n = (uint8_t)n;
-	E.rng = DS_HOME[n].seed;
+	E.home = home;
+	E.rng = home->seed;
 	E.playing = 1;
 	E.loud = E.gate = E.post = E.postt = 1.0f;
 	E.seen = ~0u;
 	for (int c = 0; c < 4; c++) {
 		E.g[c] = E.gt[c] = E.duck[c] = 1.0f;
-		E.sl[c] = DS_HOME[n].at >> (3 - c) & 1 ? 1.0f : 0.0f;
+		E.sl[c] = home->at >> (3 - c) & 1 ? 1.0f : 0.0f;
 	}
-	ds_start(n, DS_HOME[n].seed);
+	ds_start(n, home->seed);
 	gl_nlog(1);
 	ds.on = 1;
 	ds.bpm = bpm;
@@ -369,7 +376,7 @@ void ds_off(void)
 {
 	if (ds.on && ds_note)
 		for (int c = 0; c < 4; c++)
-			ds_note(c, 0, 0, DS_HOME[E.n].row[dark()][c]);
+			ds_note(c, 0, 0, E.home->row[dark()][c]);
 	ds.on = 0;
 	E.post = E.postt = 0.0f;
 	memset(E.out, 0, sizeof E.out);
@@ -404,7 +411,7 @@ void ds_hands(const float *slider, float loud, int fifth, int gap)
 	E.loud = loud;
 	E.fifth = (uint8_t)fifth;
 	E.gate = gap ? 0.0f : 1.0f;
-	ds_arc = dark() && !(DS_HOME[E.n].at >> 3 & 1) ? 0.3f * slider[0] : 0.0f;
+	ds_arc = dark() && !(E.home->at >> 3 & 1) ? 0.3f * slider[0] : 0.0f;
 }
 void ds_head(int p)
 {
@@ -454,7 +461,7 @@ void ds_add(int16_t *lr, float gain)
 {
 	if (!ds.on)
 		return;
-	const float g = gain * E.post * DS_HOME[E.n].level;
+	const float g = gain * E.post * E.home->level;
 	for (int i = 0; i < 96; i++) {
 		const float x = (float)lr[i] + g * (float)E.out[i];
 		lr[i] = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int)x);

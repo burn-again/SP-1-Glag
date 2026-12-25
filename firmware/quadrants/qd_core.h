@@ -163,6 +163,8 @@ extern struct side_ {
 } side;
 void side_init(void);
 int side_has(int h);
+int side_over(int h);                   /* is side A's harbor h one that this plays */
+int side_begin(int h);
 void side_a(uint32_t k);                /* a sixteenth of side A's begins */
 void side_step(uint32_t k);             /* one of side B's does */
 void side_take(void);
