@@ -130,6 +130,10 @@ static const line_def CITY[] = {
 #endif
 #endif
 
+/* ---- the descents (descents.c) play themselves; these are what a slider brings ---- */
+static const line_def FAR_TRUMPET[] = {{K0, PHRASE, 0, 0, 5, 52, 67, 72, 94, S(101.3f), S(8), 4, 0, 5, 0, 0}};
+static const line_def A_CIRCLE[] = {{K1, HITS, 1, 3, 5, 0, 0, 78, 0, S(53.5f), S(5), 0, 0, 0, 0, FAR_BRUSH}};
+
 #define LINES_OF(x) sizeof x / sizeof *x, x
 static const side_row SIDES[QD_HARBORS] = {
 	[0x0] = {.name = "Long Notes", .scale = "Lydian", .key = 5, .prog = 19, .bpm = 60, .n = 8, .line = LONG_NOTES, .lead = NO, .air = AIR_CHOIR, .echo = 1,
@@ -172,6 +176,18 @@ static const side_row SIDES[QD_HARBORS] = {
 		.delay = 0.28f, .calm = 1, .verb = 0.44f, .mask = 0x5AD,
 		.ch = {{GV_TRUMPET, 0.36f, 0.24f, 0.12f, 0.6f, 0.4f, 0.35f, 0.85f, 0.66f}, {GV_BRUSH, 1.60f, 0.34f, 0.10f, 0.5f, 0.4f, 0.0f, 0.42f, 0.40f}, {GV_UPRIGHT, 1.00f, 0.44f, 0.10f, 0.7f, 0.4f, 0.0f, 0.24f, 0.5f}, {GV_RHODES, 0.50f, 0.24f, 0.14f, 0.8f, 0.3f, 0.20f, 0.55f, 0.40f}},
 		.at = {{0, 0, 100, 0, 8, BOW, 0}, {0, 0, 100, 0, 8, NOTHING, 0}, {0, 0, 100, 0, 6, NOTHING, 0}, {0, 0, 100, 0, 4, WALKS, 8}, {0, 0, 100, 0, 4, WALKS, 4}}},
+#ifdef QD_DESCENTS
+#define BARE {SILENT, SILENT, SILENT, SILENT}
+#define SPACE .lead = NO, .echo = 6, .delay = 0.45f, .verb = 0.50f, .at = NONE_AT
+	[0x6] = {.name = "Canvas Room at Closing", .scale = "Dorian", .key = 2, .prog = 0, .bpm = 84, .mask = 0x6AD, .ds = 1 + 4, .key2 = 9, .mask2 = 0x6AD, SPACE, .n = 1, .line = FAR_TRUMPET,
+		.ch = {{GV_TRUMPET, 0.70f, 0.26f, 0.12f, 0.6f, 0.4f, 0.40f, 0.80f, 0.62f}, SILENT, SILENT, SILENT}},
+	[0xA] = {.name = "Glass Tower, Lamp Lit", .scale = "Ionian", .key = 2, .prog = 0, .bpm = 112, .mask = 0xAB5, .ds = 1 + 3, .key2 = 11, .mask2 = 0x5AD, SPACE, .n = 1, .line = A_CIRCLE,
+		.ch = {SILENT, {GV_BRUSH, 2.40f, 0.32f, 0.10f, 0.6f, 0.4f, 0.10f, 0.75f, 0.60f}, SILENT, SILENT}},
+	[0xB] = {.name = "The Sequencer Sleeps", .scale = "Phrygian", .key = 4, .prog = 0, .bpm = 104, .mask = 0x5AB, .ds = 1 + 1, .key2 = 9, .mask2 = 0x5AD, SPACE, .hammer = 1.7f, .ch = BARE},
+	[0xC] = {.name = "Rain Comes In", .scale = "Dorian", .key = 5, .prog = 0, .bpm = 96, .mask = 0x6AD, .ds = 1 + 5, .key2 = 0, .mask2 = 0x5AD, SPACE, .ch = BARE},
+	[0xE] = {.name = "Dub Goes Under", .scale = "Aeolian", .key = 9, .prog = 0, .bpm = 74, .mask = 0x5AD, .ds = 1 + 2, .key2 = 5, .mask2 = 0x5AD, SPACE, .ch = BARE},
+	[0xF] = {.name = "Last Ferry Home", .scale = "Aeolian", .key = 7, .prog = 0, .bpm = 75, .mask = 0x5AD, .ds = 1 + 0, .key2 = 0, .mask2 = 0x5AD, SPACE, .ch = BARE},
+#endif
 #ifdef HAS_CITY
 	[0xD] = {.name = "Off-Kilter City", .scale = "Aeolian", .key = 9, .prog = 0, .bpm = 102, .n = 4, .line = CITY, .lead = NO, .bass = B_(0) | B_(1), .echo = 7,
 		.delay = 0.20f, .verb = 0.34f, .room = 0.30f, .mask = 0x5AD,

@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "../quadrants.h"
+#include "../descents.h"
 #define EXPORT __attribute__((visibility("default")))
 
 void *memset(void *d, int c, size_t n) { unsigned char *p = d; while (n--) *p++ = (unsigned char)c; return d; }
@@ -78,7 +79,7 @@ EXPORT float *qw_state(void)
 	for (int i = 0; i < 16; i++)
 		st[48 + i] = qd_place(i / 4, i % 4);
 	const float more[24] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest, v->to, v->turn, v->hard, v->soft, v->remix, v->noir, v->noir_bar, v->evolve, v->evolve_s, v->lift,
-		v->side, v->side_to, v->flipped};
+		v->side, v->side_to, v->flipped, ds.on, ds.st, ds.bar, ds.of, ds.chord};
 	for (int i = 0; i < 24; i++)
 		st[64 + i] = more[i];
 	for (int l = 0; l < QD_ALL; l++) {
@@ -101,6 +102,7 @@ EXPORT float *qw_state(void)
 EXPORT float *qw_log(void) { return lg; }
 EXPORT int qw_log_take(void) { const int n = ln; ln = 0; return n; }
 EXPORT const char *qw_chord(int prog, int chord) { return qd_chord_name(prog, chord); }
+EXPORT const char *qw_ds_chord(int chord) { return ds_chord(chord); }
 EXPORT int qw_chords(int prog) { return qd_chords(prog); }
 EXPORT int qw_chord_bars(int prog, int chord) { return qd_chord_bars(prog, chord); }
 EXPORT const char *qw_harbor(int h, int scale) { return scale ? qd_harbor_at(h)->scale : qd_harbor_at(h)->name; }

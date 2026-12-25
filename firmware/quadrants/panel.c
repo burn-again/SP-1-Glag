@@ -342,16 +342,18 @@ static void rocker(uint32_t b, uint32_t dn)
 	} else if (!way) {
 		if (P.rock == 1 || P.rock == 2)
 			time_tap(P.rock == 2 ? 1 : -1), P.tapped = P.now | 1u;
-		else if (P.rock == 5)
+		else if (P.rock == 5) {
 			gl_slow(0);
-		else if (P.rock == 6)
+			ds_slow(0);
+		} else if (P.rock == 6)
 			sea_build(0);
 		P.rock = 0;
 	} else if ((P.rock == 1 || P.rock == 2) && P.now - P.rock0 >= ROCK) {
 		P.rock = (uint8_t)(P.rock + 4);
-		if (P.rock == 5)
+		if (P.rock == 5) {
 			gl_slow(1);
-		else
+			ds_slow(1);
+		} else
 			sea_build(1);
 	}
 }

@@ -1590,6 +1590,14 @@ static int euclid_hit(int k, int n, int i) { return k > 0 && ((i * k) % n) < k; 
 static void pulse_fire(chan *c, int ch, int mask)
 {
 	notes_fired++;
+#if defined GL_HOST_DESCENTS && defined GL_NOTE_LOG
+	if (mask & 1)
+		nl_drum(ch, 36, mask & 8 ? 0.9f : 0.6f);
+	if (mask & 2)
+		nl_drum(ch, 42, mask & 16 ? 0.55f : 0.35f);
+	if (mask & 32)
+		nl_drum(ch, 38, 0.8f);
+#endif
 	float t = eff_tone(ch), l = P.ch[ch][CP_LENGTH];
 	float kp = fexp2((float)(stepped(P.ch[ch][CP_REGISTER], 5) - 2) * 0.5f);
 	if (mask & 1) {
@@ -1616,6 +1624,9 @@ static void pulse_fire(chan *c, int ch, int mask)
 		c->pc_ph = 0.0f;
 		c->pc_inc = (1100.0f + 1400.0f * t) / VSR;
 		c->pc_k = 0.992f;                         /* ~15 ms */
+#ifdef GL_HOST_DESCENTS
+		c->pc_a = 0.0f;                           /* (Quadrants has no wood: its dice are thrown, and it stays silent) */
+#endif
 	}
 	if (mask & 32) {                              /* the snare: a body near 190 Hz and a burst of noise */
 		c->pc_a = 0.75f + 0.15f * rnd();

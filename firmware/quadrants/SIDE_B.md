@@ -1,6 +1,6 @@
 # Side B
 
-A second harbor at each slider position. Side A is 0.12, sample for sample. **On trial, page only: 0.15.** All of it is a
+A second harbor at each slider position. Side A is 0.12, sample for sample. **On trial, page only: 0.16.** All of it is a
 first draft; nobody has listened to it, and none of it has run on an SP-1. The released firmware is still 0.12, without side B.
 
 "••" tapped twice turns the harbor over (the page has a button too); one tap still shows the battery. It takes four bars from
@@ -22,10 +22,38 @@ side B. "••" and PLAY gives new lines.
 | 1001 | Bouncing, with stops | Upright, Alone | C♯ minor | 48 | a bass that walks into each chord, 8⅓ bars; a far trumpet, 11 |
 | 1101 | Parts taking turns | Off-Kilter City | A Aeolian | 102 | a given groove: bass 129⅓ sixteenths, drums 80, flute 160 |
 
-0110, 1010, 1011, 1100, 1110 and 1111 have none yet: there side A plays on.
+The other six are the descents. Each starts bright, and at 1/4 it is let go and falls into a dark room in another key:
+
+| Code | Side A | Side B | Begins as Glag's | Bright | Dark | Lands on |
+|---|---|---|---|---|---|---|
+| 0110 | Dub | Canvas Room at Closing | Canvas Room | D Dorian, 84 | A Dorian, 62 | brushes, upright, Prophet, trumpet |
+| 1010 | Lush arps | Glass Tower, Lamp Lit | Glass Tower | D major, 112 | B minor, 69 | vibes, upright, Rhodes, pad |
+| 1011 | Doom strums | The Sequencer Sleeps | Rubycon | E Phrygian, 104 | A minor, 73 | vibes, pad, cello, bass |
+| 1100 | Bells and skins | Rain Comes In | Repetae | F Dorian, 96 | C minor, 69 | brushes, upright, sax, Prophet |
+| 1110 | City pop | Dub Goes Under | Smoke Blues, on two dub chords | A minor, 74 | F minor, 56 | brushes, upright, sax, Prophet |
+| 1111 | Everything | Last Ferry Home | Lesnoto Brass, seed 4258188276 | G minor, 75, in 7/8 | C minor, 54, in 4/4 | brushes, upright, Prophet, trumpet |
 
 **The groove's notes are not in this repository.** They are in `groove.h`, which git ignores. Without that file everything
 builds, and 1101 has no side B.
+
+## The descents
+
+They are Glag's pieces, played by a second Glag, whole, beside the instrument's own (`descents.c`, built only with
+`QD_DESCENTS`, which only the page sets). The SP-1 has room for one. `descent.h` is their conductor: who plays, how loud, in
+which key and how fast, on the curves of Glag's City to Noir. `descents_names.h` gives the second Glag's functions other names.
+
+- **Against the sketches they come from.** On its own clock each is the same, sample for sample, through its bright half, the
+  pivot and the way down, and to within 5 steps of 32,768 where the Prophet plays (Quadrants' quicker Prophet). One thing is
+  left out on purpose: the wood click in the Pulse, in Rain Comes In.
+- **In Quadrants** it follows the instrument's clock. The part is the same, but the arrival changes the tempo for the first
+  bars, and that can make its dice fall another way.
+- **Bright until let go.** The sketches let go by themselves after 10 to 16 bars and end. Here it waits for the rocker, and the
+  dark room goes on. Back above 1/4 it crosses, over four bars, to a fresh bright start.
+- **The rocker.** 1/2 loosens it: sticks turn to brushes, lines go dark, steps go, notes scatter, a filter closes, the brass
+  gets farther away. 1/4 lets it go. 1/8 is the dark room with its last voices, slower. x2 and x4 are a move of each one's own
+  (web/notes.js has them all). The sketches had none of this but the letting go.
+- **The sliders** change how loud the parts are, F4 the echo and the room. Down does not silence a part: it goes to 0.3. A slider
+  that is down at home can bring one thing the sketch lacks: F1 a far trumpet at 0110, F2 a far brush at 1010 and the hammer at 1011.
 
 ## How it works
 

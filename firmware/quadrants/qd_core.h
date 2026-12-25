@@ -150,6 +150,7 @@ int sea_corner(void);                   /* the harbor all four sliders are at or
 void sea_land(int h, uint32_t k);       /* side A again, in harbor h, its first sixteenth k */
 
 /* ---- side.c: the other side of each harbor ---- */
+#include "descents.h"
 extern struct side_ {
 	uint8_t on;                     /* side B has the players */
 	uint8_t busy, soon, take;       /* the four bars over; they begin at the next bar line; side B takes the players now */

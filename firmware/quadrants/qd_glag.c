@@ -20,6 +20,8 @@
 #define GL_HOST_HITS
 #define GL_HOST_TEX
 #define GL_HOST_PADS
+#ifndef GL_HOST_DESCENTS                /* (the second one has no need of it, and Glag's own brushes: descents.c) */
 #define GL_HOST_CROSS
+#endif
 #define GL_NO_REVERSE_RAM
 #include "../living_lfo/glag/glag_engine.c"

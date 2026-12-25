@@ -50,12 +50,20 @@ typedef struct {
 	uint8_t air, echo, gaps;        /* the light pad; Glag's echo length; now and then a whole bar rests */
 	uint8_t late, calm;             /* ms every hit is behind; 1: the slow stops slow it less */
 	float delay, verb, room, hammer, dirt;   /* room: what F3 adds to the reverb */
+	uint8_t ds, key2;               /* 1 + the descent it is (descents.c); the key that lands in, and its scale */
+	uint16_t mask2;
 	const line_def *line;
 	ch_row ch[GL_NCH];
 	float bus[QD_LANES][4];         /* the light drums': left, right, echo, reverb */
 	move at[5];                     /* at 1/8, 1/4, 1/2, x2, x4 */
 } side_row;
 #include "sides.h"
+#ifndef QD_DESCENTS                     /* (with a second Glag; the SP-1 has not the room) */
+struct ds_ ds;
+#define DESCENT(r) 0
+#else
+#define DESCENT(r) ((r)->ds)
+#endif
 
 struct side_ side = {.a = 1.0f};
 typedef struct {
@@ -106,7 +114,7 @@ static float sine(uint32_t p)
 }
 static float ease(float x, float to, float most) { return x < to - most ? x + most : x > to + most ? x - most : to; }
 
-int side_has(int h) { return SIDES[h & 15].n != 0; }
+int side_has(int h) { return SIDES[h & 15].bpm != 0; }
 int qd_side_has(int h) { return side_has(h); }
 const char *qd_side_name(int h, int scale_) { return scale_ ? SIDES[h & 15].scale : SIDES[h & 15].name; }
 int qd_side_number(int h, int k)
@@ -680,6 +688,8 @@ static void meeting(void)
 static uint16_t turned(uint16_t m, int key) { return (uint16_t)((m << key | (m & 0xFFFu) >> (12 - key)) & 0xFFFu); }
 static uint16_t notes_of(int b, int h)          /* a harbor's scale, over C */
 {
+	if (b && side.on && h == B.h && DESCENT(B.r) && ds.st > DS_LEAVING)     /* (down in the dark) */
+		return turned(B.r->mask2, ds.key);
 	const int p = b ? SIDES[h].prog : qd_harbor_at(h)->prog;
 	uint16_t m = b ? SIDES[h].mask : 0;
 	for (int c = 0; c < CHORDS_IN(p) && !(b && SIDES[h].mask); c++)
@@ -751,7 +761,8 @@ static int wanted(void)
 	else if (vw.path != QP_MIX || side.at == NO)
 		side.at = (uint8_t)here;
 	const int b = panel_side() && side_has(side.at);
-	return side.on ? !b || side.at != B.h : b;
+	/* (and a descent that has let go begins again once the rocker is back) */
+	return side.on ? !b || side.at != B.h || (DESCENT(B.r) && ds.on && ds.st != DS_BRIGHT && vw.stop > -2) : b;
 }
 static void go(uint32_t k)
 {
@@ -784,6 +795,7 @@ static void middle(void)                /* the new key */
 static void load(int h)
 {
 	all_off(0);
+	ds_leave();
 	const side_row *r = B.r = &SIDES[h];
 	B.h = vw.chr = vw.harbor = chr.now = (uint8_t)h;
 	vw.entries++;
@@ -823,6 +835,7 @@ static void to_stop(void)               /* the rocker has moved */
 	if (B.own && B.r->ch[PIV].level > 0.0f)
 		pt.voice[PIV] = B.fx == BOW ? GV_CELLO : B.r->ch[PIV].voice;
 	B.redo = (uint16_t)((1u << B.r->n) - 1u);
+	ds_rock(s);
 }
 /* side A's step, before anything else of it: is there a flip? */
 void side_a(uint32_t k)
@@ -889,6 +902,9 @@ void side_take(void)                    /* and now it is side B's */
 	to_stop();
 	middle();
 }
+#ifdef QD_DESCENTS
+static void ds_heard(int ch, int note, int vel, int kind);
+#endif
 static void hand_back(void)             /* Glag's channels, as side A expects them */
 {
 	for (int c = 0; c < GL_NCH; c++) {
@@ -900,6 +916,8 @@ static void hand_back(void)             /* Glag's channels, as side A expects th
 	if (B.head)
 		gl_perform(B.head == 4 ? GF_HOLD_VERB : GF_HEAD, 0.0f);
 	B.head = 0;
+	ds_head(0);
+	ds_leave();
 	side.on = vw.side = 0;
 	side.dirt = 0.0f;
 }
@@ -912,11 +930,15 @@ void side_init(void)
 		for (int q = 0; q < QD_QUADS; q++)
 			part_again(q);
 	}
+	ds_off();
 	side.busy = side.soon = side.take = 0;
 	side.a = 1.0f;
 	vw.side = 0;
 	vw.side_to = side.at = NO;
 	B.r = SIDES;
+#ifdef QD_DESCENTS
+	ds_note = ds_heard;
+#endif
 }
 void side_seed(uint32_t seed)           /* "••" + PLAY: every line anew, in its own voice and range */
 {
@@ -926,6 +948,8 @@ void side_seed(uint32_t seed)           /* "••" + PLAY: every line anew, in 
 		B.l[i].n = 0;
 	}
 	B.redo = (uint16_t)((1u << B.r->n) - 1u);
+	if (DESCENT(B.r))
+		ds_roll(B.seed);
 }
 /* a sixteenth begins on side B */
 void side_step(uint32_t k)
@@ -957,6 +981,8 @@ void side_step(uint32_t k)
 			sea_land(B.to, k + 1u);
 			return;
 		}
+		if (side.t == 47 && DESCENT(r))         /* (its first note falls a sixteenth later) */
+			ds_enter(r->ds - 1, (float)r->bpm);
 		if (side.t == 58 && B.to_side) {        /* (the second pivot has rung out) */
 			for (int j = 0; j < SOUND; j++)
 				if (B.s[j].left && B.s[j].l == LINES)
@@ -969,7 +995,7 @@ void side_step(uint32_t k)
 			vw.to = vw.side_to = NO;
 			vw.turn = 0;
 			vw.changes++;
-			vw.key = (uint8_t)key_();
+			vw.key = DESCENT(r) ? ds.key : (uint8_t)key_();
 			vw.prog = r->prog;
 			vw.chord = 0;
 		}
@@ -998,12 +1024,13 @@ void side_step(uint32_t k)
 			vw.chord = (uint8_t)((vw.chord + 1) % CHORDS_IN(r->prog));
 		}
 		B.shift = side.fifth;
-		vw.key = (uint8_t)key_();
+		vw.key = DESCENT(r) ? ds.key : (uint8_t)key_();
 		if (r->gaps && dice(r->gaps) == 0 && B.fx == NOTHING) {
 			B.drop = tick;
 			B.back = tick + 8u + 8u * (uint32_t)dice(2);
 		}
-		meeting();
+		if (!DESCENT(r))
+			meeting();
 		if (B.again || ((B.fx == LOCK || B.fx == LOCK_GAP) && B.bar % (B.arg >> 4) == 0)) {
 			if (B.again)
 				B.bar = 0;
@@ -1060,10 +1087,13 @@ void side_ms(void)
 			gl_head_len(0.0f, 1.0f);
 			gl_perform(sea.punch == 4 ? GF_HOLD_VERB : GF_HEAD, sea.punch == 4 ? 1.0f : (float)sea.punch);
 		}
+		ds_head(sea.punch);
 		B.head = sea.punch;
 	}
 	B.dry = ease(B.dry, B.head ? 0.15f : 1.0f, 0.0425f);
 	drama.dry = B.dry * side.out;
+	if (DESCENT(B.r))                       /* (nothing of the one that goes, once the other is on its way) */
+		ds_hands(B.sl, side.busy && side.t >= 28 && side.t < 47 ? 0.0f : drama.dry, side.fifth, resting());
 	/* chopped before the echo and the reverb, which ring on over it: in sixteenths, then in thirty-seconds */
 	const uint32_t s = vw.step - 1u, n = B.arg > 1 ? s << 1 | clock_ph >> 31 : s;
 	B.chop = ease(B.chop, B.fx == CHOP && !((B.arg > 1 ? 0x5B6Du : 0x3737u) >> (n & 15u) & 1u) ? 0.0f : 1.0f, 0.2f);
@@ -1121,7 +1151,7 @@ void side_tick(void)
 	const side_row *r = B.r;
 	const float t = along();
 	const move *m = now_();
-	const float b = (side.busy ? side_bpm() : (float)r->bpm) * drama_push();
+	const float b = (side.busy ? side_bpm() : DESCENT(r) && ds.on ? ds.bpm : (float)r->bpm) * drama_push();
 	vw.bpm += (b - vw.bpm) * 0.1f;
 	vw.bpm = vw.bpm < (float)QD_BPM_LO ? (float)QD_BPM_LO : vw.bpm > (float)QD_BPM_HI ? (float)QD_BPM_HI : vw.bpm;
 	side.out = !side.busy ? 1.0f : t < 32.0f ? 1.0f - ramp01(t, 0.0f, 28.0f) : B.to_side ? 0.5f + 0.5f * ramp01(t, 48.0f, 64.0f) : 0.0f;
@@ -1133,6 +1163,8 @@ void side_tick(void)
 		float x = d->f == ALWAYS ? 1.0f : ramp01(B.sl[d->f], e, e + 0.4f);
 		if (d->f != ALWAYS && (B.h >> (3 - d->f) & 1))
 			x = 0.3f + 0.7f * x;
+		if (DESCENT(r) && d->at == K0 && ds.st > DS_BRIGHT)     /* (in the dark its own band has that voice) */
+			x = 0.0f;
 		B.l[i].level = x;
 		qd_lane_view *v = &vw.lane[d->row];
 		v->level = m->off >> i & 1 ? 0.0f : x;
@@ -1163,7 +1195,48 @@ void side_tick(void)
 	for (int l = 0; l < QD_LANES; l++)
 		drum_bus(l, g * r->bus[l][0], g * r->bus[l][1], side.out * r->bus[l][2], side.out * r->bus[l][3]);
 	vw.open = 15;
+	if (DESCENT(r) && ds.on && !side.busy) {
+		for (int l = 0; l < QD_ALL; l++)
+			if (l != 7 && l != 8)
+				vw.lane[l].level = 1.0f;
+		/* (out of its seven eighths it lands on a bar line of its own: from there that is everybody's) */
+		const uint8_t off = (uint8_t)((ds.pos - vw.step) & 15u);
+		if (ds.st > DS_LEAVING && off && !side.soon && clock_ph >> 30 == 1u)
+			vw.step += off;
+	}
 }
+/* what a descent plays, for the view: a line in the arps' rows, the bass in its own, a chord over the pads' three */
+#ifdef QD_DESCENTS
+static void ds_heard(int ch, int note, int vel, int kind)
+{
+	static struct { uint8_t ch, note; uint32_t at; } on_[QD_ALL];
+	const int from = kind == 0 ? 0 : kind == 1 ? QD_LANES : kind == 2 ? 2 * QD_LANES : 3 * QD_LANES, to = kind == 2 ? from + 1 : from + QD_LANES;
+	int row = -1;
+	if (kind == 1)
+		row = note == 36 ? 3 : note == 38 || note == 37 || note == 39 || note == 40 ? 4 : 5;
+	else if (vel) {
+		for (int l = from; l < to; l++)
+			if (row < 0 || (!on_[l].note && on_[row].note) || (!on_[l].note == !on_[row].note && on_[l].at < on_[row].at))
+				row = l;
+		if (on_[row].note && qd_note_hook)
+			qd_note_hook(row, on_[row].note, 0, qd_now());
+		on_[row].ch = (uint8_t)ch;
+		on_[row].note = (uint8_t)note;
+		on_[row].at = qd_now();
+	} else
+		for (int l = 0; l < QD_ALL; l++)        /* (note 0: all of that channel's) */
+			if (on_[l].note && on_[l].ch == ch && (!note || on_[l].note == note)) {
+				if (qd_note_hook)
+					qd_note_hook(l, on_[l].note, 0, qd_now());
+				on_[l].note = 0;
+			}
+	if (vel && row >= 0) {
+		vw.lane[row].glow = 1.0f;
+		if (qd_note_hook)
+			qd_note_hook(row, note, vel, qd_now());
+	}
+}
+#endif
 void side_patch(void)
 {
 	const side_row *r = B.r;

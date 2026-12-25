@@ -870,6 +870,7 @@ void qd_wake(uint32_t seed)
 	side_init();
 	qd_seed(seed);
 	gl_slow(0);
+	ds_slow(0);
 	sea_init(seed);
 	qd_play(1);
 }
@@ -945,14 +946,19 @@ void qd_render(int16_t *lr, uint32_t n, float gain)
 {
 	for (; n >= GL_SUB; n -= GL_SUB, lr += 2u * GL_SUB) {
 		ms();
+		ds_ms(vw.playing, vw.bpm, clock_ph);
 		gl_render(lr, GL_SUB, gain);
+		if (ds.on)
+			ds_add(lr, gain);
 	}
 }
 void qd_skip(uint32_t n)
 {
 	noir.mute = 1;                          /* (Glag's clock would stand still) */
-	while (n--)
+	while (n--) {
 		ms();
+		ds_ms(vw.playing, vw.bpm, clock_ph);
+	}
 	noir.mute = 0;
 }
 const qd_view *qd_look(void) { return &vw; }
