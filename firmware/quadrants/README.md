@@ -14,7 +14,7 @@ Every harbor has an arp and a pad that no other has, on a voice that no other ha
 Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**On trial, page only: 0.17, [side B](SIDE_B.md).** "••" tapped twice turns each of the sixteen harbors over to another one, a first draft each. Six of them need a second Glag, which the SP-1 has no room for. Two of those six also play on side A there: Last Ferry Home at 0111 in place of Heavy dub, and Glass Tower, Lamp Lit at 0110 in place of Dub. The other fourteen on side A are 0.12, sample for sample, and the firmware file is 0.12, with Heavy dub and Dub.
+**On trial, page only: 0.18, [side B](SIDE_B.md).** "••" tapped twice turns each of the sixteen harbors over to another one, a first draft each. Six of them are played by a second Glag, which only the page has. Two of those six also play on side A there: Last Ferry Home at 0111 in place of Heavy dub, and Glass Tower, Lamp Lit at 0110 in place of Dub, each in two versions: in full, and [one light enough for the SP-1](SIDE_B.md#the-sp-1-versions). The other fourteen on side A are 0.12, sample for sample, and the firmware file is 0.12, with Heavy dub and Dub.
 
 **On trial, page only: 0.14 A/B/C.** In Room tone that page (the later ones play A alone) has A, 0.12 as it is; B, with [the octaves on the move](#room-tones-chords), as in 0.13; or C, the same but up an octave, a 5th or a 7th. The firmware file is still
 0.12's; the source has B and C switched off (`qd_evolve`).

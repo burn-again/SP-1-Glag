@@ -22,6 +22,7 @@ void ds_rock(int stop);                 /* -3 .. 2 */
 void ds_hands(const float *slider, float loud, int fifth, int gap);     /* 50 times a second or oftener */
 void ds_head(int p);                    /* the punch-ins, as gl_perform has them; 0 none */
 void ds_slow(int on);
+void ds_lean(int on);                   /* side A's two worked out as an SP-1 could: the same notes, voices and room */
 void ds_ms(int playing, float bpm, uint32_t phase);     /* each ms: to the instrument's clock */
 void ds_add(int16_t *lr, float gain);   /* its ms, onto 48 frames */
 const char *ds_chord(int chord);
@@ -35,6 +36,7 @@ extern void (*ds_note)(int ch, int note, int vel, int kind);    /* vel 0: it end
 #define ds_hands(a, b, c, d) ((void)0)
 #define ds_head(p) ((void)0)
 #define ds_slow(o) ((void)0)
+#define ds_lean(o) ((void)0)
 #define ds_ms(p, b, c) ((void)0)
 #define ds_add(o, g) ((void)0)
 #endif

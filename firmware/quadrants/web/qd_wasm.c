@@ -56,6 +56,7 @@ EXPORT void qw_rock(int stop) { qd_rock(stop); }
 EXPORT void qw_evolve(int how) { qd_evolve(how); }
 EXPORT void qw_swap(void) { qd_swap(); }
 EXPORT void qw_flip(void) { qd_flip(); }
+EXPORT void qw_lean(int on) { ds_lean(on); }
 EXPORT int qw_side_has(int h) { return qd_side_has(h); }
 EXPORT const char *qw_side_name(int h, int scale) { return qd_side_name(h, scale); }
 EXPORT int qw_side_number(int h, int k) { return qd_side_number(h, k); }

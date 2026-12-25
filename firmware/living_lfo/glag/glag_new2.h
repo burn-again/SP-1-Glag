@@ -4700,6 +4700,12 @@ static void prophet_control(chan *c, int ch, float dt)
 static int prophet_render(chan *c, float *A, float *B)
 {
 	int any = 0;
+#ifdef GL_HOST_DESCENTS
+	int sides = 0;
+	float side[2][VSUB];
+	for (uint32_t j = 0; j < VSUB && gl_lean; j++)
+		side[0][j] = side[1][j] = 0.0f;
+#endif
 	for (int i = 0; i < 4; i++) {
 		nvoice *v = &c->v[i];
 		if (v->amp <= 0.0f && v->ainc <= 0.0f)
@@ -4733,6 +4739,29 @@ static int prophet_render(chan *c, float *A, float *B)
 			v->pc3 = p3;
 			v->pc4 = p4;
 		} else
+#ifdef GL_HOST_DESCENTS
+		if (gl_lean) {
+			/* (the same two saws: their corners rounded only beside a wrap, their level in the filter's first
+			 * step; voices 0 and 2 onto one bus, 1 and 3 onto the other, for the two sides' gains) */
+			const float hk = k * (0.5f / 2147483648.0f), r1 = 1.0f / (float)ic, r2 = 1.0f / (float)ic2, hb = 0.5f * k;
+			float al = amp, *bus = side[i & 1];
+			GL_UNROLL4
+			for (uint32_t j = 0; j < VSUB; j++) {
+				y1 += hk * (SAW_AT(pc) + SAW_AT(pc2)) - k * y1;
+				if (__builtin_expect(pc + ic < 2u * ic || pc2 + ic2 < 2u * ic2, 0))
+					y1 -= hb * (saw_edge(pc, ic, r1) + saw_edge(pc2, ic2, r2));
+				y2 += k * (y1 - y2);
+				bus[j] += y2 * al;
+				pc += ic;
+				pc2 += ic2;
+				al += ai;
+			}
+			(void)gl;
+			(void)gr;
+			sides = 1;
+			amp += ai * (float)VSUB;
+		} else
+#endif
 			for (uint32_t j = 0; j < VSUB; j++) {
 				const float s = 0.5f * (nb_saw(pc, ic) + nb_saw(pc2, ic2));
 				y1 += k * (s - y1);
@@ -4749,6 +4778,15 @@ static int prophet_render(chan *c, float *A, float *B)
 		v->f1 = y1;
 		v->f2 = y2;
 	}
+#ifdef GL_HOST_DESCENTS
+	if (sides)
+		GL_UNROLL4
+		for (uint32_t j = 0; j < VSUB; j++) {
+			const float x = side[0][j], y = side[1][j];
+			A[j] += 0.85f * x + 0.6f * y;
+			B[j] += 0.6f * x + 0.85f * y;
+		}
+#endif
 	return any;
 }
 static void prophet_step(chan *c, int ch, uint32_t step, float act, int base)

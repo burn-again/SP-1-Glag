@@ -1,6 +1,6 @@
 # Side B
 
-A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a). **On trial, page only: 0.17.** All of it is a
+A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a). **On trial, page only: 0.18.** All of it is a
 first draft; nobody has listened to it, and none of it has run on an SP-1. The released firmware is still 0.12, without side B.
 
 "••" tapped twice turns the harbor over (the page has a button too); one tap still shows the battery. It takes four bars from
@@ -49,6 +49,31 @@ rocker at x1 they play the same notes as there. What the sliders do is laid out 
 Glass Tower's far brush, which its F2 brings in on side B, is not at 0110: F2 is up at home there. They arrive and leave
 over four bars and two pivot chords, as a turn to side B does. Heavy dub and Dub are still in the source and in the firmware
 file (0.12): the two need the second Glag, so only the page has them (`AT_A` in `sides.h`, under `QD_DESCENTS`).
+
+### The SP-1 versions
+
+New in 0.18: at these two places on side A the page has a switch between the SP-1 version and the full one, which works while
+the piece plays. Both play the same notes, with the same dice, the same players and the same room; the switch takes 25 ms. The
+SP-1 version is the same sums done in fewer steps (`gl_lean` in `glag_engine.c`). What differs in the sound, against the full
+version, over 40 s of the bright part:
+
+- Last Ferry Home: nothing over -54 dB under the music.
+- Glass Tower: its two Glows are worked out at 12 kHz and come 0.1 to 0.2 ms later; each octave band of the whole is within
+  0.2 dB. When a chord cannot be foreseen, the strings take up to 12 ms to find their notes, and start that much later.
+
+What it costs, on the model of the processor. 1 is 1 % of 64 MHz; the heaviest harbors of 0.12 were kept to 57.5 on average
+and 67 in the worst 2 ms, and a real SP-1 reads about 1.45 times the model. These are the pieces by themselves plus 2.2 for the
+rest of the instrument, as if the SP-1's one Glag played them:
+
+| | average | worst 2 ms |
+|---|---|---|
+| Glass Tower, bright, x1 | 57.2 (in full 70) | 65.2 (in full 83.2) |
+| Glass Tower, bright, x4 | 58.6 | 63.1 |
+| Glass Tower, let go | 54.6 | 59.7 |
+| Last Ferry Home, bright, x1 | 51.9 | 62.8 |
+| Last Ferry Home, let go | 58.4 | 65.0 |
+
+Not in the firmware, and not run on an SP-1. There the one Glag would have to play them, as it plays City to Noir (`noir.c`).
 
 The groove's notes are in `groove.h`: a bass, a drum and a flute part at 102 BPM, as they were played.
 

@@ -48,6 +48,8 @@ static struct {
 	uint32_t mask[4], seen, rng;
 	float scatter[4], g[4], gt[4], duck[4], sl[4], loud, gate, post, postt, far, close, idle;
 	later q[32];
+	uint8_t waits;                  /* some of them may be waiting */
+	float dip, dipped;              /* how far down it is while the light way takes over, or gives back; and a ms ago */
 	int16_t out[96];
 	uint8_t open[4][3];             /* the notes that sound, for the view */
 } E = {.home = DS_HOME};
@@ -69,6 +71,7 @@ static void queue(int c, float t, int how, uint32_t step, int note, float vel)
 	for (int i = 0; i < 32; i++)
 		if (E.q[i].t <= 0.0f) {
 			E.q[i] = (later){t > 0.001f ? t : 0.001f, (uint8_t)c, (uint8_t)how, (int16_t)note, step, vel};
+			E.waits = 1;
 			return;
 		}
 }
@@ -209,8 +212,10 @@ static void ds_hand_tick(uint32_t pos)
 					strike(2, place(chord_pc[j + 1], 60.0f + 4.0f * (float)j, 55, 72), 0.62f - 0.06f * (float)j);
 		}
 	}
-	for (int i = 0; i < 32; i++)
-		if (E.q[i].t > 0.0f && (E.q[i].t -= dt) <= 0.0f) {
+	const int waits = E.waits;
+	E.waits = 0;
+	for (int i = 0; i < 32 && waits; i++)
+		if (E.q[i].t > 0.0f && (E.waits = 1, E.q[i].t -= dt) <= 0.0f) {
 			const later *q = &E.q[i];
 			chan *ch = &CH[q->ch];
 			E.q[i].t = 0.0f;
@@ -328,6 +333,9 @@ const char *ds_chord(int chord)
 }
 
 /* ---- the calls ---- */
+static uint8_t lean_to;
+static int lean_here(void) { return lean_to && E.home >= DS_HOME + 6; }     /* (side A's two alone) */
+void ds_lean(int on) { lean_to = (uint8_t)(on != 0); }
 void ds_enter(int place, float bpm)
 {
 	const ds_home *home = &DS_HOME[place];
@@ -358,6 +366,7 @@ void ds_enter(int place, float bpm)
 	E.n = (uint8_t)n;
 	E.home = home;
 	E.rng = home->seed;
+	gl_lean = (uint8_t)lean_here();
 	E.playing = 1;
 	E.loud = E.gate = E.post = E.postt = 1.0f;
 	E.seen = ~0u;
@@ -426,12 +435,21 @@ void ds_head(int p)
 void ds_slow(int on) { gl_slow(on); }
 void ds_ms(int playing_, float bpm, uint32_t phase)
 {
+	static uint32_t chord_seen, named_;
 	if (!ds.on)
 		return;
 	if (playing_ != E.playing) {
 		E.playing = (uint8_t)playing_;
 		gl_play(playing_);
 	}
+	E.dipped = E.dip;
+	if (gl_lean != lean_here()) {           /* (out in 12 ms, over, and back in in 12) */
+		if (E.dip >= 1.0f)
+			gl_lean ^= 1;
+		else
+			E.dip = clampf(E.dip + 1.0f / 12.0f, 0.0f, 1.0f);
+	} else if (E.dip > 0.0f)
+		E.dip = clampf(E.dip - 1.0f / 12.0f, 0.0f, 1.0f);
 	if (!E.half)
 		ds_tick();
 	const float own = gl_tempo_bpm(P.g[GP_TEMPO]) * cp2_tk;
@@ -452,7 +470,10 @@ void ds_ms(int playing_, float bpm, uint32_t phase)
 	ds.of = D.st == DS_PIV ? 4 : D.st == DS_DRIFT ? D.d->drift : 0;
 	ds.key = (uint8_t)root_pc;
 	ds.pos = (uint8_t)(step_n & 15u);
-	ds.chord = (uint16_t)named();
+	if (chord_seen != chord_count || fresh || !(++named_ & 63u)) {
+		chord_seen = chord_count;
+		ds.chord = (uint16_t)named();
+	}
 	E.post -= E.post > E.postt ? 0.0007f : 0.0f;
 	if (E.postt == 0.0f && E.post < 0.001f)
 		ds_off();
@@ -462,8 +483,9 @@ void ds_add(int16_t *lr, float gain)
 	if (!ds.on)
 		return;
 	const float g = gain * E.post * E.home->level;
+	const float d = (E.dip - E.dipped) * (1.0f / 48.0f);
 	for (int i = 0; i < 96; i++) {
-		const float x = (float)lr[i] + g * (float)E.out[i];
+		const float x = (float)lr[i] + g * (1.0f - E.dipped - d * (float)(i >> 1)) * (float)E.out[i];
 		lr[i] = (int16_t)(x > 32767.0f ? 32767 : x < -32768.0f ? -32768 : (int)x);
 	}
 }

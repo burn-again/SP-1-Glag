@@ -102,7 +102,7 @@ static float mtof(float m)
 #else
 #define GL_UNROLL_H
 #endif
-#ifdef GL_HOST_CROSS
+#if defined GL_HOST_CROSS || defined GL_HOST_DESCENTS
 #define GL_UNROLL_X GL_UNROLL4       /* (and these) */
 /* n zeros, a multiple of eight, eight to a turn */
 #define GL_ZERO(x, n) for (float *z_ = (x), *e_ = z_ + (n); z_ < e_; z_ += 8) \
@@ -113,13 +113,49 @@ static float mtof(float m)
 /* (runtime, so a test build can switch them while it plays: the control layer's period in
  * sub-blocks and its ramps' reciprocal length; and the space mixed in at 24 kHz) */
 static uint8_t opt_ctl_n = GL_CTL_N, opt_space24 = GL_SPACE24_DEF;
+#ifdef GL_HOST_DESCENTS
+static uint32_t ctl_count;                      /* control()'s, counted */
+static uint8_t gl_lean;                         /* the descents as an SP-1 could play them: the same notes, voices and room, worked out more cheaply */
+/* what a saw's corner takes off, beside a wrap (blep_saw's own curve); r: 1 / ic */
+static inline float saw_edge(uint32_t pc, uint32_t ic, float r)
+{
+	if (__builtin_expect(pc + ic >= 2u * ic, 1))
+		return 0.0f;
+	const float x = (float)(int32_t)pc * r;     /* -1 .. 0 before the wrap, 0 .. 1 after */
+	return x < 0.0f ? x * x + x + x + 1.0f : x + x - x * x - 1.0f;
+}
+#define SAW_AT(pc) ((float)(int32_t)((pc) ^ 0x80000000u))       /* times 2^-31: the saw without its corners rounded */
+#endif
 static float ctl_inv = 1.0f / (float)(VSUB * GL_CTL_N);
 #define VSR (GL_SR / (float)(1 << VOICE_HALF))
 static inline uint32_t hz_inc(float hz) { return (uint32_t)(hz * (89478.485f * (float)(1 << VOICE_HALF))); }
 static inline uint32_t hz_inc48(float hz) { return (uint32_t)(hz * 89478.485f); }   /* 2^32 / 48000 */
 static inline float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 /* coefficient that falls by 60 dB over t seconds, applied every `dt` seconds */
-static inline float dcoef(float t, float dt) { return fexp2(-9.9658f * dt / t); }
+static inline float dcoef_calc(float t, float dt) { return fexp2(-9.9658f * dt / t); }
+#ifdef GL_HOST_DESCENTS
+/* (nearly every envelope asks the same again each time: remembered by its two numbers, so it is the sum's own answer) */
+static struct { float t, dt, k; } dc_mem[32];
+static inline float dcoef(float t, float dt)
+{
+	union { float f; uint32_t u; } b;
+	b.f = t;
+	const uint32_t i = (b.u >> 16 ^ b.u >> 8) & 31u;
+	if (__builtin_expect(dc_mem[i].t != t || dc_mem[i].dt != dt, 0)) {
+		dc_mem[i].t = t;
+		dc_mem[i].dt = dt;
+		dc_mem[i].k = dcoef_calc(t, dt);
+	}
+	return dc_mem[i].k;
+}
+#else
+#define dcoef dcoef_calc
+#endif
+#ifdef GL_HOST_DESCENTS                         /* (the same, for a t that never changes: worked out when dt does) */
+#define DCOEF(t, dt) ({ static float d_ = -1.0f, k_; if (d_ != (dt)) { d_ = (dt); k_ = dcoef((t), d_); } k_; })
+#else
+#define DCOEF(t, dt) dcoef((t), (dt))
+#endif
 static inline float fmodf_pos(float x, float m) { x -= (float)(int)(x / m) * m; return x < 0.0f ? x + m : x; }
 /* log2(x), x > 0: exponent from the bits, a cubic for the mantissa (control rate only) */
 static float flog2(float x)
@@ -1911,15 +1947,39 @@ static int lead_search(chan *c, int base, int *out, int differ, int s0, int s1, 
 	sets[ns][0] = n9; sets[ns][1] = chord_pc[1]; sets[ns][2] = n6; col[ns++] = 1;
 	static const int8_t PERM[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
 	int best = *bestp;
+#ifdef GL_HOST_DESCENTS
+	/* (the same search: each voice's way to each pitch class worked out once, and a voicing that has lost dropped early) */
+	float from[3];
+	int8_t at[3][12];
+	for (int k = 0; k < 3; k++) {
+		from[k] = c->v[k].note > 0.0f ? c->v[k].note : (float)(ctr + 4 * k);
+		for (int j = 0; j < 12; j++)
+			at[k][j] = 0;
+	}
+#endif
 	for (int st = s0; st < (s1 < ns ? s1 : ns); st++)
 		for (int pm = 0; pm < 6; pm++) {
 			int cand[3], cost = 0;
+#ifdef GL_HOST_DESCENTS
+			for (int k = 0; k < 3; k++) {
+				const int pc = sets[st][PERM[pm][k]];
+				if ((unsigned)pc < 12u) {
+					if (!at[k][pc])
+						at[k][pc] = (int8_t)place(pc, from[k], lo, hi);
+					cand[k] = at[k][pc];
+				} else
+					cand[k] = place(pc, from[k], lo, hi);
+				const int d = cand[k] - (int)(from[k] + 0.5f);
+				cost += d * d;
+			}
+#else
 			for (int k = 0; k < 3; k++) {
 				float from = c->v[k].note > 0.0f ? c->v[k].note : (float)(ctr + 4 * k);
 				cand[k] = place(sets[st][PERM[pm][k]], from, lo, hi);
 				int d = cand[k] - (int)(from + 0.5f);
 				cost += d * d;
 			}
+#endif
 			int mn = cand[0], mx = cand[0];
 			for (int k = 1; k < 3; k++) {
 				mn = cand[k] < mn ? cand[k] : mn;
@@ -1931,6 +1991,10 @@ static int lead_search(chan *c, int base, int *out, int differ, int s0, int s1, 
 				cost += 200;
 			int dc = (mn + mx) / 2 - (ctr + 5);
 			cost += dc * dc / 3 + col[st] * 14;
+#ifdef GL_HOST_DESCENTS
+			if (cost >= best)
+				continue;                       /* (what is still to come only adds) */
+#endif
 			/* never a voicing it had lately: its last four are remembered (in loop[2]); the same
 			 * notes again cost too much, the older the less */
 			if (differ || c->v[0].note > 0.0f)
@@ -2013,6 +2077,26 @@ static void lead_prepare(chan *c, int base)
  * syncopation. Methods: 1 Solina (8' and 4' saws, a 12 dB low-pass, the three-line ensemble),
  * 2 Juno PWM (a pulse whose width sways, 24 dB, the Juno's chorus), 3 bowed (two saws a few
  * cents apart, the filter opening slower than the bow, a late vibrato, the voices spread) */
+#ifdef GL_HOST_DESCENTS
+/* a chord nobody could look ahead to: its voicing found one shape every 2 ms, and bowed then, 12 ms late, with the same dice */
+static struct { uint8_t on, rebow, stage; int8_t nt[3]; int base, best; float vel[3]; } str_late[GL_NCH];
+static int strings_wait(chan *c, int ch, int base, int rebow)
+{
+	int ok = c->lv_ok && c->lv_chord == chord_count && c->lv_base == base && c->lv_differ == (uint8_t)(rebow != 0);
+	for (int k = 0; k < 3 && ok; k++)
+		ok = c->lv_from[k] == c->v[k].note;
+	if (ok || !gl_lean)
+		return 0;
+	str_late[ch].on = 1;
+	str_late[ch].rebow = (uint8_t)rebow;
+	str_late[ch].stage = 0;
+	str_late[ch].base = base;
+	str_late[ch].best = 1 << 30;
+	for (int k = 0; k < 3; k++)
+		str_late[ch].vel[k] = 0.8f + 0.15f * rnd();
+	return 1;
+}
+#endif
 static void strings_step(chan *c, int ch, uint32_t step, float act, int base)
 {
 	/* even held, it moves on to another voicing every two bars: never one chord droning */
@@ -2021,10 +2105,30 @@ static void strings_step(chan *c, int ch, uint32_t step, float act, int base)
 	if ((fresh && (step & 3u)) || !playing)
 		return;                                   /* a new chord comes in on a beat */
 	int rebow = !fresh && every && step % (uint32_t)every == 0u;
+#ifdef GL_HOST_DESCENTS
+	if (!str_late[ch].on)
+#endif
 	if (!fresh && !rebow)
 		return;
 	c->seen_chord = chord_count;
 	int nt[3] = {0, 0, 0};
+#ifdef GL_HOST_DESCENTS
+	const int late = str_late[ch].on;
+	if (late) {                                     /* (strings_control() has found it) */
+		for (int k = 0; k < 3; k++)
+			nt[k] = str_late[ch].nt[k];
+		rebow = str_late[ch].rebow;
+		str_late[ch].on = 0;
+		c->lv_ok = 0;
+		c->lv_stage = 0;
+		for (int i = 11; i >= 3; i--)
+			c->loop[2][i] = c->loop[2][i - 3];
+		for (int k = 0; k < 3; k++)
+			c->loop[2][k] = (int8_t)nt[k];
+	} else if (strings_wait(c, ch, base, rebow))
+		return;
+	else
+#endif
 	lead_voices(c, base, nt, rebow);                /* a re-bow moves to another voicing too */
 	for (int k = 0; k < 3; k++) {
 		nvoice *v = &c->v[k];
@@ -2033,7 +2137,11 @@ static void strings_step(chan *c, int ch, uint32_t step, float act, int base)
 		if (v->note <= 0.0f)
 			v->ratio = n;                         /* its gliding pitch */
 		v->note = n;
+#ifdef GL_HOST_DESCENTS
+		float vel = late ? str_late[ch].vel[k] : 0.8f + 0.15f * rnd();
+#else
 		float vel = 0.8f + 0.15f * rnd();
+#endif
 		if (k == 2 && over_cap()) {                 /* (the step is full: the third note waits) */
 			if (moved && v->stage != ST_IDLE)
 				v->stage = ST_REL;
@@ -2053,6 +2161,18 @@ static void strings_control(chan *c, int ch, float sdt, float tone, float len)
 {
 	const int m = STR_ALT;
 	const float chr = P.ch[ch][CP_CHAR];
+#ifdef GL_HOST_DESCENTS
+	if (str_late[ch].on) {
+		int out[3] = {str_late[ch].nt[0], str_late[ch].nt[1], str_late[ch].nt[2]};
+		const int ns = lead_search(c, str_late[ch].base, out, str_late[ch].rebow, str_late[ch].stage, str_late[ch].stage + 1, &str_late[ch].best);
+		for (int k = 0; k < 3; k++)
+			str_late[ch].nt[k] = (int8_t)out[k];
+		if (++str_late[ch].stage >= ns) {
+			strings_step(c, ch, 0, 0.0f, str_late[ch].base);
+			str_late[ch].on = 0;                /* (stopped meanwhile: not bowed) */
+		}
+	}
+#endif
 	const float att = 0.12f + 0.55f * len, rel = 0.8f + 2.2f * len;
 	static const float GAIN[4] = {0.0f, 0.6f, 0.5f, 1.0f};
 	if (m == 2)
@@ -2073,7 +2193,7 @@ static void strings_control(chan *c, int ch, float sdt, float tone, float len)
 				}
 			}
 		} else if (v->stage == ST_DEC) {
-			v->env += (0.78f - v->env) * (1.0f - dcoef(6.0f, sdt));   /* settles a little */
+			v->env += (0.78f - v->env) * (1.0f - DCOEF(6.0f, sdt));   /* settles a little */
 		} else if (v->stage == ST_REL) {
 			v->env *= dcoef(rel, sdt);
 			if (v->env < 0.0005f) {
@@ -2083,7 +2203,7 @@ static void strings_control(chan *c, int ch, float sdt, float tone, float len)
 		}
 		v->t += sdt;
 		if (v->note > 0.0f)
-			v->ratio += (v->note - v->ratio) * (1.0f - dcoef(0.06f, sdt));   /* a quick legato */
+			v->ratio += (v->note - v->ratio) * (1.0f - DCOEF(0.06f, sdt));   /* a quick legato */
 		float hz = mtof(v->ratio > 1.0f ? v->ratio : 60.0f) * speed * pbend, e = v->env;
 		if (m == 1) {
 			v->ic = hz_inc(hz);
@@ -3115,12 +3235,35 @@ static void chan_control(chan *c, int ch, float dt)
 		const int sq = c->voice == GV_SEQ;
 		float dec = sq ? expmap(len, 0.12f, 1.6f) : expmap(len, 0.8f, 8.0f);
 		float mdec = sq ? expmap(len, 0.04f, 0.7f) : 1.0f;
+#ifdef GL_HOST_DESCENTS
+		const float kd = gl_lean ? dcoef(dec / speed, dt) : 0.0f, km = gl_lean ? dcoef(mdec / speed, dt) : 0.0f;
+#endif
 		for (int i = 0; i < 3; i++) {
 			nvoice *v = &c->v[i];
 			if (v->stage == ST_IDLE && v->amp == 0.0f) {
 				v->ainc = v->iinc = 0.0f;
 				continue;
 			}
+#ifdef GL_HOST_DESCENTS
+			if (gl_lean) {                          /* (nv_perc's sums, the two decays once for all three voices) */
+				if (v->stage == ST_ATT) {
+					v->env += dt / (sq ? 0.002f : alt_m[GV_GLOW] ? 0.07f : 0.03f);
+					if (v->env >= 1.0f) {
+						v->env = 1.0f;
+						v->stage = ST_DEC;
+					}
+				} else if (v->stage == ST_DEC && (v->env *= kd) < 0.0005f) {
+					v->env = 0.0f;
+					v->stage = ST_IDLE;
+				}
+				v->menv *= km;
+				const float a = v->env * v->vel;
+				if (a <= 0.0f && v->amp < 0.0002f && v->amp > -0.0002f)
+					v->amp = v->ainc = 0.0f;
+				else
+					v->ainc = (a - v->amp) * ctl_inv;
+			} else
+#endif
 			nv_perc(v, sq ? 0.002f : alt_m[GV_GLOW] ? 0.07f : 0.03f, dec / speed, mdec / speed, 1.0f, dt);
 			float vib = sq ? 1.0f : 1.0f + 0.0025f * sin_u(lfo_vib + (uint32_t)i * 0x30000000u);
 			v->ic = hz_inc(mtof(v->note) * speed * pbend * vib);
@@ -3134,6 +3277,10 @@ static void chan_control(chan *c, int ch, float dt)
 			} else {
 				/* mostly triangle (CHARACTER: from half to all), a darker filter that closes a little
 				 * as notes climb past C5, and a little quieter up there: soft, never shrill */
+#ifdef GL_HOST_DESCENTS
+				if (gl_lean && v->stage != ST_ATT && ((ctl_count + (uint32_t)i) & 7u))
+					continue;                       /* (what follows moves with the knobs alone: an eighth of the time is enough) */
+#endif
 				if (alt_m[GV_GLOW]) {
 					/* audition. 1 clean: the triangle's third and fifth, gone by 3 kHz; 2 warm: the
 					 * second and third (an ocarina's roundness); 3 dark: a triangle through a fixed
@@ -3786,9 +3933,66 @@ static void nv_render_glow(nvoice *v, float *out)
 	}
 	v->pc = pc; v->amp = amp;
 }
+#ifdef GL_HOST_DESCENTS
+/* the same glow at 12 kHz, VSUB / 2 samples: its highest harmonic is far below 6 kHz */
+static void nv_render_glow_half(nvoice *v, float *out)
+{
+	uint32_t pc = v->pc;
+	const uint32_t ic = 2u * v->ic;
+	const float g = v->hold > 0.0f ? v->hold : 1.0f, ai = 2.0f * v->ainc * g, w2 = v->idx2, w3 = v->fq, w5 = v->fk;
+	float amp = v->amp * g;
+	if (w3 == 0.0f && w5 == 0.0f) {             /* (from C3 up the warm one is the note, and at most the octave) */
+		if (w2 == 0.0f) {
+			GL_UNROLL4
+			for (uint32_t i = 0; i < VSUB / 2u; i++) {
+				out[i] += sin_u(pc) * amp;
+				pc += ic;
+				amp += ai;
+			}
+		} else {
+			GL_UNROLL4
+			for (uint32_t i = 0; i < VSUB / 2u; i++) {
+				out[i] += (sin_u(pc) + w2 * sin_u(2u * pc)) * amp;
+				pc += ic;
+				amp += ai;
+			}
+		}
+	} else
+		for (uint32_t i = 0; i < VSUB / 2u; i++) {
+			const float x = sin_u(pc) + w2 * sin_u(2u * pc) - w3 * sin_u(3u * pc) + w5 * sin_u(5u * pc);
+			pc += ic;
+			out[i] += x * amp;
+			amp += ai;
+		}
+	v->pc = pc;
+	v->amp += v->ainc * (float)VSUB;
+}
+#endif
 /* seq: a saw through a resonant state-variable low-pass */
 static void nv_render_seq(nvoice *v, float *out)
 {
+#ifdef GL_HOST_DESCENTS
+	if (gl_lean) {                              /* (the same: each corner rounded only beside its wrap) */
+		uint32_t pc = v->pc;
+		const uint32_t ic = v->ic;
+		const float r = 1.0f / (float)ic, ka = 0.75f / 2147483648.0f, kb = 0.35f / 2147483648.0f, f = v->fk, q = v->fq, ai = 1.5f * v->ainc;
+		float amp = 1.5f * v->amp, lo = v->f1, bp = v->f2;
+		GL_UNROLL_H
+		for (uint32_t i = 0; i < VSUB; i++) {
+			const uint32_t pd = pc + 0x80000000u;
+			float x = ka * SAW_AT(pc) - kb * SAW_AT(pd);
+			if (__builtin_expect((pc & 0x7FFFFFFFu) < ic || ((pc + ic) & 0x7FFFFFFFu) < ic, 0))
+				x -= 0.75f * saw_edge(pc, ic, r) - 0.35f * saw_edge(pd, ic, r);
+			pc += ic;
+			lo += f * bp;
+			bp += f * (x - lo - q * bp);
+			out[i] += lo * amp;
+			amp += ai;
+		}
+		v->pc = pc; v->amp += v->ainc * (float)VSUB; v->f1 = lo; v->f2 = clampf(bp, -4.0f, 4.0f);
+		return;
+	}
+#endif
 	uint32_t pc = v->pc;
 	const uint32_t ic = v->ic;
 	float amp = v->amp, ai = v->ainc, lo = v->f1, bp = v->f2;
@@ -4100,6 +4304,25 @@ static void nv_render_pwm_half(nvoice *v, float *out)
 	const uint32_t ia = 2u * v->ic, w = (uint32_t)(v->bend * 4294967296.0f);
 	float amp = v->amp, l1 = v->f1, l2 = v->f2, l3 = v->idx2, l4 = v->menv2;
 	const float ai = 2.0f * v->ainc, g1 = 1.0f - v->fk, g = 1.0f - g1 * g1, q = v->fq;
+#ifdef GL_HOST_DESCENTS
+	if (gl_lean) {
+		const float r = 1.0f / (float)ia, k = 0.6f / 2147483648.0f, o = 1.0f + 0.6f * q;
+		amp *= o;
+		for (uint32_t i = 0; i < VSUB / 2u; i++) {
+			const uint32_t b = a + w;
+			const float x = k * (SAW_AT(a) - SAW_AT(b)) - 0.6f * (saw_edge(a, ia, r) - saw_edge(b, ia, r)) - q * l4;
+			a += ia;
+			l1 += g * (x - l1);
+			l2 += g * (l1 - l2);
+			l3 += g * (l2 - l3);
+			l4 += g * (l3 - l4);
+			out[i] += l4 * amp;
+			amp += ai * o;
+		}
+		v->pc = a; v->amp += v->ainc * (float)VSUB; v->f1 = l1; v->f2 = l2; v->idx2 = l3; v->menv2 = l4;
+		return;
+	}
+#endif
 	for (uint32_t i = 0; i < VSUB / 2u; i++) {
 		float x = 0.6f * (blep_saw(a, ia) - blep_saw(a + w, ia)), y;
 		a += ia;
@@ -4430,6 +4653,23 @@ static int chan_render(chan *c, float *A, float *B)
 		break;
 	case GV_GLOW:
 	case GV_SEQ:
+#ifdef GL_HOST_DESCENTS
+		if (gl_lean && c->voice == GV_GLOW && (alt_m[GV_GLOW] < 2 || (alt_m[GV_GLOW] == 2 && c->v[0].bend <= 0.0f && c->v[1].bend <= 0.0f && c->v[2].bend <= 0.0f))) {
+			float ha[VSUB / 2], *hist = str_up_prev[c - CH][0];
+			for (uint32_t i = 0; i < VSUB / 2u; i++)
+				ha[i] = 0.0f;
+			for (int i = 0; i < 3; i++)
+				if (c->v[i].amp > 0.0f || c->v[i].ainc > 0.0f) {
+					nv_render_glow_half(&c->v[i], ha);
+					any = 1;
+				}
+			if (any || hist[0] != 0.0f || hist[1] != 0.0f || hist[2] != 0.0f) {
+				up2(ha, A, hist);
+				any = 1;
+			}
+			break;
+		}
+#endif
 		for (int i = 0; i < 3; i++)
 			if (c->v[i].amp > 0.0f || c->v[i].ainc > 0.0f) {
 				if (c->voice == GV_GLOW && (alt_m[GV_GLOW] == 3 || (alt_m[GV_GLOW] == 2 && c->v[i].bend > 0.0f)))
@@ -5825,9 +6065,17 @@ void gl_out_fixed(int on) { outf_on = (uint8_t)(on != 0); }
 static int outf_takes(int dc24, int pulse, float gain)
 {
 	const int yes = outf_on && dc24 && !pulse && gain > 1e-6f && svf_mode == 0.0f && svf_mix == 0.0f && filt_v == filt_tgt &&
+#ifdef GL_HOST_DESCENTS
+	                (gl_lean || (comp_amt == 0.0f && comp_g == 1.0f));     /* (outf_glue() has the glue) */
+#else
 	                comp_amt == 0.0f && comp_g == 1.0f;
+#endif
 	if (yes != outf_was) {
+#ifdef GL_HOST_DESCENTS
+		const float k = gain * comp_g * 32768.0f, ik = gain > 1e-6f ? 1.0f / k : 0.0f;
+#else
 		const float k = gain * 32768.0f, ik = gain > 1e-6f ? 1.0f / k : 0.0f;
+#endif
 		for (int i = 0; i < 11; i++)
 			if (yes) {
 				outf_h[0][i] = (int16_t)rvf_sat((int32_t)(hb_l[i] * k), 0);
@@ -5889,8 +6137,122 @@ static __attribute__((noinline)) void outf_block(const float *HL, const float *H
 	if (t > *peak)
 		*peak = t;
 }
+#ifdef GL_HOST_DESCENTS
+/* and with the master compressor (gl_render's own): it hears the 24 kHz samples, not the points between them, and its
+ * gain is in the samples before the half-band */
+#ifndef GL_GLUE_UNROLL
+#define GL_GLUE_UNROLL _Pragma("GCC unroll 2")
+#endif
+static __attribute__((noinline)) void outf_glue(const float *HL, const float *HR, float gain, int16_t *o, float *peak)
+{
+	float y[2][VSUB];
+	int16_t w[2][11 + VSUB];
+	for (int c = 0; c < 2; c++) {
+		const float *H = c ? HR : HL;
+		float x0 = dc24_s[2 * c], y0 = dc24_s[2 * c + 1];
+		GL_UNROLL4
+		for (uint32_t i = 0; i < VSUB; i++) {
+			const float l = H[i];
+			y0 = l - x0 + 0.99740f * y0;
+			x0 = l;
+			y[c][i] = y0;
+		}
+		dc24_s[2 * c] = x0;
+		dc24_s[2 * c + 1] = y0;
+	}
+	float env = comp_env, top = 0.0f, tgt = 1.0f;
+	for (uint32_t i = 0; i < VSUB; i += 2) {
+		const float a = y[0][i] > 0.0f ? y[0][i] : -y[0][i], b = y[1][i] > 0.0f ? y[1][i] : -y[1][i], d = (a > b ? a : b) * gain;
+		env = d > env ? env + 0.0083f * (d - env) : env * 0.99967f;
+		top = d > top ? d : top;
+	}
+	comp_env = env;
+	if (comp_amt > 0.0f) {
+		const float thr = -10.0f - 12.0f * comp_amt, back = 1.0f - 1.0f / (1.5f + 4.5f * comp_amt), knee = 6.0f;
+		const float over = 6.0206f * flog2(env + 1e-6f) - thr;
+		const float gr = over <= -knee ? 0.0f : over >= knee ? over : (over + knee) * (over + knee) / (4.0f * knee);
+		tgt = fexp2((-thr * 0.25f - gr) * back * 0.16610f);
+	}
+	const float g0 = gain * comp_g * 32768.0f, dg = (gain * tgt * 32768.0f - g0) * (1.0f / VSUB);
+	comp_g = tgt;
+	int32_t h0 = RVF_TAPS(-11, 159), h1 = RVF_TAPS(-689, 2062), h2 = RVF_TAPS(-5440, 20304);   /* HB, in 32768ths */
+	RVF_REG(h0);
+	RVF_REG(h1);
+	RVF_REG(h2);
+	for (int c = 0; c < 2; c++) {
+		int16_t *q = w[c], *p = o + c;
+		float g = g0;
+		for (int k = 0; k < 11; k++)
+			q[k] = outf_h[c][k];
+		GL_UNROLL4
+		for (uint32_t i = 0; i < VSUB; i++) {
+			q[11 + i] = (int16_t)rvf_sat((int32_t)(y[c][i] * g), 0);
+			g += dg;
+		}
+		GL_GLUE_UNROLL
+		for (uint32_t i = 0; i < VSUB; i++, q++, p += 4) {
+			int32_t s = rvf_mad(16384, q, h0, 0);
+			s = rvf_mad(s, q + 2, h1, 0);
+			s = rvf_mad(s, q + 4, h2, 0);
+			s = rvf_mad(s, q + 6, h2, 1);
+			s = rvf_mad(s, q + 8, h1, 1);
+			s = rvf_mad(s, q + 10, h0, 1);
+			p[0] = outf_clip(rvf_sat(s, 15));
+			p[2] = outf_clip(q[6]);
+		}
+		for (int k = 0; k < 11; k++)
+			outf_h[c][k] = w[c][VSUB + k];
+	}
+	if (top > *peak)
+		*peak = top;
+}
+#endif
 #endif
 
+#ifdef GL_HOST_DESCENTS
+/* the light way's mixer: a channel's side is an input, and up to four go into the sums in one pass (each sum read and
+ * written once, not once a channel). The plucked ones' reverb send is one sum, the held ones' another */
+typedef struct { const float *x; float l, r, e, v; } mixin;
+static float mix_buf[2 * GL_NCH][VSUB];
+static mixin mix_in[2][2 * GL_NCH];
+static uint8_t mix_c[2];
+#define MX_G(k) const float *x##k = m[k].x; const float l##k = m[k].l, r##k = m[k].r, e##k = m[k].e, v##k = m[k].v;
+#define MX_A(k) const float a##k = x##k[i];
+#define MX_L(k) y += a##k * l##k;
+#define MX_R(k) y += a##k * r##k;
+#define MX_E(k) y += a##k * e##k;
+#define MX_V(k) y += a##k * v##k;
+#define MX_1(X) X(0)
+#define MX_2(X) X(0) X(1)
+#define MX_3(X) X(0) X(1) X(2)
+#define MX_4(X) X(0) X(1) X(2) X(3)
+#define MX_SUM(b, K, X) { float y = b[i]; K(X) b[i] = y; }
+#define MX_AT(o, K) { const uint32_t i = o; K(MX_A) MX_SUM(HL, K, MX_L) MX_SUM(HR, K, MX_R) MX_SUM(E, K, MX_E) MX_SUM(V, K, MX_V) }
+#define MX_ON(k) x##k += 4;
+#define MX_FN(name, K)                                                                                      \
+	static __attribute__((noinline)) void name(const mixin *m, float *HL, float *HR, float *E, float *V)    \
+	{                                                                                                       \
+		K(MX_G)                                                                                             \
+		for (uint32_t j = 0; j < VSUB; j += 4, HL += 4, HR += 4, E += 4, V += 4) {                          \
+			MX_AT(0, K) MX_AT(1, K) MX_AT(2, K) MX_AT(3, K)                                                 \
+			K(MX_ON)                                                                                        \
+		}                                                                                                   \
+	}
+MX_FN(mix_1, MX_1)
+MX_FN(mix_2, MX_2)
+MX_FN(mix_3, MX_3)
+MX_FN(mix_4, MX_4)
+static void mix_up(float *HL, float *HR, float *E, float *V, float *VD)
+{
+	static void (*const F[4])(const mixin *, float *, float *, float *, float *) = {mix_1, mix_2, mix_3, mix_4};
+	for (int g = 0; g < 2; g++) {
+		int n = mix_c[g];
+		for (const mixin *m = mix_in[g]; n > 0; m += 4, n -= 4)
+			F[n > 4 ? 3 : n - 1](m, HL, HR, E, g ? V : VD);
+		mix_c[g] = 0;
+	}
+}
+#endif
 void gl_render(int16_t *lr, uint32_t n, float gain)
 {
 	const float dt = (float)GL_SUB / GL_SR;
@@ -5945,6 +6307,9 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 		PROF_MARK(p_a);
 		if (ctl_ph == 0u) {
 			control(dt * (float)opt_ctl_n);
+#ifdef GL_HOST_DESCENTS
+			ctl_count++;
+#endif
 			filt_snap = 0;
 		}
 		ctl_ph = ctl_ph + 1u >= (uint32_t)opt_ctl_n ? 0u : ctl_ph + 1u;
@@ -6029,7 +6394,12 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 					pu_on = 1;
 				}
 			}
+#ifdef GL_HOST_DESCENTS
+			float *const ca = mix_buf[2 * c], *const cb = ca + VSUB;
+			const int plk = PLUCK[vo] != 0;
+#else
 			float ca[VSUB], cb[VSUB];
+#endif
 #ifdef GL_ZERO
 			GL_ZERO(ca, VSUB)
 			if (st)
@@ -6098,6 +6468,12 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 					continue;
 				}
 #endif
+#ifdef GL_HOST_DESCENTS
+				if (gl_lean) {                   /* (added up below, all at once) */
+					mix_in[plk][mix_c[plk]++] = (mixin){ca, al, ar, 4.0f * sk * es, 4.0f * sk * vs};
+					continue;
+				}
+#endif
 				GL_UNROLL_H
 				for (uint32_t i = 0; i < VSUB; i++) {
 					float a0 = ca[i];
@@ -6115,6 +6491,13 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			float pa = clampf(pan - sp, 0.0f, 1.0f), pb = clampf(pan + sp, 0.0f, 1.0f);
 			const float gd = g * tide_d[c] * arc_d[c] HOST_DRY(c);
 			float al = (1.0f - pa) * gd, ar = pa * gd, bl = (1.0f - pb) * gd, br = pb * gd;
+#ifdef GL_HOST_DESCENTS
+			if (gl_lean && !cho_share) {
+				mix_in[plk][mix_c[plk]++] = (mixin){ca, al, ar, 2.0f * sk * es, 2.0f * sk * vs};
+				mix_in[plk][mix_c[plk]++] = (mixin){cb, bl, br, 2.0f * sk * es, 2.0f * sk * vs};
+				continue;
+			}
+#endif
 #ifdef GL_HOST_CROSS
 			if (es == 0.0f && !(cho_share && (vo == GV_STRINGS || vo == GV_KIT))) {
 				vs *= 2.0f * sk;
@@ -6141,6 +6524,9 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				for (uint32_t i = 0; i < VSUB; i++)
 					shc_bus[i] += (ca[i] + cb[i]) * g;    /* (into the one chorus, after its level) */
 		}
+#ifdef GL_HOST_DESCENTS
+		mix_up(HL, HR, E, V, VD);
+#endif
 		if (cho_share) {
 			shared_chorus(shc_bus, HL, HR);
 			for (uint32_t i = 0; i < VSUB; i++)
@@ -6208,6 +6594,11 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 #else
 #ifdef GL_OUT_FIXED
 		if (outf_takes(dc24, pu_on, gain)) {
+#ifdef GL_HOST_DESCENTS
+			if (comp_amt > 0.0f || comp_g != 1.0f)
+				outf_glue(HL, HR, gain, lr + 2u * base, &peak);
+			else
+#endif
 			outf_block(HL, HR, gain, lr + 2u * base, &peak);
 			continue;
 		}

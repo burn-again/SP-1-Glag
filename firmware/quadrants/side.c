@@ -58,7 +58,7 @@ typedef struct {
 	move at[5];                     /* at 1/8, 1/4, 1/2, x2, x4 */
 } side_row;
 #include "sides.h"
-#ifndef QD_DESCENTS                     /* (with a second Glag; the SP-1 has not the room) */
+#ifndef QD_DESCENTS                     /* (a second Glag plays them, which only the page has) */
 struct ds_ ds;
 #define DESCENT(r) 0
 #define OVER_A(h) ((void)(h), (const side_row *)0)
@@ -104,6 +104,7 @@ static struct {
 	uint16_t thrown;                /* ms the drums go on into the echo */
 	const side_row *next;           /* what comes in, or 0: side A's own parts */
 } B;
+static uint8_t held_;                   /* some note is held */
 chord_def pivot_[2];
 static char pname[2][14];
 static const move STILL = {0, 0, 100, 0, 4, NOTHING, 0};
@@ -270,6 +271,7 @@ static void start(int l, int at, int note, float vel, float ms)
 	B.s[j].l = (uint8_t)l;
 	B.s[j].at = (uint8_t)at;
 	B.s[j].note = (uint8_t)note;
+	held_ = 1;
 	B.s[j].left = (uint16_t)(ms < 30.0f ? 30.0f : ms > 60000.0f ? 60000.0f : ms);
 	if (at <= K3)
 		gl_midi_note(at, note, v);
@@ -1091,9 +1093,11 @@ void side_step(uint32_t k)
 /* ---- each ms, and 50 times a second ---- */
 void side_held(void)                    /* the notes run out (on side A too, on the way: the pivots) */
 {
-	for (int j = 0; j < SOUND; j++)
-		if (B.s[j].left && --B.s[j].left == 0)
+	int any = 0;
+	for (int j = 0; j < SOUND && held_; j++)
+		if (B.s[j].left && (any = 1, --B.s[j].left == 0))
 			ended(j);
+	held_ = (uint8_t)any;
 	if (B.piv_n && B.piv_n++ % 5u == 1u) {
 		const int v = B.piv_n / 5;
 		start(LINES, PIV, B.piv[v], B.piv_vel - 0.05f * (float)v, 26.0f * beat_ms());
@@ -1113,8 +1117,10 @@ void side_ms(void)
 	side_held();
 	for (int i = 0; i < 4; i++)
 		B.sl[i] += (vw.x[i] - B.sl[i]) * 0.002f;
-	for (int l = 0; l < QD_ALL; l++)
-		vw.lane[l].glow *= 0.985f;
+	static uint8_t lamp;
+	if (!(++lamp & 3u))                     /* (the view's: a ms in four is plenty) */
+		for (int l = 0; l < QD_ALL; l++)
+			vw.lane[l].glow *= 0.941f;
 	if (sea.punch != B.head) {              /* the punch-ins, as drama.c has them */
 		if (B.head)
 			gl_perform(B.head == 4 ? GF_HOLD_VERB : GF_HEAD, 0.0f);
