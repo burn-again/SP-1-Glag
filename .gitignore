@@ -54,5 +54,3 @@ dkms.conf
 # debug information files
 *.dwo
 
-# a groove somebody gave: not public without a yes (firmware/quadrants/sides.h)
-firmware/quadrants/groove.h

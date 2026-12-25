@@ -114,10 +114,7 @@ static const line_def UPRIGHT[] = {
 	{K1, HITS, 1, 3, 5, 0, 0, 76, 0, S(61.3f), S(4), 0, 0, 0, 0, ONE_CIRCLE},
 	{K3, CHORD, 2, 9, 5, 49, 63, 64, 85, S(47.3f), S(9), 1, 3 | ROOTLESS, 0, 0, 0},
 };
-/* ---- 1101 Off-Kilter City: a groove that was given, note for note. Its notes are in groove.h, which is not in the
- * repository (SIDE_B.md); without it the harbor has no side B ---- */
-#if defined(__has_include)
-#if __has_include("groove.h")
+/* ---- 1101 Off-Kilter City: a groove that was given, note for note. Its notes are in groove.h ---- */
 #include "groove.h"
 static const line_def CITY[] = {
 	/* (b: how loud, % ; c: semitones; d: a note's longest, in tenths of a second) */
@@ -126,9 +123,6 @@ static const line_def CITY[] = {
 	{KIT, TABLE, 1, 3, 0, 0, 0, 100, 0, S(80), S(0), sizeof G_DRUMS / sizeof *G_DRUMS, 0, 0, 0, G_DRUMS},
 	{K0, TABLE, 0, 0, 0, 0, 0, 90, 0, S(160), S(77.7f), sizeof G_FLUTE / sizeof *G_FLUTE, 0, 0, 0, G_FLUTE},
 };
-#define HAS_CITY 1
-#endif
-#endif
 
 /* ---- the descents (descents.c) play themselves; these are what a slider brings ---- */
 static const line_def FAR_TRUMPET[] = {{K0, PHRASE, 0, 0, 5, 52, 67, 72, 94, S(101.3f), S(8), 4, 0, 5, 0, 0}};
@@ -188,11 +182,9 @@ static const side_row SIDES[QD_HARBORS] = {
 	[0xE] = {.name = "Dub Goes Under", .scale = "Aeolian", .key = 9, .prog = 0, .bpm = 74, .mask = 0x5AD, .ds = 1 + 2, .key2 = 5, .mask2 = 0x5AD, SPACE, .ch = BARE},
 	[0xF] = {.name = "Last Ferry Home", .scale = "Aeolian", .key = 7, .prog = 0, .bpm = 75, .mask = 0x5AD, .ds = 1 + 0, .key2 = 0, .mask2 = 0x5AD, SPACE, .ch = BARE},
 #endif
-#ifdef HAS_CITY
 	[0xD] = {.name = "Off-Kilter City", .scale = "Aeolian", .key = 9, .prog = 0, .bpm = 102, .n = 4, .line = CITY, .lead = NO, .bass = B_(0) | B_(1), .echo = 7,
 		.delay = 0.20f, .verb = 0.34f, .room = 0.30f, .mask = 0x5AD,
 		.ch = {{GV_FLUTE, 0.26f, 0.55f, 0.15f, 0.6f, 0.7f, 0.15f, 0.62f, 0.56f}, {GV_UPRIGHT, 0.34f, 0.60f, 0.10f, 0.3f, 0.5f, 0.0f, 0.10f, 0.5f}, {GV_UPRIGHT, 0.75f, 0.46f, 0.08f, 0.6f, 0.4f, 0.0f, 0.10f, 0.5f}, SILENT},
 		.bus = {{0.225f, 0.225f, 0.0f, 0.02f}, {0}, {0}},
 		.at = {{B_(2) | B_(3) | B_(1), 0, 100, 0, 5, FAR, 100}, {B_(2), 0, 100, 0, 4, FAR, 100}, {0, 0, 100, 0, 4, FAR, 60}, {0, 0, 100, 0, 4, CUT, 64}, {0, 0, 100, 0, 4, CUT, 32}}},
-#endif
 };

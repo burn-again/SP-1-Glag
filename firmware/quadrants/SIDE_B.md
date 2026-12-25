@@ -33,8 +33,7 @@ The other six are the descents. Each starts bright, and at 1/4 it is let go and 
 | 1110 | City pop | Dub Goes Under | Smoke Blues, on two dub chords | A minor, 74 | F minor, 56 | brushes, upright, sax, Prophet |
 | 1111 | Everything | Last Ferry Home | Lesnoto Brass, seed 4258188276 | G minor, 75, in 7/8 | C minor, 54, in 4/4 | brushes, upright, Prophet, trumpet |
 
-**The groove's notes are not in this repository.** They are in `groove.h`, which git ignores. Without that file everything
-builds, and 1101 has no side B.
+The groove's notes are in `groove.h`: a bass, a drum and a flute part at 102 BPM, as they were played.
 
 ## The descents
 
