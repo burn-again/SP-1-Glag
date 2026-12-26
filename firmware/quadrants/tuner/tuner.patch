@@ -1,0 +1,2310 @@
+diff --git a/firmware/living_lfo/glag/glag_engine.c b/firmware/living_lfo/glag/glag_engine.c
+index 4e5e26d..d2864ef 100644
+--- a/firmware/living_lfo/glag/glag_engine.c
++++ b/firmware/living_lfo/glag/glag_engine.c
+@@ -964,9 +964,15 @@ static struct {
+ 	uint8_t hold_echo, hold_verb, head;
+ } pf;
+ static uint32_t pf_rng = 0x6C8E9CF5u;
++#ifdef GL_HOST_TUNE
++#include "../../quadrants/tune_glag.h"
++#endif
+ static float eff_tone(int ch)
+ {
+ 	float t = P.ch[ch][CP_TONE] * WM_TONE(ch) + 0.15f * arc;   /* (World II: darker or brighter by section) */
++#ifdef GL_HOST_TUNE
++	t += te_tone[ch];
++#endif
+ 	if (pf.regc > 0.0f)                   /* register as a coordinate: darker low, brighter high */
+ 		t += pf.regc * 0.12f * (float)(stepped(P.ch[ch][CP_REGISTER], 5) - 2);
+ 	return clampf(t, 0.0f, 1.0f);
+@@ -6433,6 +6439,9 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
+ 				pc = 1.0f;
+ #ifdef GL_HOST_PADS
+ 			pc *= host_gain[c];
++#endif
++#ifdef GL_HOST_TUNE
++			te_g[c] = g * pc;
+ #endif
+ 			if (g <= 0.0f)
+ 				continue;                   /* silent: its envelopes still run in control() */
+@@ -6504,10 +6513,24 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
+ 			if (!rendered) {
+ #else
+ 			if (!chan_render(&CH[c], ca, cb)) {
++#endif
++#ifdef GL_HOST_TUNE
++				te_there(&te_ch[c]);
+ #endif
+ 				pump_prev[c] = pc;
+ 				continue;
+ 			}
++#ifdef GL_HOST_TUNE
++			if (te_mute[c])
++				for (uint32_t i = 0; i < VSUB; i++)
++					ca[i] = cb[i] = 0.0f;
++			else if (te_tick(&te_ch[c])) {
++				te_run(&te_ch[c], 0, ca, (int)VSUB);
++				if (st)
++					te_run(&te_ch[c], 1, cb, (int)VSUB);
++				te_done(&te_ch[c]);
++			}
++#endif
+ 			if (OFF_ONE(pc) || OFF_ONE(pump_prev[c])) {
+ 				/* the pump's duck, gliding sample by sample from the last block's: a duck in
+ 				 * steps of a millisecond would click once the drums no longer cover it */
+@@ -6530,6 +6553,12 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
+ 				dist_block(cb, VSUB, 7);
+ 			}
+ 			float pan = P.ch[c][CP_PAN], es = P.ch[c][CP_ECHO] * g, vs = P.ch[c][CP_VERB] * g;
++#ifdef GL_HOST_TUNE
++			if (te_echo[c] != 0.0f)
++				es = clampf(P.ch[c][CP_ECHO] + te_echo[c], 0.0f, 1.0f) * g;
++			if (te_verb[c] != 0.0f)
++				vs = clampf(P.ch[c][CP_VERB] + te_verb[c], 0.0f, 1.0f) * g;
++#endif
+ 			float *VV = V;
+ 			if (!PLUCK[vo]) {
+ 				int hn = HOME[vo] + 12 * (stepped(P.ch[c][CP_REGISTER], 5) - 2);
+@@ -8625,3 +8654,7 @@ void gl_randomize(gl_patch *p, uint32_t seed)
+ 	p->g[GP_DRIFT] = 0.1f + 0.6f * rrnd();
+ 	p->g[GP_MOTION] = 0.2f + 0.6f * rrnd();
+ 	}
++
++#ifdef GL_HOST_TUNE
++#include "../../quadrants/tune_glag2.h"
++#endif
+diff --git a/firmware/quadrants/airs.c b/firmware/quadrants/airs.c
+index 1b7185c..26c0c9b 100644
+--- a/firmware/quadrants/airs.c
++++ b/firmware/quadrants/airs.c
+@@ -500,7 +500,7 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
+ 	if (!S.kind || !sounds())
+ 		return;
+ 	const air_def *d = &K[S.kind];
+-	const float *c = pt.ch[3];
++	const float *c = TUNE(tune_ch(3)) NOTUNE(pt.ch[3]);
+ 	const float level = c[CP_LEVEL] * drama.dry * gain[3];
+ 	const float tone = 0.25f + 1.35f * c[CP_TONE];
+ 	const float slide = sea.soft > 0.06f ? 1.0f - 0.004f / (sea.soft < 1.0f ? sea.soft : 1.0f) : 0.97f;
+diff --git a/firmware/quadrants/descents.c b/firmware/quadrants/descents.c
+index f29d48e..216e842 100644
+--- a/firmware/quadrants/descents.c
++++ b/firmware/quadrants/descents.c
+@@ -11,6 +11,36 @@
+ #include "qd_glag.c"
+ #include "descents.h"
+ #include "descent.h"
++#ifdef QD_TUNE
++#define TUNE(x) x
++void tune_ds(int c, int note, int vel, int kind);
++int ds_tune_voice(int c);
++const float *ds_tune_ch(int c);
++float ds_tune_g(int i);
++int ds_tune_space(int i);
++void ds_tune_kit(int c, int kit, int rot);
++int ds_tune_voice(int c) { return CH[c & 3].voice; }
++const float *ds_tune_ch(int c) { return P.ch[c & 3]; }
++float ds_tune_g(int i) { return P.g[i]; }
++int ds_tune_space(int i) { return P.space[i]; }
++void ds_tune_kit(int c, int kit, int rot)
++{
++	static uint8_t turned, on, own;
++	if (kit < 0 && !on)
++		own = (uint8_t)kit_tune_cur;
++	const int to = kit >= 0 ? kit : on ? own : kit_tune_cur;
++	if (to != kit_tune_cur) {
++		P.space[GL_SP_KIT] = Pb.space[GL_SP_KIT] = (uint8_t)to;
++		kit_tuning(to);
++	}
++	on = kit >= 0;
++	if (rot >= 0 || turned)
++		CH[c & 3].kt.rot_r = (uint8_t)(rot > 0 ? rot : 0);
++	turned = rot >= 0;
++}
++#else
++#define TUNE(x)
++#endif
+ enum { FERRY, SEQUENCER, DUB, TOWER, CANVAS, RAIN };
+ #ifndef DS_VOL
+ #define DS_VOL 1.0f
+@@ -307,6 +337,7 @@ static void heard(void)
+ 			if (w % (E.stop == 2 ? 3u : 5u) == 1u)
+ 				queue(0, step_s() * (E.stop == 2 ? 1.5f : 2.0f), 1, 0, up > 74 ? up - 12 : up, 0.55f);
+ 		}
++		TUNE(tune_ds(c, note, kind == 0 ? 0 : vel, kind);)
+ 		if (ds_note)
+ 			ds_note(c, note, kind == 0 ? 0 : vel, kind == 3 ? 1 : h->row[dark()][c]);
+ 	}
+diff --git a/firmware/quadrants/descents_names.h b/firmware/quadrants/descents_names.h
+index c60678d..20d185f 100644
+--- a/firmware/quadrants/descents_names.h
++++ b/firmware/quadrants/descents_names.h
+@@ -146,3 +146,7 @@
+ #define gl_world_style d_gl_world_style
+ #define gl_xp_info d_gl_xp_info
+ #define gl_xp_sec d_gl_xp_sec
++#define gl_tune d_gl_tune
++#define gl_tune_g d_gl_tune_g
++#define gl_tune_units d_gl_tune_units
++#define gl_tune_voice d_gl_tune_voice
+diff --git a/firmware/quadrants/harbor.c b/firmware/quadrants/harbor.c
+index aab728c..3eeb516 100644
+--- a/firmware/quadrants/harbor.c
++++ b/firmware/quadrants/harbor.c
+@@ -128,6 +128,7 @@ static int wanted(int q)
+ 	int p = own(row_at(sea.at[q]), q);
+ 	if (S.held[q] != NO)
+ 		return S.held[q];
++	TUNE(if (q == 2 && tune_tex(sea.at[2]) >= 0) return tune_tex(sea.at[2]);)
+ 	if (q == 3 && stop <= -2) {          /* slow, something always holds */
+ 		if (p == NO)
+ 			return DRONE_;
+diff --git a/firmware/quadrants/kits.c b/firmware/quadrants/kits.c
+index 4c1bd44..18cedd2 100644
+--- a/firmware/quadrants/kits.c
++++ b/firmware/quadrants/kits.c
+@@ -6,6 +6,9 @@
+  * A groove's numbers say how full the bar must be before a step plays: 0 always and hard, 1 to 98, 99 never; 100 more,
+  * the same with the line's softer sound. */
+ #include "qd_core.h"
++#ifdef QD_TUNE
++#include "tune.h"
++#endif
+ #define F fs[1]
+ #define A 3
+ 
+@@ -164,7 +167,8 @@ static struct {
+ /* as loud, and as far into the echo and the reverb, as the patch has the part */
+ static void levels(void)
+ {
+-	const float c = pt.ch[1][CP_LEVEL] * (noir.on ? noir.level : 1.0f), g = c * drama.dry, e = 0.9f * (pt.ch[1][CP_ECHO] - PERC[vw.preset[1]].echo), r = 0.6f * (pt.ch[1][CP_VERB] - PERC[vw.preset[1]].verb);
++	TUNE(if (tune_kit() >= 0) return;)
++	const float c = pt.ch[1][CP_LEVEL] * (noir.on ? noir.level : 1.0f), g = c * drama.dry, e = 0.9f * (TUNE(tune_ch(1)) NOTUNE(pt.ch[1])[CP_ECHO] - PERC[vw.preset[1]].echo), r = 0.6f * (TUNE(tune_ch(1)) NOTUNE(pt.ch[1])[CP_VERB] - PERC[vw.preset[1]].verb);
+ 	for (int i = 0; i < QD_LANES; i++)
+ 		drum_bus(i, g * KD->lane[i].left, g * KD->lane[i].right, c * clamp01(KD->lane[i].echo + e), c * clamp01(KD->lane[i].verb + r));
+ }
+@@ -179,6 +183,10 @@ static void strike(int l, int snd, int note, float vel)
+ 	/* (at x2 and x4 the hits come closer, and ring shorter: as clear, and no more of them at once) */
+ 	const float ring = exp2_(2.4f * sea.kit_len) * (stop_at(sea.at[1]) > 0 ? 0.6f : 1.0f), bright = exp2_(1.6f * sea.kit_tone);
+ 	vel *= guest.soft;
++	TUNE(if (LIGHT >= 0 && tune_strike(l, LIGHT, snd == KD->lane[l - A].other && snd != KD->lane[l - A].snd, note, vel, ring, bright)) {
++		shown(l, note, (int)(127.0f * clamp01(vel)), 70);
++		return;
++	})
+ 	for (int s = snd; s; s = SND[s].with)
+ 		drum_hit(l - A, &SND[s], (float)note, vel, ring, bright);
+ 	shown(l, note, (int)(127.0f * clamp01(vel)), 70);
+@@ -420,3 +428,83 @@ void light_patch(float *c)
+ {
+ 	c[CP_TONE] = c[CP_LENGTH] = c[CP_PAN] = 0.5f;
+ }
++
++#ifdef QD_TUNE
++/* ---- for the tuning page: any kit's sounds under any harbor's rhythm; and some small kits of its own, after Glag's
++ * Lich tunings, from the same eight kinds of light drum ---- */
++enum { T_NO, T_CANVAS, T_CANVAS_WIRES, T_CANVAS_SOFT, T_CANVAS_HAT, T_STR_KICK, T_STR_SNARE, T_STR_SOFT, T_STR_HAT, T_BIT_KICK, T_BIT_SNARE, T_BIT_SOFT, T_BIT_HAT,
++       T_BEAD_KICK, T_BEAD_SNARE, T_BEAD_SOFT, T_BEAD_HAT, T_BR_KICK, T_BR_SNARE, T_BR_SOFT, T_BR_HAT, T_DR_KICK, T_DR_SNARE, T_DR_SOFT, T_DR_HAT, T_DR_OPEN,
++       T_FE_KICK, T_FE_SNARE, T_FE_SOFT, T_FE_HAT, T_GE_KICK, T_GE_SNARE, T_GE_SOFT, T_GE_HAT };
++static const drum_def SND_T[] = {
++	[T_CANVAS] = {BODY_, 0, 0, 49.0f, 1.25f, 0.34f, 0, 0, 1.1f, 0.030f, 0, 0.18f},
++	[T_CANVAS_WIRES] = {NOISE_, BAND, T_CANVAS_SOFT, 0, 0.62f, 0.09f, 0, 0.004f, 1500.0f, 0.35f, 0.9f, 0},
++	[T_CANVAS_SOFT] = {BODY_, 0, 0, 158.0f, 0.55f, 0.10f, 0, 0, 0.35f, 0.012f, 0, 0.10f},
++	[T_CANVAS_HAT] = {NOISE_, HIGH, 0, 0, 0.10f, 0.035f, 0, 0, 3600.0f, 0.2f, 0.9f, 0},
++	[T_STR_KICK] = {STRING_, 0, 0, 0, 0.98f, 0.42f, 0, 0, 0.62f, 0, 0, 0},
++	[T_STR_SNARE] = {STRING_, 0, T_STR_SOFT, 0, 0.72f, 0.22f, 0, 0, 0.92f, 0, 0, 0},
++	[T_STR_SOFT] = {NOISE_, BAND, 0, 0, 0.42f, 0.05f, 0, 0, 1700.0f, 0.4f, 0.8f, 0},
++	[T_STR_HAT] = {SHAKER_, 0, 0, 0, 0.085f, 0.05f, 0.006f, 0.01f, 3000.0f, 5400.0f, 0.90f, 0},
++	[T_BIT_KICK] = {RUNGLER_, 0, 0, 0, 1.20f, 0.16f, 0, 0, 0.50f, 3.0f, 0.10f, 0},
++	[T_BIT_SNARE] = {RUNGLER_, 0, 0, 0, 0.86f, 0.12f, 0, 0, 2.61f, 23.0f, 0.55f, 0},
++	[T_BIT_SOFT] = {RUNGLER_, 0, 0, 0, 0.62f, 0.06f, 0, 0, 2.61f, 31.0f, 0.50f, 0},
++	[T_BIT_HAT] = {NOISE_, HIGH, 0, 0, 0.085f, 0.022f, 0, 0.006f, 4600.0f, 0, 1.0f, 0},
++	[T_BEAD_KICK] = {BODY_, 0, 0, 46.0f, 1.10f, 0.30f, 0, 0, 0.7f, 0.035f, 0, 0.05f},
++	[T_BEAD_SNARE] = {SHAKER_, 0, 0, 0, 0.40f, 0.13f, 0.004f, 0.03f, 1100.0f, 2900.0f, 0.95f, 0},
++	[T_BEAD_SOFT] = {SHAKER_, 0, 0, 0, 0.22f, 0.07f, 0.01f, 0.01f, 1000.0f, 2500.0f, 0.93f, 0},
++	[T_BEAD_HAT] = {SHAKER_, 0, 0, 0, 0.080f, 0.05f, 0.01f, 0.01f, 2600.0f, 4600.0f, 0.90f, 0},
++	[T_BR_KICK] = {BODY_, 0, 0, 44.0f, 0.95f, 0.26f, 0, 0, 0.4f, 0.035f, 0, 0.03f},
++	[T_BR_SNARE] = {NOISE_, BAND, 0, 0, 0.42f, 0.16f, 0.010f, 0.01f, 1900.0f, 0.5f, 0.6f, 0},
++	[T_BR_SOFT] = {NOISE_, BAND, 0, 0, 0.22f, 0.22f, 0.12f, 0, 1500.0f, 0.7f, 0.6f, 0},
++	[T_BR_HAT] = {NOISE_, HIGH, 0, 0, 0.060f, 0.06f, 0.004f, 0, 4200.0f, 0.2f, 0.8f, 0},
++	[T_DR_KICK] = {BODY_, 0, 0, 41.0f, 1.20f, 0.80f, 0, 0, 2.6f, 0.022f, 0, 0.10f},
++	[T_DR_SNARE] = {NOISE_, BAND, 0, 0, 1.05f, 0.11f, 0, 0.004f, 1700.0f, 0.55f, 0.8f, 0},
++	[T_DR_SOFT] = {NOISE_, BAND, 0, 0, 0.62f, 0.04f, 0, 0, 2100.0f, 0.4f, 0.7f, 0},
++	[T_DR_HAT] = {NOISE_, HIGH, 0, 0, 0.12f, 0.024f, 0, 0, 5000.0f, 0, 1.0f, 0},
++	[T_FE_KICK] = {BODY_, 0, 0, 43.0f, 1.10f, 0.45f, 0, 0, 0.30f, 0.045f, 0, 0.02f},
++	[T_FE_SNARE] = {NOISE_, LOW, 0, 0, 1.90f, 0.07f, 0.002f, 0.006f, 0.9f, 0.5f, 0.10f, 0},
++	[T_FE_SOFT] = {NOISE_, LOW, 0, 0, 1.10f, 0.04f, 0.002f, 0.004f, 0.9f, 0.5f, 0.08f, 0},
++	[T_FE_HAT] = {NOISE_, BAND, 0, 0, 0.12f, 0.035f, 0.002f, 0, 2400.0f, 0.3f, 0.6f, 0},
++	[T_GE_KICK] = {BODY_, 0, 0, 47.0f, 1.20f, 0.36f, 0, 0, 1.4f, 0.025f, 0, 0.14f},
++	[T_GE_SNARE] = {GENDY_, 0, 0, 0, 0.80f, 0.18f, 0, 0, 0.80f, 0, 0, 0},
++	[T_GE_SOFT] = {GENDY_, 0, 0, 0, 0.50f, 0.08f, 0, 0, 0.60f, 0, 0, 0},
++	[T_GE_HAT] = {SHAKER_, 0, 0, 0, 0.30f, 0.04f, 0, 0.008f, 900.0f, 6000.0f, 0.95f, 0},
++};
++/* a kit: its kick, snare and hat, each with its softer sound; where a tuned one sits */
++static const struct { uint8_t snd[3][2], lo[3]; } TINY[TN_TINY] = {
++	{{{T_CANVAS, T_CANVAS}, {T_CANVAS_WIRES, T_CANVAS_SOFT}, {T_CANVAS_HAT, T_CANVAS_HAT}}, {36, 52, 72}},
++	{{{T_STR_KICK, T_STR_KICK}, {T_STR_SNARE, T_STR_SOFT}, {T_STR_HAT, T_STR_HAT}}, {33, 45, 72}},
++	{{{T_BIT_KICK, T_BIT_KICK}, {T_BIT_SNARE, T_BIT_SOFT}, {T_BIT_HAT, T_BIT_HAT}}, {30, 43, 72}},
++	{{{T_BEAD_KICK, T_BEAD_KICK}, {T_BEAD_SNARE, T_BEAD_SOFT}, {T_BEAD_HAT, T_BEAD_HAT}}, {36, 52, 72}},
++	{{{T_BR_KICK, T_BR_KICK}, {T_BR_SNARE, T_BR_SOFT}, {T_BR_HAT, T_BR_HAT}}, {36, 52, 72}},
++	{{{T_DR_KICK, T_DR_KICK}, {T_DR_SNARE, T_DR_SOFT}, {T_DR_HAT, T_DR_HAT}}, {36, 52, 72}},
++	{{{T_FE_KICK, T_FE_KICK}, {T_FE_SNARE, T_FE_SOFT}, {T_FE_HAT, T_FE_HAT}}, {36, 52, 72}},
++	{{{T_GE_KICK, T_GE_KICK}, {T_GE_SNARE, T_GE_SOFT}, {T_GE_HAT, T_GE_HAT}}, {36, 43, 72}},
++};
++static const float SPOT[3][4] = {{0.55f, 0.55f, 0.03f, 0.08f}, {0.55f, 0.50f, 0.12f, 0.25f}, {0.40f, 0.62f, 0.10f, 0.14f}};
++void tune_light(int kit, int role, int soft, int note, float vel, float ring, float bright)
++{
++	if (kit >= QD_LIGHT) {
++		const int k = (kit - QD_LIGHT) % TN_TINY, lo = TINY[k].lo[role];
++		for (int s = TINY[k].snd[role][soft]; s; s = SND_T[s].with)
++			drum_hit(role, &SND_T[s], (float)(lo + ((note - lo) % 12 + 12) % 12), vel, ring, bright);
++		return;
++	}
++	const kit_def *d = &KIT_[kit];
++	int s = soft ? d->lane[role].other : d->lane[role].snd;
++	const int lo = KIT_LINES[kit][role].base;
++	if (!s)
++		s = d->lane[role].other ? d->lane[role].other : TICK_SKIN;
++	for (; s; s = SND[s].with)
++		drum_hit(role, &SND[s], (float)(lo + ((note - lo) % 12 + 12) % 12), vel, ring, bright);
++}
++/* how loud, and how far into the echo and the reverb: level g over its channel's */
++void tune_light_levels(int kit, const float *ch, float g)
++{
++	const float c = (ch[CP_LEVEL] > 0.0f ? ch[CP_LEVEL] : 1.0f) * g, dry = c * drama.dry;
++	const float e = ch[CP_LEVEL] > 0.0f ? 0.9f * (ch[CP_ECHO] - 0.25f) : 0.5f * ch[CP_ECHO], r = ch[CP_LEVEL] > 0.0f ? 0.6f * (ch[CP_VERB] - 0.30f) : 0.5f * ch[CP_VERB];
++	for (int i = 0; i < QD_LANES; i++) {
++		const float *w = kit >= QD_LIGHT ? SPOT[i] : &KIT_[kit].lane[i].left;
++		drum_bus(i, dry * w[0], dry * w[1], c * clamp01(w[2] + e), c * clamp01(w[3] + r));
++	}
++}
++#endif
+diff --git a/firmware/quadrants/offworld.c b/firmware/quadrants/offworld.c
+index 75f4b66..dc5548d 100644
+--- a/firmware/quadrants/offworld.c
++++ b/firmware/quadrants/offworld.c
+@@ -117,6 +117,7 @@ static float deep(float hz)             /* into the octave from 36 Hz */
+ }
+ void saws_chord(const int n[4])
+ {
++	TUNE(if (tune_pad()) { tune_chord(n); return; })
+ 	for (int t = 0; t < TONES; t++) {
+ 		W.to[t] = hz_of(n[t]);
+ 		if (W.env <= 0.0f)
+@@ -132,6 +133,7 @@ void saws_chord(const int n[4])
+ }
+ void saws_end(float s)
+ {
++	TUNE(if (tune_pad()) tune_chord(0);)
+ 	W.on = 0;
+ 	W.low_ms = W.low_new = 0;
+ 	W.rel = exp2_(-0.00996578f / (s > 0.05f ? s : 0.05f));
+@@ -146,6 +148,7 @@ void saws_how(int alone, int thin)
+ /* the bass, for so many ms: an octave below the pad's root, down to A0, or the fifth below that. Twelve seconds at most */
+ void saws_bass(int fifth, int ms)
+ {
++	TUNE(if (tune_pad()) { (void)unit(); return; })
+ 	W.low_next = fifth ? 0.25f * W.to[1] : 0.5f * W.to[0];
+ 	W.low_fall = 1.0f / (ms > 24000 ? 12000.0f : 0.5f * (float)ms);
+ 	W.low_new = ms > 12000 ? 12000 : ms;
+diff --git a/firmware/quadrants/pads.c b/firmware/quadrants/pads.c
+index 5b62d4e..b3cda50 100644
+--- a/firmware/quadrants/pads.c
++++ b/firmware/quadrants/pads.c
+@@ -20,11 +20,11 @@ static const struct { uint8_t n, root, lo, air, deep; } RANGE[KINDS] = {
+ 	[WAVES] = {3, 41, 55, AIR_WAVE, 0}, [REED] = {3, 53, 62, AIR_REED, 0}, [FLUTES] = {3, 48, 60, AIR_FLUTES, 0}, [BOWS] = {3, 36, 48, AIR_BOWS, 0},
+ 	[GLASS] = {3, 55, 67, AIR_GLASS, 0}, [TONES] = {3, 41, 55, AIR_TONES, 0}, [TURNS] = {3, 0, 57, 0, 0},
+ 	[SAWS] = {3, 0, 0, 0, 0}};
+-int pad_air(void) { return RANGE[KIND].air; }
++int pad_air(void) { return TUNE(tune_air)(RANGE[KIND].air); }
+ int pad_holds(void) { return HELD; }
+ void pads_worn(void)
+ {
+-	air_wear(RANGE[KIND].air);
++	air_wear(pad_air());
+ 	if (KIND != SAWS)
+ 		saws_end(1.5f);
+ }
+@@ -650,7 +650,7 @@ static void patch(float *c)
+ 	const float r = P.shape == 0 ? chr.r : P.shape == 1 ? change_s() : 0.25f;
+ 	if (pad_air())
+ 		air_shape(rise_s(), r);
+-	else if (KIND != SAWS) {
++	else if (KIND != SAWS TUNE(|| tune_pad())) {
+ 		gl_held(3, chr.a, chr.d, chr.s, r, count());
+ 		gl_held_tone(3, chr.f0, chr.f1, chr.ft);
+ 	}
+diff --git a/firmware/quadrants/percs.c b/firmware/quadrants/percs.c
+index 0c957bb..26ba931 100644
+--- a/firmware/quadrants/percs.c
++++ b/firmware/quadrants/percs.c
+@@ -36,14 +36,17 @@ static void play_next(void)
+ 	gl_hit h = queue[0].h;
+ 	h.vel *= guest.soft;
+ 	const int l = queue[0].l, v = (int)(127.0f * clamp01(h.vel));
+-	if (queue[0].what == KIT) {
++	const float said = h.note;
++	if (0 TUNE(|| tune_hit(l, queue[0].what == KIT ? 0 : queue[0].what == KNOCK ? 1 : 2, &h)))
++		;
++	else if (queue[0].what == KIT) {
+ 		h.vel *= KG[h.lane];
+ 		gl_kit_hit(1, &h);
+ 	} else if (queue[0].what == KNOCK)
+ 		gl_perc_hit(1, h.note, h.vel * PG[h.lane], h.lane);
+ 	else
+ 		gl_gong_hit(1, h.lane, h.note, h.vel);
+-	shown(l, h.note, v, queue[0].ms);
++	shown(l, (int)said, v, queue[0].ms);
+ 	waiting--;
+ 	for (int i = 0; i < waiting; i++)
+ 		queue[i] = queue[i + 1];
+diff --git a/firmware/quadrants/qd_core.h b/firmware/quadrants/qd_core.h
+index 32ed11c..881d994 100644
+--- a/firmware/quadrants/qd_core.h
++++ b/firmware/quadrants/qd_core.h
+@@ -159,6 +159,30 @@ void sea_land(int h, uint32_t k);       /* side A again, in harbor h, its first
+ 
+ /* ---- side.c: the other side of each harbor ---- */
+ #include "descents.h"
++/* ---- tune.c: the tuning page's (with QD_TUNE only) ---- */
++#ifdef QD_TUNE
++int tune_air(int own);
++int tune_pad(void);
++int tune_oct(int l);
++int tune_tex(int h);
++uint32_t tune_turn(int q, uint32_t k);
++void tune_worn(int q);
++void tune_ms(void);
++int tune_hit(int l, int what, gl_hit *h);
++int tune_strike(int l, int own, int soft, int note, float vel, float ring, float bright);
++int tune_kit(void);
++void tune_chord(const int *n);
++void tune_ds(int c, int note, int vel, int kind);
++const float *tune_ch(int q);
++const gl_patch *tune_patch(const gl_patch *p);
++void tune_around(int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v);
++void pads_worn(void);
++#define TUNE(x) x
++#define NOTUNE(x)
++#else
++#define TUNE(x)
++#define NOTUNE(x) x
++#endif
+ extern struct side_ {
+ 	uint8_t on;                     /* side B has the players */
+ 	uint8_t busy, soon, take;       /* the four bars over; they begin at the next bar line; side B takes the players now */
+diff --git a/firmware/quadrants/quadrants.c b/firmware/quadrants/quadrants.c
+index d5f5db0..1ae5071 100644
+--- a/firmware/quadrants/quadrants.c
++++ b/firmware/quadrants/quadrants.c
+@@ -77,7 +77,10 @@ uint32_t clock_ph, tick;
+ static uint32_t rng[QD_QUADS], now_ms, last_hit;
+ static uint8_t qn;                      /* the quadrant at work: whose dice */
+ static uint8_t start_now, wait_ms;
+-static uint8_t hush[QD_QUADS];          /* ms until a part may start notes: its new voice is still coming in */
++#ifndef QD_TUNE
++static
++#endif
++uint8_t hush[QD_QUADS];          /* ms until a part may start notes: its new voice is still coming in */
+ static uint8_t rest_[QD_QUADS];         /* it sits this sixteenth out: the next is its first */
+ static uint8_t began;                   /* parts (bits) with a note begun in this sixteenth */
+ static uint8_t since, jobs;             /* ms since a sixteenth began; due: 1 and 2 the sea's sums, 4 the patch, 8 handing it to Glag */
+@@ -427,6 +430,7 @@ void on(int l, int note, int vel, int ms)
+ 			perc_drum(l ? 2 : 10, note - 12, 0.006f * (float)vel, l ? 0.08f : 0.16f);
+ 		perc_tap(l, (float)vel * (1.0f / 127.0f));
+ 	}
++	TUNE(if (note + tune_oct(l) >= 12 && note + tune_oct(l) <= 108) note += tune_oct(l);)
+ 	off(l);
+ 	if (l >= 3 * QD_LANES && pad_air())
+ 		air_note(l - 3 * QD_LANES, note, vel);
+@@ -589,7 +593,7 @@ static void parts(void)
+ 				due[q] = AFTER[q] + 1;
+ 			}
+ 			if (due[q] && --due[q] == 0 && !rest_[q])
+-				ps[q]->step(remixed(q, k));
++				ps[q]->step(remixed(q, TUNE(tune_turn(q, k)) NOTUNE(k)));
+ 		}
+ 		if (since == AFTER[q]) {
+ 			beat_of(q, vw.step - 1u);
+@@ -633,7 +637,7 @@ static void patch(void)
+ static void post(void)
+ {
+ 	patch();
+-	gl_post_patch(&pt);
++	gl_post_patch(TUNE(tune_patch)(&pt));
+ }
+ 
+ /* side B's ms (side.c): the same clock and the same jobs, its own notes */
+@@ -676,13 +680,14 @@ static void ms_b(void)
+ 			pt.g[GP_TEMPO] = vw.bpm < 120.0f ? (vw.bpm - 20.0f) * 0.01f : 1.0f;
+ 			jobs |= 8;
+ 		} else
+-			gl_post_patch(&pt);
++			gl_post_patch(TUNE(tune_patch)(&pt));
+ 	}
+ 	now_ms++;
+ }
+ static void ms(void)
+ {
+ 	panel_ms();
++	TUNE(tune_ms();)
+ 	if (side.on) {
+ 		ms_b();
+ 		return;
+@@ -782,7 +787,7 @@ static void ms(void)
+ 			patch();
+ 			jobs |= 8;
+ 		} else
+-			gl_post_patch(&pt);
++			gl_post_patch(TUNE(tune_patch)(&pt));
+ 	}
+ 	soon_ms();
+ 	if (deal.at)
+@@ -796,6 +801,7 @@ static void wear(int q, int p)
+ 	const preset_def *d = ps[q] = &QUAD[q][p];
+ 	vw.preset[q] = (uint8_t)p;
+ 	pt.voice[q] = d->voice;
++	TUNE(tune_worn(q);)
+ 	pt.ch[q][CP_LEVEL] = d->level;
+ 	pt.ch[q][CP_CHAR] = d->chr;
+ 	pt.ch[q][CP_ECHO] = d->echo;
+diff --git a/firmware/quadrants/texs.c b/firmware/quadrants/texs.c
+index ac48479..e03c2b3 100644
+--- a/firmware/quadrants/texs.c
++++ b/firmware/quadrants/texs.c
+@@ -724,21 +724,19 @@ static __attribute__((noinline)) void others(float *hl, float *hr, float *e, flo
+ {
+ 	room_mix(hl, hr, e, v);
+ 	if (drums_busy())
+-		drums_mix(hl, hr, e, v);
++		TUNE(tune_around(1, drums_mix, hl, hr, e, v)) NOTUNE(drums_mix(hl, hr, e, v));
+ 	if (airs_busy())
+-		airs_mix(hl, hr, e, v);
++		TUNE(tune_around(3, airs_mix, hl, hr, e, v)) NOTUNE(airs_mix(hl, hr, e, v));
+ 	if (saws_on)
+-		saws_mix(hl, hr, e, v);
++		TUNE(tune_around(3, saws_mix, hl, hr, e, v)) NOTUNE(saws_mix(hl, hr, e, v));
+ 	if (bells_on)
+-		bells_mix(hl, hr, e, v);
++		TUNE(tune_around(2, bells_mix, hl, hr, e, v)) NOTUNE(bells_mix(hl, hr, e, v));
+ 	if (side.dirt > 0.001f)
+ 		side_mix(hl, hr);
+ }
+-static void mix(float *hl, float *hr, float *e, float *v, int n)
++static void mix_own(float *hl, float *hr, float *e, float *v)
+ {
+-	(void)n;                                /* (24: a ms) */
+ 	const int kind = KIND;
+-	others(hl, hr, e, v);
+ 	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
+ 		had = 0;
+ 		return;
+@@ -816,6 +814,12 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
+ 		for (int i = 0; i < 12; i++)
+ 			e[2 * i] += es * mid[i];
+ }
++static void mix(float *hl, float *hr, float *e, float *v, int n)
++{
++	(void)n;                                /* (24: a ms) */
++	others(hl, hr, e, v);
++	TUNE(tune_around(2, mix_own, hl, hr, e, v)) NOTUNE(mix_own(hl, hr, e, v));
++}
+ void tex_init(void)
+ {
+ 	gl_ext_pre = mix;
+diff --git a/firmware/quadrants/tune.c b/firmware/quadrants/tune.c
+new file mode 100644
+index 0000000..031a3af
+--- /dev/null
++++ b/firmware/quadrants/tune.c
+@@ -0,0 +1,507 @@
++/* SPDX-License-Identifier: MIT
++ * tune.h: how. Each hook does nothing for a part nobody has touched, so an untouched harbor is the firmware's to the sample. */
++#include "qd_core.h"
++#include "tune.h"
++#include "tune_filter.h"
++#include "tune_match.h"
++#define A 3
++void tune_light(int kit, int role, int soft, int note, float vel, float ring, float bright);    /* kits.c */
++void tune_light_levels(int kit, const float *c, float g);
++tn_track TN[TN_SETS][4];
++static uint8_t any[TN_SETS];
++static const tn_track SAME = {-1, -1, 0, 0, 0, 0, 1.0f, 0, 0, 0, 0, 0, 0, -1.0f};
++void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
++void d_gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
++float d_gl_tune_g(int c);
++
++static struct {
++	uint8_t tex_now;
++	int16_t voice[4], kit;          /* what is on now, as in tn_track; and is the part played here for a descent? */
++	uint8_t took[4];
++	uint8_t open[4][8];             /* its notes that sound */
++	uint8_t was_ds;
++	tune_eq eq[4];                  /* what does not come through a channel of Glag's: light drums, light pads, textures */
++	gl_patch o;
++	float g[4], match[4], level[4];
++	uint32_t bar;
++	uint8_t thrown;
++} U;
++/* a level (its loudness goes as its square) in dB */
++static float db2(float x)
++{
++	union { float f; uint32_t u; } a = {x < 0.001f ? 0.001f : x};
++	const int e = (int)(a.u >> 23) - 127;
++	a.u = (a.u & 0x7FFFFFu) | 0x3F800000u;
++	const float m = a.f - 1.0f;
++	return 12.0412f * ((float)e + m * (1.4249f + m * (-0.5826f + m * 0.1577f)));
++}
++static float db(float x) { return exp2_(x * 0.16609640f); }
++static int ds_here(void) { return side.on && ds.on; }
++int tune_set_now(int q)
++{
++	if (side.on)
++		return ds.on && !vw.side ? (int)vw.harbor + (ds.st >= DS_FALLING ? 16 : 0) : -1;
++	return sea.at[q] < 16 ? sea.at[q] : -1;
++}
++static const tn_track *cur(int q)
++{
++	const int s = tune_set_now(q);
++	return s < 0 || !any[s] ? &SAME : &TN[s][q];
++}
++void tune_init(void)
++{
++	for (int s = 0; s < TN_SETS; s++) {
++		any[s] = 0;
++		for (int q = 0; q < 4; q++)
++			TN[s][q] = SAME;
++	}
++	for (int q = 0; q < 4; q++) {
++		U.voice[q] = -1;
++		U.took[q] = 0;
++		U.g[q] = 1.0f;
++		U.eq[q].on = 0;
++	}
++	U.kit = -1;
++}
++void tune_set(int set, int q, int f, float v)
++{
++	if ((unsigned)set >= TN_SETS || (unsigned)q >= 4u)
++		return;
++	tn_track *t = &TN[set][q];
++	any[set] = 1;
++	switch (f) {
++	case 0:
++		U.tex_now |= q == 2 && t->voice != (int16_t)v;
++		t->voice = (int16_t)v;
++		break;
++	case 1: t->kit = (int16_t)v; break;
++	case 2: t->mute = v != 0.0f; break;
++	case 3: t->rot = (uint8_t)v; break;
++	case 4: t->turn = (uint8_t)v & 15u; break;
++	case 5: t->oct = (int8_t)v; break;
++	case 6: t->gain = v; break;
++	case 7: t->lp = v; break;
++	case 8: t->hp = v; break;
++	case 9: t->tone = v; break;
++	case 10: t->len = v; break;
++	case 11: t->echo = v; break;
++	case 12: t->verb = v; break;
++	case 13: t->chr = v; break;
++	default:
++		U.tex_now |= q == 2 && t->voice >= 0;
++		*t = SAME;
++	}
++	patch_soon();
++}
++
++/* ---- side A's parts ---- */
++static int lent_(void) { return guest.on >= 1 && guest.on <= 5; }     /* (rocker.c: a visitor brought its own voice) */
++static int voice_for(int q) { return ds_here() ? U.voice[q] : q == 0 && lent_() ? -1 : cur(q)->voice; }
++/* the light pad that sounds, 0 none, given the preset's */
++int tune_air(int own) { const int v = side.on ? -1 : U.voice[3]; return v < 0 ? own : v >= TN_AIR ? v - TN_AIR : 0; }
++int tune_pad(void) { return !side.on && U.voice[3] >= 0; }
++int tune_oct(int l) { return side.on ? 0 : 12 * cur(l / QD_LANES)->oct; }
++int tune_tex(int h) { return h < 16 && any[h] ? TN[h][2].voice : -1; }
++uint32_t tune_turn(int q, uint32_t k) { return q == 1 && !side.on ? k + cur(1)->turn : k; }
++/* a part puts its preset on: from now on with its new harbor's instrument */
++void tune_worn(int q)
++{
++	U.voice[q] = (int16_t)voice_for(q);
++	if (q == 1)
++		U.kit = cur(1)->kit;
++}
++extern uint8_t hush[QD_QUADS];
++static void ds_quiet(int c)
++{
++	for (int i = 0; i < 8; i++) {
++		if (U.open[c][i])
++			gl_midi_note(c, U.open[c][i], 0);
++		U.open[c][i] = 0;
++	}
++}
++static int ds_wants(int c);
++void tune_ms(void)
++{
++	const uint32_t bar = (vw.step - 1u) / 16u;
++	if (bar != U.bar) {
++		U.bar = bar;
++		U.thrown = (uint8_t)((bar * 2654435761u >> 13) % 3u);
++	}
++	if (ds_here()) {
++		U.was_ds = 1;
++		for (int c = 0; c < 4; c++) {
++			const int w = ds_wants(c), v = w ? cur(c)->voice : -1;
++			if (w != U.took[c] || (w && v != U.voice[c])) {
++				ds_quiet(c);
++				U.took[c] = (uint8_t)w;
++				U.voice[c] = (int16_t)v;
++				patch_soon();
++			}
++		}
++		return;
++	}
++	if (U.was_ds) {
++		U.was_ds = 0;
++		for (int c = 0; c < 4; c++) {
++			ds_quiet(c);
++			U.took[c] = 0;
++			U.voice[c] = -1;
++#ifdef QD_DESCENTS
++			d_gl_tune(c, 1.0f, 0, 0, 0, 0, 0, 0);
++#endif
++		}
++	}
++	if (side.on)
++		return;
++	if (U.tex_now) {
++		U.tex_now = 0;
++		const int p = sea_wanted(2);
++		if (p != QD_NONE && p != vw.preset[2])
++			swap_to(2, p);
++	}
++	if (U.kit >= TN_LIGHT)
++		tune_light_levels(U.kit - TN_LIGHT, U.o.ch[1], 1.0f);
++	for (int q = 0; q < 4; q++) {
++		if (q == 2)
++			continue;
++		if (q == 1 ? U.kit == cur(1)->kit : U.voice[q] == voice_for(q))
++			continue;
++		if (qd_now() < 40u) {           /* (nothing has played yet) */
++			tune_worn(q);
++			if (q == 3)
++				pads_worn();
++			patch_soon();
++			continue;
++		}
++		const int rest = hush[q];
++		for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++)
++			let_go(l);
++		if (q == 3)
++			air_wear(0);
++		tune_worn(q);
++		if (q == 3 && !rest)
++			part_again(3);
++		else if (q == 3)
++			pads_worn();
++		hush[q] = rest > 45 ? (uint8_t)rest : 45;
++		patch_soon();
++	}
++}
++
++/* ---- the drums ---- */
++/* the Kit's lanes: 0 kick, 1 snare, 2 hat, 3 clank, 4 tissue, 5 Nord, 6 open hat, 7 ghost, 8 roll, 9 squashed, 10 tom: the
++ * kick's place, the snare's or the hat's */
++static const uint8_t ROLE[11] = {0, 1, 2, 1, 2, 1, 2, 1, 1, 1, 0};
++static int rot_now(const tn_track *t) { return t->rot < 3 ? t->rot : t->rot == 3 ? (int)(U.bar % 3u) : t->rot == 4 ? (int)(U.bar / 4u % 3u) : U.thrown; }
++static int fold(int note, int lo) { return lo + ((note - lo) % 12 + 12) % 12; }
++static int lane_rot(int lane, int r)            /* (glag_kit.h's) */
++{
++	for (; r > 0; r--)
++		lane = lane == 0 ? 1 : lane == 1 || lane == 9 || lane == 7 ? 2 : lane == 2 || lane == 6 ? 0 : lane;
++	return lane;
++}
++/* a hit on channel c in whatever kit is on: for the kick's, the snare's or the hat's place. h: the Kit's own hit, if it was one */
++static void struck_(int c, int kit, int role, int soft, int note, float vel, const gl_hit *h, float ring, float bright)
++{
++	static const float KG[11] = {0.60f, 1.10f, 1.0f, 2.0f, 1.6f, 1.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.9f};       /* (percs.c) */
++	if (kit < TN_LITE) {
++		gl_hit x = h ? *h : (gl_hit){role == 0 ? 0 : role == 2 ? 2 : soft ? 7 : 1, 0, fold(note, role == 0 ? 33 : role == 1 ? 48 : 72), vel,
++			role == 0 ? 0.40f : 0.45f, role == 0 ? 0.35f : role == 1 ? 0.22f : 0.12f, 0.3f};
++		x.vel *= KG[x.lane];
++		gl_kit_hit(c, &x);
++	} else if (kit < TN_LIGHT) {
++		static const uint8_t N[3][3][2] = {{{36, 36}, {38, 37}, {42, 42}}, {{36, 36}, {38, 40}, {42, 42}}, {{36, 36}, {38, 38}, {42, 42}}};
++		int v = (int)(118.0f * clamp01(vel) * (soft ? 0.7f : 1.0f));
++		gl_midi_note(c, N[(kit - TN_LITE) % 3][role][soft], v < 1 ? 1 : v);
++	} else
++		tune_light(kit - TN_LIGHT, role, soft, note, vel, ring, bright);
++}
++/* one of Glag's hits is due (percs.c): 1 when it is played here. what: 0 the Kit, 1 a knock, 2 a gong */
++int tune_hit(int l, int what, gl_hit *h)
++{
++	const tn_track *t = cur(1);
++	const int r = rot_now(t);
++	if (side.on || (U.kit < 0 && !r))
++		return 0;
++	if (U.kit < 0 && what) {                /* (its own woods and gongs, in other places) */
++		if (what == 1)
++			h->lane = (uint8_t)((h->lane + r) & 3);
++		else
++			h->lane = (uint8_t)((h->lane + r) & 1);
++		return 0;
++	}
++	const int kit = U.kit < 0 ? 0 : U.kit;
++	if (what == 0) {
++		const uint8_t lane = (uint8_t)lane_rot(h->lane, r);
++		if (lane != h->lane) {
++			h->note = (float)fold((int)h->note, lane == 0 ? 33 : lane == 1 ? 48 : 60);
++			h->lane = lane;
++		}
++		struck_(1, kit, ROLE[lane], lane == 7, (int)h->note, h->vel, kit < TN_LITE ? h : 0, 1.0f, 1.0f);
++	} else
++		struck_(1, kit, (l - A + r) % 3, 0, (int)h->note, h->vel, 0, 1.0f, 1.0f);
++	return 1;
++}
++/* one of the light drums' (kits.c), of the kit own: the same */
++int tune_strike(int l, int own, int soft, int note, float vel, float ring, float bright)
++{
++	const int r = rot_now(cur(1));
++	if (side.on || (U.kit < 0 && !r))
++		return 0;
++	struck_(1, U.kit < 0 ? TN_LIGHT + own : U.kit, (l - A + r) % 3, soft, note, vel, 0, ring, bright);
++	return 1;
++}
++/* Off-world's chord, for another instrument than its saws; 0: let go */
++void tune_chord(const int *n)
++{
++	static uint8_t was[4];
++	for (int i = 0; i < 4; i++) {
++		const int to = n ? n[i] + 12 * cur(3)->oct : 0;
++		if (was[i] == to)
++			continue;
++		if (tune_air(0)) {
++			if (i < 3 && !to)
++				air_end(i);
++			else if (i < 3)
++				air_note(i, to, 90);
++		} else {
++			if (was[i])
++				gl_midi_note(3, was[i], 0);
++			if (to)
++				gl_midi_note(3, to, 90);
++		}
++		was[i] = (uint8_t)to;
++	}
++}
++int tune_kit(void) { return side.on ? -1 : U.kit; }
++
++static int kit_voice(int kit) { return kit < 0 ? -1 : kit < TN_LITE ? GV_KIT : kit == TN_LITE ? GV_LITEKIT : kit == TN_LITE + 1 ? GV_BRUSH : kit == TN_LITE + 2 ? GV_PULSE : GV_MARIMBA; }
++/* ---- a descent's parts: what the second Glag plays there, given to this one's channel ---- */
++#ifdef QD_DESCENTS
++int ds_tune_voice(int c);               /* descents.c: a channel's instrument, and its live settings */
++const float *ds_tune_ch(int c);
++float ds_tune_g(int i);
++int ds_tune_space(int i);
++void ds_tune_kit(int c, int kit, int rot);
++static int is_drum(int v) { return v == GV_KIT || v == GV_LITEKIT || v == GV_BRUSH || v == GV_PULSE || v == GV_PERC; }
++static int ds_wants(int c)
++{
++	const tn_track *t = cur(c);
++	const int own = ds_tune_voice(c);
++	if (is_drum(own))
++		return (t->kit >= 0 && kit_voice(t->kit) != own) || (t->rot && own != GV_KIT);
++	return t->voice >= 0 || t->oct || t->len != 0.0f || t->chr >= 0.0f;
++}
++int tune_heard;                         /* (whose note it is: for the tuning page's score) */
++void tune_ds(int c, int note, int vel, int kind)
++{
++	tune_heard = c;
++	if (!ds_here() || !U.took[c])
++		return;
++	const tn_track *t = cur(c);
++	if (kind == 3) {
++		static const uint8_t WHO[16] = {0, 1, 1, 1, 1, 0, 2, 0, 2, 1, 2, 0, 0, 2, 0, 2};       /* (GM 36 .. 51) */
++		const int role = note >= 36 && note < 52 ? WHO[note - 36] : 2;
++		struck_(c, t->kit < 0 ? TN_LITE + 1 : t->kit, (role + rot_now(t)) % 3, note == 37, note, (float)vel * (1.0f / 127.0f), 0, 1.0f, 1.0f);
++		return;
++	}
++	note += 12 * t->oct;
++	int at = -1;
++	for (int i = 0; i < 8; i++)
++		at = U.open[c][i] == note ? i : at;
++	if (vel == 0) {
++		if (note == 12 * t->oct)
++			ds_quiet(c);
++		else if (at >= 0) {
++			gl_midi_note(c, note, 0);
++			U.open[c][at] = 0;
++		}
++		return;
++	}
++	if (at >= 0)
++		gl_midi_note(c, note, 0);
++	for (int i = 0; i < 8 && at < 0; i++)
++		at = U.open[c][i] ? -1 : i;
++	at = at < 0 ? 0 : at;
++	U.open[c][at] = (uint8_t)note;
++	const float v = ((float)vel * (1.0f / 127.0f) - 0.3f) * (1.0f / 0.7f);
++	gl_midi_note(c, note, v < 0.02f ? 2 : (int)(127.0f * v));
++}
++static void ds_patch(gl_patch *o)
++{
++	for (int c = 0; c < 4; c++) {
++		const tn_track *t = cur(c);
++		const int own = ds_tune_voice(c), drum = is_drum(own), light = drum && t->kit >= TN_LIGHT;
++		const float user = t->mute ? 0.0f : t->gain;
++		U.match[c] = 0.0f;
++		if (!U.took[c]) {
++			if (own == GV_KIT && t->kit >= 0 && t->kit < TN_LITE)
++				U.match[c] = M_DS_KIT[0][t->kit];
++			d_gl_tune(c, user * db(U.match[c]), t->lp, t->hp, t->tone, t->echo, t->verb, 0);
++			if (own == GV_KIT)
++				ds_tune_kit(c, t->kit >= 0 && t->kit < TN_LITE ? t->kit : -1, t->rot ? rot_now(t) : -1);
++			o->ch[c][CP_LEVEL] = 0.0f;
++			continue;
++		}
++		const int v = drum ? t->kit < 0 ? own : kit_voice(t->kit) : t->voice < 0 ? own : t->voice, pad = !drum && vw.preset[3] < 255 && ds_tune_ch(c)[CP_LENGTH] > 0.6f;
++		const float *p = ds_tune_ch(c);
++		if (drum)
++			U.match[c] = M_DS_KIT[own != GV_KIT][t->kit < 0 ? TN_LITE + 1 : t->kit];
++		else if (t->voice >= 0 && t->voice != own)
++			U.match[c] = M_VOICE[pad][own] - M_VOICE[pad][v];
++		d_gl_tune(c, 1.0f, 0, 0, 0, 0, 0, 1);
++		o->voice[c] = (uint8_t)v;
++		for (int i = 0; i < GL_NCP; i++)
++			o->ch[c][i] = p[i];
++		o->ch[c][CP_LEVEL] = light ? 0.0f : 1.0f;
++		o->ch[c][CP_LENGTH] = clamp01(p[CP_LENGTH] + t->len);
++		o->ch[c][CP_CHAR] = t->chr >= 0.0f ? t->chr : p[CP_CHAR];
++		if (drum && t->kit >= 0 && t->kit < TN_LITE)
++			o->space[GL_SP_KIT] = (uint8_t)t->kit;
++		const float g = 2.8f * d_gl_tune_g(c) * user * db(U.match[c]);
++		if (light) {
++			U.g[1] = 1.0f;
++			te_set(&U.eq[1], 1.0f, t->lp, t->hp);
++			tune_light_levels(t->kit - TN_LIGHT, o->ch[c], g);
++		} else
++			gl_tune(c, g, t->lp, t->hp, t->tone, t->echo, t->verb, 0);
++	}
++	o->g[GP_DELAY] = ds_tune_g(GP_DELAY);
++	o->g[GP_REVERB] = ds_tune_g(GP_REVERB);
++	o->space[GL_SP_ECHO] = (uint8_t)ds_tune_space(GL_SP_ECHO);
++}
++#else
++static int ds_wants(int c) { (void)c; return 0; }
++static void ds_patch(gl_patch *o) { (void)o; }
++#endif
++
++/* ---- the patch, on its way to Glag ---- */
++const float *tune_ch(int q)             /* (for what is made here: the light pads and drums) */
++{
++	const int s = tune_set_now(q);
++	return s >= 0 && any[s] && !side.on ? U.o.ch[q] : pt.ch[q];
++}
++const gl_patch *tune_patch(const gl_patch *p)
++{
++	int s = 0;
++	for (int q = 0; q < 4; q++) {
++		const int n = tune_set_now(q);
++		s |= n >= 0 && any[n];
++		U.match[q] = 0.0f;
++	}
++	if (!s && !U.took[0] && !U.took[1] && !U.took[2] && !U.took[3]) {
++		for (int q = 0; q < 4; q++) {
++			gl_tune(q, 1.0f, 0, 0, 0, 0, 0, 0);
++			if (U.eq[q].on)
++				te_set(&U.eq[q], 1.0f, 0, 0);
++		}
++		return p;
++	}
++	gl_patch *o = &U.o;
++	*o = *p;
++	if (side.on) {
++		if (ds.on)
++			ds_patch(o);
++		return o;
++	}
++	for (int q = 0; q < 4; q++) {
++		const tn_track *t = cur(q);
++		const int v = U.voice[q], kind = vw.preset[q];
++		float *c = o->ch[q], g = t->mute ? 0.0f : t->gain;
++		if (q == 0 && v >= 0) {
++			U.match[0] = M_ARP[kind] - M_VOICE[0][v] - db2(ARP[kind].level);
++			o->voice[0] = (uint8_t)v;
++		} else if (q == 3 && v >= 0) {
++			const int held = kind != 4 && kind != 5 && kind != 16;
++			const float mod = PAD[kind].level > 0.0f ? c[CP_LEVEL] / PAD[kind].level : 0.0f;
++			if (v >= TN_AIR) {
++				const int k = AIR_AT[v - TN_AIR];
++				c[CP_LEVEL] = PAD[k].level * mod;
++				U.match[3] = M_PAD[kind] - M_AIR[held ? 0 : 1][v - TN_AIR];
++				o->voice[3] = GV_MARIMBA;
++			} else {
++				c[CP_LEVEL] = 0.45f * mod;
++				U.match[3] = M_PAD[kind] - M_VOICE[held ? 1 : 2][v];
++				o->voice[3] = (uint8_t)v;
++			}
++		} else if (q == 1 && U.kit >= 0) {
++			const float mod = c[CP_LEVEL] / PERC[kind].level;
++			U.match[1] = M_PERC[kind] - M_KIT[kind == 0 || kind == 4 ? 0 : kind == 1 ? 2 : 1][U.kit];
++			c[CP_LEVEL] = 0.70f * mod;
++			o->voice[1] = (uint8_t)kit_voice(U.kit);
++			if (U.kit < TN_LITE)
++				o->space[GL_SP_KIT] = (uint8_t)U.kit;
++			c[CP_TONE] = c[CP_LENGTH] = 0.5f;
++		}
++		U.level[q] = c[CP_LEVEL];
++		if (t->chr >= 0.0f)
++			c[CP_CHAR] = t->chr;
++		c[CP_LENGTH] = clamp01(c[CP_LENGTH] + t->len);
++		/* (what is made here takes these from the patch; Glag's channels from the call below, past their smoothing) */
++		const int here = q == 1 ? U.kit >= TN_LIGHT || (U.kit < 0 && kind >= QD_HEAVY) : q == 2 ? 1 : v >= 0 ? v >= TN_AIR : q == 3 && pad_air();
++		if (here) {
++			c[CP_TONE] = clamp01(c[CP_TONE] + t->tone);
++			c[CP_ECHO] = clamp01(c[CP_ECHO] + t->echo);
++			c[CP_VERB] = clamp01(c[CP_VERB] + t->verb);
++		}
++		g *= db(U.match[q]);
++		U.g[q] = g;
++		if (q && (here || U.eq[q].on))
++			te_set(&U.eq[q], g, t->lp, t->hp);
++		gl_tune(q, g, t->lp, t->hp, here && q != 2 ? 0.0f : t->tone, here && q != 2 ? 0.0f : t->echo, here && q != 2 ? 0.0f : t->verb, 0);
++	}
++	return o;
++}
++
++/* ---- what is made here, into the mix through its part's cuts ---- */
++void tune_around(int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v)
++{
++	tune_eq *t = &U.eq[q];
++#ifdef TE_BARE
++	if (t->lpt >= 9000.0f && t->hpt == 0.0f && t->gt > 0.0f) {
++		mix(hl, hr, e, v);
++		return;
++	}
++#endif
++	if (!te_tick(t)) {
++		mix(hl, hr, e, v);
++		return;
++	}
++	float was[4][24], *to[4] = {hl, hr, e, v};
++	const int n[4] = {24, 24, 24, 24};
++	for (int j = 0; j < 4; j++)
++		for (int i = 0; i < n[j]; i++)
++			was[j][i] = to[j][i];
++	mix(hl, hr, e, v);
++	for (int j = 0; j < 2; j++) {
++		float d[24];
++		for (int i = 0; i < 24; i++)
++			d[i] = to[j][i] - was[j][i];
++		te_run(t, j, d, 24);
++		for (int i = 0; i < 24; i++)
++			to[j][i] = was[j][i] + d[i];
++	}
++	/* the sends take every other sample: the same cuts, by a copy of the filter that runs on their own */
++	static tune_eq side_[4][2];
++	for (int j = 2; j < 4; j++) {
++		tune_eq *u = &side_[q][j - 2];
++		const float s1 = u->s1[0], s2 = u->s2[0], l = u->l[0];
++		*u = *t;
++		u->s1[0] = s1;
++		u->s2[0] = s2;
++		u->l[0] = l;
++		float d[24];
++		for (int i = 0; i < 24; i++)
++			d[i] = to[j][i] - was[j][i];
++		te_run(u, 0, d, 24);
++		for (int i = 0; i < 24; i++)
++			to[j][i] = was[j][i] + d[i];
++	}
++	te_done(t);
++}
++float tune_match(int q) { return U.match[q & 3]; }
++float tune_level(int q) { return U.level[q & 3]; }
++int tune_took(int q) { return U.took[q & 3]; }
++int tune_voice_now(int q) { return U.voice[q & 3]; }
++/* (host/t/cyc.c weighs a hit of each kit) */
++void tune_probe(int kit, int role, int soft, float vel) { struck_(1, kit, role, soft, role == 0 ? 36 : role == 1 ? 50 : 74, vel, 0, 1.0f, 1.0f); }
+diff --git a/firmware/quadrants/tune.h b/firmware/quadrants/tune.h
+new file mode 100644
+index 0000000..3fd3fca
+--- /dev/null
++++ b/firmware/quadrants/tune.h
+@@ -0,0 +1,26 @@
++/* SPDX-License-Identifier: MIT
++ * The tuning page's overrides: which instrument plays each of a harbor's four parts, its level, cuts and sends, the
++ * drums' kit, how they trade places and how far the rhythm is turned. The notes stay as they are. With QD_TUNE only. */
++#ifndef TUNE_H
++#define TUNE_H
++#include <stdint.h>
++#define TN_SETS 32                      /* side A's harbors; and from 16 on, a descent's second half */
++#define TN_AIR 100                      /* voice: a Glag voice, or this and a light pad (airs.c), or -1, its own */
++#define TN_LITE 20                      /* kit: Glag's Kit in one of its 15 tunings; from here on the Lite Kit, the brushes, the Pulse */
++#define TN_LIGHT 30                     /* and light drums: the 14 kits of kits.c, then the tiny ones */
++#define TN_TINY 8
++typedef struct {
++	int16_t voice, kit;             /* -1: its own. A texture's voice is its kind, 0..4 */
++	uint8_t mute, rot, turn;        /* rot: 1, 2; 3 each bar, 4 each four bars, 5 a throw each bar; turn: sixteenths */
++	int8_t oct;
++	float gain, lp, hp;             /* 1, 0, 0 */
++	float tone, len, echo, verb;    /* added to the harbor's */
++	float chr;                      /* 0..1, or -1, the harbor's */
++} tn_track;
++extern tn_track TN[TN_SETS][4];
++void tune_init(void);
++void tune_set(int set, int track, int field, float v);
++int tune_set_now(int track);            /* whose settings it plays with, -1 none */
++float tune_match(int track);            /* the gain that makes its other instrument as loud, dB */
++float tune_level(int track);            /* the level that a table would have for it, 0..1 */
++#endif
+diff --git a/firmware/quadrants/tune_cost.h b/firmware/quadrants/tune_cost.h
+new file mode 100644
+index 0000000..650a19c
+--- /dev/null
++++ b/firmware/quadrants/tune_cost.h
+@@ -0,0 +1,9 @@
++/* measured on the model of the SP-1's processor, in hundredths of it: an instrument waiting, one that sounds, each of its notes, a high
++ * cut and a low cut on it; a kit waiting, and what a hit takes in all (hundredths times ms) and at most: kick, snare, hat, soft. (cyc/table.py) */
++static const float T_IDLE[64] = {0.36f, 1.59f, 0.18f, 0.18f, 0.19f, 0.11f, 0.08f, 0.58f, 0.18f, 0.32f, 0.14f, 0.08f, 0.13f, 0.33f, 0.29f, 0.00f, 4.78f, 0.18f, 0.22f, 0.31f, 0.14f, 0.00f, 0.28f, 0.32f, 0.00f, 0.00f, 0.00f, 1.00f, 0.28f, 0.21f, 0.26f, 2.36f, 0.21f, 0.00f, 0.33f, 0.18f, 0.33f, 0.29f, 0.25f, 0.00f, 0.42f, 0.00f, 0.41f, 0.45f, 0.41f}, T_ON[64] = {2.40f, 3.34f, 3.57f, 1.65f, 1.66f, 2.56f, 1.59f, 2.77f, 1.66f, 2.82f, 1.61f, 2.52f, 1.75f, 2.76f, 2.86f, 0.00f, 5.43f, 2.32f, 1.80f, 2.78f, 4.95f, 4.48f, 3.53f, 3.57f, 0.00f, 0.00f, 0.00f, 3.50f, 2.14f, 2.40f, 1.72f, 4.85f, 3.47f, 0.00f, 2.47f, 1.69f, 2.47f, 2.40f, 2.06f, 0.00f, 2.16f, 0.00f, 2.26f, 3.02f, 3.88f},
++	T_NOTE[64] = {1.49f, 0.97f, 0.00f, 1.13f, 1.13f, 0.92f, 1.26f, 0.85f, 1.13f, 1.60f, 1.73f, 1.08f, 0.95f, 1.65f, 1.20f, 0.00f, 1.57f, 1.94f, 2.50f, 4.01f, 0.00f, 0.00f, 1.14f, 1.12f, 0.00f, 0.00f, 0.00f, 1.58f, 1.73f, 1.64f, 2.52f, 1.64f, 1.27f, 0.00f, 2.10f, 1.94f, 2.41f, 2.57f, 1.75f, 0.00f, 1.34f, 0.00f, 1.56f, 1.56f, 1.78f},
++	T_HC[64] = {2.9f, 2.9f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 2.9f, 1.5f, 1.5f, 1.5f, 2.9f, 2.9f, 0.0f, 2.9f, 1.5f, 1.5f, 2.9f, 1.5f, 1.5f, 2.9f, 2.9f, 0.0f, 0.0f, 0.0f, 2.9f, 2.9f, 1.5f, 1.5f, 2.9f, 2.9f, 0.0f, 1.5f, 1.5f, 1.5f, 1.5f, 1.5f, 0.0f, 2.9f, 0.0f, 2.9f, 2.9f, 2.9f},
++	T_LC[64] = {2.0f, 2.0f, 1.1f, 1.1f, 1.1f, 1.1f, 1.1f, 1.1f, 1.1f, 2.0f, 1.1f, 1.1f, 1.1f, 2.0f, 2.0f, 0.0f, 2.0f, 1.1f, 1.1f, 2.0f, 1.1f, 1.1f, 2.0f, 2.0f, 0.0f, 0.0f, 0.0f, 2.0f, 2.0f, 1.1f, 1.1f, 2.0f, 2.0f, 0.0f, 1.1f, 1.1f, 1.1f, 1.1f, 1.1f, 0.0f, 2.0f, 0.0f, 2.0f, 2.0f, 2.0f};
++static const float K_IDLE[64] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4.9f, 3.5f, 0.7f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f, 1.3f};
++static const float K_SUM[64][4] = {{1006, 1409, 667, 1046}, {1001, 1273, 803, 1009}, {999, 1519, 1080, 2186}, {1007, 1524, 829, 1491}, {1007, 1524, 829, 1491}, {1006, 1528, 603, 1206}, {809, 1072, 492, 835}, {654, 1182, 504, 875}, {1006, 1344, 672, 1039}, {1006, 1344, 553, 1041}, {1006, 1344, 672, 1039}, {654, 1182, 503, 1076}, {1006, 1344, 554, 1041}, {1006, 1344, 562, 1041}, {1007, 1524, 829, 1491}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {764, 1211, 195, 112}, {454, 582, 208, 707}, {905, 3070, 724, 2863}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}, {653, 577, 293, 776}, {499, 555, 125, 870}, {663, 885, 332, 92}, {637, 462, 180, 378}, {847, 807, 169, 235}, {540, 365, 287, 92}, {575, 191, 174, 192}, {918, 1111, 666, 1289}, {666, 1107, 605, 1446}, {636, 1025, 777, 1660}, {173, 150, 275, 172}, {566, 275, 281, 285}, {440, 627, 501, 959}, {727, 1177, 732, 1483}, {638, 326, 83, 177}, {728, 730, 146, 92}, {457, 316, 67, 137}, {623, 365, 158, 182}, {537, 392, 149, 644}, {637, 777, 327, 129}, {634, 385, 89, 336}, {637, 576, 99, 203}};
++static const float K_TOP[64][4] = {{6.8f, 8.3f, 10.4f, 7.2f}, {7.1f, 8.0f, 10.0f, 6.9f}, {6.6f, 8.3f, 11.5f, 11.5f}, {7.1f, 8.3f, 11.5f, 8.3f}, {7.1f, 8.3f, 11.5f, 8.3f}, {6.8f, 8.3f, 11.5f, 8.0f}, {6.6f, 6.9f, 9.5f, 6.4f}, {5.2f, 7.0f, 7.9f, 7.0f}, {6.8f, 8.3f, 10.4f, 6.9f}, {6.8f, 8.3f, 8.0f, 6.9f}, {6.8f, 8.3f, 10.4f, 6.9f}, {5.2f, 7.0f, 7.8f, 7.0f}, {6.8f, 8.3f, 8.1f, 6.9f}, {6.8f, 8.3f, 8.2f, 6.9f}, {7.1f, 8.3f, 11.5f, 8.3f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {5.7f, 7.3f, 7.5f, 4.9f}, {4.5f, 5.2f, 4.2f, 5.2f}, {6.2f, 19.6f, 13.4f, 18.5f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {5.3f, 6.1f, 4.9f, 6.5f}, {5.8f, 5.9f, 5.0f, 5.9f}, {5.3f, 6.6f, 6.6f, 5.0f}, {5.2f, 6.5f, 5.2f, 4.9f}, {7.5f, 6.4f, 5.2f, 4.9f}, {5.2f, 6.0f, 5.2f, 5.0f}, {5.2f, 4.9f, 4.9f, 4.9f}, {7.5f, 7.5f, 8.1f, 9.1f}, {5.3f, 6.8f, 8.5f, 8.1f}, {5.2f, 6.5f, 9.0f, 10.1f}, {5.3f, 4.9f, 4.9f, 6.1f}, {5.3f, 4.9f, 4.9f, 5.6f}, {5.3f, 4.9f, 6.7f, 7.8f}, {5.6f, 7.0f, 8.7f, 10.0f}, {5.5f, 7.8f, 5.0f, 4.9f}, {5.6f, 8.3f, 5.2f, 5.0f}, {6.3f, 5.9f, 5.0f, 5.9f}, {5.2f, 5.2f, 5.2f, 5.2f}, {5.2f, 5.0f, 5.0f, 5.0f}, {5.2f, 6.5f, 6.5f, 6.5f}, {5.2f, 6.4f, 5.0f, 5.0f}, {5.2f, 7.4f, 5.2f, 6.0f}};
+diff --git a/firmware/quadrants/tune_est.c b/firmware/quadrants/tune_est.c
+new file mode 100644
+index 0000000..2558172
+--- /dev/null
++++ b/firmware/quadrants/tune_est.c
+@@ -0,0 +1,158 @@
++/* SPDX-License-Identifier: MIT
++ * What a harbor costs with the tuning page's instruments, a block of 2 ms at a time, from what each of them was weighed
++ * at (tune_cost.h): run beside the music, without its sound being used. Hundredths of the SP-1's processor, on the model. */
++#include "qd_core.h"
++#include "tune.h"
++#include "tune_cost.h"
++int gl_tune_units(int ch);
++int gl_tune_voice(int ch);
++int d_gl_tune_units(int ch);
++int d_gl_tune_voice(int ch);
++int tune_took(int q);
++int tune_kit(void);
++#define EST_SPACE 36.0f                 /* the clock, the echo, the reverb, the last stage; the patch 50 times a second */
++#define EST_RIPPLE 4.2f                 /* a block's odd jobs */
++/* what each harbor's own ways of playing take beyond that, from weighing it whole */
++static const float OWN_WAYS[16] = {0};
++static const float C_AIR[16] = {0, 9.4f, 6.8f, 8.4f, 6.9f, 7.8f, 6.6f, 8.3f, 8.4f, 8.4f, 8.3f, 8.6f};         /* (harbor.c's, by airs.c's kinds) */
++static struct {
++	float hit[3][2];                /* each drum's cost now, and what a block leaves of it */
++	float sum, top, part[4];
++	float duty[4], notes[4], hits[3];       /* how much of the time a part sounds, its notes then, its hits: what another instrument there would play */
++	uint32_t n;
++	uint16_t ring[4][4];            /* a guitar's and a Prophet's notes: blocks they may still ring */
++	int16_t lr[192];
++} X;
++static const tn_track *trk(int q) { const int s = tune_set_now(q); static const tn_track none = {.voice = -1, .kit = -1, .gain = 1.0f, .chr = -1.0f}; return s < 0 ? &none : &TN[s][q]; }
++static float cuts(const tn_track *t, float stereo) { return (t->lp > 0.0f ? stereo : 0.0f) + (t->hp > 0.0f ? 0.7f * stereo : 0.0f); }
++static int notes(int q, int v, int n)
++{
++	if (v != GV_GUITAR && v != GV_PROPHET)
++		return n;
++	int k = 0;
++	for (int i = 0; i < 4; i++)
++		k += X.ring[q][i] > 0;
++	return k > n ? k : n;
++}
++static int seen_q;
++static float one(int v, int n, const tn_track *t)
++{
++	X.duty[seen_q] += n > 0;
++	X.notes[seen_q] += (float)n;
++	return n > 0 ? T_ON[v] + T_NOTE[v] * (float)n + (t->lp > 0.0f ? T_HC[v] : 0.0f) + (t->hp > 0.0f ? T_LC[v] : 0.0f) : T_IDLE[v];
++}
++static int own_kit(void)                /* the drums that are on: a kit's number, or -1 for the knocks, -2 for the gongs */
++{
++	const int k = tune_kit(), p = vw.preset[1];
++	return k >= 0 ? k : p >= QD_HEAVY ? TN_LIGHT + p - QD_HEAVY : p == 2 ? -2 : p == 3 ? -1 : 0;
++}
++static int ds_kit(int own, const tn_track *t) { return t->kit >= 0 ? t->kit : own == GV_BRUSH ? TN_LITE + 1 : own == GV_LITEKIT ? TN_LITE : own == GV_PULSE ? TN_LITE + 2 : 0; }
++static int here;                        /* the kit now, or -9 */
++void est_hit(int l, int vel)            /* (each note, as the page hears of it) */
++{
++	if (!vel)
++		return;
++	if (l < 12 && l / 3 != 1) {
++		uint16_t *r = X.ring[l / 3];
++		int k = 0;
++		for (int i = 1; i < 4; i++)
++			k = r[i] < r[k] ? i : k;
++		r[k] = gl_tune_voice(l / 3) == GV_GUITAR ? 200 : 450;
++	}
++	if (l < 3 || l > 5)
++		return;
++	X.hits[l - 3] += 0.55f + 0.45f * (float)vel * (1.0f / 127.0f);
++	if (here < 0)
++		return;
++	const float top = K_TOP[here][l - 3] * (0.55f + 0.45f * (float)vel * (1.0f / 127.0f)), ms = (float)K_SUM[here][l - 3] / K_TOP[here][l - 3];
++	X.hit[l - 3][0] = X.hit[l - 3][0] > top ? X.hit[l - 3][0] : top;
++	X.hit[l - 3][1] = ms > 2.1f ? 1.0f - 2.0f / ms : 0.05f;
++}
++void est_begin(void)
++{
++	X.sum = X.top = 0.0f;
++	X.n = 0;
++	for (int q = 0; q < 4; q++)
++		X.part[q] = X.duty[q] = X.notes[q] = 0.0f;
++	for (int i = 0; i < 3; i++)
++		X.hit[i][0] = X.hits[i] = 0.0f;
++	here = -9;
++}
++void est_run(int blocks)
++{
++	for (; blocks > 0; blocks--) {
++		float p[4] = {0, 0, 0, 0};
++		const int down = side.on && ds.on;
++		qd_render(X.lr, 96, 1.0f);
++		for (int q = 0; q < 4; q++)
++			for (int i = 0; i < 4; i++)
++				X.ring[q][i] -= X.ring[q][i] > 0;
++		float drums = 0.0f;
++		for (int i = 0; i < 3; i++) {
++			drums += X.hit[i][0];
++			X.hit[i][0] *= X.hit[i][1];
++		}
++		drums = drums > 15.0f ? 15.0f : drums;
++		if (down) {
++#ifdef QD_DESCENTS
++			here = -9;
++			for (int c = 0; c < 4; c++) {
++				const tn_track *t = trk(c);
++				seen_q = c;
++				const int own = d_gl_tune_voice(c), took = tune_took(c), v = took ? gl_tune_voice(c) : own;
++				if (t->mute)
++					continue;
++				if (own == GV_KIT || own == GV_BRUSH || own == GV_LITEKIT || own == GV_PULSE) {
++					here = ds_kit(own, t);
++					p[c] = K_IDLE[here] + drums + (drums > 1.0f ? cuts(t, 2.9f) : 0.0f);
++				} else
++					p[c] = one(v, took ? gl_tune_units(c) : d_gl_tune_units(c), t);
++			}
++#endif
++		} else {
++			const tn_track *t = trk(0);
++			seen_q = 0;
++			p[0] = t->mute ? 0.0f : one(gl_tune_voice(0), notes(0, gl_tune_voice(0), gl_tune_units(0)), t);
++			t = trk(1);
++			seen_q = 1;
++			here = own_kit();
++			if (!t->mute && fs[1] > 0.02f)
++				p[1] = here < 0 ? one(gl_tune_voice(1), gl_tune_units(1), t) : K_IDLE[here] + drums + (drums > 1.0f ? cuts(t, 2.9f) : 0.0f);
++			t = trk(2);
++			seen_q = 2;
++			if (!t->mute && fs[2] > 0.02f && vw.preset[2] != QD_NONE)
++				p[2] = vw.preset[2] == OFF_BOX ? 0.8f + one(GV_MBOX, gl_tune_units(2), t) : 5.0f + cuts(t, 2.9f);
++			t = trk(3);
++			seen_q = 3;
++			const int air = pad_air();
++			if (!t->mute)
++				p[3] = air ? airs_busy() ? C_AIR[air] + cuts(t, 2.9f) : 0.3f : vw.preset[3] == OFF_SAWS && !tune_pad() ? saws_on ? 12.0f + cuts(t, 2.9f) : 0.0f : one(gl_tune_voice(3), notes(3, gl_tune_voice(3), gl_tune_units(3)), t);
++		}
++		const float all = EST_SPACE + (down ? 0.0f : OWN_WAYS[vw.harbor & 15]) + p[0] + p[1] + p[2] + p[3];
++		X.sum += all;
++		const float peak = all - (here >= 0 && !down ? 0.45f * drums : 0.0f);       /* (the hits start 2 ms apart, and not all at their dearest) */
++		X.top = X.top > peak ? X.top : peak;
++		for (int q = 0; q < 4; q++)
++			X.part[q] += p[q];
++		X.n++;
++	}
++}
++/* 0 the average, 1 the worst block, 2 to 5 the parts, 6 without them */
++float est_get(int i) { const float n = X.n ? (float)X.n : 1.0f; return i == 0 ? X.sum / n : i == 1 ? X.top + EST_RIPPLE : i < 6 ? X.part[i - 2] / n : EST_SPACE; }
++/* about what another instrument (as in tn_track), or kit, would take of it in that part, by what was played there */
++float est_guess(int q, int v, int kit)
++{
++	const float n = X.n ? (float)X.n : 1.0f;
++	if (kit >= 0) {
++		float s = K_IDLE[kit & 63];
++		for (int i = 0; i < 3; i++)
++			s += X.hits[i] * (float)K_SUM[kit & 63][i] / (2.0f * n);
++		return s;
++	}
++	if (v >= TN_AIR)
++		return C_AIR[(v - TN_AIR) & 15];
++	const float d = X.duty[q] / n;
++	const float most = v == GV_BASS || v == GV_RIBBON || v == GV_FUNK ? 1.0f : v == GV_DRONE || v == GV_GONG || v == GV_PIZZ || v == GV_UPRIGHT ? 2.0f : 3.0f;
++	const float k = X.duty[q] > 0.0f ? X.notes[q] / X.duty[q] : 1.0f;
++	return (1.0f - d) * T_IDLE[v & 63] + d * (T_ON[v & 63] + T_NOTE[v & 63] * (k > most ? most : k));
++}
+diff --git a/firmware/quadrants/tune_filter.h b/firmware/quadrants/tune_filter.h
+new file mode 100644
+index 0000000..e43cfcb
+--- /dev/null
++++ b/firmware/quadrants/tune_filter.h
+@@ -0,0 +1,93 @@
++/* SPDX-License-Identifier: MIT
++ * The tuning page's filter: a high cut (12 dB an octave) and a low cut (6), with a gain, 24 samples at 24 kHz. */
++#ifndef TUNE_FILTER_H
++#define TUNE_FILTER_H
++typedef struct {
++	float g, gt;                    /* the gain, and where it is going */
++	float lp, lpt, hp, hpt;         /* the cuts in Hz; 9000 and up, 0: none */
++	float a1, a2, a3, h;            /* from them */
++	float s1[2], s2[2], l[2];
++	unsigned char on, lp_on, hp_on;
++} tune_eq;
++static inline float te_tan(float x) { return x * (15.0f - x * x) / (15.0f - 6.0f * x * x); }
++static inline void te_set(tune_eq *q, float g, float lp, float hp)
++{
++	q->gt = g;
++	q->lpt = lp <= 0.0f || lp > 9000.0f ? 9000.0f : lp < 60.0f ? 60.0f : lp;
++	q->hpt = hp < 10.0f ? 0.0f : hp > 4000.0f ? 4000.0f : hp;
++	if (!q->on) {
++		q->on = 1;
++		q->g = 1.0f;
++		q->lp = 9000.0f;
++		q->hp = 0.0f;
++		for (int i = 0; i < 2; i++)
++			q->s1[i] = q->s2[i] = q->l[i] = 0.0f;
++	}
++}
++/* each ms, before its sides: the settings glide there in some 20 ms. 0: it does nothing */
++static inline int te_tick(tune_eq *q)
++{
++	if (!q->on)
++		return 0;
++	q->lp += (q->lpt - q->lp) * 0.06f;
++	q->hp += (q->hpt - q->hp) * 0.06f;
++	if (q->lpt >= 9000.0f && q->lp > 8800.0f)
++		q->lp = 9000.0f;
++	if (q->hpt == 0.0f && q->hp < 12.0f)
++		q->hp = 0.0f;
++	const unsigned char l = q->lp < 8800.0f, h = q->hp >= 10.0f;
++	if (l) {
++		const float w = te_tan(q->lp * (3.14159265f / 24000.0f)), k = 1.41421356f;
++		q->a1 = 1.0f / (1.0f + w * (w + k));
++		q->a2 = w * q->a1;
++		q->a3 = w * q->a2;
++	}
++	if (h) {
++		const float w = te_tan(q->hp * (3.14159265f / 24000.0f));
++		q->h = 2.0f * w / (1.0f + w);
++	}
++	q->lp_on = l;
++	q->hp_on = h;
++	const float d = q->gt - q->g;
++	if (!l && !h && d < 1e-4f && d > -1e-4f && q->gt == 1.0f) {
++		q->g = 1.0f;
++		for (int i = 0; i < 2; i++)
++			q->s1[i] = q->s2[i] = q->l[i] = 0.0f;
++		return 0;
++	}
++	return 1;
++}
++static inline void te_run(tune_eq *q, int side, float *x, int n)
++{
++	const float g0 = q->g, dg = (q->gt - q->g) * 0.06f / (float)n;
++	float g = g0, s1 = q->s1[side], s2 = q->s2[side], l = q->l[side];
++	for (int i = 0; i < n; i++) {
++		float y = x[i];
++		if (q->hp_on) {
++			l += q->h * 0.5f * (y - l);
++			y -= l;
++		}
++		if (q->lp_on) {
++			const float v3 = y - s2, v1 = q->a1 * s1 + q->a2 * v3, v2 = s2 + q->a2 * s1 + q->a3 * v3;
++			s1 = 2.0f * v1 - s1;
++			s2 = 2.0f * v2 - s2;
++			y = v2;
++		}
++		g += dg;
++		x[i] = y * g;
++	}
++	q->s1[side] = s1;
++	q->s2[side] = s2;
++	q->l[side] = l;
++}
++/* while nothing sounds: there at once, so that its next note begins at the right level */
++static inline void te_there(tune_eq *q)
++{
++	if (q->on) {
++		q->g = q->gt;
++		q->lp = q->lpt;
++		q->hp = q->hpt;
++	}
++}
++static inline void te_done(tune_eq *q) { q->g += (q->gt - q->g) * 0.06f; }
++#endif
+diff --git a/firmware/quadrants/tune_glag.h b/firmware/quadrants/tune_glag.h
+new file mode 100644
+index 0000000..6e35ea6
+--- /dev/null
++++ b/firmware/quadrants/tune_glag.h
+@@ -0,0 +1,24 @@
++/* The tuning page's hands on a Glag, in glag_engine.c: each channel's gain and cuts after its instrument and before its
++ * pan and sends, a little more or less of its tone and sends, and what it is doing. Never in the firmware. */
++#include "tune_filter.h"
++static tune_eq te_ch[GL_NCH];
++static float te_echo[GL_NCH], te_verb[GL_NCH], te_tone[GL_NCH], te_g[GL_NCH];
++static unsigned char te_mute[GL_NCH];
++void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
++void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute)
++{
++	c &= 3;
++#ifdef TE_BARE                         /* (to weigh it as the firmware would have it: the level in its table) */
++	if (lp <= 0.0f && hp <= 0.0f && gain > 0.0f)
++		gain = 1.0f;
++#endif
++	te_mute[c] = (unsigned char)mute;
++	te_tone[c] = tone;
++	te_echo[c] = echo;
++	te_verb[c] = verb;
++	if (te_ch[c].on || gain != 1.0f || lp > 0.0f || hp > 0.0f)
++		te_set(&te_ch[c], gain, lp, hp);
++}
++/* what channel c would be mixed at, whether or not it is muted here */
++float gl_tune_g(int c);
++float gl_tune_g(int c) { return te_g[c & 3]; }
+diff --git a/firmware/quadrants/tune_glag2.h b/firmware/quadrants/tune_glag2.h
+new file mode 100644
+index 0000000..d0183e5
+--- /dev/null
++++ b/firmware/quadrants/tune_glag2.h
+@@ -0,0 +1,19 @@
++/* (at the end of glag_engine.c) the notes that ring on a channel, a string counted as one */
++int gl_tune_units(int ch);
++int gl_tune_units(int ch)
++{
++	const chan *c = &CH[ch & 3];
++	int n = 0;
++	for (int i = 0; i < nslots(c->voice) && i < NV; i++)
++		n += sounding(&c->v[i]);
++	if (c->voice == GV_KALIMBA || c->voice == GV_HARP || c->voice == GV_HARPSI || c->voice == GV_KOTO) {
++		n = 0;
++		for (int k = 0; k < KS_N; k++)
++			n += c->ks_len[k] != 0;
++	}
++	if (c->voice == GV_GUITAR || c->voice == GV_PROPHET)     /* (by the keys that are down) */
++		n = midi_n[ch & 3] > 4 ? 4 : midi_n[ch & 3];
++	return n;
++}
++int gl_tune_voice(int ch);
++int gl_tune_voice(int ch) { return CH[ch & 3].voice; }
+diff --git a/firmware/quadrants/tune_match.h b/firmware/quadrants/tune_match.h
+new file mode 100644
+index 0000000..4597d32
+--- /dev/null
++++ b/firmware/quadrants/tune_match.h
+@@ -0,0 +1,15 @@
++/* measured: how loud each instrument is (LUFS over the same notes): at level 1 as an arp, at 0.45 as a held pad and as a struck one; the
++ * presets at their own; the kits at 0.70, under the Kit's own rhythms and under the others. Made by lo/gen.py */
++static const uint8_t AIR_AT[12] = {0, 6, 7, 8, 9, 10, 4, 11, 12, 13, 14, 15};
++static const float M_VOICE[3][64] = {{7.2f, 5.4f, 7.6f, 6.5f, 1.5f, 8.5f, -2.1f, 6.3f, 2.9f, 9.6f, 5.6f, 9.0f, -1.3f, 4.7f, 7.9f, -2.8f, 5.6f, 2.9f, 1.1f, 10.8f, -6.3f, 4.9f, 1.8f, 1.9f, -4.1f, -7.5f, -11.6f, -0.1f, 1.3f, -5.4f, -5.8f, -12.7f, -2.8f, -26.4f, 1.6f, 3.1f, 2.4f, 2.1f, 1.4f, 0.0f, 1.2f, -13.6f, 2.0f, -5.1f, -19.3f},
++	{7.3f, 2.9f, 8.1f, 2.2f, -10.0f, 7.3f, -11.8f, 12.1f, -6.3f, 9.9f, 4.0f, 8.7f, -12.8f, 2.7f, 6.0f, -11.8f, 4.8f, 2.2f, -10.7f, 11.4f, -8.9f, 10.0f, -3.1f, -3.1f, -10.3f, -15.4f, -19.9f, 6.9f, -6.0f, 2.7f, -17.6f, 3.5f, -10.1f, -4.2f, 9.7f, -1.2f, 9.9f, 9.4f, -2.1f, 0.0f, -1.5f, -16.9f, -0.2f, -15.3f, -3.6f},
++	{1.5f, 6.7f, 5.9f, 6.9f, 2.4f, 1.4f, -3.2f, 5.1f, 3.9f, 4.1f, 6.3f, 9.4f, -1.3f, 4.5f, 8.5f, -3.8f, 1.0f, 2.9f, 1.4f, 4.6f, -9.5f, 0.9f, 3.0f, 0.8f, -0.6f, -6.6f, -11.5f, -2.1f, 2.6f, -5.1f, -5.0f, -16.5f, -2.1f, -45.4f, 1.6f, 2.1f, 2.1f, 1.5f, 1.4f, 0.0f, 2.5f, -12.3f, 2.5f, -2.3f, -22.7f}};
++static const float M_AIR[2][16] = {{0.0f, 0.0f, 4.2f, 4.2f, 7.1f, 11.4f, 10.3f, 3.7f, 2.1f, 4.8f, 9.8f, 3.1f}, {0.0f, 0.0f, 1.8f, 3.3f, 4.2f, 11.9f, 9.2f, 3.5f, 2.0f, 4.2f, 9.7f, 2.8f}};
++static const float M_ARP[32] = {-2.4f, -3.9f, -3.2f, -4.4f, -3.2f, -7.6f, -3.5f, -1.3f, -1.4f, -1.6f, -1.6f, -3.1f, -1.3f, -1.9f, -6.0f, -0.0f, -5.3f};
++static const float M_PAD[32] = {4.3f, 2.6f, 4.4f, 1.4f, 8.8f, 6.6f, 8.0f, 3.1f, 3.1f, 8.0f, 14.1f, 5.7f, 2.9f, 4.9f, 9.0f, 3.3f, 14.8f, 3.3f};
++static const float M_PERC[32] = {2.0f, 6.8f, 9.0f, -0.6f, 3.0f, 4.0f, 3.3f, 4.7f, 3.0f, 2.5f, 3.6f, -1.7f, -3.5f, -1.7f, 0.2f, -4.2f, 0.8f, -0.7f, -0.4f};
++static const float M_KIT[3][64] = {{-0.6f, 0.6f, 4.5f, 3.1f, 3.1f, -4.7f, -0.2f, -2.2f, -1.2f, -1.4f, -1.7f, 0.2f, -1.6f, -1.3f, -0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -2.4f, -10.5f, 4.6f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.1f, 1.6f, 8.3f, 2.5f, 3.1f, 3.6f, -4.0f, -0.7f, -5.3f, 5.5f, -3.3f, -0.1f, -1.2f, 1.2f, 0.9f, -0.7f, -5.0f, -0.5f, -1.7f, 3.4f, 1.4f, 0.0f},
++	{0.3f, 2.6f, 10.7f, 8.7f, 8.7f, -7.3f, -3.8f, -3.2f, -1.6f, -1.7f, -1.7f, 2.0f, -1.8f, -1.8f, 1.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -2.8f, -10.6f, 1.7f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2.4f, 2.3f, 5.5f, 1.1f, 2.9f, 2.6f, -5.2f, -1.4f, -4.1f, 6.1f, -4.8f, -1.1f, -2.2f, -2.0f, 1.3f, -2.1f, -0.6f, -0.9f, -3.3f, 3.0f, -0.3f, 0.8f},
++	{2.9f, 0.4f, 3.4f, -9.6f, -9.6f, -3.4f, 2.5f, 0.0f, 2.0f, 0.7f, 2.1f, 0.7f, 0.7f, 0.7f, -17.9f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -0.6f, -7.8f, 5.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.8f, 2.3f, 8.4f, 2.3f, 3.7f, 3.7f, -3.3f, 0.5f, -1.0f, 7.3f, -3.4f, 0.6f, -1.0f, 0.6f, 1.4f, -0.3f, 0.1f, -0.2f, -2.4f, 3.7f, -0.2f, 1.1f}};
++static const float M_DS_KIT[2][64] = {{0.0f, -2.7f, -13.4f, -12.4f, -12.4f, 4.0f, 1.9f, 0.4f, -1.4f, -0.8f, -1.2f, -5.1f, -0.8f, -1.1f, 0.4f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.1f, 8.3f, -4.9f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.7f, 2.8f, -4.2f, 1.8f, 1.7f, 0.4f, 9.6f, 4.6f, 5.9f, -3.1f, 10.1f, 4.9f, 5.3f, 4.8f, 2.1f, 4.8f, 3.6f, 5.0f, 5.0f, -0.1f, 0.9f, 1.4f},
++	{1.2f, 6.3f, -0.4f, 1.5f, 1.5f, 12.6f, -9.9f, 3.4f, -1.4f, 3.4f, 3.4f, 3.4f, 3.4f, 3.4f, 10.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -5.1f, 0.0f, -20.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -8.4f, -6.9f, -16.6f, -11.4f, -6.1f, -12.5f, -0.7f, -1.9f, -4.7f, -9.3f, -6.4f, -5.5f, -5.3f, -11.2f, -6.8f, -7.4f, 2.0f, -8.4f, -8.6f, -11.6f, -9.0f, -4.1f}};
+diff --git a/firmware/quadrants/web/build_tuner.sh b/firmware/quadrants/web/build_tuner.sh
+new file mode 100644
+index 0000000..efe5a19
+--- /dev/null
++++ b/firmware/quadrants/web/build_tuner.sh
+@@ -0,0 +1,27 @@
++#!/bin/sh
++# SPDX-License-Identifier: MIT
++# The page: the firmware's own C files as WebAssembly, inside one HTML file.
++# usage: sh firmware/quadrants/web/build.sh   ->  firmware/quadrants/web/buildt/tuner.html
++# Needs clang with the wasm32 target, and wasm-ld.
++set -e
++cd "$(dirname "$0")"
++mkdir -p buildt && rm -f buildt/*.o
++W="clang --target=wasm32 -DQD_DESCENTS -DQD_TUNE -DGL_HOST_TUNE -O2 -nostdlib -ffreestanding -fno-builtin -I../../living_lfo/web/include"
++$W -w -c -o buildt/g.o ../qd_glag.c &
++$W -w -c -o buildt/ds.o ../descents.c &     # a second Glag, for side B's descents: on the page only
++SRC="quadrants harbor char rocker panel drama arps percs texs pads room drums kits airs offworld noir side tune tune_est"
++for f in $SRC; do $W -w -c -o buildt/$f.o ../$f.c & done
++$W -w -c -o buildt/glue.o qd_wasm.c &
++wait
++O=; for f in $SRC; do O="$O buildt/$f.o"; done
++$W -Wl,--no-entry -Wl,--export-dynamic -Wl,--strip-all -o buildt/tuner.wasm buildt/g.o buildt/ds.o buildt/glue.o $O
++python3 - <<'P'
++import base64
++page = open("tuner_page.html").read()
++assert page.count("@@WASM@@") == 1
++import glob, json, os
++fix = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob("tuner_fix/*.json")}     # (tuner_level.js, then trimmed: at most +8 dB, +4 for low ones, struck pads 3 dB less)
++page = page.replace("@@FIX@@", json.dumps(fix, separators=(",", ":"), sort_keys=True))
++open("buildt/tuner.html", "w").write(page.replace("@@WASM@@", base64.b64encode(open("buildt/tuner.wasm", "rb").read()).decode()))
++P
++echo "buildt/tuner.html ($(wc -c < buildt/tuner.html) bytes)"
+diff --git a/firmware/quadrants/web/qd_wasm.c b/firmware/quadrants/web/qd_wasm.c
+index 2c5aed5..27b4a62 100644
+--- a/firmware/quadrants/web/qd_wasm.c
++++ b/firmware/quadrants/web/qd_wasm.c
+@@ -36,13 +36,22 @@ static int16_t pcm[2 * FRAMES];
+ static float st[HEAD + QD_ALL * LANEW], lg[LOGN * 4];
+ static int ln;
+ static uint32_t ms;                     /* since qw_init: the clock the notes are timed by */
++#ifdef QD_TUNE
++void est_hit(int l, int vel);
++extern int tune_heard;
++#define FROM_CH (ds.on ? 100 * (1 + tune_heard) : 0)
++#else
++#define est_hit(l, vel) ((void)0)
++#define FROM_CH 0
++#endif
+ static void hook(int lane, int note, int vel, uint32_t at)
+ {
++	est_hit(lane, vel);
+ 	if (ln >= LOGN)
+ 		return;
+ 	float *e = lg + 4 * ln++;
+ 	e[0] = (float)at * 0.001f;
+-	e[1] = (float)lane;
++	e[1] = (float)(lane + FROM_CH);
+ 	e[2] = (float)note;
+ 	e[3] = (float)vel;
+ }
+@@ -117,3 +126,41 @@ EXPORT int qw_harbor_number(int h, int k)       /* key, chords, tempo, bars a ch
+ 		qd_own(h, 0), qd_own(h, 1), qd_own(h, 2), qd_own(h, 3), qd_hard(h)};
+ 	return n[k < 0 || k > 12 ? 0 : k];
+ }
++
++#ifdef QD_TUNE
++/* ---- the tuning page (tuner_page.html, build_tuner.sh) ---- */
++#include "../tune.h"
++int gl_tune_voice(int ch);
++int d_gl_tune_voice(int ch);
++int gl_tune_units(int ch);
++int d_gl_tune_units(int ch);
++int tune_took(int q);
++int tune_voice_now(int q);
++int tune_kit(void);
++void est_begin(void);
++void est_run(int blocks);
++float est_get(int i);
++float est_guess(int q, int v, int kit);
++EXPORT void qw_tune_init(void) { tune_init(); }         /* (once, before the first qw_init) */
++EXPORT void qw_tune(int set, int track, int field, float v) { tune_set(set, track, field, v); }
++/* a part now. 0: whose settings, -1 none; 1: the instrument it was given; 2: Glag's own voice there; 3: played here for a descent;
++ * 4: the match, dB; 5: the level a table would have; 6: its notes; 7: the kit */
++EXPORT float qw_part(int q, int k)
++{
++	const int dn = ds.on && !tune_took(q);
++	switch (k) {
++	case 0: return (float)tune_set_now(q);
++	case 1: return (float)tune_voice_now(q);
++	case 2: return (float)(dn ? d_gl_tune_voice(q) : gl_tune_voice(q));
++	case 3: return (float)tune_took(q);
++	case 4: return tune_match(q);
++	case 5: return tune_level(q);
++	case 6: return (float)(dn ? d_gl_tune_units(q) : gl_tune_units(q));
++	default: return (float)tune_kit();
++	}
++}
++EXPORT void qw_est_begin(void) { est_begin(); }
++EXPORT void qw_est_run(int blocks) { ms += 2u * (uint32_t)blocks; est_run(blocks); }
++EXPORT float qw_est(int i) { return est_get(i); }
++EXPORT float qw_guess(int q, int v, int kit) { return est_guess(q, v, kit); }
++#endif
+diff --git a/firmware/quadrants/web/tuner_fix/0.json b/firmware/quadrants/web/tuner_fix/0.json
+new file mode 100644
+index 0000000..dd04c27
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/0.json
+@@ -0,0 +1 @@
++{"0":{"0":2,"1":-1,"2":-1.5,"3":-2,"4":-3,"5":1,"6":2.5,"7":1.5,"8":-3.5,"9":1,"10":-3.5,"11":-0.5,"12":-1,"13":-1,"14":-0.5,"16":0.5,"17":4.5,"18":-2,"19":1,"21":0.5,"22":2.5,"23":4,"27":1.5,"29":-0.5,"30":2,"31":-0.5,"32":1.5,"34":2.5,"35":4,"36":2.5,"37":1.5,"40":2,"42":2,"43":1,"44":1},"1":{"0":1,"1":1,"2":-1,"3":1,"4":1,"5":2,"6":-1.5,"7":0.5,"8":1,"9":1,"10":1.5,"11":0.5,"12":1,"13":1,"14":2,"20":-1.5,"21":-1.5,"22":-2.5,"30":-2,"31":-0.5,"32":-5.5,"33":-2.5,"34":-1,"35":-2.5,"36":-1,"37":-2.5,"38":-5,"39":-2.5,"40":-5,"41":-2,"42":-2,"43":-4,"44":-1,"45":-3,"46":1,"47":-2,"48":-3,"49":-2.5,"50":-7,"51":-1},"3":{"0":1.5,"1":-1,"2":4,"3":-0.5,"4":-9.5,"5":2.5,"6":-12.5,"7":5.5,"8":-3,"9":0.5,"10":3.5,"11":5,"12":-12.5,"13":4,"14":4.5,"16":3.5,"17":2,"18":-12.5,"19":-0.5,"20":4,"21":4,"22":-2.5,"23":-6,"27":6.5,"28":-8,"29":8,"30":-10.5,"31":8,"32":-10,"34":4.5,"35":2,"36":4,"37":8,"38":4.5,"40":3,"42":3,"43":-6.5,"44":7.5,"101":-8,"102":-6,"103":-8,"104":-6.5,"105":-9.5,"106":-8,"107":-8.5,"108":-6,"109":-7,"110":-6,"111":-5.5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/1.json b/firmware/quadrants/web/tuner_fix/1.json
+new file mode 100644
+index 0000000..71f43c5
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/1.json
+@@ -0,0 +1 @@
++{"0":{"0":-4.5,"1":-2,"2":-4.5,"3":-1.5,"4":-1,"5":-5,"6":-3,"7":-5,"8":-1.5,"9":-5,"10":-1.5,"11":-4.5,"13":-1,"14":-1,"16":-5,"17":-5.5,"18":-2,"19":-7,"20":-4,"21":-6.5,"22":0.5,"23":-1.5,"27":-6,"28":-2,"29":-7,"30":-1.5,"31":-13,"32":-4,"34":-7,"35":-1.5,"36":-6.5,"37":-5,"40":-1,"42":0.5,"43":-0.5,"44":-12},"1":{"0":2,"1":3.5,"5":2,"7":1.5,"8":2,"9":2.5,"10":2,"11":1,"12":2,"13":2,"14":1.5,"20":3,"21":0.5,"30":0.5,"31":2,"32":-4,"34":1.5,"36":2,"38":-3,"39":-0.5,"40":-2.5,"41":1,"42":0.5,"43":-0.5,"44":1.5,"46":0.5,"47":1,"49":0.5,"50":0.5,"51":1.5},"3":{"0":8,"1":8,"2":4,"3":8,"4":2.5,"5":4,"6":6,"7":8,"8":8,"9":8,"10":8,"11":8,"12":5.5,"13":8,"14":8,"16":8,"17":8,"18":2,"19":8,"20":4,"21":4,"22":8,"23":8,"27":8,"28":5.5,"29":8,"30":2,"31":8,"32":4,"34":8,"35":4,"36":8,"37":8,"38":8,"40":8,"42":8,"43":8,"44":8,"101":8,"102":1,"103":2,"104":2,"105":1,"106":2.5,"107":2,"108":3.5,"109":2.5,"110":2.5,"111":3}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/10.json b/firmware/quadrants/web/tuner_fix/10.json
+new file mode 100644
+index 0000000..b5635d3
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/10.json
+@@ -0,0 +1 @@
++{"0":{"0":2.5,"2":1,"3":1,"4":-1,"5":4,"6":2.5,"7":3,"8":-1,"9":3.5,"10":-0.5,"11":1.5,"12":0.5,"13":0.5,"14":2.5,"16":3,"17":4,"18":-0.5,"19":2,"20":2.5,"21":3.5,"22":1.5,"23":3.5,"27":3,"28":0.5,"29":6,"31":7.5,"32":1.5,"34":4.5,"36":4,"37":4.5,"38":2,"40":2,"42":3.5,"43":0.5,"44":8},"1":{"0":1,"1":-0.5,"2":-4.5,"3":-0.5,"4":-0.5,"6":-4,"7":-1.5,"8":1,"9":-0.5,"10":1.5,"11":-3,"12":-0.5,"13":-0.5,"20":-0.5,"21":-6,"22":-8,"30":-1,"31":-0.5,"32":-1.5,"33":-0.5,"34":1,"35":-0.5,"36":-2,"37":-1,"38":-2.5,"40":-1.5,"41":-1.5,"42":-1,"43":-1.5,"44":0.5,"46":1,"48":-0.5,"50":-3.5,"51":0.5},"3":{"0":2,"2":4,"3":-1,"4":-8.5,"5":2.5,"6":-5.5,"7":8,"8":-4,"9":2,"10":3.5,"11":2.5,"12":-4,"13":4.5,"14":6.5,"16":0.5,"17":2.5,"18":-7.5,"19":0.5,"20":4,"21":4,"22":0.5,"23":-1.5,"27":8,"28":-5,"29":8,"30":-8.5,"31":8,"32":-6,"34":7.5,"35":3.5,"36":7,"37":8,"38":1.5,"40":3.5,"42":4,"43":-2,"44":8,"101":8,"102":-1.5,"103":-2,"105":-2,"106":-2,"107":-1.5,"108":0.5,"109":-1.5,"110":-1,"111":-1}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/12.json b/firmware/quadrants/web/tuner_fix/12.json
+new file mode 100644
+index 0000000..6f4f4a1
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/12.json
+@@ -0,0 +1 @@
++{"0":{"0":-1,"1":1.5,"2":-1,"3":2,"4":2,"5":-0.5,"6":1,"8":1.5,"9":0.5,"10":1.5,"11":-0.5,"12":0.5,"13":1,"14":1,"16":-1.5,"17":3,"18":2.5,"19":-1.5,"21":-0.5,"22":-0.5,"23":1,"27":-1,"28":1.5,"29":2.5,"30":1.5,"31":-0.5,"32":0.5,"34":-0.5,"35":1,"36":-0.5,"37":-2.5,"40":1.5,"42":-1,"43":-0.5,"44":-2},"1":{"0":2,"1":1,"2":-0.5,"3":0.5,"4":0.5,"5":0.5,"6":0.5,"7":0.5,"8":2,"9":1.5,"10":2.5,"12":1.5,"13":1.5,"14":1.5,"20":-0.5,"21":-3,"22":-1,"30":-0.5,"32":-4,"33":-0.5,"35":-0.5,"37":-1,"38":-4.5,"39":-1.5,"40":-3.5,"41":-1.5,"42":-0.5,"43":-3,"44":0.5,"45":-1.5,"46":2,"47":-0.5,"48":-0.5,"49":-0.5,"51":0.5},"3":{"0":0.5,"1":-4.5,"2":0.5,"3":-2.5,"4":-2.5,"5":0.5,"6":-2.5,"7":0.5,"8":0.5,"9":0.5,"10":0.5,"11":0.5,"12":-2.5,"13":0.5,"14":0.5,"16":0.5,"17":0.5,"18":-2.5,"19":0.5,"20":0.5,"21":0.5,"22":-2.5,"23":-2.5,"27":0.5,"28":-2.5,"29":0.5,"30":0.5,"31":0.5,"32":-2.5,"34":0.5,"35":0.5,"36":0.5,"37":0.5,"38":0.5,"40":0.5,"42":0.5,"43":-2.5,"44":0.5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/13.json b/firmware/quadrants/web/tuner_fix/13.json
+new file mode 100644
+index 0000000..46a7c43
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/13.json
+@@ -0,0 +1 @@
++{"0":{"0":-2,"1":1.5,"2":-2,"3":0.5,"4":1.5,"5":-1.5,"6":-1,"7":-1.5,"8":1,"9":-2,"10":-1,"11":-3.5,"13":-1,"14":-0.5,"16":-3,"17":2,"18":3,"19":-3,"20":-1.5,"21":-3,"22":-1.5,"23":0.5,"27":1,"28":2.5,"29":0.5,"31":1.5,"32":-2,"34":-1,"35":3,"36":-0.5,"37":-3,"38":-1.5,"40":2.5,"42":1,"43":-1.5,"44":-3.5},"1":{"0":-0.5,"1":-0.5,"2":-2,"3":-1.5,"4":-1.5,"5":0.5,"6":-4.5,"7":-2.5,"8":-0.5,"9":-0.5,"10":-0.5,"11":-2.5,"12":-0.5,"13":-0.5,"14":-0.5,"20":1,"21":-1,"22":-1.5,"30":-1.5,"32":-6.5,"33":-2.5,"35":-3,"36":-3,"37":-1.5,"38":-6.5,"39":-2,"40":-1.5,"41":-1.5,"42":-2,"43":-5,"44":-2,"45":-3.5,"46":1.5,"47":-2.5,"48":-3.5,"49":-3,"50":-4,"51":-1.5},"3":{"0":0.5,"1":-2,"2":-0.5,"3":-3,"4":-2,"6":-3,"7":3.5,"8":0.5,"9":-0.5,"10":-1,"11":1.5,"12":-2.5,"13":1,"14":1.5,"16":3.5,"17":0.5,"18":-3,"19":-0.5,"21":-2,"27":-1,"28":-2.5,"29":1.5,"30":2,"31":-1,"32":-1.5,"34":8,"35":1,"36":8,"37":5.5,"38":1,"40":1.5,"42":0.5,"44":1.5,"101":8,"102":-4,"103":-1,"104":-3,"105":-2,"106":-1,"107":-1.5,"108":-1.5,"109":-1,"110":-1,"111":-1.5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/14.json b/firmware/quadrants/web/tuner_fix/14.json
+new file mode 100644
+index 0000000..1113bed
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/14.json
+@@ -0,0 +1 @@
++{"0":{"0":1,"1":-0.5,"2":-0.5,"3":1.5,"4":0.5,"5":3,"6":-2.5,"7":-1,"8":1,"9":1,"12":-0.5,"13":-1,"14":0.5,"16":0.5,"19":-0.5,"20":1,"21":2,"22":-2.5,"23":-3.5,"27":2,"28":0.5,"29":1.5,"30":0.5,"31":5,"32":-2.5,"34":0.5,"35":-0.5,"37":-0.5,"38":1.5,"42":1,"43":-1.5,"44":8},"1":{"0":-0.5,"1":-0.5,"2":-2,"3":-0.5,"4":-0.5,"5":0.5,"6":-0.5,"7":-1,"9":-1.5,"11":-1,"12":-1.5,"13":-1.5,"14":0.5,"20":-0.5,"21":-0.5,"22":-1.5,"30":-1,"31":-1,"32":-1.5,"33":-0.5,"34":-1,"36":-1,"37":-0.5,"38":-0.5,"39":-0.5,"40":-2.5,"41":-1.5,"42":-1,"43":-1,"44":0.5,"46":-1.5,"48":-1,"50":-1.5,"51":-0.5},"3":{"0":-3,"1":-6.5,"2":-3,"3":-4.5,"4":-4,"5":-3,"6":-5,"8":-1.5,"9":-3,"10":-2,"11":-3.5,"12":-3.5,"13":-2,"14":-2,"16":-2,"17":-0.5,"18":-5,"19":-4,"20":-3,"21":-3.5,"22":-5.5,"23":-5,"27":-3.5,"28":-6,"29":2,"30":-2,"31":-4,"32":-5,"34":-1,"35":-1,"36":-1,"38":-2,"40":-3,"42":-2,"43":-4,"44":-5,"101":8,"102":-1,"103":0.5,"104":-1,"105":2,"108":1,"109":1.5,"110":2,"111":0.5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/15.json b/firmware/quadrants/web/tuner_fix/15.json
+new file mode 100644
+index 0000000..1681f5a
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/15.json
+@@ -0,0 +1 @@
++{"0":{"0":0.5,"1":1.5,"2":0.5,"3":0.5,"4":-1.5,"5":2,"6":-2.5,"8":0.5,"10":-1.5,"11":0.5,"12":-5.5,"13":-0.5,"14":1,"16":0.5,"17":4.5,"18":-1,"19":-1,"20":1.5,"21":2,"22":-1.5,"23":-1,"27":2,"28":1.5,"29":1.5,"30":0.5,"31":-0.5,"32":-1.5,"34":3.5,"35":3.5,"36":2.5,"37":3,"38":0.5,"40":3.5,"42":2,"43":-2},"1":{"0":-2,"1":-1,"2":-2.5,"3":-2.5,"4":-2.5,"5":-1.5,"6":-5,"7":-3.5,"8":-1.5,"9":-1,"10":-1.5,"11":-4,"12":-1,"13":-1,"14":-1,"20":0.5,"21":-1.5,"22":-2.5,"30":-3,"31":-4,"32":-2,"33":-0.5,"34":-1.5,"35":-4,"36":-4.5,"37":-3,"38":-2,"39":-2.5,"40":-6.5,"41":-5,"42":-3,"43":-2,"44":-2,"45":-2,"46":-5,"47":-2,"48":-3.5,"49":-1,"50":-4,"51":-2.5},"3":{"0":0.5,"1":4.5,"2":4,"3":2.5,"4":-3.5,"5":0.5,"6":0.5,"7":4.5,"8":0.5,"9":0.5,"10":6.5,"11":8,"12":0.5,"13":8,"14":8,"16":1,"17":6.5,"18":-2.5,"19":0.5,"20":4,"21":4,"22":5.5,"23":4.5,"27":8,"29":7.5,"30":-3,"31":8,"32":-1,"34":8,"35":4,"36":8,"37":8,"38":6,"40":8,"42":8,"43":-0.5,"44":8,"101":8,"102":0.5,"104":0.5,"105":-1.5,"106":-0.5,"107":-1,"108":-1,"110":-0.5,"111":-0.5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/2.json b/firmware/quadrants/web/tuner_fix/2.json
+new file mode 100644
+index 0000000..e229646
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/2.json
+@@ -0,0 +1 @@
++{"0":{"0":-1,"1":-0.5,"2":-2,"3":-1,"4":-1,"5":-2,"6":0.5,"7":-2,"8":-1,"9":-2,"10":-1.5,"11":-1.5,"17":-1,"18":-1,"19":-1,"21":-2.5,"22":0.5,"23":0.5,"27":-1,"28":-0.5,"29":-3,"30":-0.5,"31":-9,"32":-0.5,"34":-2.5,"35":0.5,"36":-2.5,"37":-2.5,"38":-0.5,"40":-0.5,"42":-0.5,"44":-5},"1":{"0":-0.5,"2":-1.5,"3":-0.5,"4":-0.5,"5":-1,"7":-0.5,"8":-0.5,"9":-0.5,"10":-0.5,"11":-1,"12":-0.5,"13":-0.5,"14":-0.5,"30":-0.5,"32":-1.5,"33":-0.5,"34":-0.5,"36":-0.5,"37":-0.5,"38":-0.5,"39":-0.5,"40":-3,"41":-0.5,"42":-0.5,"44":-0.5,"46":-1,"47":-1,"48":-1.5,"50":-3.5,"51":-0.5},"3":{"0":-0.5,"1":-3.5,"3":-3.5,"4":-4,"6":-3.5,"8":-0.5,"9":-0.5,"10":-0.5,"11":-0.5,"12":-3.5,"16":-0.5,"17":-0.5,"18":-4,"19":-0.5,"22":-3.5,"23":-3.5,"28":-3.5,"30":-3.5,"32":-4,"35":-0.5,"38":-0.5,"40":-0.5,"43":-3,"101":-3.5,"102":0.5,"103":0.5,"104":3.5,"105":8,"106":7,"107":0.5,"108":-1.5,"109":1.5,"110":6.5,"111":-0.5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/22.json b/firmware/quadrants/web/tuner_fix/22.json
+new file mode 100644
+index 0000000..8c8e056
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/22.json
+@@ -0,0 +1 @@
++{"0":{"0":-1.5,"1":-3,"2":-1,"3":-1.5,"4":-9,"5":-1.5,"6":-7,"7":5.5,"8":-7,"9":-1.5,"10":-1,"11":-1,"12":-7.5,"13":-1,"14":-1.5,"16":2.5,"17":-2.5,"18":-9.5,"19":-3,"20":-1,"21":3,"23":-0.5,"27":6.5,"28":-7,"29":3,"30":-6.5,"31":7,"32":-8.5,"34":4.5,"35":-0.5,"36":3.5,"37":4.5,"38":-0.5,"40":-3,"42":-0.5,"43":-5,"44":7},"1":{"0":-4,"1":-1.5,"2":-3.5,"3":-3.5,"4":-12,"5":-2.5,"6":-2,"7":2,"8":-9.5,"9":-4,"10":-2.5,"11":-2.5,"12":-10.5,"14":-0.5,"16":-4,"17":2,"18":-12,"19":-3.5,"20":-3,"21":1,"22":-0.5,"23":2.5,"27":1,"28":-6.5,"29":6,"30":-12.5,"31":1.5,"32":-3,"34":5,"35":-5,"36":4.5,"37":3.5,"38":-1,"43":-8.5,"44":6.5},"2":{"0":-2.5,"1":-1.5,"2":0.5,"3":-1.5,"4":-11,"5":0.5,"6":-2,"7":5.5,"8":-9,"9":-2.5,"10":-1.5,"11":-0.5,"12":-10,"13":-0.5,"14":1,"16":-2.5,"17":0.5,"18":-11.5,"19":-2,"20":2,"21":4,"22":-1,"23":1.5,"27":2,"28":-6.5,"29":4.5,"30":-10.5,"31":6.5,"32":-3.5,"34":8,"35":-2,"36":7,"37":7,"38":-0.5,"40":-1,"42":-0.5,"43":-5,"44":7.5},"3":{"0":-0.5,"1":5.5,"2":4,"3":-0.5,"4":-0.5,"5":3.5,"7":2,"8":-0.5,"9":-12.5,"10":-0.5,"11":0.5,"12":-2.5,"13":8,"14":-1.5,"16":4,"17":8,"18":-1.5,"19":0.5,"20":4,"21":0.5,"22":-5,"23":-4.5,"27":-1,"28":-2,"29":0.5,"30":8,"31":-9.5,"32":-1,"34":6,"35":4,"36":5.5,"37":4,"38":5,"40":0.5,"43":-0.5,"44":-2}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/23.json b/firmware/quadrants/web/tuner_fix/23.json
+new file mode 100644
+index 0000000..baa6144
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/23.json
+@@ -0,0 +1 @@
++{"0":{"0":-2,"1":-1.5,"2":-1.5,"3":-1.5,"4":-1.5,"5":-1.5,"6":-20.5,"7":-2,"8":-3.5,"9":-2,"10":-2,"11":-2,"12":-2,"13":-2,"14":-1.5,"20":-25.5,"22":-30,"30":-4.5,"31":-3.5,"32":0.5,"33":0.5,"34":-1.5,"35":0.5,"36":-2,"37":-1,"38":-1,"39":-1,"40":-5,"41":-5.5,"42":-0.5,"43":0.5,"44":-1,"45":-2,"46":-8,"47":0.5,"48":0.5,"50":-3,"51":-1},"1":{"0":-2.5,"1":-3,"3":-1.5,"4":-9,"5":-1.5,"6":-6.5,"7":3.5,"8":-7,"9":-2.5,"10":-0.5,"11":-0.5,"12":-8,"13":-1,"14":-0.5,"16":1.5,"17":-2.5,"18":-9.5,"19":-3.5,"20":-2.5,"21":1.5,"23":-3.5,"27":4,"28":-6.5,"29":4,"30":-10,"31":6,"32":-7,"34":3,"35":-0.5,"36":2,"37":3.5,"38":-0.5,"40":-2,"42":-0.5,"43":-7,"44":4.5},"2":{"0":-5,"1":-2.5,"2":-2,"3":-12,"4":-21,"5":-2.5,"6":-18.5,"7":2,"8":-18,"9":-5,"10":-18,"11":-13.5,"12":-24.5,"13":0.5,"14":-5,"16":-3.5,"17":-0.5,"18":-23.5,"19":-15,"20":-1.5,"21":-2,"22":-13.5,"23":-16,"28":-14.5,"29":2,"30":-15,"31":1.5,"32":-14.5,"34":4.5,"35":-4.5,"36":4,"37":3,"38":-4,"40":-2.5,"42":-5,"43":-18,"44":2.5},"3":{"0":-4,"1":-3,"2":-6,"3":-5.5,"4":-13.5,"5":-3.5,"6":-15,"8":-11.5,"9":-5.5,"10":-4.5,"11":-4,"12":-17,"13":-3,"14":-1.5,"16":-5,"17":-1.5,"18":-15.5,"19":-4,"20":-4,"21":-0.5,"22":-13.5,"23":-7.5,"27":0.5,"28":-11.5,"29":-3.5,"30":-11.5,"31":-0.5,"32":-15.5,"34":2.5,"35":-3.5,"36":1,"37":0.5,"38":-4,"40":-4,"42":-3,"43":-15.5,"44":5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/3.json b/firmware/quadrants/web/tuner_fix/3.json
+new file mode 100644
+index 0000000..0493480
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/3.json
+@@ -0,0 +1 @@
++{"0":{"0":-3.5,"1":-1.5,"2":-8.5,"3":-1.5,"4":-2.5,"5":-4,"6":2.5,"7":-4.5,"8":-2,"9":-4.5,"10":-2.5,"11":-3,"12":-3.5,"13":-0.5,"14":0.5,"16":-0.5,"17":0.5,"18":-2.5,"19":-0.5,"20":-1.5,"21":-5.5,"22":1,"23":1,"27":-6,"28":-1.5,"29":-6,"30":-0.5,"31":-13.5,"32":-1.5,"34":-3,"35":2,"36":-3.5,"37":-4,"38":-1,"40":1.5,"42":1,"43":-2,"44":-5.5},"1":{"0":2,"1":1.5,"3":1.5,"4":1.5,"5":2,"6":2.5,"7":1,"8":2.5,"9":2.5,"10":2.5,"11":0.5,"12":2.5,"13":2.5,"14":3.5,"20":4.5,"21":3,"22":-1.5,"30":2,"31":1,"32":4,"33":2,"34":2,"35":1.5,"36":-1.5,"37":1.5,"38":2,"39":1,"40":-4,"41":0.5,"42":2,"43":1.5,"44":2,"45":1.5,"46":-1.5,"47":1.5,"48":1,"49":2,"50":2,"51":2},"3":{"0":5,"1":3,"2":4,"3":3,"4":-6,"5":4,"6":-5,"7":8,"8":-0.5,"9":3.5,"10":6,"11":6,"12":-7.5,"13":7.5,"14":8,"16":6,"17":6,"18":-6.5,"19":4,"20":4,"21":4,"22":-0.5,"23":0.5,"27":8,"28":-3.5,"29":8,"30":-7.5,"31":8,"32":-4,"34":8,"35":4,"36":8,"37":8,"38":6,"40":6,"42":6.5,"43":-6.5,"44":8,"101":8,"102":1,"103":1,"104":1,"105":-0.5,"106":1,"107":1,"108":1.5,"109":1,"110":2,"111":2}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/4.json b/firmware/quadrants/web/tuner_fix/4.json
+new file mode 100644
+index 0000000..da41c95
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/4.json
+@@ -0,0 +1 @@
++{"0":{"0":1,"1":0.5,"2":-0.5,"3":0.5,"4":-0.5,"5":1,"6":-5.5,"7":-0.5,"8":1,"9":0.5,"10":0.5,"11":-0.5,"12":-2.5,"13":0.5,"16":-0.5,"17":2.5,"19":-1,"20":1.5,"21":2,"22":-4.5,"23":-3.5,"27":2,"28":1.5,"29":1,"30":-1.5,"31":6.5,"32":-4,"34":1,"35":2,"37":-1.5,"38":1,"40":1,"42":1,"43":-1.5,"44":6.5},"1":{"0":0.5,"1":0.5,"2":2,"3":1.5,"4":1.5,"5":-4.5,"6":1,"7":-1,"9":-1,"10":-0.5,"11":1,"12":-1,"13":-0.5,"14":-1,"20":-3.5,"21":-5,"22":-5.5,"30":-4,"31":-4.5,"32":-1,"33":-3.5,"34":-4,"35":-4.5,"36":-4,"38":-5.5,"39":1,"40":-7.5,"41":-4.5,"42":-1.5,"43":-2.5,"44":-6,"45":-4,"46":-2,"47":-3.5,"48":-3.5,"49":-5,"50":-3.5,"51":-3.5},"3":{"0":3,"1":1,"2":4,"3":3,"4":-7.5,"5":4,"6":-5,"7":4.5,"8":-1.5,"9":1,"10":5.5,"11":8,"12":-5.5,"13":3,"14":7,"16":1,"17":7,"18":-7.5,"19":1,"20":4,"21":4,"22":-0.5,"23":-0.5,"27":6.5,"28":-5,"29":7.5,"30":-4.5,"31":6,"32":-5,"34":6.5,"35":4,"36":5.5,"37":6,"38":6,"40":5.5,"42":4,"43":4.5,"44":8,"101":8,"102":-0.5,"103":-0.5,"104":-1,"105":-0.5,"106":-1.5,"107":-1.5,"108":-1,"109":-0.5,"111":-1}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/5.json b/firmware/quadrants/web/tuner_fix/5.json
+new file mode 100644
+index 0000000..ff316aa
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/5.json
+@@ -0,0 +1 @@
++{"0":{"0":-1,"1":-2,"2":-3,"4":0.5,"5":-2,"6":-3,"7":-3.5,"9":-1,"10":-2,"11":-4,"12":0.5,"13":-1.5,"14":-2,"16":-2,"17":-3.5,"18":0.5,"19":-3.5,"20":1.5,"21":1,"22":-2.5,"23":-4,"27":4,"28":-1.5,"29":-0.5,"30":-1,"31":8,"32":-1.5,"34":-5,"36":-5,"37":-7,"38":-0.5,"40":-2,"42":-0.5,"43":-2.5,"44":5},"1":{"1":-10,"2":-12.5,"3":-6,"4":-6,"5":3.5,"6":-4,"8":-2,"9":-1.5,"10":1.5,"11":-2,"12":-1.5,"13":1,"14":-1.5,"20":-0.5,"21":-4.5,"22":-4.5,"30":-2,"31":-5.5,"32":-1,"33":-2,"34":-2,"35":-4.5,"36":-0.5,"37":-1,"38":0.5,"39":1,"40":-6.5,"41":-4,"42":-3,"43":-1,"44":-4.5,"45":-2,"46":-5.5,"47":-2,"48":-3.5,"49":-3,"50":-4.5,"51":-4},"3":{"0":2.5,"1":-7.5,"2":-2,"3":-9.5,"4":-14.5,"5":0.5,"6":-5,"7":-1.5,"8":-11,"9":3,"10":-5,"11":-2,"12":-5.5,"13":-3.5,"14":-2.5,"16":5.5,"17":-5,"18":-12.5,"19":5,"20":1,"21":-1.5,"22":-5,"23":-6,"27":1,"28":-12.5,"29":1.5,"30":-11,"31":2.5,"32":-8,"34":1,"35":-6,"36":0.5,"38":-5,"40":-3.5,"42":-3.5,"43":0.5,"44":5.5,"101":8,"102":-1.5,"103":-1.5,"104":-2,"105":-2.5,"106":-2,"107":-1.5,"108":-1.5,"109":-2,"110":-2.5,"111":-2}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/6.json b/firmware/quadrants/web/tuner_fix/6.json
+new file mode 100644
+index 0000000..1c82c0b
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/6.json
+@@ -0,0 +1 @@
++{"0":{"0":-8.5,"1":-2.5,"2":-4.5,"3":-1.5,"4":-2,"5":-5.5,"7":-7,"8":-2,"9":-9.5,"10":-2.5,"11":-5,"12":-1,"13":-3,"14":-3,"16":-8.5,"17":-2,"18":-1.5,"19":-9.5,"20":-4,"21":-6.5,"22":-3.5,"23":-2,"27":-6.5,"28":-3,"29":-6,"30":-3.5,"31":-14,"32":-2,"34":-8,"35":-0.5,"36":-7.5,"37":-5,"38":-2,"40":-2,"42":-3.5,"43":-2.5,"44":-14.5},"1":{"0":-10,"1":-3,"2":-5,"3":-1.5,"4":-2,"5":-6,"6":-1.5,"7":-9,"8":-2,"9":-9.5,"10":-3,"11":-5,"12":-1.5,"13":-2.5,"14":-3,"16":-10,"17":-2,"18":-1.5,"19":-9.5,"20":-4,"21":-7.5,"22":-4.5,"23":-0.5,"27":-7,"28":-3,"29":-7,"30":-3.5,"31":-15.5,"32":-5,"34":-9,"35":-1,"36":-8.5,"37":-8,"38":-2.5,"40":-2,"42":-4,"43":-3,"44":-16},"2":{"0":-6,"1":-4.5,"2":-4.5,"3":-2,"4":-2,"5":-3,"7":-5,"8":-2.5,"9":-6.5,"10":-4.5,"11":-4.5,"12":-1.5,"13":-5.5,"14":-3.5,"16":-0.5,"17":-7.5,"18":-2,"19":-5,"20":-4.5,"21":-4,"22":1,"23":-5.5,"27":-2,"28":-4.5,"29":-5,"30":-1.5,"31":-9.5,"32":-1,"34":-4,"35":-2,"36":-3.5,"37":-2.5,"38":-4,"40":-5.5,"42":-5.5,"43":-1,"44":-9},"3":{"0":-5,"1":-2,"2":-2.5,"3":-2.5,"4":-12.5,"5":-5,"6":-14,"7":0.5,"8":-10.5,"9":-5.5,"10":-1.5,"11":-2,"12":-16,"13":-1.5,"14":0.5,"16":-6.5,"17":3,"18":-14,"19":-6,"20":-2,"21":1,"22":-9.5,"23":-6.5,"27":2.5,"28":-7,"29":1.5,"30":-14,"31":2.5,"32":-13,"34":2,"35":-3,"36":1.5,"37":1.5,"38":-1,"40":-1,"42":-2,"43":-16,"44":2.5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/7.json b/firmware/quadrants/web/tuner_fix/7.json
+new file mode 100644
+index 0000000..c5c42a1
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/7.json
+@@ -0,0 +1 @@
++{"0":{"1":-1,"2":-2,"3":-1.5,"4":-1.5,"5":-1,"6":-0.5,"7":-0.5,"8":-0.5,"13":0.5,"14":-1,"22":-3,"32":0.5,"46":0.5,"47":-0.5,"50":-0.5,"51":0.5},"1":{"1":-2.5,"3":1.5,"4":2,"5":2,"7":-0.5,"8":1.5,"9":-1.5,"12":2,"13":-1.5,"14":-1,"16":3.5,"17":-3.5,"18":2,"19":-2.5,"20":-0.5,"22":2,"23":-1.5,"27":2,"28":-2,"30":0.5,"31":1,"32":-2,"34":-0.5,"35":2.5,"36":-0.5,"37":-2.5,"38":1.5,"40":-2,"44":-2.5},"2":{"0":-4,"1":-8,"2":-7,"3":-7.5,"4":-17,"5":-3.5,"6":-14.5,"7":0.5,"8":-15,"9":-6,"10":-7.5,"11":-7.5,"12":-16,"13":-8,"14":-6,"16":-7.5,"17":-6.5,"18":-17,"19":-10,"20":-9,"21":-2,"22":-14,"23":-9.5,"27":1.5,"28":-14.5,"29":5,"30":-20,"31":6.5,"32":-14,"34":1,"35":-8,"36":1,"37":0.5,"38":-8.5,"40":-8,"42":-7.5,"43":-15,"44":4.5},"3":{"0":0.5,"2":-2,"3":1,"4":1.5,"5":0.5,"6":0.5,"7":0.5,"8":1,"9":-0.5,"11":-1.5,"12":1.5,"13":0.5,"14":0.5,"17":0.5,"18":1.5,"19":-1.5,"20":-0.5,"21":-1,"22":-2,"23":1.5,"27":-2.5,"28":-0.5,"29":0.5,"30":1.5,"31":-4.5,"32":-3,"34":0.5,"35":0.5,"37":-2.5,"38":1,"43":-1,"44":-3}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/8.json b/firmware/quadrants/web/tuner_fix/8.json
+new file mode 100644
+index 0000000..a000655
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/8.json
+@@ -0,0 +1 @@
++{"0":{"0":-2,"1":-0.5,"2":-1,"3":-0.5,"5":-0.5,"6":-3,"7":-1.5,"9":-1,"10":-1.5,"11":-1.5,"12":-1.5,"13":-1,"14":-1,"16":-2,"18":-0.5,"19":-2.5,"20":-0.5,"21":-0.5,"22":-3,"23":-3,"27":0.5,"29":1.5,"30":-0.5,"31":2.5,"32":-2,"34":-1,"35":-2.5,"36":-0.5,"37":-0.5,"38":-1,"40":-0.5,"42":-0.5,"43":-3,"44":1},"1":{"1":-0.5,"2":-0.5,"6":3,"7":0.5,"9":0.5,"12":0.5,"13":0.5,"14":1,"20":-2,"21":-2,"22":-2.5,"31":0.5,"32":-4,"33":0.5,"36":1.5,"37":-0.5,"38":-3,"39":-1,"40":1,"41":1,"42":1,"43":-0.5,"45":-1.5,"46":3,"47":0.5,"48":1,"49":-0.5,"50":0.5},"3":{"0":2.5,"1":5.5,"2":4,"3":5.5,"4":-3.5,"5":0.5,"6":-2,"7":5,"8":2,"9":1.5,"10":8,"11":7,"12":-1,"13":4.5,"14":8,"16":1.5,"17":8,"18":-3.5,"19":1.5,"20":4,"21":4,"22":-2,"23":1,"27":7.5,"28":-1.5,"29":7.5,"30":-4.5,"31":8,"32":-1.5,"34":5,"35":4,"36":4.5,"37":5.5,"38":6,"40":8,"42":7,"43":-4,"44":8,"101":8,"102":-2,"103":-1,"104":-1,"105":-2.5,"106":-1,"107":-1,"108":-1,"109":-1,"110":-1,"111":-1.5}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_fix/9.json b/firmware/quadrants/web/tuner_fix/9.json
+new file mode 100644
+index 0000000..1097a22
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_fix/9.json
+@@ -0,0 +1 @@
++{"0":{"0":-1,"1":-1.5,"2":-1.5,"3":-2.5,"4":-2.5,"5":-0.5,"6":0.5,"8":-3,"9":-0.5,"10":-4,"11":-2,"12":-2,"13":-1.5,"14":-0.5,"17":-1,"18":-2,"19":-0.5,"20":-0.5,"22":2,"23":1,"27":-0.5,"28":-1.5,"29":0.5,"30":-1,"31":2.5,"34":2.5,"35":-2.5,"36":2,"37":3,"38":-1.5,"40":-0.5,"42":-0.5,"43":-1,"44":2},"1":{"0":2,"1":2.5,"2":1,"3":2,"4":2,"5":2.5,"6":-3,"7":-1,"8":1.5,"9":1,"10":2,"11":-1,"12":1,"13":1,"14":3,"20":0.5,"21":-1.5,"22":-5,"30":-0.5,"31":0.5,"32":-1,"33":-0.5,"34":-0.5,"35":-1,"37":-0.5,"38":-4.5,"39":-1,"40":-1,"42":-0.5,"43":-2,"45":-1.5,"46":-0.5,"47":-0.5,"48":-0.5,"49":-1,"50":-0.5},"3":{"0":4.5,"1":8,"2":4,"3":8,"4":0.5,"5":3,"6":1.5,"7":8,"8":6,"9":4,"10":8,"11":8,"12":2.5,"13":8,"14":8,"16":8,"17":8,"18":-0.5,"19":5.5,"20":4,"21":4,"22":8,"23":4,"27":8,"28":1.5,"29":8,"30":-1.5,"31":8,"32":-1,"34":8,"35":4,"36":8,"37":8,"38":8,"40":8,"42":8,"43":7,"44":8,"101":8,"102":-1,"103":-0.5,"104":-1.5,"105":-1.5,"106":-1,"107":-1,"108":-1,"110":-0.5,"111":-2}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_level.js b/firmware/quadrants/web/tuner_level.js
+new file mode 100644
+index 0000000..4aa2694
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_level.js
+@@ -0,0 +1,15 @@
++/* node tuner_level.js SET...: for every part of a harbor, what brings each other instrument or kit to the original's loudness there, dB, its peaks kept in hand */
++const fs=require('fs');const M=new WebAssembly.Module(fs.readFileSync(__dirname+'/buildt/tuner.wasm'));
++const V=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17,18,19,20,21,22,23,27,28,29,30,31,32,34,35,36,37,38,40,42,43,44],A=Array.from({length:11},(_,i)=>101+i),K=[...Array(15).keys(),20,21,22,...Array.from({length:22},(_,i)=>30+i)];
++const D={6:['v','v','v','v'],22:['v','v','v','v'],7:['k','v','v','v'],23:['k','v','v','v']},Z=[-1,-1,0,0,0,0,1,0,0,0,0,0,0,-1];
++function K_(){let a=0,b=0,c=0,d=0,e=0,f=0,g=0,h=0;return x=>{const y=1.53512485958697*x-2.69169618940638*a+1.19839281085285*b+1.69065929318241*c-0.73248077421585*d;b=a;a=x;d=c;c=y;const z=y-2*e+f+1.99004745483398*g-0.99007225036621*h;f=e;e=y;h=g;g=z;return z;};}
++for(const set of process.argv.slice(2).map(Number)){const h=set&15,d=D[set],w=new WebAssembly.Instance(M,{}).exports,sets=h===9?[9,11]:[set];w.qw_tune_init();w.qw_init(7);w.qw_lean(1);
++ for(let i=0;i<4;i++)w.qw_fader(i,h>>(3-i)&1);w.qw_wake(7);const st=()=>new Float32Array(w.memory.buffer,w.qw_state(),88);if(set>15){w.qw_rock(-2);w.qw_skip(2600);for(let i=0;i<1200&&st()[84]!==3;i++)w.qw_skip(100);}w.qw_skip(1500);
++ const start=new Uint8Array(w.memory.buffer).slice(),T=[1000,1000,1000,1000][0]+(set>15||h<4||h===8?800:300),out={};
++ for(const q of [0,1,2,3]){const kind=d?d[q]:['v','k','t','v'][q],n0=(k)=>w.qw_harbor_number(h,k)!==255,up=!d&&!n0(4+q);
++  const run=(v,g)=>{new Uint8Array(w.memory.buffer).set(start);if(up)w.qw_fader([0,1,2,2][q],.8);for(const s of sets)for(let c=0;c<4;c++){const x=[...Z];if(c!==q)x[2]=1;else{x[kind==='k'?1:0]=v;x[6]=Math.pow(10,g/20);}x.forEach((y,k)=>w.qw_tune(s,c,k,y));}w.qw_skip(up?3000:400);for(let i=0;i<60;i++)w.qw_render();
++   const L=K_(),R=K_();let e=0,p=0;for(let i=0;i<T;i++){const a=new Int16Array(w.memory.buffer,w.qw_render(),960);for(let j=0;j<960;j+=2){const l=L(a[j]/32768),r=R(a[j+1]/32768);e+=l*l+r*r;p=Math.max(p,Math.abs(a[j]),Math.abs(a[j+1]));}}return [10*Math.log10(e/(T*480)+1e-12),p/32768];};
++  const o=run(-1,0),r={};
++  if(o[0]>-62){const cap=20*Math.log10(Math.max(o[1],Math.min(o[1]*2,.6)));for(const v of kind==='k'?K:kind==='t'?[0,1,2,3,4]:q===3&&!d?[...V,...A]:V){let g=0;for(let k=0;k<2;k++){const m=run(v,g);if(m[0]<-75){g=null;break;}g+=Math.min(o[0]-m[0],cap-20*Math.log10(m[1]+1e-6));if(m[1]<.8&&Math.abs(g)<6)break;}r[v]=g===null?null:Math.round(2*Math.max(-30,Math.min(12,g)))/2;}}
++  out[q]=r;console.error(set,q,'orig',o[0].toFixed(1),o[1].toFixed(2));}
++ fs.writeFileSync(__dirname+`/tuner_fix/${set}.json`,JSON.stringify(out));}
+diff --git a/firmware/quadrants/web/tuner_page.html b/firmware/quadrants/web/tuner_page.html
+new file mode 100644
+index 0000000..61eaabf
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_page.html
+@@ -0,0 +1,631 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width,initial-scale=1">
++<title>Harbor tuner</title>
++<meta name="claude:search" content="Harbor tuner: a sound tuning page for Quadrants, a generative instrument for the SP-1. Pick one of side A's harbors and it plays with a rolling score; then choose which instrument or drum kit plays each of its four parts, set volume, high cut and low cut, shuffle, lock and undo, see an estimate of the processor load, and copy a short code of the changes. Dark sea green, like the Quadrants page. Also called a harbor mixer, orchestrator or patch editor.">
++<link rel="preconnect" href="https://fonts.googleapis.com">
++<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
++<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
++<style>
++:root{color-scheme:dark;--sea:#0d2a2f;--sea2:#123940;--sea3:#1b4a52;--deep:#0a2226;--ink:#eaf3f0;--mute:#a6c0bb;--foam:#8fd3c7;--coral:#ff6f59;--sand:#f2d091;--lilac:#b8a5f2}
++:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
++*{box-sizing:border-box;min-width:0}
++html{scroll-padding-top:90px}
++body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
++[hidden]{display:none!important}
++.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
++.wrap{max-width:1240px;margin:0 auto}
++h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700}
++h2{font-size:22px;line-height:1.2;margin:0;font-weight:600}
++p{margin:0}
++button,input,select,textarea{font:inherit;color:inherit}
++button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
++:focus-visible{outline:3px solid var(--sand);outline-offset:2px}
++.top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
++.top p{max-width:62ch;color:var(--mute);margin-top:10px}
++#start{min-height:52px;padding:0 26px;border:0;border-radius:26px;background:var(--coral);color:#1d0d09;font-weight:700;font-size:18px}
++#start.on{background:var(--ink)}
++.note{font-size:14px;color:var(--mute)}
++.pb{min-height:44px;border-radius:12px;border:2px solid var(--sea3);background:var(--sea2);padding:6px 12px;font-weight:600;line-height:1.2}
++.pb[aria-pressed=true]{background:var(--foam);border-color:var(--foam);color:var(--sea)}
++.btn{min-height:44px;border-radius:22px;border:0;background:var(--foam);padding:0 20px;color:var(--sea);font-weight:600}
++/* the harbor and its score */
++.main{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;padding-top:0}
++@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
++.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px}
++.hb{position:relative;min-height:74px;border:0;border-radius:10px;padding:8px;text-align:left;line-height:1.15;display:flex;align-items:flex-end;color:var(--ink);background:var(--sea2);font-size:14px;font-weight:600;overflow-wrap:break-word;hyphens:auto}
++.hb[aria-pressed=true]{background:var(--foam);color:var(--sea)}
++.hb i{position:absolute;right:8px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--sand);opacity:0}
++.hb.ed i{opacity:1}.hb[aria-pressed=true] i{background:var(--sea)}
++.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
++.six .pb{padding:6px 2px;font-variant-numeric:tabular-nums}
++.fs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:12px 0}
++.set{margin-bottom:12px}
++.now{font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:700}
++#sub{color:var(--mute);margin:4px 0 12px}
++canvas{display:block;width:100%;height:clamp(300px,46vh,430px);border-radius:12px;background:var(--deep)}
++.leg{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:10px;font-size:15px}.leg b{font-weight:600}.leg span{color:var(--mute)}
++/* the bar that stays in sight */
++.bar{position:sticky;top:0;z-index:3;background:var(--sea3);padding:8px max(4vw,16px)}
++.bar .wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
++.bar .pb{background:var(--sea2);border-color:var(--sea2)}.bar .pb[aria-pressed=true]{background:var(--sand);border-color:var(--sand);color:#20282b}
++#mini{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
++.over{color:#ffb3a6}
++@media(max-width:480px){.bar .wrap{gap:5px}.bar .pb,.bar .btn{font-size:14px;padding:4px 9px}#mini{font-size:14px}}
++.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
++.chips .pb{font-size:15px}
++/* the processor */
++.cost{margin:18px 0 24px}
++.cost p{max-width:none}
++.meter{position:relative;height:26px;margin:8px 0 6px;border-radius:6px;background:var(--deep);display:flex;overflow:hidden}
++.meter i{height:100%;flex:none;transition:width .25s}.meter i+i{box-shadow:inset 2px 0 0 var(--deep)}
++.lim{position:absolute;top:0;bottom:0;width:3px;background:var(--ink)}
++@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
++/* the parts */
++.cards{background:var(--sea2)}
++.quads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(24px,3vw,40px)}
++@media(max-width:1080px){.quads{grid-template-columns:repeat(2,minmax(0,1fr))}}
++@media(max-width:620px){.quads{grid-template-columns:minmax(0,1fr)}}
++.tk{border-top:6px solid var(--c);padding-top:12px}
++.th{display:flex;align-items:baseline;gap:10px;justify-content:space-between}.th span{font-size:14px;color:var(--mute);text-align:right}
++.was{font-size:14px;color:var(--mute);min-height:1.55em;margin-bottom:8px}
++label,.lb{display:block;font-size:15px;font-weight:600;margin-top:12px}
++label output{float:right;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
++select{width:100%;min-height:44px;border-radius:12px;border:2px solid var(--sea3);background:var(--deep);color:var(--ink);font-size:16px;padding:0 10px;margin-top:4px;font-weight:400}
++.ch{border-color:var(--sand)}
++.pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}
++.pick .pb{background:var(--sea);padding:4px;font-size:14px}.pick .pb[aria-pressed=true]{background:var(--sand);border-color:var(--sand);color:#20282b}
++input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:32px;margin:0;background:none;cursor:pointer;touch-action:pan-y}
++input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--sea3)}
++input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--sea3)}
++input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;border:0;background:var(--c,var(--foam))}
++input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;border:0;background:var(--c,var(--foam))}
++details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer;color:var(--foam)}summary::before{content:"+";width:1.2em}details[open] summary::before{content:"−"}
++/* the code */
++textarea{display:block;width:100%;border-radius:12px;border:2px solid var(--sea3);background:var(--deep);padding:10px 14px;margin-top:6px;font-size:16px;line-height:1.45;resize:vertical;overflow-wrap:anywhere;font-weight:400}
++.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
++@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
++.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
++.msg{font-size:14px;color:var(--sand);min-height:1.55em;margin-top:6px}
++#takes{list-style:none;margin:10px 0 0;padding:0}#takes li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--sea3)}#takes span{font-size:14px;overflow-wrap:anywhere}
++.how{margin:0}.how dt{font-weight:600;margin-top:12px}.how dd{margin:2px 0 0;color:var(--mute);max-width:66ch}
++</style>
++</head>
++<body>
++<header class="band"><div class="wrap top">
++  <div><h1>Harbor tuner</h1>
++  <p>Pick a harbor on side A, then change who plays each part and how it is mixed. The chords, the notes and the tempo stay as they are in Quadrants 0.19.</p></div>
++  <button id="start" type="button">Start sound</button>
++</div></header>
++
++<main class="band" style="padding-top:0"><div class="wrap main">
++  <div>
++    <div class="map" id="map" role="group" aria-label="Side A's harbors"></div>
++    <div class="two set" id="halves" role="group" aria-label="Which half of the descent"><button class="pb" id="half0" type="button" aria-pressed="true">Bright half</button><button class="pb" id="half1" type="button" aria-pressed="false">Dark half</button></div>
++    <div class="six" id="stops" role="group" aria-label="The rocker's stops"></div>
++    <div class="fs" id="fs"></div>
++    <div class="act" style="margin-top:0"><button class="pb" id="corner" type="button">Sliders back to the harbor</button></div>
++  </div>
++  <div>
++    <div class="now" id="chord">–</div>
++    <p id="sub"></p>
++    <canvas id="pr" role="img" aria-label="Rolling score of the last twelve seconds: notes by pitch, the drum hits in three lines under them, and the texture along the foot"></canvas>
++    <div class="leg" id="leg"></div>
++  </div>
++</div></main>
++
++<div class="bar"><div class="wrap">
++  <button class="btn" id="shuffle" type="button">Shuffle</button>
++  <button class="pb" id="undo" type="button">Undo</button>
++  <button class="pb" id="redo" type="button">Redo</button>
++  <button class="pb" id="orig" type="button" aria-pressed="false" aria-label="Hear the original">Original</button>
++  <span id="mini"></span>
++</div></div>
++
++<section class="band cards" aria-label="The four parts"><div class="wrap">
++  <div class="chips" role="group" aria-label="What Shuffle changes"><span class="note">Shuffle changes:</span><span class="chips" id="chips"></span></div>
++  <p class="msg" id="smsg" role="status"></p>
++  <div class="cost">
++    <h2 id="cost">Working out the processor load</h2>
++    <div class="meter" id="meter" aria-hidden="true"></div>
++    <p class="note" id="costs"></p>
++  </div>
++  <div class="quads" id="quads"></div>
++  <div class="act" style="margin-top:24px"><button class="pb" id="reset" type="button">Put this harbor back as it was</button></div>
++</div></section>
++
++<section class="band"><div class="wrap cols">
++  <div>
++    <h2>Code for this harbor</h2>
++    <label for="code" id="codel">Only what differs from Quadrants 0.19</label>
++    <textarea id="code" rows="4" readonly spellcheck="false"></textarea>
++    <div class="act"><button class="btn" id="copy" type="button">Copy this harbor</button><button class="pb" id="copyall" type="button">Copy all my harbors</button><button class="pb" id="keep" type="button">Keep as a take</button></div>
++    <p class="msg" id="cmsg" role="status"></p>
++    <ul id="takes"></ul>
++  </div>
++  <div>
++    <h2>Load a code</h2>
++    <label for="paste">Paste one harbor or several, a line each</label>
++    <textarea id="paste" rows="4" spellcheck="false" autocomplete="off"></textarea>
++    <div class="act"><button class="btn" id="load" type="button">Load</button></div>
++    <p class="msg" id="lmsg" role="status"></p>
++  </div>
++</div></section>
++
++<section class="band cards"><div class="wrap">
++  <h2>How it behaves</h2>
++  <dl class="how cols">
++    <div><dt>Volume</dt><dd>A new instrument or kit starts about as loud as the one it replaces: each was measured on each harbor’s own notes. Short, struck sounds in place of long ones are kept a little quieter, so that they don’t jump out.</dd>
++    <dt>Processor load</dt><dd>Worked out from the cost of each instrument, note and hit on a model of the SP-1’s processor. Against 23 full runs of that model it was out by 1 point on average and 4.8 at most. Your SP-1 reads about 1.45 times these figures. It covers the harbor at its own corner at x1, or a dark half at 1/4.</dd></div>
++    <div><dt>Glass Tower and Last Ferry Home</dt><dd>Each has a bright and a dark half, tuned separately. They run on this page only, not yet on the SP-1, so their load has not been checked against the model. Turning the rhythm and the light pads aren’t available there.</dd>
++    <dt>Sliders</dt><dd>They bend the harbor as on the SP-1, but none of them can take you to another harbor here. Doom strums has two places on the map and one sound: a change there goes to both.</dd>
++    <dt>Not covered yet</dt><dd>Side B, and the bars of glue between harbors.</dd></div>
++  </dl>
++</div></section>
++<script>
++{
++const $ = (id) => document.getElementById(id), clamp = (x, a, b) => x < a ? a : x > b ? b : x, up = (n) => [...Array(n).keys()], Q4 = up(4), esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
++const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
++const KEYS = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"], STOPS = [[-3, "1/8"], [-2, "1/4"], [-1, "1/2"], [0, "x1"], [1, "x2"], [2, "x4"]];
++
++/* ---- who can play ---- */
++/* Glag's voices by number, by the names Glag gives them; what the list calls some of them */
++const VOICE = ["Pad", "Bells", "Bass", "Piano", "Marimba", "Drone", "Kalimba", "Flute", "Arp", "Swell", "EP", "Gong", "Pizz", "Shimmer", "Tails", "Pulse", "Strings", "Glow", "Seq", "Super", "Ribbon", "Funk", "Harp", "Harpsichord", "Kit", "Lite Kit", "Perc", "Organ", "Music Box", "Breath", "Chip", "Choir", "Koto", "Grains", "Trumpet", "Timpani", "Sax", "Cello", "Upright", "Haze", "Vibes", "Brushes", "Rhodes", "Guitar", "Prophet"];
++const LONG = { 2: "Bass, one note at a time", 8: "Arp synth", 10: "EP, electric piano", 12: "Pizz, plucked strings", 18: "Seq, sequencer", 19: "Super, wide saws", 20: "Ribbon, one note at a time", 21: "Funk, one note at a time", 38: "Upright bass" };
++const AIR = ["", "Hum", "Bowed iron", "Light choir", "Turning wind", "Wandering wave", "Dub chords", "Melodica", "Tape flutes", "Low bows", "Rubbed glass", "Overtones"];
++const GROUPS = [["Keys and mallets", [3, 10, 42, 27, 23, 4, 40, 6, 28, 1, 11]], ["Plucked", [22, 32, 12, 43]], ["Wind and brass", [7, 34, 36, 29]], ["Bows and voices", [16, 37, 31]], ["Synths", [8, 18, 30, 17, 13, 14, 9, 19, 0, 44]], ["Low", [2, 38, 5, 20, 21, 35]]];
++const KIT = { 0: "Glag", 1: "Cumbia Bell", 2: "Brush Boom", 3: "Brush Comb", 4: "Brush Comb Wet", 5: "Drill Shimmer", 6: "Soggy", 7: "Chip Vespers", 8: "String Drum Mass", 9: "Rungler Rain", 10: "Bead Machine", 11: "1-bit Funeral", 12: "Rule of Three", 13: "Lich Canvas", 14: "Brush Ring", 20: "Lite Kit", 21: "Brushes", 22: "Pulse",
++  30: "Skins between bells", 31: "Rungler", 32: "Shaped noise", 33: "Cells", 34: "Hands on skins", 35: "Clean machine", 36: "Drops of water", 37: "Iron", 38: "Breath kit", 39: "One low drum", 40: "Ticks", 41: "Landings", 42: "Bells and tambourine", 43: "Raked strings",
++  44: "Tiny canvas", 45: "Tiny string drums", 46: "Tiny 1-bit", 47: "Tiny beads", 48: "Tiny brushes", 49: "Tiny drill", 50: "Tiny felt", 51: "Tiny gendy" };
++const KITS = [["Glag’s Kit, 15 tunings", up(15)], ["Glag’s other drums", [20, 21, 22]], ["Quadrants’ light drums", up(14).map((i) => 30 + i)], ["Tiny versions of Glag’s kits", up(8).map((i) => 44 + i)]];
++const TEX = ["Grains", "Tape haze", "Tuned rain", "Frozen chords", "Music box"];
++/* what each preset of Quadrants plays by itself */
++const OWN = [
++  ["Seq", "Marimba", "Koto", "Harp", "Kalimba", "Music Box", "Upright", "Sax", "Trumpet", "Vibes", "Pizz", "Organ", "Bass", "EP", "Guitar", "Piano", "Harp"],
++  ["Ratchets and zaps", "Tissue and clank", "Sparse gongs", "Chaotic clicks", "Rotating kit", ...up(14).map((i) => KIT[30 + i])],
++  TEX,
++  ["Drone", "Super", "Strings", "Pad", "Dub chords", "Rhodes", "Hum", "Bowed iron", "Light choir", "Turning wind", "Wandering wave", "Melodica", "Tape flutes", "Low bows", "Rubbed glass", "Overtones", "Pad in turns", "Off-world’s saws"]];
++const ARP_LV = [0.8, 0.7, 0.98, 0.74, 1, 0.6, 0.75, 0.6, 0.7, 0.9, 1, 0.95, 0.65, 0.62, 0.88, 0.7, 0.74], AIR_LV = [0, 0.3, 0.42, 0.29, 0.24, 0.95, 0.5, 0.26, 0.21, 0.3, 0.62, 0.22];      /* the levels in its tables */
++/* what Shuffle may give a line, chords, a bass */
++const MAY = { line: [1, 3, 4, 6, 7, 8, 10, 12, 14, 17, 18, 22, 23, 27, 28, 29, 30, 32, 34, 36, 37, 38, 40, 42, 43], chords: [0, 9, 10, 13, 14, 16, 17, 19, 27, 29, 31, 36, 37, 42, 44], bass: [2, 5, 20, 21, 37, 38] };
++/* the two descents: what each of Glag's channels plays, bright and dark */
++const DESC = { 6: [[["Line 1", "line", "Glow"], ["Line 2", "line", "Glow"], ["Line 3", "line", "Harp"], ["Chords", "chords", "Strings"]], [["Bass", "bass", "Upright"], ["Line", "line", "Vibes"], ["Chords 1", "chords", "Rhodes"], ["Chords 2", "chords", "Pad"]]],
++  7: [[["Drums", "drums", "Glag"], ["Bass", "bass", "Bass"], ["Line", "line", "Trumpet"], ["Chords", "chords", "Sax"]], [["Drums", "drums", "Brushes"], ["Bass", "bass", "Upright"], ["Chords", "chords", "Prophet"], ["Line", "line", "Trumpet"]]] };
++const ROT = ["As written", "One place on: the kick’s rhythm on the snare", "Two places on: the kick’s rhythm on the hats", "Moves on every bar", "Moves on every four bars", "Thrown afresh every bar"];
++
++/* ---- a part's settings: what is written down is only what differs ---- */
++const F = ["v", "k", "m", "rot", "turn", "oct", "g", "lp", "hp", "tone", "len", "echo", "verb", "chr"], ZERO = { v: -1, k: -1, m: 0, rot: 0, turn: 0, oct: 0, g: 0, lp: 0, hp: 0, tone: 0, len: 0, echo: 0, verb: 0, chr: -1 };
++const both = (s) => s === 9 ? [9, 11] : [s];
++let E = {};                             /* by set: side A's harbor, or 16 and that for a dark half; then by part */
++const part = (s, q) => ({ ...ZERO, ...(E[s] && E[s][q]) }), touched = (s) => !!E[s] && Object.values(E[s]).some((p) => Object.keys(p).length);
++function write(s, q, d) { const p = {}; for (const k of F) { const v = d[k]; if (v !== undefined && v !== ZERO[k]) p[k] = v; } (E[s] = E[s] || {})[q] = p; if (!touched(s)) delete E[s]; }
++/* what brings another instrument or kit to the loudness of the one it replaces, dB: measured on each harbor's own notes, by set, part and number */
++const FIX = @@FIX@@;
++const fix = (s, q, p) => { const v = Math.max(p.v, p.k), t = FIX[s] && FIX[s][q]; return (v >= 0 && t && t[v]) || 0; };
++const fields = (p, s, q) => F.map((k) => k === "g" ? Math.pow(10, (p.g + fix(s, q, p)) / 20) : p[k]);
++const tunes = (s, t = (q) => part(s, q)) => both(s).flatMap((h) => Q4.map((q) => [h, q, fields(t(q), s, q)]));
++
++/* ---- the state of the page ---- */
++let set = 14, f = [1, 1, 1, 0], vol = 0.8, stop = 0, S = null, P = null, notes = [], marks = [], lastChord = "", seen = 0, original = false, solo = -1, locks = {}, takes = [], what = { v: 1, k: 1, rot: 1, turn: 1, mix: 0, fit: 1 }, past = [], ahead = [], stamp = ["", 0];
++const home = () => set & 15, darkHalf = () => set > 15, corner = (h) => [8, 4, 2, 1].map((b) => h & b ? 1 : 0), SEED = 7;
++const state = () => ({ E, set, takes, what, vol, locks });
++const remember = () => { try { localStorage.setItem("harbor-tuner-1", JSON.stringify(state())); } catch (e) {} };
++function recall(d) {
++  if (!d || typeof d !== "object") return;
++  const e = {};
++  for (const s of Object.keys(d.E || {})) if (+s < 32) for (const q of Q4) { const p = d.E[s][q]; if (p) { const c = {}; for (const k of F) if (Number.isFinite(p[k])) c[k] = p[k]; (e[s] = e[s] || {})[q] = c; } }
++  E = e; if (Number.isInteger(d.set) && d.set >= 0 && d.set < 32) set = d.set; if (Array.isArray(d.takes)) takes = d.takes.filter((t) => typeof t === "string").slice(0, 40); Object.assign(what, d.what || {}); locks = d.locks || {};
++}
++
++/* ---- the instrument: in an AudioWorklet where there is one, on the page where not ---- */
++class QDCore {
++  constructor(o) {
++    this.w = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), {}).exports; this.w.qw_tune_init();
++    this.ratio = 48000 / o.rate; this.f = new Float32Array(16384); this.r = 0; this.n = 0; this.pos = 0; this.since = 0; this.vol = this.g = o.vol;
++    for (const m of o.first) this.cmd(m);
++  }
++  cmd(m) {
++    const w = this.w;
++    if (m.t === "f") w.qw_fader(m.i, m.v);
++    else if (m.t === "tune") for (const [s, q, v] of m.a) v.forEach((x, k) => w.qw_tune(s, q, k, x));
++    else if (m.t === "rock") w.qw_rock(m.v); else if (m.t === "vol") this.vol = m.v;
++    else if (m.t === "go") {              /* a harbor from its beginning: the sliders first, as on the SP-1 */
++      w.qw_init(m.seed); w.qw_lean(1); m.f.forEach((v, i) => w.qw_fader(i, v)); w.qw_wake(m.seed); w.qw_rock(m.stop);
++      if (m.dark) this.dark();
++      w.qw_log_take(); this.g = 0;
++    }
++  }
++  st() { return new Float32Array(this.w.memory.buffer, this.w.qw_state(), 88); }
++  dark() { this.w.qw_skip(2600); for (let i = 0; i < 1200 && this.st()[84] !== 3; i++) this.w.qw_skip(100); this.w.qw_skip(300); }
++  look() {
++    const w = this.w, n = w.qw_log_take();
++    return { st: this.st().slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice(), pt: Float32Array.from({ length: 32 }, (_, i) => w.qw_part(i >> 3, i & 7)) };
++  }
++  run(L, R) {
++    const f = this.f, w = this.w, need = Math.ceil(this.pos + L.length * this.ratio) + 2;
++    while (this.n < need) {
++      const a = new Int16Array(w.memory.buffer, w.qw_render(), 960);
++      for (let i = 0; i < 960; i++) f[(this.r + this.n * 2 + i) & 16383] = a[i] / 32768;
++      this.n += 480; this.since += 480;
++    }
++    for (let i = 0; i < L.length; i++) {
++      const k = Math.floor(this.pos), x = this.pos - k, a = (this.r + 2 * k) & 16383, b = (a + 2) & 16383;
++      this.g += (this.vol - this.g) * 0.002;
++      L[i] = (f[a] + (f[b] - f[a]) * x) * this.g; R[i] = (f[a + 1] + (f[b + 1] - f[a + 1]) * x) * this.g;
++      this.pos += this.ratio;
++    }
++    const adv = Math.floor(this.pos);
++    this.r = (this.r + 2 * adv) & 16383; this.n -= adv; this.pos -= adv;
++    if (this.since < 960) return null;
++    this.since = 0;
++    return this.look();
++  }
++}
++const WORKLET = QDCore.toString() + `
++registerProcessor("tuner", class extends AudioWorkletProcessor {
++  constructor(o) { super(); this.c = new QDCore(o.processorOptions); this.port.onmessage = (e) => this.c.cmd(e.data); }
++  process(_, o) { const m = this.c.run(o[0][0], o[0][1]); if (m) this.port.postMessage(m); return true; }
++});`;
++const wasm = Uint8Array.from(atob("@@WASM@@"), (c) => c.charCodeAt(0));
++try { recall(JSON.parse(localStorage.getItem("harbor-tuner-1") || "null")); } catch (e) {}
++/* a slider stops just short of its other end: with all four at another harbor, that one would come in */
++const aim = (v, i) => corner(place)[i] ? Math.max(v, 0.05) : Math.min(v, 0.95);
++const go = () => ({ t: "go", seed: SEED, f: f.map(aim), stop, dark: darkHalf() });
++const all = () => ({ t: "tune", a: Object.keys(E).flatMap((s) => tunes(+s, (q) => heard(+s, q))) });
++/* what is heard of a part: its settings, or the original's, and with one part alone the others silent */
++const heard = (s, q) => { const p = original ? { ...ZERO } : part(s, q); if (solo >= 0 && s === set) p.m = q === solo ? 0 : 1; return p; };
++let place = home(); f = corner(place); stop = darkHalf() ? -2 : 0;
++const pre = new QDCore({ wasm, first: [all(), go()], rate: 48000, vol });
++let ctx = null, sink = null;
++const send = (m) => { if (sink) sink(m); else pre.cmd(m); }, sendSet = (s) => send({ t: "tune", a: tunes(s, (q) => heard(s, q)) });
++
++/* the names, as the instrument has them */
++const dec = new TextDecoder(), text = (a) => { const u = new Uint8Array(pre.w.memory.buffer); let e = a; while (u[e]) e++; return dec.decode(u.slice(a, e)); };
++const NONE = 255, H = up(16).map((h) => { const n = (k) => pre.w.qw_harbor_number(h, k), d = DESC[h], m = (k) => pre.w.qw_side_number(h + 16, k); return { n: h === 9 || h === 11 ? "Doom strums, bouncing" : d ? text(pre.w.qw_side_name(h + 16, 0)) : text(pre.w.qw_harbor(h, 0)), s: d ? text(pre.w.qw_side_name(h + 16, 1)) : text(pre.w.qw_harbor(h, 1)), key: d ? m(0) : n(0), bpm: d ? m(2) : n(2), own: Q4.map((q) => n(8 + q)), home: Q4.map((q) => n(4 + q) !== NONE) }; });
++const TC = { Arp: "#ff6f59", Drums: "#8fd3c7", Pad: "#b8a5f2", Texture: "#b4e35f" }, DC = { line: ["#ff6f59", "#f2d091", "#f09cc3"], drums: ["#8fd3c7"], bass: ["#b4e35f"], chords: ["#b8a5f2", "#9cc4ff"] };
++/* the parts of a set, in the order they are shown: q, the engine's number for it */
++function parts(s) {
++  const h = s & 15, d = DESC[h];
++  if (d) { const c = {}; return d[s > 15 ? 1 : 0].map(([name, type, own], q) => { c[type] = (c[type] || 0) + 1; return { q, name, type, own, desc: 1, c: DC[type][c[type] - 1], key: `ch${q}(${name})` }; }); }
++  return [[0, "Arp", "line"], [1, "Drums", "drums"], [3, "Pad", "chords"], [2, "Texture", "tex"]].map(([q, name, type]) => ({ q, name, type, own: OWN[q][H[h].own[q]] || "Nothing", pre: H[h].own[q], home: H[h].home[q], c: TC[name], key: name.toLowerCase() }));
++}
++let PT = parts(set);
++const nameOf = (t, p) => t.type === "drums" ? p.k < 0 ? t.own : KIT[p.k] : t.type === "tex" ? p.v < 0 ? t.own : TEX[p.v] : p.v < 0 ? t.own : p.v > 100 ? AIR[p.v - 100] : VOICE[p.v];
++
++/* ---- the harbors ---- */
++const GRAY = [0, 1, 3, 2];
++$("map").innerHTML = GRAY.flatMap((r) => GRAY.map((c) => c * 4 + r)).map((h) => `<button class="hb" type="button" id="h${h}" lang="en"><i></i><span>${H[h].n}</span></button>`).join("");
++for (const h of up(16)) $("h" + h).addEventListener("click", () => sail(h === 11 ? 9 : h, h));
++$("stops").innerHTML = STOPS.map(([n, a]) => `<button class="pb" type="button" id="s${n + 3}">${a}</button>`).join("");
++for (const [n] of STOPS) $("s" + (n + 3)).addEventListener("click", () => { stop = n; send({ t: "rock", v: n }); show(); });
++$("fs").innerHTML = ["F1 notes", "F2 breaks", "F3 pads", "F4 drama"].map((n, i) => `<label for="f${i}" style="margin:0">${n} <output id="fo${i}"></output><input type="range" id="f${i}" min="0" max="100"></label>`).join("");
++for (const i of Q4) $("f" + i).addEventListener("input", (e) => { f[i] = e.target.value / 100; send({ t: "f", i, v: aim(f[i], i) }); put("fo" + i, e.target.value); });
++$("corner").addEventListener("click", () => { f = corner(home()); f.forEach((v, i) => send({ t: "f", i, v: aim(v, i) })); show(); });
++function sail(s, at = s & 15) {
++  if (solo >= 0) { solo = -1; sendSet(set); }
++  set = s; place = at; f = corner(at); stop = s > 15 ? -2 : 0; PT = parts(set);
++  notes = []; marks = []; lastChord = ""; seen = 0;
++  send(go()); cards(); show(); weigh();
++}
++for (const d of [0, 1]) $("half" + d).addEventListener("click", () => sail(home() + 16 * d));
++
++/* ---- changing something ---- */
++const snap = () => JSON.stringify([set, E]);
++function commit(key) {                  /* before a change: what Undo goes back to. One drag is one change */
++  const n = performance.now();
++  if (key && key === stamp[0] && n - stamp[1] < 1200) { stamp[1] = n; return; }
++  stamp = [key, n]; past.push(snap()); if (past.length > 200) past.shift(); ahead = [];
++}
++function change(q, d, key) { commit(key); original = false; write(set, q, { ...part(set, q), ...d }); sendSet(set); after(q); }
++function after() { show(); weigh(); remember(); }
++function back(from, to) {
++  if (!from.length) return;
++  to.push(snap()); stamp = ["", 0];
++  const [s, e] = JSON.parse(from.pop()), old = new Set([...Object.keys(E), ...Object.keys(e)]);
++  E = e; original = false;
++  if (s !== set) { for (const k of old) sendSet(+k); sail(s); } else { for (const k of old) sendSet(+k); }
++  after();
++}
++$("undo").addEventListener("click", () => back(past, ahead)); $("redo").addEventListener("click", () => back(ahead, past));
++$("orig").addEventListener("click", () => { original = !original; sendSet(set); show(); });
++$("reset").addEventListener("click", () => { commit(""); original = false; delete E[set]; sendSet(set); after(); });
++
++/* ---- the four parts ---- */
++const LO = Math.log(200), HI = Math.log(9000), toLp = (x) => x >= 100 ? 0 : Math.round(Math.exp(LO + (HI - LO) * x / 100) / 10) * 10, ofLp = (v) => v ? Math.round(100 * (Math.log(v) - LO) / (HI - LO)) : 100;
++const HL = Math.log(40), HH = Math.log(2000), toHp = (x) => x <= 0 ? 0 : Math.round(Math.exp(HL + (HH - HL) * x / 100) / 5) * 5, ofHp = (v) => v ? Math.max(1, Math.round(100 * (Math.log(v) - HL) / (HH - HL))) : 0;
++const hz = (v) => v >= 1000 ? (v / 1000).toFixed(1) + " kHz" : v + " Hz", sg = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d), pct = (v) => v ? sg(v * 100) + "%" : "as it is";
++/* a slider: field, name, least, most, step, to the slider, from it, in words */
++const SL = [["g", "Volume", -24, 12, 0.5, (v) => v, (x) => x, (v) => v ? sg(v, 1) + " dB" : "as it is"], ["lp", "High cut", 0, 100, 1, ofLp, toLp, (v) => v ? "above " + hz(v) : "off"], ["hp", "Low cut", 0, 100, 1, ofHp, toHp, (v) => v ? "below " + hz(v) : "off"]];
++const MORE = [["tone", "Brightness"], ["len", "Length"], ["echo", "Echo"], ["verb", "Room"]].map(([k, n]) => [k, n, -60, 60, 2, (v) => Math.round(v * 100), (x) => x / 100, pct]);
++const CHR = ["chr", "Character", -2, 100, 2, (v) => v < 0 ? -2 : Math.round(v * 100), (x) => x < 0 ? -1 : x / 100, (v) => v < 0 ? "its own" : Math.round(v * 100) + "%"];
++const slidersOf = (t) => [...SL, ...(t.type === "tex" ? [] : MORE), ...(t.type === "drums" || t.type === "tex" ? [] : [CHR])];
++const choices = (t) => t.type === "drums" ? KITS : t.type === "tex" ? [["Textures", up(5)]] : t.type === "chords" && !t.desc ? [["Quadrants’ light pads", up(11).map((i) => 101 + i)], ...GROUPS] : GROUPS;
++const label = (t, v) => t.type === "drums" ? KIT[v] : t.type === "tex" ? TEX[v] : v > 100 ? AIR[v - 100] : LONG[v] || VOICE[v], fk = (t) => t.type === "drums" ? "k" : "v";
++const slide = (t, [k, n, a, b, st]) => `<label for="${k}${t.q}">${n} <output id="o${k}${t.q}"></output><input type="range" id="${k}${t.q}" min="${a}" max="${b}" step="${st}"></label>`;
++function cards() {
++  $("quads").innerHTML = PT.map((t) => `<section class="tk" style="--c:${t.c}" aria-labelledby="n${t.q}"><div class="th"><h2 id="n${t.q}">${t.name}</h2><span id="p${t.q}"></span></div><p class="was" id="w${t.q}"></p>
++  <label for="i${t.q}">${t.type === "drums" ? "Kit" : t.type === "tex" ? "Kind" : "Instrument"}<select id="i${t.q}"><option value="-1">${esc(t.own)}, as it is</option>${choices(t).map(([g, l]) => `<optgroup label="${g}">${l.map((v) => `<option value="${v}">${label(t, v)}</option>`).join("")}</optgroup>`).join("")}</select></label>
++  <div class="pick"><button class="pb" type="button" id="b${t.q}" aria-label="${t.name}: the one before">Prev</button><button class="pb" type="button" id="a${t.q}" aria-label="${t.name}: the next one">Next</button><button class="pb" type="button" id="d${t.q}" aria-label="Shuffle ${t.name} only">Shuffle</button><button class="pb" type="button" id="l${t.q}" aria-label="Lock ${t.name}: Shuffle leaves it alone">Lock</button></div>
++  ${t.type === "drums" ? `<label for="rot${t.q}">Drums trade places<select id="rot${t.q}">${ROT.map((r, i) => `<option value="${i}">${r}</option>`).join("")}</select></label>${t.desc ? "" : `<label for="turn${t.q}">Turn the rhythm <output id="oturn${t.q}"></output><input type="range" id="turn${t.q}" min="0" max="15" step="1"></label>`}` : ""}
++  ${SL.map((x) => slide(t, x)).join("")}
++  <div class="pick" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="pb" type="button" id="m${t.q}" aria-label="Mute ${t.name}">Mute</button><button class="pb" type="button" id="so${t.q}" aria-label="Hear only ${t.name}">Solo</button><button class="pb" type="button" id="r${t.q}" aria-label="Put ${t.name} back as it was">Reset</button></div>
++  ${t.type === "tex" ? "" : `<details><summary>More</summary>${t.type === "drums" ? "" : `<label for="oct${t.q}">Octave<select id="oct${t.q}">${[-2, -1, 0, 1, 2].map((v) => `<option value="${v}">${v ? `${Math.abs(v) > 1 ? "Two" : "One"} ${v < 0 ? "down" : "up"}` : "As written"}</option>`).join("")}</select></label>`}${slidersOf(t).slice(3).map((x) => slide(t, x)).join("")}</details>`}</section>`).join("");
++  for (const t of PT) {
++    const q = t.q, list = choices(t).flatMap(([, l]) => l), k = fk(t), to = (v) => change(q, { [k]: v }), step = (d) => { const l = [-1, ...list], i = l.indexOf(part(set, q)[k]); to(l[(i + d + l.length) % l.length]); };
++    $("i" + q).addEventListener("change", (e) => to(+e.target.value)); $("b" + q).addEventListener("click", () => step(-1)); $("a" + q).addEventListener("click", () => step(1));
++    $("d" + q).addEventListener("click", () => shuffle([t], true)); $("l" + q).addEventListener("click", () => { const n = set + "." + q; if (locks[n]) delete locks[n]; else locks[n] = 1; show(); remember(); });
++    for (const [f_, , , , , , un] of slidersOf(t)) $(f_ + q).addEventListener("input", (e) => change(q, { [f_]: un(+e.target.value) }, f_ + q));
++    $("m" + q).addEventListener("click", () => change(q, { m: part(set, q).m ? 0 : 1 })); $("so" + q).addEventListener("click", () => { solo = solo === q ? -1 : q; sendSet(set); show(); });
++    $("r" + q).addEventListener("click", () => change(q, ZERO));
++    for (const n of ["rot", "turn", "oct"]) if ($(n + q)) $(n + q).addEventListener("input", (e) => change(q, { [n]: +e.target.value }, n === "turn" ? n + q : ""));
++  }
++}
++/* everything on the page that shows a setting */
++function show() {
++  const h = home();
++  up(16).forEach((i) => { $("h" + i).setAttribute("aria-pressed", i === h || (h === 9 && i === 11)); $("h" + i).classList.toggle("ed", touched(i === 11 ? 9 : i) || touched(i + 16)); });
++  $("halves").hidden = !DESC[h]; for (const d of [0, 1]) $("half" + d).setAttribute("aria-pressed", darkHalf() === !!d);
++  for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === stop);
++  f.forEach((v, i) => { const x = Math.round(v * 100); if (+$("f" + i).value !== x) $("f" + i).value = x; put("fo" + i, String(x)); });
++  for (const t of PT) {
++    const q = t.q, p = part(set, q), v = p[fk(t)];
++    $("i" + q).value = v; $("i" + q).classList.toggle("ch", v >= 0);
++    put("w" + q, v >= 0 ? `Was ${t.own}` : t.home === false ? `Comes in when you raise ${t.q === 0 ? "F1" : t.q === 1 ? "F2" : "F3"}` : "");
++    for (const [k, , , , , to, , say] of slidersOf(t)) { const x = to(p[k]), e = $(k + q); if (+e.value !== x) e.value = x; put("o" + k + q, say(p[k])); }
++    if ($("rot" + q)) $("rot" + q).value = p.rot; if ($("oct" + q)) $("oct" + q).value = p.oct;
++    if ($("turn" + q)) { $("turn" + q).value = p.turn; put("oturn" + q, p.turn ? `${p.turn} sixteenth${p.turn > 1 ? "s" : ""} on` : "as written"); }
++    $("m" + q).setAttribute("aria-pressed", !!p.m); $("so" + q).setAttribute("aria-pressed", solo === q); $("l" + q).setAttribute("aria-pressed", !!locks[set + "." + q]);
++  }
++  $("undo").disabled = !past.length; $("redo").disabled = !ahead.length; $("orig").disabled = !touched(set); $("reset").disabled = !touched(set); $("orig").setAttribute("aria-pressed", original);
++  const n = PT.map((t) => { const p = heard(set, t.q); return `<div><b style="color:${t.c}">${t.name}</b> <span>${p.m ? "silent" : esc(nameOf(t, p))}</span></div>`; }).join("");
++  if (show.leg !== n) $("leg").innerHTML = show.leg = n;
++  codes();
++}
++
++/* ---- what it costs: a second, silent copy of the engine, run ahead ---- */
++const est = { w: new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports, at: null, was: {}, id: 0 }, wait = () => new Promise((r) => setTimeout(r));
++est.w.qw_tune_init();
++const MOST = [57.5, 67];
++/* the average, the worst 2 ms, the four parts, with these settings; blocks of 2 ms. null: something newer came */
++async function cost(s, t, blocks, id) {
++  const w = est.w, mem = () => new Uint8Array(w.memory.buffer);
++  if (!est.at || est.at.s !== s) {
++    for (const x of up(32)) for (const q of Q4) w.qw_tune(x, q, 14, 0);
++    w.qw_init(SEED); w.qw_lean(1); corner(s & 15).forEach((v, i) => w.qw_fader(i, v)); w.qw_wake(SEED); w.qw_rock(s > 15 ? -2 : 0); w.qw_skip(2600);
++    if (s > 15) for (let i = 0; i < 1200 && new Float32Array(w.memory.buffer, w.qw_state(), 88)[84] !== 3; i++) { w.qw_skip(100); if (i % 50 === 49) await wait(); if (id !== est.id) { est.at = null; return null; } }
++    w.qw_skip(300); est.at = { s, m: mem().slice() };
++  } else mem().set(est.at.m);
++  for (const [x, q, v] of tunes(s, t)) v.forEach((y, k) => w.qw_tune(x, q, k, y));
++  w.qw_est_begin(); w.qw_est_run(300); w.qw_est_begin();
++  for (let i = 0; i < blocks; i += 500) { w.qw_est_run(500); await wait(); if (id !== est.id) return null; }
++  return { avg: w.qw_est(0), top: w.qw_est(1), p: Q4.map((q) => w.qw_est(2 + q)) };
++}
++let weight = null, due = 0;
++const settled = (s) => { const c = {}; for (const q of Q4) c[q] = part(s, q); return (q) => c[q]; };
++function weigh() { clearTimeout(due); due = setTimeout(weighNow, 180); }
++async function weighNow() {
++  const id = ++est.id, s = set, w = est.w;
++  if (!est.was[s]) { const r = await cost(s, () => ZERO, 12000, id); if (!r) return; est.was[s] = r; }
++  const r = touched(s) ? await cost(s, settled(s), 12000, id) : est.was[s];
++  if (!r || s !== set) return;
++  weight = { ...r, s };
++  /* what each of the others would take in its place */
++  for (const t of parts(s)) for (const o of $("i" + t.q) ? $("i" + t.q).options : []) if (+o.value >= 0 && document.activeElement !== $("i" + t.q)) { const v = +o.value, c = t.type === "tex" ? v === 4 ? 3.5 : 5 : t.type === "drums" ? w.qw_guess(t.q, -1, v) : w.qw_guess(t.q, v, -1); o.textContent = `${label(t, v)} (${c.toFixed(c < 10 ? 1 : 0)})`; }
++  bill(); codes();
++}
++function bill() {
++  const r = weight, o = est.was[set]; if (!r || r.s !== set) return;
++  const over = r.avg > MOST[0] || r.top > MOST[1], a = r.avg.toFixed(0), b = r.top.toFixed(0), scale = 100 / 80;
++  put("cost", over ? `About ${a} points of processor, and ${b} at its busiest: too much for the SP-1` : `About ${a} points of processor, and ${b} at its busiest: it fits`); $("cost").classList.toggle("over", over);
++  $("meter").innerHTML = `<i style="width:${(r.avg - r.p.reduce((x, y) => x + y, 0)) * scale}%;background:#5f7f7c"></i>` + PT.map((t) => `<i style="width:${r.p[t.q] * scale}%;background:${t.c}"></i>`).join("") + `<span class="lim" style="left:${MOST[0] * scale}%"></span>`;
++  put("costs", `The white line is the limit: 57.5 on average, and 67 in the busiest 2 ms. ${touched(set) ? `The original takes about ${o.avg.toFixed(0)} and ${o.top.toFixed(0)}. ` : ""}Grey is the echo, the reverb and the engine itself. On your SP-1 this would read about ${(r.avg * 1.45).toFixed(0)}%.${DESC[home()] ? " This harbor runs on this page only, so its figure is a rougher guess." : ""}`);
++  put("mini", `CPU ${a}`); $("mini").classList.toggle("over", over);
++  for (const t of PT) put("p" + t.q, `${r.p[t.q].toFixed(1)} points`);
++}
++
++/* ---- Shuffle ---- */
++const CHIP = { v: "Instruments", k: "Drum kit", rot: "Drums trade places", turn: "Turn the rhythm", mix: "Volume and cuts", fit: "Only what fits the SP-1" };
++$("chips").innerHTML = Object.keys(CHIP).map((k) => `<button class="pb" type="button" id="c${k}" aria-pressed="${!!what[k]}">${CHIP[k]}</button>`).join("");
++for (const k of Object.keys(CHIP)) $("c" + k).addEventListener("click", () => { what[k] = what[k] ? 0 : 1; $("c" + k).setAttribute("aria-pressed", !!what[k]); remember(); });
++const any = (l) => l[Math.floor(Math.random() * l.length)], num = (n) => VOICE.indexOf(n);
++function roll1(t, taken) {
++  const p = part(set, t.q), d = { ...p };
++  if (t.type === "drums") {
++    if (what.k) d.k = any(KITS.flatMap(([, l]) => l).filter((k) => k !== p.k && KIT[k] !== t.own));
++    if (what.rot) d.rot = any([0, 0, 1, 2, 3, 4, 5]);
++    if (what.turn && !t.desc) d.turn = any([0, 0, 2, 3, 4, 6, 7, 8, 10, 12, 13]);
++  } else if (what.v) d.v = t.type === "tex" ? any([-1, ...up(5)].filter((v) => v !== p.v && TEX[v] !== t.own)) : any([...MAY[t.type], ...(t.type === "chords" && !t.desc ? up(11).map((i) => 101 + i) : [])].filter((v) => v !== p.v && !taken.has(VOICE[v] || AIR[v - 100])));
++  if (what.mix) { d.g = any([-6, -4.5, -3, -1.5, 0, 0, 1.5, 3]); d.lp = Math.random() < 0.3 ? 0 : toLp(20 + Math.random() * 70); d.hp = Math.random() < 0.6 ? 0 : toHp(10 + Math.random() * 50); }
++  return d;
++}
++async function shuffle(list, one) {
++  const l = list.filter((t) => (one && list.length === 1) || !locks[set + "." + t.q]), s = set;
++  if (!l.length) return put("smsg", "Every part that plays here is locked.");
++  if (!["v", "k", "rot", "turn", "mix"].some((k) => what[k])) return put("smsg", "Choose at least one thing for Shuffle to change.");
++  clearTimeout(due); const id = ++est.id, was = est.was[s];
++  let best = null, n = 0;
++  while (n < 16) {
++    const roll = {}, taken = new Set(PT.map((t) => nameOf(t, l.includes(t) ? ZERO : part(s, t.q)))); for (const t of l) { roll[t.q] = roll1(t, taken); taken.add(nameOf(t, roll[t.q])); }
++    n++;
++    if (!what.fit) { best = { roll, r: null }; break; }
++    let r, o;
++    for (const long of [4000, 12000]) {   /* a quick look, then a proper one */
++      r = await cost(s, (q) => roll[q] || part(s, q), long, id);
++      if (!r) return;                     /* (something newer) */
++      o = Math.max(r.avg - Math.max(MOST[0], was ? was.avg : 0), r.top - Math.max(MOST[1], was ? was.top : 0));
++      if (o > 0) break;
++    }
++    if (!best || o < best.o) best = { roll, r, o };
++    if (o <= 0) break;
++  }
++  commit(""); original = false;
++  for (const q of Object.keys(best.roll)) write(s, +q, best.roll[q]);
++  sendSet(s); after();
++  put("smsg", l.map((t) => `${t.name}: ${nameOf(t, part(s, t.q))}`).join(", ") + "." + (what.fit && best.o > 0 ? " Nothing in 16 tries fitted; this one is the nearest." : ""));
++}
++/* all the parts that sound now: where a harbor leaves one out, only once its slider brings it in */
++const sounds = (t) => { const i = [0, 1, 2, 2][t.q]; return t.home !== false || Math.abs(f[i] - corner(place)[i]) > 0.3; };
++$("shuffle").addEventListener("click", () => { const l = PT.filter(sounds); shuffle(l.length ? l : PT); });
++
++/* ---- the code: one line a harbor, only what differs ---- */
++const cost_ = {};                       /* the last figures of each */
++const plus = (v, d = 2) => (v < 0 ? "-" : "+") + String(+Math.abs(v).toFixed(d));
++const bits = (h) => corner(h).join(""), who = (s) => both(s & 15).map((h) => bits(h) + "A").join("+") + (s > 15 ? "-dark" : "");
++function line(s) {
++  const out = ["QT1", who(s)];
++  for (const t of parts(s)) {
++    const p = part(s, t.q), a = [];
++    if (p[fk(t)] >= 0) a.push(nameOf(t, p));
++    if (p.m) a.push("off");
++    if (p.g) a.push(plus(p.g, 1) + "dB"); if (p.lp) a.push("lp" + p.lp); if (p.hp) a.push("hp" + p.hp); if (p.oct) a.push("oct" + plus(p.oct, 0)); if (p.rot) a.push("rot" + p.rot); if (p.turn) a.push("turn" + p.turn);
++    for (const [k, n] of [["tone", "tone"], ["len", "len"], ["echo", "echo"], ["verb", "room"]]) if (p[k]) a.push(n + plus(p[k])); if (p.chr >= 0) a.push("chr" + +p.chr.toFixed(2));
++    const lv = level(s, t, p); if (a.length && lv) a.push("lv" + lv);
++    if (a.length) out.push(`${t.key}=${a.join(",")}`);
++  }
++  if (cost_[s]) out.push(`cpu=${cost_[s]}`);
++  return out.join("|");
++}
++/* the level its table would have for the new instrument, to be as loud as here: from the engine's own match, and the volume */
++const seenMatch = {};
++function level(s, t, p) {
++  if (t.desc || t.type === "tex") return "";
++  const v = p[fk(t)], m = v < 0 ? 0 : seenMatch[`${s}.${t.q}.${v}`]; if (m === undefined) return "";
++  const own = t.q === 0 ? ARP_LV[t.pre] : 0; if (v < 0 && !own) return "";
++  const l = v < 0 || t.q === 0 ? own : t.q === 1 ? 0.7 : v > 100 ? AIR_LV[v - 100] : 0.45;
++  return (l * Math.pow(10, (m + p.g + fix(s, t.q, p)) / 40)).toFixed(2);
++}
++function codes() {
++  if (weight && weight.s === set) cost_[set] = `${weight.avg.toFixed(0)}/${weight.top.toFixed(0)}`;
++  const t = touched(set); $("code").value = t ? line(set) : "No changes here yet."; $("copy").disabled = $("keep").disabled = !t; $("copyall").disabled = !Object.keys(E).length;
++}
++async function copy(t, say) { try { await navigator.clipboard.writeText(t); put("cmsg", say); } catch (e) { $("code").value = t; $("code").focus(); $("code").select(); put("cmsg", "Copying isn’t allowed here: the code is selected, so copy it by hand."); } }
++$("copy").addEventListener("click", () => copy(line(set), "Copied. Paste it to Claude to build it in."));
++$("copyall").addEventListener("click", () => { const l = Object.keys(E).map(Number).sort((a, b) => (a & 15) - (b & 15) || a - b); copy(l.map(line).join("\n"), `Copied ${l.length} ${l.length === 1 ? "line" : "lines"}.`); });
++const NAMES = {}; VOICE.forEach((n, i) => { NAMES[n.toLowerCase()] = i; }); AIR.forEach((n, i) => { if (i) NAMES[n.toLowerCase()] = 100 + i; });
++const KITNO = {}; for (const k of Object.keys(KIT)) KITNO[KIT[k].toLowerCase()] = +k;
++function parse(l) {
++  const [tag, w, ...rest] = l.trim().split("|"), m = /^([01]{4})A(?:\+[01]{4}A)?(-dark)?$/.exec(w || "");
++  if (tag !== "QT1" || !m) return null;
++  const h = parseInt(m[1], 2), s = (h === 11 ? 9 : h) + (m[2] ? 16 : 0), P_ = parts(s), out = {}, odd = [];
++  if (s > 15 && !DESC[h]) return null;
++  for (const r of rest) {
++    const [k, a = ""] = r.split("="); if (k === "cpu") continue;
++    const t = P_.find((x) => x.key === k || x.key.startsWith(k + "(") || (/^ch\d/.test(k) && x.key.slice(0, 3) === k.slice(0, 3))); if (!t) { odd.push(k); continue; }
++    const p = { ...ZERO };
++    for (const x of a.split(",").map((y) => y.trim()).filter(Boolean)) {
++      let z; const n = x.toLowerCase();
++      if (n === "off") p.m = 1; else if ((z = /^([+-][\d.]+)db$/.exec(n))) p.g = clamp(+z[1], -24, 12);
++      else if ((z = /^(lp|hp)(\d+)$/.exec(n))) p[z[1]] = z[1] === "lp" ? clamp(+z[2], 200, 8990) : clamp(+z[2], 40, 2000);
++      else if ((z = /^oct([+-]\d)$/.exec(n))) p.oct = clamp(+z[1], -2, 2); else if ((z = /^rot([1-5])$/.exec(n))) p.rot = +z[1]; else if ((z = /^turn(\d+)$/.exec(n))) p.turn = +z[1] & 15;
++      else if ((z = /^(tone|len|echo|room)([+-][\d.]+)$/.exec(n))) p[z[1] === "room" ? "verb" : z[1]] = clamp(+z[2], -0.6, 0.6); else if ((z = /^chr([\d.]+)$/.exec(n))) p.chr = clamp(+z[1], 0, 1);
++      else if (/^lv[\d.]+$/.test(n)) continue;
++      else { const v = t.type === "drums" ? KITNO[n] : t.type === "tex" ? TEX.findIndex((y) => y.toLowerCase() === n) : NAMES[n]; if (v === undefined || v < 0 || (t.desc && v > 100 && t.type !== "drums")) odd.push(x); else p[fk(t)] = v; }
++    }
++    out[t.q] = p;
++  }
++  return { s, out, odd };
++}
++function load(txt, id) {
++  const ls = txt.split(/\n+/).filter((l) => l.trim()), got = ls.map(parse), ok = got.filter(Boolean);
++  if (!ok.length) return put(id, "That isn’t a code from this page. Those start with QT1.");
++  commit(""); original = false;
++  for (const g of ok) { delete E[g.s]; for (const q of Object.keys(g.out)) write(g.s, +q, g.out[q]); sendSet(g.s); }
++  const odd = ok.flatMap((g) => g.odd), bad = got.length - ok.length;
++  if (ok[0].s !== set) sail(ok[0].s); after();
++  put(id, `Loaded ${ok.map((g) => H[g.s & 15].n + (g.s > 15 ? ", dark half" : "")).join("; ")}.${odd.length ? ` Not understood, so left out: ${odd.join(", ")}.` : ""}${bad ? ` ${bad} line${bad > 1 ? "s" : ""} skipped.` : ""}`);
++}
++$("load").addEventListener("click", () => load($("paste").value, "lmsg"));
++function takesNow() {
++  $("takes").innerHTML = takes.map((t, i) => { const g = parse(t); return `<li><span><b>${g ? esc(H[g.s & 15].n) + (g.s > 15 ? ", dark half" : "") : ""}</b><br>${esc(t.split("|").slice(2).join(" · "))}</span><button class="pb" type="button" id="tp${i}">Play</button><button class="pb" type="button" id="tx${i}" aria-label="Remove take ${i + 1}">Remove</button></li>`; }).join("");
++  takes.forEach((t, i) => { $("tp" + i).addEventListener("click", () => load(t, "cmsg")); $("tx" + i).addEventListener("click", () => { takes.splice(i, 1); takesNow(); remember(); }); });
++}
++$("keep").addEventListener("click", () => { const l = line(set); if (!takes.includes(l)) takes.unshift(l); takes = takes.slice(0, 40); takesNow(); remember(); put("cmsg", "Kept below, on this device."); });
++
++/* ---- the engine's clock and notes, and the score ---- */
++let t0 = 0;
++const ON = 2, TIME = 45, KEY = 3, PROG = 4, CHORD = 5, BPM = 1, DCH = 87, DST = 84;
++const clockT = () => (S && S[ON] ? Math.min(performance.now() / 1000 + t0, seen + 0.3) : seen);
++function onState(m) {
++  S = m.st; P = m.pt; const T = S[TIME], n = performance.now() / 1000;
++  if (T < seen) { notes = []; marks = []; lastChord = ""; }
++  if (Math.abs(n + t0 - T) > 0.15) t0 = T - n; else t0 += (T - n - t0) * 0.05;
++  seen = T;
++  for (let i = 0; i < m.lg.length; i += 4) {
++    const [t, l, k, v] = m.lg.slice(i, i + 4);
++    if (v > 0) notes.push({ t, l: l % 100, c: Math.floor(l / 100) - 1, n: k, v, e: 0 });
++    else for (let j = notes.length - 1; j >= 0; j--) if (notes[j].l === l % 100 && !notes[j].e) { notes[j].e = t; break; }
++  }
++  /* (a voice's match, for the code) */
++  if (P) for (const t of PT) { const p = part(set, t.q), v = p[fk(t)]; if (v >= 0 && !original && !p.m && solo < 0 && P[t.q * 8] === set && P[t.q * 8 + (t.type === "drums" ? 7 : 1)] === v) { const k = `${set}.${t.q}.${v}`; if (seenMatch[k] === undefined) { seenMatch[k] = P[t.q * 8 + 4]; codes(); } } }
++  const c = DESC[home()] ? text(pre.w.qw_ds_chord(S[DCH])) : text(pre.w.qw_chord(S[PROG], S[CHORD]));
++  if (c !== lastChord) { lastChord = c; put("chord", c); marks.push({ t: T, c }); }
++  while (notes.length && (notes[0].e || notes[0].t) < T - 14) notes.shift();
++  while (marks.length && marks[0].t < T - 14) marks.shift();
++}
++const cv = $("pr"), g2 = cv.getContext("2d");
++function roll() {
++  const W = cv.clientWidth, HH = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2), desc = !!DESC[home()];
++  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(HH * d)) { cv.width = Math.round(W * d); cv.height = Math.round(HH * d); }
++  g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, HH);
++  const drums = PT.some((t) => t.type === "drums"), now = clockT(), tex = desc ? 0 : 50, hits = drums ? 64 : 0, foot = hits + tex, top = 26, sec = W < 500 ? 8 : 12, x = (t) => W - (now - t) / sec * W, y = (n) => top + (1 - (n - 18) / 84) * (HH - foot - top - 8);
++  g2.fillStyle = "#123940"; if (drums) g2.fillRect(0, HH - foot, W, 1); if (tex) g2.fillRect(0, HH - tex, W, 1);
++  g2.font = "600 13px Archivo, system-ui, sans-serif";
++  marks.forEach((m, i) => { g2.fillStyle = "#1b4a52"; g2.fillRect(x(m.t), 0, 1, HH - foot); if (marks[i + 1] && x(marks[i + 1].t) - x(m.t) < 34) return; g2.fillStyle = "#a6c0bb"; g2.fillText(m.c, x(m.t) + 6, 17); });
++  const col = (n) => { const q = desc ? n.c : Math.floor(n.l / 3), t = PT.find((t) => t.q === q); return t ? t : { c: "#a6c0bb", type: "line" }; };
++  for (const n of [...notes].sort((a, b) => (b.l > 5) - (a.l > 5))) {
++    const a = x(n.t), e = x(n.e || now), t = col(n); g2.fillStyle = t.c;
++    if (t.type === "drums") { g2.globalAlpha = 0.45 + 0.55 * n.v / 127; g2.beginPath(); g2.arc(a, HH - foot + 13 + (clamp(n.l, 3, 5) - 3) * 18, 2 + 5 * n.v / 127, 0, 7); g2.fill(); }      /* hits: as big as they are loud */
++    else if (t.type === "tex") { g2.globalAlpha = 0.2 + 0.6 * n.v / 127; g2.fillRect(a, HH - tex + 6 + (n.l - 6) * 14, Math.max(3, e - a), 9); }
++    else if (t.type === "chords") { g2.globalAlpha = 0.35 + 0.4 * n.v / 127; g2.fillRect(a, y(n.n) - 5, Math.max(3, e - a), 10); }
++    else { g2.globalAlpha = 0.4 + 0.6 * Math.min(1, n.v / 110); g2.fillRect(a, y(n.n) - 3, Math.max(3, e - a), 6); }
++  }
++  g2.globalAlpha = 1;
++  /* the rows' names, over them */
++  const tag = (s, yy) => { const w = g2.measureText(s).width; g2.globalAlpha = 0.8; g2.fillStyle = "#0a2226"; g2.fillRect(0, yy - 11, w + 14, 16); g2.globalAlpha = 1; g2.fillStyle = "#a6c0bb"; g2.fillText(s, 8, yy + 2); };
++  if (drums) ["Kick", "Snare", "Hats"].forEach((s, i) => tag(s, HH - foot + 14 + i * 18)); if (tex) tag("Texture", HH - tex + 14);
++}
++function draw() {
++  requestAnimationFrame(draw);
++  if (!sink) {                           /* before Start: the notes alone, in real time */
++    const n = performance.now(), d = clamp(Math.floor(n - (draw.at || n)), 0, 100);
++    if (!draw.at || d) { draw.at = n; pre.w.qw_skip(d); onState(pre.look()); }
++  }
++  if (!S) return;
++  const h = H[home()], st = DESC[home()] ? darkHalf() ? S[DST] === 3 ? ", in its dark room" : ", on its way down" : S[DST] ? ", letting go" : "" : "";
++  put("sub", `${h.n}${st}, ${KEYS[S[KEY]] || ""}${darkHalf() ? "" : " " + h.s}, ${Math.round(S[BPM])} BPM`);
++  roll();
++}
++
++/* ---- the sound ---- */
++$("start").addEventListener("click", async () => {
++  const on = (v) => { put("start", v ? "Stop sound" : "Start sound"); $("start").classList.toggle("on", v); };
++  if (ctx) { if (ctx.state === "running") { await ctx.suspend(); on(false); } else { await ctx.resume(); on(true); } return; }
++  try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: "playback" }); } catch (e) { ctx = new AudioContext(); }
++  const opt = { wasm, first: [all(), go()], rate: ctx.sampleRate, vol };
++  try {
++    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
++    const n = new AudioWorkletNode(ctx, "tuner", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: opt });
++    n.port.onmessage = (e) => onState(e.data); n.connect(ctx.destination); sink = (m) => n.port.postMessage(m);
++  } catch (e) {
++    const c = new QDCore(opt), sp = ctx.createScriptProcessor(2048, 0, 2);
++    sp.onaudioprocess = (v) => { const m = c.run(v.outputBuffer.getChannelData(0), v.outputBuffer.getChannelData(1)); if (m) onState(m); };
++    sp.connect(ctx.destination); sink = (m) => c.cmd(m);
++  }
++  notes = []; marks = []; lastChord = ""; seen = 0;
++  for (const s of Object.keys(E)) sendSet(+s); sendSet(set); send(go());          /* (whatever changed while it was starting) */
++  await ctx.resume(); on(true);
++});
++
++/* ---- as it was left ---- */
++const hot = window.claude && window.claude.hot;
++if (hot && hot.snapshot) hot.snapshot(state);
++cards(); show(); takesNow(); weigh(); draw();
++const again = (d) => { if (!d || !d.E) return; recall(d); for (const k of Object.keys(CHIP)) $("c" + k).setAttribute("aria-pressed", !!what[k]); for (const s of Object.keys(E)) sendSet(+s); takesNow(); sail(set); };
++if (hot && hot.ready) hot.ready(again); else if (hot) again(hot.data);
++window.qt = () => ({ S, P, E, set, weight, notes, past, line, parse, est });
++}
++</script>
++</body>
++</html>
