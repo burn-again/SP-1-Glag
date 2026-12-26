@@ -2390,7 +2390,7 @@ index 0000000..4aa2694
 + fs.writeFileSync(__dirname+`/tuner_fix/${set}.json`,JSON.stringify(out));}
 diff --git a/firmware/quadrants/web/tuner_page.html b/firmware/quadrants/web/tuner_page.html
 new file mode 100644
-index 0000000..d5787f9
+index 0000000..0b3885e
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_page.html
 @@ -0,0 +1,733 @@
@@ -3001,7 +3001,7 @@ index 0000000..d5787f9
 +    for (const x of a.split(",").map((y) => y.trim()).filter(Boolean)) {
 +      let z; const n = x.toLowerCase();
 +      if (n === "off") p.m = 1; else if ((z = /^([+-][\d.]+)db$/.exec(n))) p.g = clamp(+z[1], -24, 12);
-+      else if ((z = /^(lp|hp)(\d+)$/.exec(n))) p[z[1]] = z[1] === "lp" ? clamp(+z[2], 200, 8990) : clamp(+z[2], 40, 2000);
++      else if ((z = /^(lp|hp)(\d+)$/.exec(n))) p[z[1]] = z[1] === "lp" ? clamp(+z[2], 60, 8990) : clamp(+z[2], 25, 4000);
 +      else if ((z = /^oct([+-]\d)$/.exec(n))) p.oct = clamp(+z[1], -2, 2); else if ((z = /^rot([1-5])$/.exec(n))) p.rot = +z[1]; else if ((z = /^turn(\d+)$/.exec(n))) p.turn = +z[1] & 15;
 +      else if ((z = /^(tone|len|echo|room)([+-][\d.]+)$/.exec(n))) p[z[1] === "room" ? "verb" : z[1]] = clamp(+z[2], -0.6, 0.6); else if ((z = /^chr([\d.]+)$/.exec(n))) p.chr = clamp(+z[1], 0, 1);
 +      else if (/^lv[\d.]+$/.test(n)) continue;

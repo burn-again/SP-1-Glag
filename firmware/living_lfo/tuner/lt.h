@@ -28,13 +28,27 @@ extern float lt_sum[LG_N], lt_act[LG_N];  /* and its level's square, summed; how
 extern int lt_look;
 extern float lt_sheds[8];
 extern int lt_shed_own;
-#ifndef LT_CAP
-#define LT_CAP(k, s, y)                /* (slim/cap.c: each note by itself) */
+#ifndef LT_SHAPE
+#define LT_SHAPE(k, s, y)              /* (slim/cap.c: each note by itself, before its level) */
+#define LT_TR(x) (x)
+#endif
+#ifndef LT_NOT
+#define LT_NOT(d) 0                    /* (slim/cmp.c: one drum by itself) */
+#endif
+#ifndef LT_TAP
+#define LT_TAP(g, x)                   /* (slim/cmp.c: each part by itself, 24 kHz) */
 #endif
 void lt_tick(void);                     /* a tick begins */
 void lt_part(int g, int on, float gain);
 void lt_wipe(void);                     /* the chorus, the echo and the room let go of what they hold, over 50 ms, and come back */
 void lt_quiet(int on);                  /* no sound at all, only what would be played: to work the cost out */
 int lt_asleep(void);
+/* a part played by its slim copy (lt_slim.h), and that one's dials: cuts in Hz (0 none), its pitch (2 an octave up), its sends to the echo and the room (1 as they are) */
+void lt_slims(int g, int on, float lp, float hp, float oct, float se, float sv);
+/* which kind of an effect: e 0 chorus, 1 echo, 2 room, 3 tape, 4 drive and lo-fi, 5 glue; k 0 v23's own, 1 its slim copy, 9 none, 2 and up Glag's (chorus: the
+ * Juno's; echo: its tape; room: Hall, Chamber, Shimmer, Bloom; drive: its four distortions) */
+void lt_effects(int e, int k);
+/* the harbor's echo and room more or less (-0.6 to 0.6); the length of Glag's echo (glag_engine.h's, -1 as v23's); how much of Glag's distortion (1 to 4) */
+void lt_amounts(float echo, float room, int div, int amt);
 void lt_event(int kind, int g, float a, float b, float c, float d, float e, float f);
 #endif

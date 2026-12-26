@@ -1,0 +1,4 @@
+const path = process.argv[2]; const { TCore, l, q, own } = require(path + "/t/core.js"); const X = JSON.parse(require("fs").readFileSync(__dirname + "/../build/picks.json"));
+/* the same stand-ins, untouched dials, through both engines: loudness each 5 s */
+for (const h of process.argv[3].split(",").map(Number)) { const p = X.filter((x) => x.h === h), a = p[0].a.map((x) => ({ own: x.own, f: [...x.f] })); for (const x of p) a[x.g] = { own: 0, f: [...x.a[x.g].f] }; a.forEach((x) => { x.f[13] = 0; });
+  const c = new TCore({ l, q, rate: 48000, vol: 1, first: [{ t: "go", h, seed: 7 + h, k: 0, a, w: [0, 0] }] }), f = new Float32Array(960), r = []; let s = 0; for (let i = 1; i <= 3000; i++) { c.tick(f, 0, 1023); for (const x of f) s += x * x; if (i % 500 === 0) { r.push((10 * Math.log10(s / 480000 + 1e-12)).toFixed(1)); s = 0; } } console.log(h, r.join(" ")); }

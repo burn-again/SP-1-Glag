@@ -10,7 +10,7 @@ python3 hook.py ../web/ll_synth.c ll_synth_c.c
 C="clang --target=wasm32 -O2 -nostdlib -ffreestanding -fno-builtin -w -I../web/include"
 L="$C -I. -I.. -I../web -I../glag -DGL_DEMO_PIECES"
 $L -c -o build/w/l1.o lt_page.c & $L -c -o build/w/l2.o ll_synth_c.c & $L -c -o build/w/l3.o ../web/ll_glag.c &
-$L -c -o build/w/l4.o ../living_lfo.c & $L -c -o build/w/l5.o lt_glag.c & wait
+$L -c -o build/w/l4.o ../living_lfo.c & $L -c -o build/w/l5.o lt_glag.c & $L -c -o build/w/l6.o lt_gspace.c & wait
 Q="$C -DQD_TUNE -DGL_HOST_TUNE -ffunction-sections -fdata-sections"
 $Q -c -o build/w/q1.o lq_glag.c & $Q -c -o build/w/q2.o lq.c & $Q -c -o build/w/q6.o lq_mem.c &
 for f in airs drums kits; do $Q -c -o build/w/q_$f.o ../../quadrants/$f.c & done; wait

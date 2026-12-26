@@ -19,6 +19,22 @@ by = lambda n, g: cyc[n]["by"].get(str(g), 0.0)
 # what each part's code takes with nothing to play: it runs in every harbor, so it goes with the effects
 FLOOR = [min(by(a + str(h), g) for h in range(16) for a in "csf") for g in range(13)] + [0] * 4
 r1 = lambda x: round(x, 1)
+# slim copies (cpu/slim.sh): x{h} v23's own with its effects told apart, z{h} all of it slim; what a note takes in each, so that a slim part's cost follows v23's own at every stop
+for h in range(16):
+    if h != 1: cyc[f"x{h}"], cyc[f"z{h}"] = rd(f"x{h}.cyc"), rd(f"z{h}.cyc")
+LFO = [h for h in range(16) if h != 1]
+fl = lambda a, g: min(by(f"{a}{h}", g) for h in LFO)
+def per(a, h, g):
+    c = cyc[f"{a}{h}"]; n = c["act"][g] / (10 * c["ticks"])
+    return (by(f"{a}{h}", g) - (fl(a, g) if g > 7 else 0)) / n if n > (0.15 if g < 8 else 0.05) else None
+RATIO = {}
+for g in range(13):
+    x = sorted(per("z", h, g) / per("x", h, g) for h in LFO if per("z", h, g) and (per("x", h, g) or 0) > 0.3)
+    RATIO[g] = x[len(x) // 2] if x else None
+RATIO = {g: v if v else sorted(x for x in RATIO.values() if x)[len([x for x in RATIO.values() if x]) // 2] for g, v in RATIO.items()}
+SDIAL = rd("sdial.json") if os.path.exists("build/sdial.json") else {}
+FXG = [24, 25, 26, 27, 29, 30]              # chorus, echo, room, tape, drive and lo-fi, glue (lt.h's order); 31 the last stage
+USE = {0: [1, 2, 3, 4, 5], 1: [], 2: [0, 2, 3, 5], 3: [1, 2, 4, 5], 4: [0, 1, 2, 3, 5], 5: [1, 2, 3, 5], 6: [1, 2, 3, 5], 7: [0, 1, 2, 5], 8: [0, 1, 2, 3, 4, 5], 9: [0, 1, 2, 3, 4, 5], 10: [0, 2, 5], 11: [0, 1, 2, 3, 5], 12: [1, 2, 3, 4, 5], 13: [0, 1, 2, 3, 4, 5], 14: [0, 1, 2, 4, 5], 15: [0, 1, 2, 3, 4, 5]}   # (t/uses.c)
 def own(h, g):
     if (g,) in OWN: return OWN[(g,)]
     n = {}
@@ -93,6 +109,10 @@ for h in range(16):
         t["like"] = [i for i in lk if str(i) in fix]
         t["near"] = (t["like"][:3] + [int(i) for i in sorted(far, key=far.get) if int(i) not in t["like"][:3]])[:6] if t["t"] != "noise" else []
         if max(rel) <= -36 and max(cost) < 1: t["z"] = 1
+        if h != 1:
+            a, b = per("z", h, g), per("x", h, g)
+            t["slim"] = [r1(max(0.2 if max(cost) >= 0.5 else 0, (fl("z", g) if g > 7 else 0) + c * (a / b if a and b and b > 0.3 else RATIO[g]))) for c in cost]
+            t["dial"] = SDIAL.get(f"{h},{g}", ["lp", "hp", "oct", "echo", "verb"])
         if ch: t["glag"] = 200 if g == 13 else GLAG[g]
         parts.append(t)
     fxg = [22, 23, 24, 25, 26, 27] + ([28] if h != 1 else [])
@@ -100,6 +120,10 @@ for h in range(16):
     fx = [r1(sum(by(n, g) for g in fxg) + sum(min(FLOOR[g], by(n, g)) for g in run) + i) for n, i in zip(at, idle)]
     # (0001: what v23 wraps around Lesnoto; Glag itself is 64 on the device build, DEVICE_BUDGET.md, 62 as weighed here)
     if h == 1: fx = [r1(a + max(0, by(n, 28) - 62)) for a, n in zip(fx, at)]
+    # (their weights in 27, one lump there, as in x)
+    q = f"x{h}" if h != 1 else "x5"; lump = [by(q, g) for g in (27, 29, 30, 31)]
+    fxo = [[r1(by(n, g)) for n in at] for g in (24, 25, 26)] + [[r1(by(n, 27) * v / sum(lump)) for n in at] for v in lump[:3]]
+    st = [r1(fx[i] - sum(e[i] for e in fxo)) for i in range(3)]
     brain = [r1(by(n, 20) + by(n, 21)) for n in at]
     z = "z1" if h == 1 else f"nn{h}"
     bare = by(z, 20) + by(z, 21)
@@ -108,10 +132,12 @@ for h in range(16):
     top = [r1(cyc[n]["worst"] - cyc[n]["avg"]) for n in at]
     names = {t["n"] for t in parts}
     assert len(names) == len(parts), (h, [t["n"] for t in parts])
-    e = {"n": NAME[h], "key": KEY[h], "big": "Lesnoto" if h == 1 else "", "chords": h != 1, "fx": fx, "brain": brain, "bare": bares, "top": top,
+    e = {"n": NAME[h], "key": KEY[h], "big": "Lesnoto" if h == 1 else "", "chords": h != 1, "use": USE[h], "fxo": fxo, "fxs": [r1(by(f"z{h}", 40 + e)) for e in range(6)] if h != 1 else [0] * 6, "st": st,
+         "thin": [r1(by(f"z{h}", 20) + by(f"z{h}", 21) + by(n, 20) - by(at[1], 20)) for n in at] if h != 1 else [0, 0, 0], "stop": r1(cyc[f"z{h}"]["worst"] - cyc[f"z{h}"]["avg"]) if h != 1 else 0, "brain": brain, "bare": bares, "top": top,
          "btop": r1(cyc[f"nn{h}"]["worst"] - cyc[f"nn{h}"]["avg"]) if h != 1 else 0, "parts": parts}
     H.append(e)
     tot = fx[1] + brain[1] + sum(t["cost"][1] for t in parts)
+    if h != 1: print("     all slim: parts " + " ".join(f"{t['n']} {t['slim'][1]:.1f}" + (f"({by(f'z{h}', t['g']):.1f})" if t["g"] < 13 else "") for t in parts if not t.get("z")) + f" | effects {[e['fxs'][k] for k in USE[h]]} own {[fxo[k][1] for k in range(6)]} stage {st[1]} thin {e['thin'][1]} total {12 + e['thin'][1] + sum(e['fxs'][k] for k in USE[h]) + sum(t['slim'][1] for t in parts if max(t['rel']) > -36):.0f} worst +{e['stop']}")
     print(f"{h:04b} {NAME[h]:14s} v23 {cyc[at[1]]['avg']:6.1f} ({tot:6.1f} by parts)  fx {fx[1]:5.1f} brain {brain[1]:4.1f} bare {bares[1]:4.1f} | " + " ".join(f"{t['n']}:{t['own']}={t['cost'][1]:.0f}{'' if max(t['rel']) > -36 else ' (faint)'}" for t in parts))
 print("floor", [r1(x) for x in FLOOR], "warn", warn, "z1", cyc["z1"]["avg"])
 html = open("page_c.html").read()

@@ -71,6 +71,8 @@ static const float BASE[LG_N][4] = {
 	{0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}};
 static const uint8_t CTL[LG_N] = {LC_PAD, LC_BASS, LC_LEAD, LC_LEAD, LC_LEAD, LC_BASS, LC_COMP, LC_LEAD, LC_DRUMS, LC_HATS, LC_WIND, LC_SIREN, LC_N, LC_N, LC_N, LC_N, LC_N};
 float lt_ev[LT_EVN * LT_EVW], lt_ctl[10 * LC_N], lt_space[6];     /* (as the other engine left them, a tick at a time) */
+static int room_kind = -1, echo_kind = -1;    /* one of Glag's four rooms, one of its nine echoes; -1 as it was, 9 none */
+void lq_roomless(int off);
 static float les[48], user_echo, user_verb;     /* Lesnoto's own settings; the harbor's echo and room, more or less of them */
 static gl_patch now_, was_;
 static int here0;                               /* harbor 0001 */
@@ -539,10 +541,10 @@ static void patch(void)
 		gl_dist(0, 0, 0);
 	}
 	p->g[GP_TEMPO] = clamp01((bpm - 20.0f) * 0.01f);
-	p->g[GP_DELAY] = clamp01(d + user_echo);
+	p->g[GP_DELAY] = echo_kind == 9 ? 0.0f : clamp01(d + user_echo);
 	p->g[GP_REVERB] = clamp01(r + user_verb);
-	p->space[GL_SP_REVERB] = GR_CHAMBER;
-	p->space[GL_SP_ECHO] = (uint8_t)echo;
+	p->space[GL_SP_REVERB] = (uint8_t)(room_kind >= 0 && room_kind < GR_COUNT ? room_kind : GR_CHAMBER);
+	p->space[GL_SP_ECHO] = (uint8_t)(echo_kind >= 0 && echo_kind < 9 ? echo_kind : echo);
 	p->space[GL_SP_FLAGS] = GL_FLAG_PINGPONG;
 	for (int c = 0; c < 4; c++)
 		p->ch[c][CP_LEVEL] = 0.0f;
@@ -828,7 +830,7 @@ EXPORT int lq_set(int g, int f, float v)
 	p->f[f] = v;
 	return 1;
 }
-EXPORT void lq_world(int k, float v) { turned = 1; if (k == 0) user_echo = v; else if (k == 1) user_verb = v; else here0 = v != 0.0f; }
+EXPORT void lq_world(int k, float v) { turned = 1; if (k == 0) user_echo = v; else if (k == 1) user_verb = v; else if (k == 3) room_kind = (int)v; else if (k == 4) echo_kind = (int)v; else here0 = v != 0.0f; }
 EXPORT void lq_wipe(void) { gl_tune_wipe(); }
 EXPORT int lq_channel(int g) { return T[g % LG_N].ch; }
 EXPORT int lq_busy(void)
@@ -871,6 +873,7 @@ EXPORT float *lq_tick(int evn)
 			patch();
 		}
 		copies_ms(c);
+		lq_roomless(room_kind == 9);
 		air_hold -= air_hold > 0;
 		/* each part's level as v23 moves it */
 		for (int g = 0; g < LG_N; g++) {

@@ -15,7 +15,8 @@ void on_block(void *uc, uint64_t a, uint32_t size, void *u)
 		tab[k] = (uint16_t)weigh(a, size);
 		len[k] = size;
 	}
-	total += tab[k];
+	if (grp != 60)                          /* (the page's own work is not the SP-1's) */
+		total += tab[k];
 	if (on)
 		cyc[grp & 63] += tab[k];
 }

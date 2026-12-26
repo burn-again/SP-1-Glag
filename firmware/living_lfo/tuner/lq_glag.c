@@ -5,3 +5,13 @@
 #include "../../quadrants/qd_glag.c"
 int lq_ready(int c, int v);
 int lq_ready(int c, int v) { return CH[c & 3].voice == v && !CH[c & 3].fading && P.voice[c & 3] == v; }
+/* no room at all: its return held down (space_control() lifts it by dt / 0.08 again, each ms) */
+void lq_roomless(int off);
+void lq_roomless(int off)
+{
+	static float cap = 1.0f;
+	cap += off ? -0.05f : 0.05f;
+	cap = cap < 0.0f ? 0.0f : cap > 1.0f ? 1.0f : cap;
+	if (cap < 1.0f && rv.fade > cap - 0.0125f)
+		rv.fade = cap - 0.0125f;
+}

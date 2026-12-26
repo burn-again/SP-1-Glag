@@ -1,6 +1,6 @@
 # Side C tuner
 
-A page with the sixteen harbors of the Living LFO v23 in their full sound, `0000` to `1111`. Each part can be handed to a cheap player from Glag or Quadrants, while the page counts what the SP-1's processor would have to do. The notes, chords and tempo stay v23's. It gives a line of code per harbor to build in.
+A page with the sixteen harbors of the Living LFO v23 in their full sound, `0000` to `1111`. Each part can go to a slim copy of itself or to a cheap player from Glag or Quadrants, and each effect to a slim copy or one of Glag's, while the page counts what the SP-1's processor would have to do. The notes, chords and tempo stay v23's. It gives a line of code per harbor to build in.
 
 It is built on top of Quadrants 0.19 (`f2431af`) with side A's `firmware/quadrants/tuner/tuner.patch`. That tree still has v23's own engine and page unchanged. With this folder copied into it:
 
@@ -8,7 +8,7 @@ It is built on top of Quadrants 0.19 (`f2431af`) with side A's `firmware/quadran
     cp -r firmware/living_lfo/tuner/measured firmware/living_lfo/tuner/build
     sh firmware/living_lfo/tuner/build_c.sh       # -> firmware/living_lfo/tuner/build/side-c.html
 
-The page is put together from the measurements in `measured/`. What takes them again: `t/reach.c`, `t/survey.c`, `t/poly.js`, `t/shed.c`, `t/dials.c`, `t/match.sh`, `cpu/all.sh`, `cpu/after.sh`, `cpu/extra.sh`. The checks: `t/same.c` and `t/wsame.js` (untouched it is v23), `t/swap.js` and `t/click.js` (no clicks), `t/hang.js` (nothing keeps sounding), `t/stand.js`, `t/use.js` and `t/look.js` (the page itself).
+The page is put together from the measurements in `measured/`. What takes them again: `t/reach.c`, `t/survey.c`, `t/poly.js`, `t/shed.c`, `t/dials.c`, `t/match.sh`, `cpu/all.sh`, `cpu/after.sh`, `cpu/extra.sh`, `cpu/slim.sh`, `t/sdial.js`. The checks: `t/same.c` and `t/wsame.js` (untouched it is v23), `t/swap.js`, `t/click.js` and `t/slick.js` (no clicks), `t/slims.js` (every harbor slimmed and undone, codes there and back), `t/hang.js` (nothing keeps sounding), `t/stand.js`, `t/use.js` and `t/look.js` (the page itself).
 
 ## Two engines in one page
 
@@ -19,6 +19,33 @@ The page is put together from the measurements in `measured/`. What takes them a
 When the last part of v23's own goes, its chorus, delay, reverb and tape stop, and so does the work that only served them.
 
 v23 has a governor that drops layers by its own estimate of the load. With parts let go it would count too few and bring layers back, so it then follows what it did in that harbor with everything there (`lt_shed.h`).
+
+## Slim copies
+
+Everything here runs at half v23's rate (24 kHz), in `slim/ls24.h` and `lt_slim.h`. The notes, envelopes, sweeps and levels are v23's.
+
+- **Pitched parts** play one cycle of v23's own sound, recorded at up to six moments of a note and crossfaded. There are 55 instruments in 129 ranges of pitch, 31 KB of flash (`slim/lt_tab.h`). `slim/cap.c` captures the notes from v23, `slim/make.py` makes the table, `slim/cal.py` fits the levels, and `slim/cmp.c` with `cmp.py` compares the result with v23.
+- **Drums, hats, wind, siren and hammer** are v23's own code at half rate.
+- **Effects** are v23's at half rate, with fewer steps where that is not heard.
+
+At x1, all slim, by the cycle model (`measured/z*.cyc`; v23 whole is 376 to 857):
+
+| Harbor | v23 | All slim | | Harbor | v23 | All slim |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0000 Room tone | 385 | 77 | | 1001 Fog | 857 | 133 |
+| 0010 Wind | 376 | 68 | | 1010 Tide | 542 | 79 |
+| 0011 Geiger | 426 | 83 | | 1011 Off-world | 633 | 90 |
+| 0100 Umbrella | 651 | 97 | | 1100 Lamplight | 577 | 97 |
+| 0101 Dripping | 454 | 80 | | 1101 Submerged | 780 | 110 |
+| 0110 Glass | 567 | 72 | | 1110 Sequencer | 618 | 99 |
+| 0111 Aurora | 378 | 61 | | 1111 Full bloom | 635 | 99 |
+| 1000 Monolith | 734 | 112 | | | | |
+
+So none of them fits in 57.5 points on slim copies alone. A few parts have to be left out or given to a stand-in. 13 to 17 points of each total are v23's note engine.
+
+**What differs from v23.** Everything above 12 kHz is gone and the top octave below that is softer. Each part is within about 2 dB of v23 over its notes, mostly within 1. Slow movement inside a sound follows at most six moments instead of moving all the time. With every part slim, a few of the notes that chance decides fall at other moments.
+
+**Memory.** A pitched range takes 3 KB of RAM while it plays, and a harbor has up to 21 of them, so on the SP-1 they would have to be read from flash. The slim echo takes 65 KB, the room 34 KB, the chorus 4 KB and the tape 2 KB. Quadrants 0.19 leaves about 12 KB of RAM, so **the slim echo and room are for listening only**. Glag's echo (5.6 points) and Chamber (13) are in the firmware already and cost about the same as the slim ones (4.8 and 12.6).
 
 ## Dials are heard at once
 
@@ -44,7 +71,7 @@ Built in, none of this is needed: the levels are then simply the harbor's.
 | --- | --- |
 | a name | Who plays it: a voice of Glag's, a light pad of `airs.c`, or a kit |
 | `with arp` | It shares that part's player |
-| `light copy` | Wind, siren or hammer, made cheaply (`lq.c`) |
+| `slim` | The slim copy of v23's part. For wind, siren and hammer with nothing else of v23's left it is a copy in the player engine (`lq.c`). Older codes say `light copy` |
 | `match-6.2` | The lift in dB that made it as loud as v23's part on the same notes, 14 at most. It is in the sound already |
 | `-3dB` | The volume on top of that |
 | `off` | Silent |
@@ -54,12 +81,24 @@ Built in, none of this is needed: the levels are then simply the harbor's.
 | `chr0.40` | The voice's character |
 | `rot1`, `rot2` | The drums trade places |
 | `notes2` | At most that many notes at once; the oldest gives way |
-| `world=echo+0.2,room-0.1` | The new players' echo and room as a whole |
+| `world=echo+0.2,room-0.1` | Echo and room as a whole |
+
+`fx=` lists the effects that are not v23's own, as `fx=echo:glag,room:chamber,drive:fuzz*3,time:1/8.`:
+
+| Effect | Choices besides v23's |
+| --- | --- |
+| `echo` | `slim`, `glag` (its tape echo), `none` |
+| `room` | `slim`, `none`, and Glag's rooms `chamber`, `hall`, `shimmer`, `bloom` |
+| `chorus` | `slim`, `juno`, `none` |
+| `tape`, `glue` | `slim`, `none` |
+| `drive` | `slim`, `chebyshev`, `overdrive`, `fuzz`, `xor`, `none`; `*1` to `*4` is how much, 2 when it is not said |
+| `time` | How long Glag's echo is: `1/8` to `1/2` with or without a dot, `1bar`, `2bars`, or `string` |
 
 ## Where the numbers come from
 
 - **v23's own parts:** the whole page build on the cycle model (`cpu/`), 20 s of each harbor at x1 and 8 s at x1/8 and x8. v23's `DEVICE_BUDGET.md` found 332 to 746 points for its smaller device build.
-- **The new players:** `tune_cost.h`, as on side A, plus 36 for Glag's echo, room and output. The light copies of wind, siren and hammer (2.2, 0.7 and 0.7) are estimates.
+- **The new players:** `tune_cost.h`, as on side A, plus 36 for Glag's echo, room and output. The copies of wind, siren and hammer in the player engine (2.2, 0.7 and 0.7) are estimates.
+- **Slim copies and effects:** `cpu/slim.sh`, a few seconds of each harbor. `x*.cyc` is v23 with its effects told apart, `z*.cyc` all of it slim, `g*.cyc` Glag's echo and rooms. The totals above have not been run on an SP-1, where Glag took about 1.45 times what the model says.
 - **v23's note engine:** 13 to 14 points when nothing else of v23 is left, measured. It would be worth making lighter before a harbor is built in. `0001` needs none of it, because Glag plays its own piece.
 - **Loudness and nearness:** `t/match.c` plays 30 s of each part's own notes on every player. Loudness is LUFS. Nearness compares twenty bands and the shape of the level.
 - Weigh a line on the model before building it in.

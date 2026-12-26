@@ -1,5 +1,16 @@
 /* SPDX-License-Identifier: MIT
  * lt.h: inside ll_synth.c, after control(). */
+/* (a voice of Glag's inside v23 has no slim copy: it is light already; its octave dial) */
+static int lt_gvb(slot *s, int i)
+{
+	const int g = LT_OF[s->part];
+	const float n = s->gnote;
+	if (lt_slim[g] && lt_oct[g] != 1.0f)
+		s->gnote = n + 12.0f * lg2(lt_oct[g]);
+	const int r = gv_block(s, s->amp, i);
+	s->gnote = n;
+	return r;
+}
 static void lt_empty(void)
 {
 	for (int c = 0; c < 2; c++) {
@@ -20,9 +31,55 @@ static void lt_empty(void)
 	for (int i = 0; i < STN; i++)
 		st_buf[0][i] = st_buf[1][i] = 0.0f;
 	lt_tail0();
+	lt_fxempty();
 }
 static float lt_root(float x) { return x > 1e-9f ? p2(0.5f * lg2(x)) : 0.0f; }
-/* each ms: how much of what comes back from the echo and the room is whose, and what it would be at the levels as they are now */
+/* a dial's cuts, at a band: about */
+static float lt_cutb(int b, float lp, float hp)
+{
+	float h = 1.0f;
+	if (lp > 0.0f) {
+		const float r = LT_HZ[b] / lp;
+		h /= 1.0f + r * r * r * r;
+	}
+	return hp > 0.0f ? h * LT_HZ[b] * LT_HZ[b] / (LT_HZ[b] * LT_HZ[b] + hp * hp) : h;
+}
+static int lt_heard(int w) { return lt_fw[w & 1 ? FX_ROOM : FX_DLY][w >> 1] > 0.0f || (w > 3 && lt_fk[w & 1 ? FX_ROOM : FX_DLY] >= 2 && lt_fk[w & 1 ? FX_ROOM : FX_DLY] < 9); }
+static int lt_ringing(void)
+{
+	if (lt_fmv)
+		return 1;
+	if (!lt_t.on)
+		return 0;
+	for (int w = 0; w < 6; w++)
+		if (lt_heard(w))
+			for (int b = 0; b < LT_B; b++)
+				if (lt_rg[w][b] != lt_t.gt[w & 1][b])
+					return 1;
+	return 0;
+}
+#include "lt_gspace.h"
+/* each sample: what each part sounds, by band, every other one */
+static void lt_ear(int odd)
+{
+	if (!odd)
+		return;
+	for (int g = 0; g < LG_CH0; g++) {
+		float *s = lt_t.s[g], x = 0.5f * lt_t.yy[g], was = 0.0f;
+		LT_TAP(g, x);
+		if (x == 0.0f && s[0] < 1e-9f && s[0] > -1e-9f)
+			continue;
+		lt_t.yy[g] = 0.0f;
+		for (int b = 0; b < LT_B - 1; b++) {
+			s[b] += LT_K24[b] * (x - s[b]);
+			const float y = s[b] - was;
+			lt_t.en[g][b] += 2.0f * y * y;
+			was = s[b];
+		}
+		lt_t.en[g][LT_B - 1] += 2.0f * (x - was) * (x - was);
+	}
+}
+/* each ms: how much of what comes back from the echo and the room is whose, and what it would be at the dials as they are now */
 static void lt_tail(void)
 {
 	/* (about what each part sends to the echo, and to the room, squared: ll_synth.c) */
@@ -31,27 +88,40 @@ static void lt_tail(void)
 	if (++lt_t.ms < 4)
 		return;
 	lt_t.ms = 0;
-	const int at = lt_t.at = (lt_t.at + 1) % LT_TN, d = (int)(dly_s * (1.0f / 192.0f) + 0.5f), il = (at + LT_TN - (d < 1 ? 1 : d > LT_TN - 1 ? LT_TN - 1 : d)) % LT_TN;
+	const int ge = lt_fk[FX_DLY] == 2, gr = lt_fk[FX_ROOM] >= 2 && lt_fk[FX_ROOM] < 9;
+	float gs[5] = {0};
+	if (ge || gr)
+		gs_tail(gs);
 	const float fb = clampf(snd[S_DLY_FB] + 0.15f * env_slow + arr_fb + dub_fb, 0.0f, 0.85f), m = clampf(snd[S_DLY_MIX] + arr_dly, 0.0f, 1.0f);
-	const float keep = p2(lg2(fdn_g[0] > 1e-6f ? fdn_g[0] : 1e-6f) * 384.0f / 2203.0f), f2 = fb * fb, m2 = 0.5f * m * m;
-	float o = 0.0f, da = 0.0f, ra = 0.0f, rn = 0.0f;
-	for (int g = 0; g < LG_CH0; g++) {
-		const float w = lt_g[g] * lt_g[g], u = w > 1e-6f ? lt_t.en[g] / w : 0.0f, now = lt_gt[g] * lt_gt[g], y = lt_t.y[g][il];
-		o += y * now;
-		da += KD[g] * u * w;
-		ra += KR[g] * u * w;
-		lt_t.y[g][at] = KD[g] * u + f2 * y;
-		lt_t.r[g] = lt_t.r[g] * keep + KR[g] * u + m2 * y;
-		rn += lt_t.r[g] * now;
-		lt_t.en[g] = 0.0f;
+	const int at = lt_t.at = (lt_t.at + 1) % LT_TN, d = (int)(ge ? gs[0] * 0.25f + 0.5f : dly_s * (1.0f / 192.0f) + 0.5f), h = ge ? (int)(gs[1] * 0.25f + 0.5f) : 0;
+	const int il = (at + LT_TN - (d < 1 ? 1 : d > LT_TN - 1 ? LT_TN - 1 : d)) % LT_TN, ih = (at + LT_TN - (h < 1 ? 1 : h > LT_TN - 1 ? LT_TN - 1 : h)) % LT_TN;
+	const float si = clampf(snd[S_VERB_SIZE] + 0.35f * env_slow, 0.0f, 1.0f), sz = 0.6f + 9.4f * si * si;
+	const float keep = gr ? p2(-19.93f * 0.004f * 1.15f / (gs[4] > 0.1f ? gs[4] : 0.1f)) : p2(-9.9657843f * 384.0f / (sz * SR));
+	const float f2 = ge ? gs[2] * gs[2] : fb * fb, m2 = ge && gr ? 0.0625f : ge ? 0.5f * gs[3] * gs[3] : 0.5f * m * m;
+	for (int b = 0; b < LT_B; b++) {
+		float o = 0.0f, da = 0.0f, ra = 0.0f, rn = 0.0f, a = lt_t.ya[b][il] + (ge ? lt_t.ya[b][ih] : 0.0f);
+		for (int g = 0; g < LG_CH0; g++) {
+			const float c = lt_slim[g] ? lt_cutb(b, lt_cl[g], lt_ch[g]) : 1.0f, w = lt_g[g] * lt_g[g] * c, u = w > 1e-4f ? lt_t.en[g][b] / w : 0.0f, now = lt_gt[g] * lt_gt[g] * c, y = lt_t.y[g][b][il] + (ge ? lt_t.y[g][b][ih] : 0.0f);
+			const float e = lt_se[g] * lt_se[g], v = lt_sv[g] * lt_sv[g], eT = lt_seT[g] * lt_seT[g], vT = lt_svT[g] * lt_svT[g];
+			o += y * now * eT;
+			da += KD[g] * u * w * e;
+			ra += KR[g] * u * w * v;
+			lt_t.y[g][b][at] = KD[g] * u + f2 * lt_t.y[g][b][il];
+			/* (into the room: straight, by its send; and by the echo) */
+			lt_t.r[g][b] = lt_t.r[g][b] * keep + KR[g] * u;
+			lt_t.re[g][b] = lt_t.re[g][b] * keep + m2 * y;
+			rn += lt_t.r[g][b] * now * vT + lt_t.re[g][b] * now * eT;
+			lt_t.en[g][b] = 0.0f;
+		}
+		const float x = a > 1e-12f ? o / a : 1.0f;
+		/* (v23's own echo and the slim one: what is brought to the dials goes round again so) */
+		lt_t.ya[b][at] = da + f2 * (ge ? lt_t.ya[b][il] : o);
+		lt_t.ra[b] = lt_t.ra[b] * keep + ra + m2 * (ge && gr ? a : o);
+		const float z = lt_t.ra[b] > 1e-12f ? rn / lt_t.ra[b] : 1.0f;
+		lt_t.gt[0][b] = x > 0.985f && x < 1.015f ? 1.0f : lt_root(x > 9.0f ? 9.0f : x);
+		lt_t.gt[1][b] = z > 0.985f && z < 1.015f ? 1.0f : lt_root(z > 9.0f ? 9.0f : z);
+		lt_t.on |= lt_t.gt[0][b] != 1.0f || lt_t.gt[1][b] != 1.0f;
 	}
-	const float a = lt_t.ya[il], x = a > 1e-12f ? o / a : 1.0f;
-	lt_t.ya[at] = da + f2 * o;
-	lt_t.ra = lt_t.ra * keep + ra + m2 * o;
-	const float z = lt_t.ra > 1e-12f ? rn / lt_t.ra : 1.0f;
-	lt_t.gdt = x > 0.985f && x < 1.015f ? 1.0f : lt_root(x > 9.0f ? 9.0f : x);
-	lt_t.grt = z > 0.985f && z < 1.015f ? 1.0f : lt_root(z > 9.0f ? 9.0f : z);
-	lt_t.on |= lt_t.gdt != 1.0f || lt_t.grt != 1.0f;
 }
 /* after control(): what a part that is let go had sounding ends once it is silent; and what moves it, for who plays it instead */
 static void lt_ms(void)
@@ -94,6 +164,8 @@ static void lt_ms(void)
 		}
 		lt_event(LE_CHORD, LG_PAD, n[0], n[1], n[2], clampf(2.0f * snd[S_PAD_EXT], 0.0f, 1.0f) > 0.3f ? n[3] : 0.0f, 0.0f, 0.0f);
 	}
+	if (!lt_zz_)
+		lt_slim_ms();
 	if (lt_ms_ >= 10)
 		return;
 	float *c = &lt_ctl[LC_N * lt_ms_++];
@@ -165,6 +237,7 @@ static void lt_sleep(void)
 	lt_fx = 1.0f;
 	for (int g = 0; g < LG_N; g++)
 		lt_g[g] = lt_gt[g];
+	lt_fmv = 0;
 	if (!lt_mute || lt_any)
 		lt_any = 1;
 	lt_zz_ = 1;

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * lt.h: inside ll_synth.c. */
 #include "lt.h"
+#include "../../quadrants/tune_filter.h"
 float lt_ev[LT_EVN * LT_EVW], lt_ctl[10 * LC_N], lt_space[6], lt_seen[LG_N], lt_sum[LG_N], lt_act[LG_N];
 int lt_evn, lt_look;
 static const uint8_t LT_OF[PN] = {LG_LOW, LG_ARP, LG_ARP, LG_ARP, LG_MEL, LG_ANS, LG_BASS, LG_COMP, LG_MORE};
@@ -11,11 +12,31 @@ static int lt_begun, lt_any, lt_mv, lt_mute;      /* any level but 1; samples th
 static int lt_slept;
 static int lt_wp;                       /* samples: down to LT_W the effects go, there they are emptied, and to 0 they come back */
 #define LT_W 480
-static float lt_fx = 1.0f, lt_fd = 1.0f, lt_fr = 1.0f;    /* the chorus; and with what follows the dials, the echo and the room */
-/* What rings in the echo and the room went in at its part's level as it was. So that a level is heard at once: how much of it is whose, as if every level were 1, and
- * all of it as it went in. What comes back is brought to the levels as they are (lt_tail) */
+static float lt_fx = 1.0f;              /* what the effects give back, on that way */
+/* a slim copy (lt_slim.h): which parts have one; its cuts (Hz, 0 none), how much its pitch is raised (2: an octave), its echo's and room's sends, and where those go */
+static uint8_t lt_slim[LG_N];
+static float lt_cl[LG_N], lt_ch[LG_N], lt_oct[LG_N], lt_se[LG_N], lt_sv[LG_N], lt_seT[LG_N], lt_svT[LG_N];
+static float lt_pfc;                    /* the pad's filter, in Hz */
+static float lt_sw[LG_N];               /* the pad, the kit, the ticks: how much of the slim one is heard */
+/* the effects: which kind of each now sounds (0 v23's own, 1 its slim copy, 2 and up Glag's, 9 none), and how much of it is heard */
+enum { FX_CHO, FX_DLY, FX_ROOM, FX_TAPE, FX_GRIT, FX_GLUE, FX_N };
+#define FX_K 10
+static uint8_t lt_fk[FX_N];
+static float lt_fw[FX_N][FX_K];
+static int lt_fill;                     /* a tape that begins (1: v23's, 2: the slim one) */
+static int lt_all;                      /* nothing of v23's own sounds: all slim, another's, or none (its note engine then leaves out what only those need) */
+static int lt_smv;                      /* (ms) the sends' dials are on their way */
+static int lt_plain = 1, lt_split;      /* all of them v23's own; which half of post_dry() is wanted (1 the drive and the lo-fi, 2 the leveler and the glue) */
+/* What rings in the echo and the room went in at its part's level as it was. So that a dial is heard at once: how much of it is whose, by band, as if every dial were at 1,
+ * and all of it as it went in. What comes back is brought to the dials as they are (lt_tail, lt_ret) */
 #define LT_TN 512                       /* steps of 4 ms */
-static struct { float en[LG_N], y[LG_N][LT_TN], ya[LT_TN], r[LG_N], ra, gd, gr, gdt, grt; int at, ms, on; } lt_t;
+#define LT_B 5
+static struct { float yy[LG_N], s[LG_N][LT_B - 1], en[LG_N][LT_B], y[LG_N][LT_B][LT_TN], ya[LT_B][LT_TN], r[LG_N][LT_B], re[LG_N][LT_B], ra[LT_B], gt[2][LT_B]; int at, ms, on; } lt_t;
+static float lt_rs[6][2][LT_B - 1], lt_rg[6][LT_B];   /* what comes back: from v23's echo and room (48 kHz), the slim ones (12), Glag's (24) */
+static int lt_still[6];
+static float lt_am[2] = {1.0f, 1.0f}, lt_amT[2] = {1.0f, 1.0f};      /* the harbor's echo and room, more or less of them */
+static const float LT_HZ[LT_B] = {90.0f, 350.0f, 1000.0f, 2800.0f, 6500.0f};
+static const float LT_K24[LT_B - 1] = {0.0510f, 0.1453f, 0.3593f, 0.6921f};
 static int lt_base, lt_now, lt_ms_;     /* where in the tick */
 static struct { int i, g; uint32_t age; float midi, vel, len; int wait, at, on; } lt_p;
 static float lt_chord[PADT], lt_open;
@@ -68,7 +89,7 @@ static void lt_damp(uint32_t a)
 static int lt_drum(int d, float vel)
 {
 	lt_event(LE_DRUM, LG_DRUMS, (float)d, vel, 0.0f, 0.0f, 0.0f, 0.0f);
-	return lt_out[LG_DRUMS] || lt_mute;
+	return lt_out[LG_DRUMS] || lt_mute || LT_NOT(d);
 }
 static int lt_hat(int wait, float amp, int hat, int ghost)
 {
@@ -85,10 +106,11 @@ static inline int lt_silent(int g) { return lt_mute || (lt_out[g] && lt_g[g] == 
 static inline void lt_see(int g, float x)
 {
 	if (lt_look) {
+		const float y = x;
 		x = x < 0.0f ? -x : x;
 		lt_seen[g] = x > lt_seen[g] ? x : lt_seen[g];
 		lt_sum[g] += x * x;
-		lt_t.en[g] += x * x;
+		lt_t.yy[g] += y;
 	}
 }
 static void lt_first(void)
@@ -97,7 +119,17 @@ static void lt_first(void)
 		return;
 	lt_begun = 1;
 	for (int g = 0; g < LG_N; g++)
-		lt_g[g] = lt_gt[g] = 1.0f;
+		lt_g[g] = lt_gt[g] = lt_oct[g] = lt_se[g] = lt_sv[g] = lt_seT[g] = lt_svT[g] = 1.0f;
+	for (int e = 0; e < FX_N; e++)
+		lt_fw[e][lt_fk[e]] = 1.0f;
+}
+static void lt_whose(void)
+{
+	lt_all = 1;
+	for (int g = 0; g < LG_WIND; g++)
+		lt_all &= lt_slim[g] || lt_out[g];
+	for (int e = 0; e < FX_N; e++)
+		lt_all &= lt_fk[e] != 0 && lt_fw[e][0] == 0.0f;
 }
 static void lt_aim(int g, float to)
 {
@@ -115,15 +147,17 @@ void lt_part(int g, int on, float gain)
 	if (g < 0 || g >= LG_CH0)
 		return;
 	lt_out[g] = !on;
+	lt_whose();
 	lt_aim(g, on ? gain : 0.0f);
 }
 void lt_wipe(void) { lt_wp = lt_wp > LT_W ? lt_wp : 2400; }
 void lt_quiet(int on) { lt_mute = on; }
+static int lt_ringing(void);
 int lt_asleep(void)
 {
 	if (lt_mute)
 		return 1;
-	if (lt_mv || lt_wp || (lt_t.on && (lt_t.gd != lt_t.gdt || lt_t.gr != lt_t.grt)))      /* (what rings has yet to fade) */
+	if (lt_mv || lt_wp || lt_ringing())        /* (what rings has yet to fade) */
 		return 0;
 	for (int g = 0; g < LG_CH0; g++)
 		if (!lt_out[g])
@@ -138,17 +172,24 @@ void lt_tick(void)
 }
 static void lt_tail0(void)
 {
-	for (int g = 0; g < LG_N; g++) {
-		lt_t.en[g] = lt_t.r[g] = 0.0f;
+	for (int g = 0; g < LG_N; g++)
+		for (int b = 0; b < LT_B; b++) {
+			lt_t.en[g][b] = lt_t.r[g][b] = lt_t.re[g][b] = 0.0f;
+			for (int i = 0; i < LT_TN; i++)
+				lt_t.y[g][b][i] = 0.0f;
+		}
+	for (int b = 0; b < LT_B; b++) {
 		for (int i = 0; i < LT_TN; i++)
-			lt_t.y[g][i] = 0.0f;
+			lt_t.ya[b][i] = 0.0f;
+		lt_t.ra[b] = 0.0f;
+		lt_t.gt[0][b] = lt_t.gt[1][b] = 1.0f;
 	}
-	for (int i = 0; i < LT_TN; i++)
-		lt_t.ya[i] = 0.0f;
-	lt_t.ra = 0.0f;
-	lt_t.gd = lt_t.gr = lt_t.gdt = lt_t.grt = 1.0f;
 	lt_t.on = 0;
 }
+static void lt_begin(void);
+static void lt_slim_ms(void);
+static void lt_fxempty(void);
+static int lt_fmv;
 /* with ls_init(): what is let go stays so, from the first sample */
 static void lt_start(void)
 {
@@ -160,8 +201,9 @@ static void lt_start(void)
 		lt_any |= lt_g[g] != 1.0f;
 	}
 	lt_mv = lt_wp = 0;
-	lt_fx = lt_fd = lt_fr = 1.0f;
+	lt_fx = 1.0f;
 	lt_tail0();
+	lt_begin();
 	lt_p.on = 0;
 	for (int t = 0; t < PADT; t++)
 		lt_chord[t] = 0.0f;
@@ -186,14 +228,6 @@ static void lt_move(void)
 		if (lt_wp == LT_W)
 			lt_empty();
 	}
-	if (lt_t.on) {
-		const float a = lt_t.gdt - lt_t.gd, b = lt_t.grt - lt_t.gr;
-		lt_t.gd = a < 1e-3f && a > -1e-3f ? lt_t.gdt : lt_t.gd + 0.003f * a;
-		lt_t.gr = b < 1e-3f && b > -1e-3f ? lt_t.grt : lt_t.gr + 0.003f * b;
-		lt_t.on = lt_t.gd != 1.0f || lt_t.gr != 1.0f || lt_t.gdt != 1.0f || lt_t.grt != 1.0f;
-	}
-	lt_fd = lt_fx * lt_t.gd;
-	lt_fr = lt_fx * lt_t.gr;
 }
 /* v23's governor silences layers by the notes that sound. With parts let go it would count too few, and bring back what v23 keeps quiet: so then it does what it
  * does in this harbor at this stop with everything there, 40 seconds of it over and over (t/shed.c) */
