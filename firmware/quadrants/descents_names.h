@@ -12,7 +12,6 @@
 #define GL_XSCALE_NAME d_GL_XSCALE_NAME
 #define gl_alt d_gl_alt
 #define gl_beat d_gl_beat
-#define gl_ch_dry d_gl_ch_dry
 #define gl_ch_gain d_gl_ch_gain
 #define gl_cho_share d_gl_cho_share
 #define gl_chord_root d_gl_chord_root

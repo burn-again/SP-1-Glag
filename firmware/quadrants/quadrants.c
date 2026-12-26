@@ -56,19 +56,13 @@ const chord_def CHORDS[] = {
 	{{0, 0, 5, 5, 9}, 5, "IV", 1, {5, 5, 9, 9, 12, 12, 17}}, {{0, 3, 3, 9, 9}, 9, "vi" DIM, 4, {9, 9, 12, 12, 15, 15, 21}}, {{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}},
 	{{0, 0, 5, 5, 9}, 5, "IV", 4, {5, 5, 9, 9, 12, 12, 17}}, {{2, 2, 7, 7, 10}, 7, "v", 2, {7, 7, 10, 10, 14, 14, 19}}, {{3, 3, 7, 10, 10}, 3, FLAT "III", 1, {3, 3, 7, 7, 10, 10, 15}},
 	{{2, 2, 7, 7, 10}, 7, "v", 1, {7, 7, 10, 10, 14, 14, 19}}, {{2, 5, 5, 10, 10}, 10, FLAT "VII", 4, {10, 10, 14, 14, 17, 17, 22}}, {{2, 2, 7, 7, 10}, 7, "v", 4, {7, 7, 10, 10, 14, 14, 19}},
-	/* side B's (side.c): the scale itself; a Hungarian minor; three scales on one root; brushes; an upright */
-	{{0, 4, 6, 7, 11}, 0, "Imaj7" SHARP "11" NONE_},
-	{{0, 2, 3, 7, 11}, 0, "i(maj9)" NONE_}, {{0, 2, 3, 7, 8}, 8, FLAT "VImaj7" SHARP "11" NONE_}, {{0, 2, 6, 8, 8}, 2, "II7" FLAT "5" NONE_}, {{2, 6, 7, 11, 11}, 7, "Vmaj7" NONE_},
-	{{0, 2, 3, 7, 8}, 0, "Hiraj\xc5\x8dshi" NONE_}, {{0, 1, 5, 7, 8}, 0, "In" NONE_}, {{0, 1, 5, 7, 10}, 0, "Insen" NONE_},
-	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9" NONE_}, {{0, 2, 5, 7, 8}, 7, "V7sus" FLAT "9" NONE_},
-	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_}, {{0, 2, 5, 7, 10}, 7, "v11" NONE_},
 	/* from Doom strums' four to Bouncing's, in Doom strums' key, a chord exchanged at each stop of the rocker: 1/2, x1, x2. Each lasts as long
 	 * as where it is from (harbor.c) */
 	{{0, 2, 3, 7, 10}, 0, "i9", 2, {0, 2, 3, 3, 7, 7, 10}}, {{3, 6, 8, 10, 11}, 8, FLAT "vi9", 2, {-4, -2, -1, -1, 3, 3, 6}}, {{0, 3, 5, 7, 8}, 5, "iv9", 2, {5, 7, 8, 8, 12, 12, 15}}, {{0, 1, 5, 7, 10}, 0, "I7sus" FLAT "9", 4, {0, 1, 5, 5, 7, 7, 10}},
 	{{0, 2, 3, 7, 10}, 0, "i9", 2, {0, 2, 3, 3, 7, 7, 10}}, {{0, 1, 5, 8, 10}, 10, FLAT "vii9", 4, {-2, 0, 1, 1, 5, 5, 8}}, {{0, 3, 5, 7, 8}, 5, "iv9", 2, {5, 7, 8, 8, 12, 12, 15}}, {{0, 1, 5, 7, 10}, 0, "I7sus" FLAT "9", 4, {0, 1, 5, 5, 7, 7, 10}},
 	{{0, 2, 3, 7, 10}, 0, "i9", 2, {0, 2, 3, 3, 7, 7, 10}}, {{0, 1, 5, 8, 10}, 10, FLAT "vii9", 4, {-2, 0, 1, 1, 5, 5, 8}}, {{0, 1, 5, 7, 8}, 1, FLAT "IImaj7" SHARP "11", 4, {1, 1, 5, 7, 8, 8, 12}}, {{0, 1, 5, 7, 10}, 0, "I7sus" FLAT "9", 4, {0, 1, 5, 5, 7, 7, 10}},
 };
-const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 102, 108, 109, 113, 116, 120, 124, 128, 132, 136};
+const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 102, 108, 112, 116, 120};
 
 loop_t lp[QD_ALL];
 qd_view vw;
@@ -644,14 +638,13 @@ static void post(void)
 	gl_post_patch(&pt);
 }
 
-/* side B's ms (side.c): the same clock and the same jobs, its own notes */
+/* a ms of side.c's two harbors: the same clock and the same jobs, but a second Glag has the notes */
 static void ms_b(void)
 {
 	side_ms();
 	if (wait_ms)
 		wait_ms--;
 	else if (vw.playing) {
-		static uint32_t rest;
 		const uint32_t inc = (uint32_t)(vw.bpm * 286331.0f * gl_speed), was = clock_ph;
 		clock_ph += inc;
 		if (clock_ph < was) {
@@ -660,15 +653,12 @@ static void ms_b(void)
 			tick++;
 			since = 0;
 			side_step(k);
-			if (!side.on) {         /* (side A has them again) */
+			if (!side.on) {         /* (it is over) */
 				now_ms++;
 				return;
 			}
 		}
-		const uint64_t u = (uint64_t)inc * 60u + rest;          /* 60 units a sixteenth */
-		rest = (uint32_t)u & 0xFFFFu;
-		side_play((uint32_t)(u >> 16));
-		side_room();
+		room_ms(0.0f);                  /* (what is left of the hammer's roll goes by, unheard) */
 	}
 	jobs |= now_ms % 20u == 0u ? 3 : now_ms % 20u == 10u ? 4 : 0;
 	since += since < 9;
@@ -765,7 +755,7 @@ static void ms(void)
 		if (start_now || clock_ph < was) {
 			start_now = 0;
 			sixteenth();
-			if (side.take) {        /* the other side has them from here */
+			if (side.take) {        /* the second Glag has it from here */
 				side_take();
 				now_ms++;
 				return;

@@ -26,7 +26,6 @@ typedef struct {
 	float btrim;
 	uint8_t echo;                   /* its echo's time */
 	uint8_t low;                    /* (two bits a channel) octaves the first's channels come down: nothing above D5 */
-	uint8_t dub;                    /* the first's chords thrown into a dotted-eighth echo */
 	float fl;                       /* the floor's level (its chords'), a factor */
 	uint8_t resp;                   /* who answers the lead (NO_CH nobody) */
 	uint8_t harp;                   /* the channel, from 1, whose sequencer is a harp instead (0 none) */
@@ -108,11 +107,6 @@ static void ds_start(int n, uint32_t seed)
 	comp_amt = 0.45f;
 	for (int c = 0; c < 4; c++)
 		D.pa.ch[c][CP_REGISTER] = clampf(D.pa.ch[c][CP_REGISTER] - 0.25f * (float)((d->low >> (2 * c)) & 3u), 0.0f, 1.0f);
-	if (d->dub) {
-		D.pa.ch[d->co][CP_ECHO] = 0.7f;
-		D.pa.space[GL_SP_ECHO] = 6;
-		D.pa.g[GP_DELAY] = 0.5f;
-	}
 	ds_int = -1.0f;
 	D.exa = echo_x;
 	D.root = (int8_t)stepped(D.pa.g[GP_ROOT], 12);
@@ -397,13 +391,8 @@ static void ds_tick(void)
 
 #define AEO 5
 #define ION 0
-static const ds_def DS[] = {
-	/* name, piece, song, root, mode, chords, bpm, bars, trim, drums bass chords lead, pivot, to, mode, band, map, chords, wash, drums bass chords lead, tempo, drift, dark, trim, echo, low, dub, who answers */
-	{"Last Ferry Home", 185, 0, -1, -1, 0, 0.0f, 16, 0.70f, 0, 1, 3, 2, 44, 0, AEO, 142, {3, 2, 1, 0}, 37, GV_PROPHET, 0, 1, 2, 3, 0.72f, 8, 13, 1.0f, 6, 0, 0, 1.0f, NO_CH},
-	{"The Sequencer Sleeps", 38, 0, -1, -1, 0, 0.0f, 14, 0.66f, -1, 3, 2, -1, 79, 5, AEO, 132, {2, 0, 1, 3}, 82, 0, NO_CH, 3, 1, 2, 0.70f, 12, 14, 0.9f, 6, 0, 0, 1.0f, NO_CH},
-	{"Dub Goes Under", 115, 0, 9, AEO, 84, 74.0f, 10, 0.66f, 0, 3, 2, 1, 81, 8, AEO, 144, {3, 1, 2, 0}, 85, GV_PROPHET, 0, 3, 2, 1, 0.76f, 8, 10, 1.0f, 1, 0, 1, 1.0f, NO_CH},
-	{"Glass Tower, Lamp Lit", 49, 0, 2, ION, 25, 112.0f, 16, 0.55f, -1, -1, 3, -1, 43, 9, AEO, 140, {2, 0, 3, 1}, 83, 0, NO_CH, 0, 3, 1, 0.62f, 12, 14, 0.74f, 6, 26, 0, 1.7f, NO_CH, 3},
-	{"Canvas Room at Closing", 62, 0, -1, -1, 0, 0.0f, 12, 0.66f, 0, 2, 1, -1, 80, 7, 1, 139, {2, 3, 1, 0}, 39, GV_PROPHET, 0, 2, 1, 3, 0.74f, 8, 13, 1.1f, 6, 0, 0, 0.9f, NO_CH},
-	{"Rain Comes In", 39, 0, -1, -1, 0, 0.0f, 16, 0.60f, 2, -1, 3, 0, 80, 7, AEO, 138, {0, 2, 3, 1}, 5, GV_PROPHET, 2, 1, 3, 0, 0.72f, 8, 10, 1.3f, 6, 70, 0, 0.9f, NO_CH},
+static const ds_def DS[] = {            /* DS_FERRY, DS_TOWER */
+	/* name, piece, song, root, mode, chords, bpm, bars, trim, drums bass chords lead, pivot, to, mode, band, map, chords, wash, drums bass chords lead, tempo, drift, dark, trim, echo, low, floor, who answers, harp */
+	{"Last Ferry Home", 185, 0, -1, -1, 0, 0.0f, 16, 0.70f, 0, 1, 3, 2, 44, 0, AEO, 142, {3, 2, 1, 0}, 37, GV_PROPHET, 0, 1, 2, 3, 0.72f, 8, 13, 1.0f, 6, 0, 1.0f, NO_CH},
+	{"Glass Tower, Lamp Lit", 49, 0, 2, ION, 25, 112.0f, 16, 0.55f, -1, -1, 3, -1, 43, 9, AEO, 140, {2, 0, 3, 1}, 79, 0, NO_CH, 0, 3, 1, 0.62f, 12, 14, 0.74f, 6, 26, 1.7f, NO_CH, 3},
 };
-#define DS_N (int)(sizeof DS / sizeof DS[0])

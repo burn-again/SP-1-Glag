@@ -14,7 +14,10 @@ Every harbor has an arp and a pad that no other has, on a voice that no other ha
 Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**New, on the page and in the source: 0.20.1.** When PLAY stops it, [the pads fade](#controls), where they used to stay until the next start: a held
+**New, on the page and in the source: 0.21.** Side B, a second set of sixteen harbors that was on trial on the page from 0.15, is out, and so is
+the "••" double tap that turned to it. The sixteen harbors here sound as in 0.20.1, sample for sample. Side B is in the history, up to `f2bf5d6`.
+
+**0.20.1, on the page and in the source.** When PLAY stops it, [the pads fade](#controls), where they used to stay until the next start: a held
 note's end is counted in the beat's time, which stands still then. The firmware file, 0.12, still has them stay.
 
 **0.20, on the page only.** The page [keeps what was just heard](#keep-that-and-clips), as two minutes or as loops with stems; the rocker has
@@ -23,7 +26,7 @@ firmware, and at every other stop, with that ducking off, the page sounds as 0.1
 
 **0.19, one harbor of two, in the source and on the page.** Bouncing (1001) and Doom strums (1011) are [one harbor](#doom-strums-bouncing), and the rocker goes from the one to the other. The firmware file is still 0.12, where they are two.
 
-**On trial, page only: [side B](SIDE_B.md).** "••" tapped twice turns each of the sixteen harbors over to another one, a first draft each. Six of them are played by a second Glag, which only the page has. Two of those six also play on side A there: Last Ferry Home at 0111 in place of Heavy dub, and Glass Tower, Lamp Lit at 0110 in place of Dub, each in two versions: in full, and [one light enough for the SP-1](SIDE_B.md#the-sp-1-versions). The other twelve on side A are 0.12, sample for sample, and the firmware file is 0.12, with Heavy dub and Dub.
+**0.17, on the page only.** [Two harbors are played by a second Glag](SECOND_GLAG.md), which only the page has: Last Ferry Home at 0111 in place of Heavy dub, and Glass Tower, Lamp Lit at 0110 in place of Dub, each in two versions: in full, and [one light enough for the SP-1](SECOND_GLAG.md#the-sp-1-versions). The firmware file is 0.12, with Heavy dub and Dub.
 
 **On trial, page only: 0.14 A/B/C.** In Room tone that page (the later ones play A alone) has A, 0.12 as it is; B, with [the octaves on the move](#room-tones-chords), as in 0.13; or C, the same but up an octave, a 5th or a 7th. The firmware file is still
 0.12's; the source has B and C switched off (`qd_evolve`).
@@ -57,7 +60,7 @@ They are 16-bit WAVs at 48 kHz in a zip, named after the harbor, the key, the te
 ### A ducking to try
 
 Off, everything is as it was: Glag's dip, on Glag's clock, with F2 and F4 up, on Glag's own channels. On, the arp and all the pads dip with
-Quadrants' own kick, or with the beat where there is none: 3 dB, and up to 5 with F2 and F4 up. Side A only, and not in Last Ferry Home, Glass
+Quadrants' own kick, or with the beat where there is none: 3 dB, and up to 5 with F2 and F4 up. Not in Last Ferry Home, Glass
 Tower or noir. `duck()` in `beyond.c`.
 
 ## The harbors
@@ -224,7 +227,7 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 ### x8
 
 On the page only (`beyond.c`). It is not faster: the parts step as at x1. The drums go, over a beat, and the rest is heard through one of four
-things. Each harbor has its own, the same on both sides; the page can change it.
+things. Each harbor has its own; the page can change it.
 
 | | What is heard | Harbors |
 |---|---|---|
@@ -233,8 +236,7 @@ things. Each harbor has its own, the same on both sides; the page can change it.
 | Grain delay | pieces of the last 2.7 s on the sixteenths: at pitch, an octave down or up, or backwards | 0101, 0110, 1010, 1111 |
 | Note clicks | no instruments: one dark pulse a note, 1.2 to 5.5 ms, longer the lower, most of it into the echo | 0100, 1000, 1001, 1011 |
 
-Rotating kit and Cut-up kit have only drums at home, so there their own arp and pad come in, as their sliders bring them; on side B, Brush Hands'
-and Geiger's other lines do. At 1001 and 1011 it is Bouncing that is heard. There are no visitors. Each is made a little softer than x1 is
+Rotating kit and Cut-up kit have only drums at home, so there their own arp and pad come in, as their sliders bring them. At 1001 and 1011 it is Bouncing that is heard. There are no visitors. Each is made a little softer than x1 is
 there (`TRIM`): about 4 dB, the clicks about 7.
 
 ## Down to noir
@@ -279,7 +281,6 @@ rests, and under the frozen reverb the chords too: that pays for it. A fifth up 
 | a slider moved during a mix or at a place | takes over that slider only |
 | PLAY tapped | start / stop. After a stop the pads and held basses fade in two seconds, and the echo and the reverb ring out. The next tap brings the same chord back, in 0.4 s |
 | PLAY held 0.6 s | the last mix off or on |
-| •• tapped twice | the other [side](SIDE_B.md) of the harbor. Page only so far |
 | RWD / FFWD tapped | time a stop slower or faster; for a second the side lights show it, one for the drone, all four for the rush |
 | RWD held | the record drags, pitch and all |
 | FFWD held, let go | a build, then about a beat of silence, then everything lands on the root |
@@ -634,6 +635,7 @@ Firmware: 497 KB of flash (56%), 249,580 of 262,144 B of RAM (95%).
 | `airs.c` | the light pads |
 | `offworld.c` | Off-world: its saws, bass and chorus, its music box, its tenor |
 | `noir.c` | City pop's way down to noir: Glag's City to Noir on this clock |
+| `side.c`, `descents.c`, `.h`, `descent.h` | the page's own: [Last Ferry Home and Glass Tower](SECOND_GLAG.md), on a second Glag. Nothing in the firmware |
 | `qd_core.h` | what the files give each other |
 | `beyond.c`, `.h` | the page's own: x8, the ducking to try, one part alone. Nothing in the firmware |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |

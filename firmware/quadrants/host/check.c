@@ -318,7 +318,7 @@ static void visitors(void)
 static void both(void)
 {
 	static const struct { uint8_t key, prog, arp, pad; float bpm; } AT[6] = {
-		{11, 6, 3, 13, 54}, {11, 6, 3, 13, 54}, {11, 24, 16, 13, 61}, {11, 25, 16, 13, 69}, {11, 26, 16, 0, 78}, {4, 3, 2, 0, 88}};
+		{11, 6, 3, 13, 54}, {11, 6, 3, 13, 54}, {11, 19, 16, 13, 61}, {11, 20, 16, 13, 69}, {11, 21, 16, 0, 78}, {4, 3, 2, 0, 88}};
 	long most = 0;
 	for (int n = 0; n < 2; n++) {
 		blocks = 0;

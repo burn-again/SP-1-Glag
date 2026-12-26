@@ -74,8 +74,6 @@ typedef struct {
 	                                 * first voice is up. And of the second voice's, the chord that is lifted this time round, 1..6 or 0, and from bit 3 how many steps */
 	float evolve_s;                 /* seconds to the next swap, or to the end of this one */
 	uint8_t noir, noir_bar;         /* City pop's way down: 0 not on, 1 the dub, 2 the drift, 3 the noir band, 4 the dub back up; and its bar, from 1 */
-	uint8_t side, side_to;          /* 1: side B plays; the side on its way in (to: the harbor), or QD_NONE */
-	uint8_t flipped;                /* the side the panel wants: 1 B */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
 	uint8_t x8;                     /* the stop is x8, which only the page has (beyond.c): stop is 0 then, and the pace x1's */
 } qd_view;
@@ -109,16 +107,14 @@ const qd_harbor *qd_harbor_at(int h);   /* h: the code F1 F2 F3 F4 as a number, 
 int qd_character(int h, int k);          /* a harbor's envelope, filter, gate, echo length, glue, swing: char.c's numbers */
 void qd_evolve(int how);         /* Room tone's chords: 0 as drawn (as it starts), 1 octaves on the move, 2 an octave, a fifth or a seventh */
 void qd_swap(void);              /* and the two voices swapped as the second one's loop next begins */
-void qd_flip(void);                     /* the other side of the harbor, as "••" tapped twice (side.c) */
-int qd_side_has(int h);                 /* does harbor h have a side B yet; h + 16: does side.c play its side A (and so for the next two) */
-const char *qd_side_name(int h, int scale);       /* that side's name, or its scale's */
-int qd_side_number(int h, int k);       /* k 0 its key, 1 its chords, 2 its tempo, 3 how many lines */
 void qd_rock(int stop);                 /* the page's buttons: the rocker straight to a stop, -3 (1/8) to 2 (x4); on the page to 3 (x8) */
 void qd_hush(void);                     /* stop, with every note let go: what rings, rings out */
 #ifdef QD_DESCENTS                      /* (beyond.c) */
 void qd_beyond(int h, int kind);        /* what x8 is in harbor h: 1 the room, 2 the last echo frozen, 3 a grain delay, 4 clicks */
 int qd_beyond_at(int h);
 void qd_duck(int on);                   /* the ducking to try */
+const char *qd_side_name(int h, int scale);       /* a harbor a second Glag plays there (side.c): its name, or its scale's; "" if h is none */
+int qd_side_number(int h, int k);       /* its key (k 0), its tempo (1) */
 void qd_solo(int parts);                /* only these parts (bits: arp 1, drums 2, texture 4, pad 8), or 0: all */
 #endif
 /* every note as it plays: the lane, the MIDI note, velocity 1..127 (0: the note ends) and the

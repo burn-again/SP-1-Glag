@@ -731,8 +731,6 @@ static __attribute__((noinline)) void others(float *hl, float *hr, float *e, flo
 		beyond_via(saws_mix, 3, hl, hr, e, v);
 	if (bells_on)
 		beyond_via(bells_mix, 2, hl, hr, e, v);
-	if (side.dirt > 0.001f)
-		side_mix(hl, hr);
 }
 static void textures(float *hl, float *hr, float *e, float *v)
 {

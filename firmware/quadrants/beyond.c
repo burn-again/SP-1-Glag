@@ -101,11 +101,9 @@ void beyond_init(void)
 #define LOOP 1.0f
 #define PIECE 1.5f
 #define CLICK 1.2f
-static const int8_t TRIM[2][QD_HARBORS][KINDS - 1] = {           /* room, frozen, grains, clicks; side A, side B */
-	{{1, -3, -2, -2}, {7, 2, 1, 3}, {4, -1, -2, 6}, {-2, -3, -1, 3}, {2, 0, 1, 6}, {3, 2, 2, 3}, {-2, -1, -1, -6}, {-2, 1, 1, -6},
-	 {-3, 1, 1, 4}, {1, 1, 5, 3}, {-4, -1, 0, 6}, {1, 1, 5, 3}, {1, 4, 4, 0}, {-1, 1, 3, 2}, {3, 3, 1, 4}, {-2, 0, 2, 1}},
-	{{0, -3, 0, 3}, {-6, -6, 0, -4}, {-3, -2, 0, 6}, {-6, -5, -1, 1}, {9, 5, 8, 0}, {12, 11, 12, -4}, {-2, 0, -1, -1}, {1, -5, 0, 5},
-	 {2, -2, 0, -1}, {-3, -1, 0, 0}, {-2, -1, 0, -6}, {-2, 2, 4, -6}, {-1, 2, 3, -6}, {-1, 0, 0, -2}, {-3, -3, 0, -5}, {-1, 1, 1, -6}}};
+static const int8_t TRIM[QD_HARBORS][KINDS - 1] = {              /* room, frozen, grains, clicks */
+	{1, -3, -2, -2}, {7, 2, 1, 3}, {4, -1, -2, 6}, {-2, -3, -1, 3}, {2, 0, 1, 6}, {3, 2, 2, 3}, {-2, -1, -1, -6}, {-2, 1, 1, -6},
+	{-3, 1, 1, 4}, {1, 1, 5, 3}, {-4, -1, 0, 6}, {1, 1, 5, 3}, {1, 4, 4, 0}, {-1, 1, 3, 2}, {3, 3, 1, 4}, {-2, 0, 2, 1}};
 
 /* ---- the ducking: the curve is Glag's pump's, and so is how deep (0.6 of it, and a little more the further) ---- */
 void beyond_kick(int vel)
@@ -319,7 +317,7 @@ void beyond_ms(int sound)
 		x += X.w[i] = to_(X.w[i], i == want ? 1.0f : 0.0f, most);
 	X.x = x > 1.0f ? 1.0f : x;
 	for (int i = 1; i < KINDS && x > 0.0f; i++)     /* (over half a second from harbor to harbor) */
-		X.up[i] += (exp2_((1.0f / 6.0206f) * (float)TRIM[vw.side != 0][chr.now & 15][i - 1]) - X.up[i]) * (bey.busy ? 0.004f : 1.0f);
+		X.up[i] += (exp2_((1.0f / 6.0206f) * (float)TRIM[chr.now & 15][i - 1]) - X.up[i]) * (bey.busy ? 0.004f : 1.0f);
 	bey.busy = X.x > 0.0f;
 	bey.dipped = bey.dip;
 	duck(step);

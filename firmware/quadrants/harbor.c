@@ -10,7 +10,7 @@ enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, TENOR_, DEEP_, E
 enum { RATCHETS_, TISSUE_, GONGS_, CLICKS_, TURNING_, SKINS_, RUNGLED_, NOISES_, CELLS_, HANDS_, MACHINE_, DRIPS_, IRON_, BREATHS_, SLOW_, TICKS_, LANDINGS_, BELLS_, RAKES_ };
 enum { GRAINS_, HAZE_, RAIN_, FROZEN_, BOX_ };
 enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_, HUM_, IRONS_, CHOIR_, WIND_, WAVES_, REED_, FLUTES_, BOWS_, GLASS_, TONES_, TURNS_, SAWS_ };
-enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL, RAIN, PINES, ROOM = QD_ROOM, HALF_ = 24, ONE_, TWO_ };
+enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL, RAIN, PINES, ROOM = QD_ROOM, HALF_ = 19, ONE_, TWO_ };
 #define NO QD_NONE
 #define POP_ 14                         /* City pop: noir.c */
 
@@ -188,7 +188,7 @@ static float cost(int lean)
 	}
 	if (vw.x[1] * vw.x[3] > 0.034f)
 		c += 0.7f;                      /* the pump */
-	if (side.soon || (side.busy && side.a > 0.0f))          /* the pivots' Rhodes, on the way to side B or back */
+	if (side.soon || (side.busy && side.a > 0.0f))          /* the pivots' Rhodes, on the way to side.c's two or back */
 		c += C_PIVOT;
 	return c + (sea.hammer > 0.05f ? 0.8f : 0.0f);
 }
@@ -291,7 +291,7 @@ static float log2_(float x)
 /* the tempo is home's, and goes over to the new harbor's all through the four bars */
 static void tempo(int at_once)
 {
-	if (side.busy) {                        /* (over to side B, or back from it) */
+	if (side.busy) {                        /* (over to one of side.c's two, or back) */
 		vw.bpm = side_bpm();
 		S.tempo = log_bpm(chr.now);
 		return;
@@ -390,7 +390,7 @@ static int there(void)
 		return h;
 	if (sea.to != NO)
 		return joined(sea.to) ? sea.to : joined(S.old) ? S.old : h;
-	if (joined(chr.now) && h != chr.now) {          /* (which of the two it is at says what is on its side B) */
+	if (joined(chr.now) && h != chr.now) {          /* (from one of its two places to the other) */
 		for (int q = 0; q < QD_QUADS; q++)
 			sea.at[q] = (uint8_t)h;
 		vw.chr = vw.harbor = chr.now = (uint8_t)h;
@@ -725,7 +725,7 @@ int sea_begin(void)
 	budget();
 	return 1;
 }
-/* side A comes back after side B: as at the start, but that the clock and the hands go on, and that it fades in (side.a) */
+/* back from one of side.c's two: as at the start, but that the clock and the hands go on, and that it fades in (side.a) */
 void sea_land(int h, uint32_t k)
 {
 	where(1);

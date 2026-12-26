@@ -13,7 +13,6 @@
  *   "••" + RWD, FFWD      the key a fifth down, up
  *   "••" + T, held        the echo repeats, the tape stops, the echo runs backwards, the reverb freezes
  *   "••" + PLAY           new lines
- *   "••" tapped twice     the other side of the harbor (side.c). T1 to T4 save the side with the place
  *   T1 + T2, T3 + T4      the load, average and worst (on the SP-1)
  * The real sliders can't be read on the SP-1 while a T or PLAY is down: here they hold still then. */
 #include "qd_core.h"
@@ -53,18 +52,12 @@ static struct {
 	uint8_t entries;
 	uint32_t flash;                 /* when a harbor was entered */
 	uint32_t tapped;                /* the rocker, or 0 */
-	/* the side wanted now, the hands' own, and each saved place's; the one the mix last headed to */
-	uint8_t side, hand_side, place_side[4], mix_to;
-	uint32_t fn0, fn1, flip;        /* "••": when it went down, when it was last tapped, and tapped twice */
-	uint8_t fn_used;
 } P;
 
 static float smooth(float x) { return x * x * (3.0f - 2.0f * x); }
 /* beats since sixteenth t */
 static float beats(uint32_t t) { return ((float)(int32_t)(tick - 1u - t) + (float)(clock_ph >> 8) * (1.0f / 16777216.0f)) * 0.25f; }
 
-int panel_side(void) { return P.side; }
-static void side_of(int k) { P.side = k < 0 ? P.hand_side : P.place_side[k & 3]; }
 /* ---- where the virtual sliders are ---- */
 static float aim(int k, int i) { return k == HANDS ? P.real[i] : P.place[k & 3][i]; }
 /* the mix's move under way: from which place to which, how far along, and in how many beats */
@@ -109,7 +102,6 @@ static void glide_to(int k)
 	P.to = (int8_t)k;
 	P.u = 0.0f;
 	P.mix = 0;
-	side_of(k);
 }
 /* back the way it came, in as long as it took to get here (from part way to somewhere else: to the hands).
  * The path is the one through this very point, so that nothing jumps */
@@ -124,7 +116,6 @@ static void turn_round(void)
 	P.from_k = P.to;
 	P.to = back;
 	P.u = u;
-	side_of(back);
 }
 static void tap(int k)
 {
@@ -148,14 +139,6 @@ static void move_sliders(void)
 	if (P.mix)
 		while (beats(P.mix0) >= (float)P.loop.len)
 			P.mix0 += 4u * P.loop.len;
-	if (P.mix) {                            /* (the side goes over as the mix sets out for a place) */
-		int from, to;
-		float len;
-		the_move(&from, &to, &len);
-		if (to != P.mix_to)
-			side_of(to);
-		P.mix_to = (uint8_t)to;
-	}
 	const int hands = !P.mix && P.to == HANDS && P.u >= 1.0f;
 	for (int i = 0; i < 4; i++) {
 		const uint8_t bit = (uint8_t)(1u << i);
@@ -173,7 +156,6 @@ static void move_sliders(void)
 	}
 	if (P.mine == TS && !P.mix && P.catch_[0] * P.catch_[1] * P.catch_[2] * P.catch_[3] >= 1.0f) {
 		P.to = HANDS;                   /* all four are the hands' again */
-		P.hand_side = P.side;
 		P.u = 1.0f;
 		P.mine = 0;
 	}
@@ -192,7 +174,6 @@ static void mix_on(uint32_t from)
 	leave_from();
 	P.mix0 = from;
 	P.mix = 1;
-	P.mix_to = QD_NONE;
 	P.u = 1.0f;
 	P.join = 0.0f;
 	while (beats(P.mix0) >= (float)P.loop.len)
@@ -274,7 +255,6 @@ static void the_ts(uint32_t b, uint32_t dn)
 	if (!P.dead && P.now - P.t0 >= SAVE) {
 		for (int i = 0; i < 4; i++)
 			P.place[P.key][i] = vw.v[i];
-		P.place_side[P.key] = P.side;
 		P.saved = (uint8_t)(1 + P.key);
 		P.saved_at = P.now;
 		P.dead = 1;
@@ -330,7 +310,7 @@ static void rocker(uint32_t b, uint32_t dn)
 	const uint8_t way = b & QB_RWD ? 1 : b & QB_FFWD ? 2 : 0;
 	if ((b & QB_FN) && (dn & (QB_RWD | QB_FFWD))) {
 		if (side.on)
-			side.fifth = (uint8_t)((side.fifth + (dn & QB_FFWD ? 7 : 5)) % 12);
+			side_fifth(dn & QB_FFWD ? 7 : 5);
 		else
 			sea_fifth(dn & QB_FFWD ? 7 : 5);
 		P.rock = 8;                     /* (nothing more from this press) */
@@ -355,34 +335,6 @@ static void rocker(uint32_t b, uint32_t dn)
 			ds_slow(1);
 		} else
 			sea_build(1);
-	}
-}
-
-/* "••" alone: tapped twice, the other side */
-void qd_flip(void)
-{
-	P.side ^= 1u;
-	if (!P.mix && P.to == HANDS)
-		P.hand_side = P.side;
-	P.flip = P.now | 1u;
-}
-static void other_side(uint32_t b, uint32_t dn)
-{
-	if (dn & QB_FN) {
-		P.fn0 = P.now;
-		P.fn_used = 0;
-	}
-	if (b & QB_FN)
-		P.fn_used |= (uint8_t)((b & ~(uint32_t)QB_FN) != 0u);
-	else if (P.fn0) {
-		if (P.fn_used || P.now - P.fn0 >= TAP)
-			P.fn1 = 0;
-		else if (P.fn1 && P.now - P.fn1 < 2u * TAP) {
-			P.fn1 = 0;
-			qd_flip();
-		} else
-			P.fn1 = P.now;
-		P.fn0 = 0;
 	}
 }
 
@@ -427,9 +379,6 @@ static void lights(void)
 	if (vw.entries && P.now - P.flash < 200u)
 		for (int i = 0; i < 4; i++)
 			vw.led[i] = 255;
-	if (P.flip && P.now - P.flip < 1000u)   /* T1 and T2 for side A, T3 and T4 for side B */
-		for (int i = 0; i < 4; i++)
-			vw.led[i] = i / 2 == P.side ? 255 : 0;
 	for (int i = 0; i < 4; i++) {
 		float y = vw.v[i];
 		y = y * (0.25f + 0.75f * y) * (vw.playing && in < 0.2f ? 0.35f : 1.0f);
@@ -459,7 +408,6 @@ void panel_ms(void)
 	the_ts(b, dn);
 	play(b, dn);
 	rocker(b, dn);
-	other_side(b, dn);
 	const int k = one_t(b);
 	sea.punch = (uint8_t)((b & QB_FN) && !(b & QB_PLAY) && k >= 0 ? 1 + k : 0);
 	vw.ask = (uint8_t)(b & (QB_FN | QB_PLAY) ? 0 : (b & TS) == 3u ? 1 : (b & TS) == 12u ? 2 : 0);
@@ -469,7 +417,6 @@ void panel_ms(void)
 	vw.mine = P.mine;
 	vw.moves = P.recording ? P.rec.n : P.loop.n;
 	vw.recording = P.recording;
-	vw.flipped = P.side;
 	if (P.now % 20u == 0u)
 		lights();
 }
@@ -485,8 +432,6 @@ void panel_init(void)
 	P.now = P.b = down_now = 0;
 	P.rock = P.saved = P.play_down = P.recording = 0;
 	P.tapped = 0;
-	for (int k = 0; k < 4; k++)
-		P.place_side[k] = 0;
 	panel_start();
 }
 void panel_start(void)
@@ -498,8 +443,6 @@ void panel_start(void)
 	P.join = 0.0f;
 	P.mix = P.mine = P.dead = 0;
 	P.key = P.last = -1;
-	P.side = P.hand_side = P.fn_used = 0;
-	P.fn0 = P.fn1 = P.flip = 0;
 	P.entries = vw.entries;
 	P.flash = P.now - 1000u;
 }

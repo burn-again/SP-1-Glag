@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.20.1: pads fade on stop</title>
-<meta name="claude:search" content="Quadrants 0.20.1: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Keeps the last two minutes, cuts loops with stems, and has the rocker's stops from 1/8 to x8, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.21: sixteen harbors, no side B</title>
+<meta name="claude:search" content="Quadrants 0.21: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Keeps the last two minutes, cuts loops with stems, and has the rocker's stops from 1/8 to x8, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -72,7 +72,6 @@ button{cursor:pointer}
 /* the rocker's stops, and what comes in at its ends */
 .stops{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:18px 0 8px}
 .ab{border:2px solid var(--sea3);border-radius:14px;padding:14px 16px 4px;margin:0 0 22px}.ab h2{margin:0;font-size:20px}.ab .stops{grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 6px}.ab .stops.two{grid-template-columns:repeat(2,minmax(0,1fr))}.stops.four,.ab .stops.four{grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0 8px}.ab .stops+.note{margin-bottom:10px}.ab .bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}.ab .pb:disabled{opacity:.45}
-.hb em{position:absolute;right:8px;top:9px;font-size:13px;font-style:normal;font-weight:600;color:var(--sand)}.hb.lit em{color:var(--sea)}.hb.none b,.hb.none span{opacity:.6}
 .stops .pb{padding:6px 4px;font-variant-numeric:tabular-nums}.stops small{display:block;font-size:13px;font-weight:400}
 @media(max-width:560px){.stops{grid-template-columns:repeat(4,minmax(0,1fr))}.hb{padding:8px 6px;min-height:66px}.hb b{font-size:13px;hyphens:auto}.hb span{display:none}}
 /* under the device: what was just heard */
@@ -141,8 +140,8 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.20.1</small></h1>
-  <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. Side A runs the same C files as the SP-1 firmware, but for Last Ferry Home and Glass Tower, which play on a second Glag.</p></div>
+  <div><h1>Quadrants <small>0.21</small></h1>
+  <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. It runs the same C files as the SP-1 firmware, but for Last Ferry Home and Glass Tower, which play on a second Glag.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
 
@@ -177,19 +176,17 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
     <div id="takes"></div></section>
   </div>
   <div>
-    <section class="ab" aria-labelledby="abh"><h2 id="abh">Side A</h2>
+    <section class="ab" aria-labelledby="abh"><h2 id="abh">–</h2>
       <p class="note" id="abt"></p>
-      <div class="bar"><button class="btn" id="flip" type="button">Flip to side B</button><button class="pb" id="skip" type="button" disabled>Skip the wait</button></div>
+      <div class="bar"><button class="pb" id="skip" type="button" disabled>Skip the wait</button></div>
       <div id="cut"><div class="stops two" role="group" aria-label="Which version you hear"><button class="pb" id="v1" type="button" aria-pressed="true">SP-1 version</button><button class="pb" id="v0" type="button" aria-pressed="false">Full version</button></div></div>
-      <div id="judge"><div class="stops" role="group" aria-label="What you think of this one"><button class="pb" id="j1" type="button" aria-pressed="false">Keep</button><button class="pb" id="j2" type="button" aria-pressed="false">Maybe</button><button class="pb" id="j3" type="button" aria-pressed="false">Reroll</button></div></div>
-      <p class="note" id="tally"></p>
-      <div class="bar" style="margin-bottom:12px"><button class="pb" id="jc" type="button">Copy my marks</button><p class="note" id="jm" role="status"></p></div></section>
+      </section>
     <div class="now" id="chord">–</div>
     <p id="sub"></p>
     <p id="where" role="status"></p>
     <div class="stops" id="stops" role="group" aria-label="The rocker's seven stops"></div>
     <div id="x8w"><p class="note" id="x8t"></p><div class="stops four" id="x8k" role="group" aria-label="What x8 is in this harbor"></div></div>
-    <p class="note">The rocker sets how fast the parts step, but for x8. Bars, chords and the tempo stay as they are. Only two harbors are different. City pop's slow stops go down to noir, and Doom strums and Bouncing are one harbor: Doom strums at 1/4, Bouncing at x4, something of both between, tempo and key too. On side B every stop also makes that harbor's own move, and six harbors there are let go at 1/4: they fall, slower and darker, and stay there until you come back up. Last Ferry Home and Glass Tower do that on side A too.</p>
+    <p class="note">The rocker sets how fast the parts step, but for x8. Bars, chords and the tempo stay as they are. Only a few harbors are different. City pop's slow stops go down to noir, and Doom strums and Bouncing are one harbor: Doom strums at 1/4, Bouncing at x4, something of both between, tempo and key too. Last Ferry Home and Glass Tower are let go at 1/4: they fall, slower and darker, and stay there until you come back up.</p>
     <div class="map" id="map" role="group" aria-label="The sixteen harbors: press one to sail there and read about it"></div>
     <p class="note">Press a harbor and the sliders go there in four seconds; then it comes in over four bars. <a id="rd" href="#about"></a> Then the name underlined is the one the notes below are about. The four marks are a harbor's sliders, and neighbours are one slider apart. The sand border is home, the harbor you hear. The brighter another one is, the further the sliders bend home its way. A dashed border is the one coming in.</p>
     <section class="ab" style="margin-top:22px" aria-labelledby="dkh"><h2 id="dkh">Ducking, to try</h2>
@@ -238,7 +235,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
   </div>
   <div>
     <h2>Try it on the SP-1</h2>
-    <p class="note" style="margin:0 0 10px">That is 0.12: no side B, Heavy dub and Dub where Last Ferry Home and Glass Tower are here, and Bouncing and Doom strums still two harbors. Flash <b>quadrants-sp1.bin</b> at solderless.engineering in Chrome or Edge, holding T1 and T4 while you plug in USB-C.</p>
+    <p class="note" style="margin:0 0 10px">That is 0.12: Heavy dub and Dub where Last Ferry Home and Glass Tower are here, and Bouncing and Doom strums still two harbors. Flash <b>quadrants-sp1.bin</b> at solderless.engineering in Chrome or Edge, holding T1 and T4 while you plug in USB-C.</p>
     <ol>
       <li>All sliders down, then F3 up. It should drift from Room tone to Off-world.</li>
       <li>Tap T2, wait two bars, tap T2 again.</li>
@@ -417,15 +414,15 @@ const STOPS = [[-3, "1/8", "the drone"], [-2, "1/4", ""], [-1, "1/2", ""], [0, "
 const X8K = [["Ambience", "its ambience only", "Nothing is heard directly but the textures: only what the echo and the reverb give back."], ["Frozen echo", "its last echo, frozen", "Up to a bar of the parts and their echo is caught and goes round until the chord changes, then the next one is."], ["Grain delay", "a grain delay", "Short pieces of the last two seconds come back on the beat, some an octave up or down, some backwards, some twice or three times."], ["Note clicks", "its notes as clicks", "No instruments either: each note is one short, dark click, wider the lower the note, and most of it is echo."]];
 const QUADS = [ARPS, PERCS, TEXS, PADS], PART = ["Arp", "Breaks", "Texture", "Pad"], ORDER = [0, 1, 3, 2], Q4 = up(4), L12 = up(12);
 /* web/qd_wasm.c's state: where each number is */
-const HD = 90, ISX8 = 88, SIDE = 80, SIDETO = 81, WANT = 82, DON = 83, DST = 84, DBAR = 85, DOF = 86, DCH = 87, CHR = 64, GLUE = 65, STOP = 67, TOSTOP = 68, GUEST = 69, EVO = 77, EVS = 78, LIFT = 79, TO = 70, TURN = 71, HARD = 72, SOFT = 73, REMIX = 74, NOIR = 75, NBAR = 76, LW = 39, BPM = 1, ON = 2, KEY = 3, PROG = 4, CHORD = 5, INST = 6, HARBOR = 10, DUE = 11, LEAN = 14, OPEN = 15, V = 20, X = 24, COST = 28, PATH = 29, PLACE = 30, MINE = 31, REC = 32, MOVES = 33, ARC = 35, BUILD = 36, LED = 37, TIME = 45, SEED = 46, NONE = 255;
-let f = [1, 1, 1, 0], vol = 0.8, seed = 7, pins = [-1, -1, -1, -1], stop = 0, side = 0, lean = 1, duck = 0, x8 = null;       /* side: the one wanted, 0 A, 1 B; lean: 10 and 14 as an SP-1 could play them */
+const HD = 87, ISX8 = 85, DON = 80, DST = 81, DBAR = 82, DOF = 83, DCH = 84, CHR = 64, GLUE = 65, STOP = 67, TOSTOP = 68, GUEST = 69, EVO = 77, EVS = 78, LIFT = 79, TO = 70, TURN = 71, HARD = 72, SOFT = 73, REMIX = 74, NOIR = 75, NBAR = 76, LW = 39, BPM = 1, ON = 2, KEY = 3, PROG = 4, CHORD = 5, INST = 6, HARBOR = 10, DUE = 11, LEAN = 14, OPEN = 15, V = 20, X = 24, COST = 28, PATH = 29, PLACE = 30, MINE = 31, REC = 32, MOVES = 33, ARC = 35, BUILD = 36, LED = 37, TIME = 45, SEED = 46, NONE = 255;
+let f = [1, 1, 1, 0], vol = 0.8, seed = 7, pins = [-1, -1, -1, -1], stop = 0, lean = 1, duck = 0, x8 = null;       /* lean: 10 and 14 as an SP-1 could play them */
 /* what x8 is in each harbor, a digit each; null: as they come */
 const kinds = (t) => /^[1-4]{16}$/.test(t || "") ? t : null;
 try {
   const s = JSON.parse(localStorage.getItem("quadrants-6") || "null");
-  if (s) { f = Q4.map((i) => clamp(+s.f[i] || 0, 0, 1)); vol = clamp(+s.vol || 0, 0, 1); seed = (s.seed >>> 0) || 7; pins = Q4.map((q) => clamp(s.pins[q] | 0, -1, QUADS[q].length - 1)); stop = clamp(s.stop | 0, -3, 3); side = s.side ? 1 : 0; duck = s.duck ? 1 : 0; x8 = kinds(s.x8); }
+  if (s) { f = Q4.map((i) => clamp(+s.f[i] || 0, 0, 1)); vol = clamp(+s.vol || 0, 0, 1); seed = (s.seed >>> 0) || 7; pins = Q4.map((q) => clamp(s.pins[q] | 0, -1, QUADS[q].length - 1)); stop = clamp(s.stop | 0, -3, 3); duck = s.duck ? 1 : 0; x8 = kinds(s.x8); }
 } catch (e) {}
-const save = () => { try { localStorage.setItem("quadrants-6", JSON.stringify({ f, vol, seed, pins, stop, side, duck, x8 })); } catch (e) {} };
+const save = () => { try { localStorage.setItem("quadrants-6", JSON.stringify({ f, vol, seed, pins, stop, duck, x8 })); } catch (e) {} };
 
 /* the instrument: in an AudioWorklet where there is one, on the page where not */
 class QDCore {
@@ -445,21 +442,20 @@ class QDCore {
     else if (m.t === "go") {              /* from the start: the sliders first, as on the SP-1 */
       w.qw_init(m.seed); w.qw_lean(m.lean); w.qw_duck(m.duck); if (m.x8) for (let h = 0; h < 16; h++) w.qw_beyond(h, +m.x8[h]);
       m.f.forEach((v, i) => w.qw_fader(i, v)); w.qw_wake(m.seed); m.pins.forEach((p, q) => { if (p >= 0) w.qw_preset(q, p); }); w.qw_rock(m.stop);
-      if (m.side) { w.qw_flip(); this.skip(); }
-    } else if (m.t === "rock") w.qw_rock(m.v); else if (m.t === "flip") w.qw_flip(); else if (m.t === "lean") w.qw_lean(m.v); else if (m.t === "duck") w.qw_duck(m.v);
+    } else if (m.t === "rock") w.qw_rock(m.v); else if (m.t === "lean") w.qw_lean(m.v); else if (m.t === "duck") w.qw_duck(m.v);
     else if (m.t === "x8") for (const h of m.h) w.qw_beyond(h, m.v); else if (m.t === "skip") this.skip();
     return null;
   }
-  /* on, without the sound, until the harbor and the side that are wanted are in (at most two minutes of it) */
+  /* on, without the sound, until the harbor that is wanted is in (at most two minutes of it) */
   skip() {
-    const w = this.w, on = () => { const s = new Float32Array(w.memory.buffer, w.qw_state(), 90); return s[2] && (s[70] !== 255 || s[11] !== 255 || s[81] !== 255); };
+    const w = this.w, on = () => { const s = new Float32Array(w.memory.buffer, w.qw_state(), 87); return s[2] && (s[70] !== 255 || s[11] !== 255); };
     w.qw_skip(2600);
     for (let i = 0; i < 1200 && on(); i++) w.qw_skip(100);
     w.qw_skip(300); w.qw_log_take(); this.g = 0;
   }
   look() {
     const w = this.w, n = w.qw_log_take();
-    return { st: new Float32Array(w.memory.buffer, w.qw_state(), 90 + 12 * 39).slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice() };
+    return { st: new Float32Array(w.memory.buffer, w.qw_state(), 87 + 12 * 39).slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice() };
   }
   /* ten ms. Every 20 seconds, a copy of the whole instrument: from one of those and what was pressed since, the same sound comes again */
   block() {
@@ -472,7 +468,7 @@ class QDCore {
       while (this.bars.length && this.bars[0].ms < 10 * this.old[0].at) this.bars.shift();
     }
     const p = w.qw_render(), b = w.qw_bar();
-    if (b >= 0) { const s = new Float32Array(w.memory.buffer, w.qw_state(), 90); this.bars.push({ ms: 10 * this.blk + b, n: Math.floor((s[0] - 1) / 16), bpm: s[1], key: s[3], prog: s[4], h: s[10], side: s[80], dst: s[83] ? s[84] : 0, x8: s[88], stop: s[67] }); }
+    if (b >= 0) { const s = new Float32Array(w.memory.buffer, w.qw_state(), 87); this.bars.push({ ms: 10 * this.blk + b, n: Math.floor((s[0] - 1) / 16), bpm: s[1], key: s[3], prog: s[4], h: s[10], dst: s[80] ? s[81] : 0, x8: s[85], stop: s[67] }); }
     this.blk++;
     return p;
   }
@@ -563,7 +559,7 @@ registerProcessor("quadrants", class extends AudioWorkletProcessor {
 const wasm = Uint8Array.from(atob("@@WASM@@"), (c) => c.charCodeAt(0));
 const AGAIN = QDCore.toString() + QDAgain.toString() + `
 onmessage = (e) => { const g = QDAgain(e.data); let v = g.next(); while (!v.done) { postMessage({ at: v.value }); v = g.next(); } postMessage({ pcm: v.value }, [v.value.buffer]); };`;
-const first = () => ({ t: "go", seed, f, pins, stop, side, lean, duck, x8 });
+const first = () => ({ t: "go", seed, f, pins, stop, lean, duck, x8 });
 const pre = new QDCore({ wasm, first: null, rate: 48000, vol });
 let ctx = null, sink = null, S = null, notes = [], marks = [], lastChord = "", seen = 0;
 const send = (m) => { if (sink) sink(m); else pre.cmd(m); };
@@ -578,22 +574,20 @@ const H = up(16).map((h) => { const n = (k) => pre.w.qw_harbor_number(h, k); ret
 for (const h of [9, 11]) H[h].by = up(7).map((i) => { pre.w.qw_tables(i - 3); const n = (k) => pre.w.qw_harbor_number(h, k); return { s: text(pre.w.qw_harbor(h, 1)), key: n(0), prog: n(1), bpm: n(2), bars: n(3) }; });
 pre.w.qw_tables(0);
 
-/* side B's harbors, where there is one */
-const HB = up(16).map((h) => { const n = (k) => pre.w.qw_side_number(h, k); return pre.w.qw_side_has(h) ? { n: text(pre.w.qw_side_name(h, 0)), s: text(pre.w.qw_side_name(h, 1)), key: n(0), prog: n(1), bpm: n(2), ...SIDE_B[h] } : null; });
-/* and side A's, where a side B one plays instead of what 0.12 has there */
-const HA = up(16).map((h) => { const o = OVER_A[h], n = (k) => pre.w.qw_side_number(h + 16, k); if (!o || !pre.w.qw_side_has(h + 16)) return null; const b = SIDE_B[o.like], who = (l) => l.map((x, i) => o.who[i] || x); return { n: text(pre.w.qw_side_name(h + 16, 0)), s: text(pre.w.qw_side_name(h + 16, 1)), key: n(0), prog: n(1), bpm: n(2), ...b, F: o.F, who: who(b.who), dark: who(b.dark), was: o.was }; });
-/* the one of those that plays now, on either side */
-const own = () => (S[SIDE] ? HB : HA)[S[HARBOR]];
-const keyOf = (k, b) => b && k === 1 ? "C♯" : KEYS[k];      /* (side B has C♯ minor) */
+/* and the two that a second Glag plays, instead of what 0.12 has there */
+const HA = up(16).map((h) => DESCENTS[h] ? { n: text(pre.w.qw_side_name(h, 0)), s: text(pre.w.qw_side_name(h, 1)), key: pre.w.qw_side_number(h, 0), bpm: pre.w.qw_side_number(h, 1), ...DESCENTS[h] } : null);
+/* the one of those that plays now */
+const own = () => HA[S[HARBOR]];
+const keyOf = (k, b) => b && k === 1 ? "C♯" : KEYS[k];      /* (they land in the minor) */
 /* a descent, in words: where it is on its way down */
 const DEEP = () => S[DST] === 3 ? "In its dark room, for as long as you like. Any stop above 1/4 brings it back." : S[DST] === 2 ? `Drifting down: bar ${Math.max(1, S[DBAR])} of ${S[DOF]}.` : S[DST] === 1 ? `Letting go: bar ${Math.max(1, S[DBAR])} of 4.` : S[TOSTOP] < -1 ? "It lets go from the next bar." : "Bright. 1/4 lets it go.";
-const BS = up(16).filter((h) => HB[h]), sideOf = (h, b) => (b && HB[h]) || HA[h] || H[h];
+const at = (h) => HA[h] || H[h];
 
 /* the map: across F1 and F2, down F3 and F4, each step one slider */
 const GRAY = [0, 1, 3, 2];
-$("map").innerHTML = GRAY.flatMap((r) => GRAY.map((c) => { const h = c * 4 + r, a = H[h];
-  return `<button class="hb" type="button" id="h${h}"><div class="mk" aria-hidden="true">${a.at.map((v) => `<i${v ? ' class="u"' : ""}></i>`).join("")}</div><em id="e${h}"></em><b id="n${h}">${a.n}</b><span id="k${h}">${KEYS[a.key]} ${a.s}</span></button>`; })).join("");
-let sail = null, picked = -1, read = -1, readSide = 0;       /* picked: the harbor pressed, until the sound moves as it does; read: the one the notes are about */
+$("map").innerHTML = GRAY.flatMap((r) => GRAY.map((c) => { const h = c * 4 + r, a = at(h);
+  return `<button class="hb" type="button" id="h${h}"><div class="mk" aria-hidden="true">${H[h].at.map((v) => `<i${v ? ' class="u"' : ""}></i>`).join("")}</div><b id="n${h}">${a.n}</b><span id="k${h}">${KEYS[a.key]} ${a.s}</span></button>`; })).join("");
+let sail = null, picked = -1, read = -1;       /* picked: the harbor pressed, until the sound moves as it does; read: the one the notes are about */
 for (const h of up(16)) $("h" + h).addEventListener("click", () => { send({ t: "hands" }); picked = h; sail = { t: performance.now(), from: [...f], to: H[h].at }; });
 
 /* the notes of a harbor: what comes from the engine, then what is written down */
@@ -623,15 +617,15 @@ function slides(h) {
     return [`F${i + 1} ${up ? "up" : "down"}`, `${what} ${y >= 0.7 ? "More percussive." : y > 0.3 ? "A little more percussive." : "Softer."}`];
   });
 }
-function tell(h, b) {
-  read = h; readSide = b;
-  $("a").hidden = !!(b || HA[h]); $("b").hidden = !(b || HA[h]);
-  if (b || HA[h]) return tellB(h, b);
+function tell(h) {
+  read = h;
+  $("a").hidden = !!HA[h]; $("b").hidden = !HA[h];
+  if (HA[h]) return tellB(h);
   const a = H[h], n = NOTES[h], [glue, bar] = GLUES[a.ch[4]], pair = ([k, v], id) => `<div${id ? ` id="${id}"` : ""}${/^(Proposed|Likeness|Here before, left behind)$/.test(k) ? ' class="guess"' : ""}><dt>${k}</dt><dd>${v}</dd></div>`;
   put("hn", a.n); put("hk", `${a.at.map((v, i) => `F${i + 1} ${v ? "up" : "down"}`).join(", ")} (${a.at.join("")})${a.by ? `, or F3 at its other end (${H[h ^ 2].at.join("")})` : ""}. ${(a.by ? [a.by[1], a.by[5]] : [a]).map((x) => `${KEYS[x.key]} ${x.s}, ${x.bpm} BPM`).join(" at 1/4, to ")}${a.by ? " at x4" : ""}.`); put("hs", n.sum);
   $("does").innerHTML = (a.prog === RAIN ? pair(["Chords, the first visit", chordsOf(a)]) + pair(["Chords, the next", chordsOf(a, PINES)]) : a.by ? a.by.slice(1, 6).map((x, i) => pair([`Chords at ${STOPS[i + 1][1]}, in ${KEYS[x.key]}`, chordsOf(x)])).join("") : pair(["Chords", chordsOf(a)])) + n.does.map((x) => pair(x)).join("") +
     pair([a.at[3] ? "Every eight bars" : "Every eight bars, with F4 past 30%", `Bar seven is ${glue.toLowerCase()}: ${bar}.${a.by ? " From x2 it is a stop instead: everything on the one, then nothing." : ""} Bar eight ${a.at[3] ? "is silent" : "ends in a beat of silence or more"}, and then everything lands on the root.`]) +
-    (GUESTS[h][0] ? pair(["", GUESTS[h][0]], "vs") : "") + pair(["", GUESTS[h][1]], "vf") + pair(["At x8", first_(x8of(h, 0))]);
+    (GUESTS[h][0] ? pair(["", GUESTS[h][0]], "vs") : "") + pair(["", GUESTS[h][1]], "vf") + pair(["At x8", first_(x8of(h))]);
   $("moves").innerHTML = slides(h).map((x) => pair(x)).join("");
   $("why").innerHTML = n.why.map((x) => pair(x)).join(""); $("from").innerHTML = n.from.map((x) => pair(x)).join("");
   put("rd", `Read about ${a.n}.`);
@@ -640,9 +634,9 @@ $("rd").addEventListener("click", (e) => { e.preventDefault(); $("about").scroll
 
 $("stops").innerHTML = STOPS.map(([n, a, b]) => `<button class="pb" type="button" id="s${n + 3}" aria-pressed="false">${a}${b ? `<small>${b}</small>` : ""}</button>`).join("");
 for (const [n] of STOPS) $("s" + (n + 3)).addEventListener("click", () => send({ t: "rock", v: n }));
-/* x8: which of the four, for the harbor you are in. It stays so there, on both sides */
+/* x8: which of the four, for the harbor you are in. It stays so there */
 $("x8k").innerHTML = X8K.map(([n], i) => `<button class="pb" type="button" id="x${i + 1}" aria-pressed="false">${n}</button>`).join("");
-const first_ = (x) => x[0].toUpperCase() + x.slice(1), BARE = { 4: 1, 5: 1 }, x8of = (h, b) => { const [, n, w] = X8K[x8[h] - 1]; return `${n}, without drums. ${w}${BARE[h] && b ? " With nothing but drums of its own, it brings in the lines its sliders have." : BARE[h] ? " With nothing but drums of its own, it brings in the arp and the pad its sliders have." : TWO(h) ? " What it plays is Bouncing." : ""}`; };
+const first_ = (x) => x[0].toUpperCase() + x.slice(1), BARE = { 4: 1, 5: 1 }, x8of = (h) => { const [, n, w] = X8K[x8[h] - 1]; return `${n}, without drums. ${w}${BARE[h] ? " With nothing but drums of its own, it brings in the arp and the pad its sliders have." : TWO(h) ? " What it plays is Bouncing." : ""}`; };
 for (const i of up(4)) $("x" + (i + 1)).addEventListener("click", () => {
   if (!S) return;
   const h = S[TO] !== NONE ? S[TO] : S[HARBOR], l = TWO(h) ? [9, 11] : [h];
@@ -650,47 +644,26 @@ for (const i of up(4)) $("x" + (i + 1)).addEventListener("click", () => {
 });
 /* the ducking to try */
 for (const v of [0, 1]) $("d" + v).addEventListener("click", () => { duck = v; send({ t: "duck", v }); show(); });
-/* the two sides, and what you think of side B's */
-const MARKS = ["", "Keep", "Maybe", "Reroll"];
-let judged = {};
-try { const m = JSON.parse(localStorage.getItem("quadrants-side-b") || "{}"); for (const h of BS) if (MARKS[m[h]]) judged[h] = m[h]; } catch (e) {}
-const here = () => S && S[SIDE] && S[TO] === NONE ? HB[S[HARBOR]] : null, plays = () => S && S[TO] === NONE ? own() : null;
-$("flip").addEventListener("click", () => send({ t: "flip" }));
+/* the two versions of Last Ferry Home and Glass Tower, and no waiting for the four bars */
+const plays = () => S && S[TO] === NONE ? own() : null;
 for (const v of [0, 1]) $("v" + v).addEventListener("click", () => { lean = v; send({ t: "lean", v }); for (const i of [0, 1]) $("v" + i).setAttribute("aria-pressed", i === v); });
 $("skip").addEventListener("click", () => { if (sail) { const to = sail.to; sail = null; for (const i of Q4) setF(i, to[i]); } send({ t: "skip" }); });
-for (const v of [1, 2, 3]) $("j" + v).addEventListener("click", () => {
-  if (!here()) return;
-  const h = S[HARBOR]; if (judged[h] === v) delete judged[h]; else judged[h] = v;
-  try { localStorage.setItem("quadrants-side-b", JSON.stringify(judged)); } catch (e) {}
-  $("jm").textContent = "";
-});
-const list = (v) => BS.filter((h) => (judged[h] || 0) === v).map((h) => HB[h].n).join("; "), sorted = () => [1, 2, 3, 0].filter((v) => list(v)).map((v) => `${v ? MARKS[v] : "Not marked yet"}: ${list(v)}.`);
-$("jc").addEventListener("click", async () => {
-  const t = "Side B, first drafts (0.20.1)\n" + sorted().join("\n");
-  try { await navigator.clipboard.writeText(t); $("jm").textContent = "Copied. Paste it into the chat."; }
-  catch (e) { $("jm").textContent = "Copying isn't allowed here. The line above says it all: select it and copy it by hand."; }
-});
-function sides() {
-  const b = here(), h = S[HARBOR], going = S[TO] !== NONE, want = S[WANT], to = going ? S[TO] : S[DUE] !== NONE ? S[DUE] : h;
-  put("abh", `Side ${S[SIDE] ? "B" : "A"}: ${sideOf(h, S[SIDE]).n}`);
-  put("flip", want ? "Flip to side A" : "Flip to side B");
-  const turning = going || S[DUE] !== NONE || !!(want && HB[h]) !== !!S[SIDE];
-  $("skip").disabled = !(sail || turning) || !S[ON];
-  put("abt", !S[ON] ? "Press play on the SP-1 first." : going ? `${sideOf(to, S[SIDETO] === 1).n} is coming in, over four bars.` : turning ? `${sideOf(to, want).n} comes in from the next bar line, over four bars.`
-    : want && !HB[h] ? `There is no side B at ${H[h].n} here, so side A plays.` : S[SIDE] ? "A first draft. Move the sliders and the rocker, then mark it." : HA[h] ? "Here in two versions, with the same notes, players and room. The SP-1 version takes less work to play, so that it can fit there. Switch while it plays." : "Side A is as it was in 0.12, but for Last Ferry Home, Glass Tower, and Doom strums and Bouncing, which are one harbor now. The side you choose stays as you go from harbor to harbor.");
-  $("judge").hidden = !b; $("cut").hidden = !(plays() && !S[SIDE]);
-  for (const v of [1, 2, 3]) $("j" + v).setAttribute("aria-pressed", !!b && judged[h] === v);
-  put("tally", sorted().join(" "));
-  for (const i of up(16)) { const a = sideOf(i, want); put("n" + i, a.n); put("k" + i, want && !HB[i] ? "side A only" : `${keyOf(a.key, a === HB[i])} ${a.s}`); put("e" + i, want && judged[i] ? MARKS[judged[i]].toLowerCase() : ""); }
+function version() {
+  const h = S[HARBOR], going = S[TO] !== NONE, due = S[DUE] !== NONE;
+  put("abh", at(h).n);
+  $("skip").disabled = !(sail || going || due) || !S[ON];
+  put("abt", !S[ON] ? "Press play on the SP-1 first." : going ? `${at(S[TO]).n} is coming in, over four bars.` : due ? `${at(S[DUE]).n} comes in from the next bar line, over four bars.`
+    : HA[h] ? "Here in two versions, with the same notes, players and room. The SP-1 version takes less work to play, so that it can fit there. Switch while it plays." : "Every harbor plays what it did in 0.12, but for Last Ferry Home, Glass Tower, and Doom strums and Bouncing, which are one harbor now.");
+  $("cut").hidden = !plays();
 }
-/* the notes of a side B harbor */
-function tellB(h, b) {
-  const a = b ? HB[h] : HA[h], pair = ([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
-  put("hn", a.n); put("hk", `Side ${b ? "B" : "A"} at ${H[h].at.map((v, i) => `F${i + 1} ${v ? "up" : "down"}`).join(", ")} (${H[h].at.join("")})${b ? `, over ${sideOf(h, 0).n}` : `, where ${a.was} was`}. ${a.to ? `From ${keyOf(a.key, 1)} ${a.s}, ${a.bpm} BPM, down to ${KEYS[a.to[0]]} ${a.to[1]}, ${a.to[2]} BPM.` : `${keyOf(a.key, 1)} ${a.s}, ${a.bpm} BPM.`}`); put("hs", a.sum);
+/* the notes of one of the two */
+function tellB(h) {
+  const a = HA[h], pair = ([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  put("hn", a.n); put("hk", `${H[h].at.map((v, i) => `F${i + 1} ${v ? "up" : "down"}`).join(", ")} (${H[h].at.join("")}), where ${a.was} was. From ${KEYS[a.key]} ${a.s}, ${a.bpm} BPM, down to ${KEYS[a.to[0]]} ${a.to[1]}, ${a.to[2]} BPM.`); put("hs", a.sum);
   $("bdoes").innerHTML = a.does.map(pair).join("");
-  $("bmove").innerHTML = [["RWD: 1/2, 1/4, 1/8", a.move[0]], ["FFWD: x2, x4", a.move[1]], ["x8", first_(x8of(h, b))]].map(pair).join("");
+  $("bmove").innerHTML = [["RWD: 1/2, 1/4, 1/8", a.move[0]], ["FFWD: x2, x4", a.move[1]], ["x8", first_(x8of(h))]].map(pair).join("");
   $("bF").innerHTML = a.F.map((x, i) => pair([`F${i + 1}`, x])).join("");
-  put("bfrom", a.glag ? a.glag + (b ? "" : ` It came here from side B in 0.17, in place of ${a.was}.`) : a.still ? "A groove you made, note for note, on voices Quadrants already had." : "Claude's idea, not a request, and nobody has listened to it yet. Every voice in it is Glag's or one Quadrants already had.");
+  put("bfrom", `${a.glag} It has been here since 0.17, in place of ${a.was}.`);
   put("rd", `Read about ${a.n}.`);
 }
 
@@ -718,10 +691,10 @@ function onState(m) {
   seen = T;
   for (let i = 0; i < m.lg.length; i += 4) {
     const [t, l, n, v] = m.lg.slice(i, i + 4);
-    if (v > 0) notes.push({ t, l, n, v, e: 0, b: !!own() && (l > 5 || l < 3 || (l === 5 && S[SIDE] && S[HARBOR] === 0)) });
+    if (v > 0) notes.push({ t, l, n, v, e: 0, b: !!own() && (l > 5 || l < 3) });
     else for (let k = notes.length - 1; k >= 0; k--) if (notes[k].l === l && !notes[k].e) { notes[k].e = t; break; }
   }
-  const B = plays(), c = B && B.still ? "" : B && B.to ? text(pre.w.qw_ds_chord(S[DCH])) : chordName(S[PROG], S[CHORD]), k = keyOf(S[KEY], B), name = c ? `${c} in ${k}` : `${k} ${B.s}`;
+  const B = plays(), c = B ? text(pre.w.qw_ds_chord(S[DCH])) : chordName(S[PROG], S[CHORD]), name = `${c} in ${keyOf(S[KEY], B)}`;
   if (name !== lastChord) { lastChord = name; put("chord", name); marks.push({ t: T, c, k: S[HARBOR] }); }
   while (notes.length && (notes[0].e || notes[0].t) < T - 14) notes.shift();
   while (marks.length && marks[0].t < T - 14) marks.shift();
@@ -732,11 +705,11 @@ function where() {
   const p = S[PATH], T = "T" + (S[PLACE] + 1), mine = Q4.filter((i) => S[MINE] & (1 << i)).map((i) => "F" + (i + 1)).join(" and ");
   let t = S[REC] ? `Recording a mix: ${S[MOVES]} move${S[MOVES] === 1 ? "" : "s"}. Let go of PLAY to loop it.` : p === 3 ? `Going round a mix of ${S[MOVES]} moves.` : p === 2 ? `At ${T}'s place. Tap ${T} again to go back to the sliders.` : p === 1 ? (S[PLACE] === NONE ? "Gliding back to the sliders." : `Gliding to ${T}'s place over two bars.`) : "Following the sliders.";
   if (p && mine) t += ` ${mine} ${mine.includes("and") ? "are" : "is"} in your hand.`;
-  if (S[TO] !== NONE) t += ` ${sideOf(S[TO], S[SIDETO] === 1).n} is coming in: bar ${Math.min(S[TURN], 4)} of 4.`;
-  else if (S[DUE] !== NONE) t += S[SIDE] ? ` ${sideOf(S[DUE], S[WANT]).n} comes in on the next bar.` : ` All four are at ${sideOf(S[DUE], 0).n}: it comes in on the next bar.`;
+  if (S[TO] !== NONE) t += ` ${at(S[TO]).n} is coming in: bar ${Math.min(S[TURN], 4)} of 4.`;
+  else if (S[DUE] !== NONE) t += ` All four are at ${at(S[DUE]).n}: it comes in on the next bar.`;
   else {
     const how = [[REMIX, "out of order"], [HARD, "more percussive"], [SOFT, "softer"]].filter(([k]) => S[k] > 0.05).map(([k, n]) => `${Math.round(100 * S[k])}% ${n}`);
-    t += ` Home: ${sideOf(S[HARBOR], S[SIDE]).n}${S[SIDE] ? ", side B" : ""}.${own() && own().to ? " " + DEEP() : ""}${how.length ? ` Remixed: ${how.join(", ")}.` : ""}`;
+    t += ` Home: ${at(S[HARBOR]).n}.${own() ? " " + DEEP() : ""}${how.length ? ` Remixed: ${how.join(", ")}.` : ""}`;
   }
   if (S[NOIR]) t += ` ${DOWN[S[NOIR]]}: bar ${S[NBAR]} of ${LONG[S[NOIR]]}${S[NOIR] === 3 ? ", over and over" : ""}.`;
   if (S[GLUE]) t += ` A bar of glue: ${GLUES[S[GLUE]][0]}.`;
@@ -758,23 +731,22 @@ function draw() {
   for (const q of Q4) { const who = player(q), k = who ? who.n : S[INST + q] + " " + (q < 2 ? lens(q) : ""); if (k !== shown[q]) { shown[q] = k; build(q, S[INST + q]); } }
   const it = H[S[HARBOR]], h = it.by ? { ...it, ...it.by.find((x) => x.prog === S[PROG]) } : it, x = [...S.slice(X, X + 4)];
   const all = S[PROG] === ROOM ? up(6).map((i) => S[CHORD] - S[CHORD] % 6 + i) : chordsIn(S[PROG]), long = [...new Set(all.map((i) => chordBars(S[PROG], i, h.bars) << (S[NOIR] ? 0 : Math.max(0, -1 - S[STOP]))))].sort((a, b) => a - b).map((n) => ({ 1: "one", 2: "two", 4: "four", 8: "eight", 16: "sixteen" })[n]).join(", ").replace(/, ([^,]*)$/, " or $1");
-  const B = plays(); if (own()) put("sub", B ? `${B.n}${S[SIDE] ? ", side B" : ""}: ${keyOf(S[KEY], 1)} ${B.to && S[DST] > 1 ? B.to[1] : B.s}.${B.still ? "" : B.to ? ` ${DEEP()}` : ` ${chordsIn(S[PROG]).length > 1 ? "Chords" : "Over one chord"}: ${chordsIn(S[PROG]).map((i) => chordName(S[PROG], i)).join(", ")}.`}` : "On the way, over two chords that belong to both keys."); else
+  const B = plays(); if (own()) put("sub", B ? `${B.n}: ${keyOf(S[KEY], 1)} ${S[DST] > 1 ? B.to[1] : B.s}. ${DEEP()}` : "On the way, over two chords that belong to both keys."); else
   put("sub", `${h.n}: ${KEYS[S[KEY]]} ${S[PROG] === h.prog ? h.s : S[PROG] > PINES + 1 && S[PROG] < ROOM ? "minor" : S[PROG] >= PINES ? h.s : S[PROG] ? "Lydian" : "Aeolian"}, ${S[PROG] === ROOM ? `chords of ${[3, 6, 12].map((n) => n << (S[NOIR] ? 0 : Math.max(0, -1 - S[STOP]))).join(", ").replace(/, (\d+)$/, " and $1")} seconds` : long + " bars a chord"}: ${all.map((i) => chordName(S[PROG], i)).join(", ")}.${S[PROG] === ROOM && S[INST + 3] === HUM ? ` Over them ${chordsIn(ROOM + 1).map((i) => chordName(ROOM + 1, i)).join(", ")}, four times as fast.` : ""}`);
   put("bl", Math.round(S[BPM]) + " BPM"); put("pl", S[ON] ? "playing" : "stopped"); put("where", where());
-  sides();
-  if (own()) put("cpu", S[SIDE] ? "Side B is only on this page: quadrants-sp1.bin is still 0.12." : `Only on this page for now: quadrants-sp1.bin still has ${own().was} here.`); else
+  version();
+  if (own()) put("cpu", `Only on this page for now: quadrants-sp1.bin still has ${own().was} here.`); else
   put("cpu", `${it.by ? "One harbor only on this page for now: quadrants-sp1.bin still has two. " : ""}About ${S[COST].toFixed(0)} of the 57.5 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
   for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === S[TOSTOP]);
-  const xh = S[TO] !== NONE ? S[TO] : S[HARBOR], xb = S[TO] !== NONE ? S[SIDETO] === 1 : S[SIDE];
-  put("x8t", `x8 is not a faster stop: in ${sideOf(xh, xb).n} it is ${x8of(xh, xb)} Or choose another for here:`);
+  const xh = S[TO] !== NONE ? S[TO] : S[HARBOR];
+  put("x8t", `x8 is not a faster stop: in ${at(xh).n} it is ${x8of(xh)} Or choose another for here:`);
   for (const i of up(4)) $("x" + (i + 1)).setAttribute("aria-pressed", +x8[xh] === i + 1);
-  put("dkt", duck && (S[SIDE] || own() || S[NOIR]) ? "Not here: side B, Last Ferry Home, Glass Tower and City pop's noir have their own mix. It works in the rest of side A." : duck && S[ISX8] ? "At x8 there is no kick, so the dip follows the beat." : duck ? "The arp and every pad dip by 3 to 5 dB with this harbor's own kick, or with the beat where it has none. Deeper with F2 and F4 up." : "As it is, Glag's dip runs on Glag's own clock, only with F2 and F4 up, and the light pads don't dip. The other one follows the kick you hear. Switch while it plays.");
+  put("dkt", duck && (own() || S[NOIR]) ? "Not here: Last Ferry Home, Glass Tower and City pop's noir have their own mix. It works everywhere else." : duck && S[ISX8] ? "At x8 there is no kick, so the dip follows the beat." : duck ? "The arp and every pad dip by 3 to 5 dB with this harbor's own kick, or with the beat where it has none. Deeper with F2 and F4 up." : "As it is, Glag's dip runs on Glag's own clock, only with F2 and F4 up, and the light pads don't dip. The other one follows the kick you hear. Switch while it plays.");
   const c = S[CHR], g = S[GUEST];
   if (picked === c) picked = -1;
   const about = picked >= 0 ? picked : c;
-  const bs = HB[about] && (about === c && S[TO] === NONE ? S[SIDE] : S[WANT]) ? 1 : 0;
-  if (about !== read || bs !== readSide) tell(about, bs);
-  for (const [id, end, now] of [["vs", "At 1/4 and 1/8, now and then", g > 0 && g < 17], ["vf", "At x4, now and then", g > 16]]) { const e = $(id); if (!e) continue; const on = now && about === c && !bs, k = e.children[0], w = on ? "Here now" : end; e.className = on ? "on" : ""; if (k.textContent !== w) k.textContent = w; }
+  if (about !== read) tell(about);
+  for (const [id, end, now] of [["vs", "At 1/4 and 1/8, now and then", g > 0 && g < 17], ["vf", "At x4, now and then", g > 16]]) { const e = $(id); if (!e) continue; const on = now && about === c, k = e.children[0], w = on ? "Here now" : end; e.className = on ? "on" : ""; if (k.textContent !== w) k.textContent = w; }
   H.forEach((a, i) => {
     const w = a.at.reduce((p, v, k) => p * (v ? x[k] : 1 - x[k]), 1), y = Math.sqrt(w), e = $("h" + i);
     e.style.setProperty("--w", y.toFixed(3)); e.className = "hb" + (y > 0.55 ? " lit" : "") + (i === S[HARBOR] ? " key" : "") + (i === S[TO] || (S[TO] === NONE && i === S[DUE]) ? " due" : "") + (i === read ? " read" : "");
@@ -790,12 +762,12 @@ function draw() {
     });
     if (rows[l].length) $("wv" + l).style.transform = `scaleX(${q === 3 ? (rows[l].some((e) => e.classList.contains("on")) || S[o + 5] > 0 ? lv : 0) : S[o + 3] * lv})`;
   }
-  for (const q of Q4) put("lv" + q, player(q) ? (player(q).b ? (S[SIDE] ? "side B" : "playing") : player(q) === PLAYERS.out ? "silent here" : "playing") : loud[q] < 0.03 ? "silent here" : (S[OPEN] >> q) & 1 ? "playing" : "in a break");
+  for (const q of Q4) put("lv" + q, player(q) ? (player(q) === PLAYERS.out ? "silent here" : "playing") : loud[q] < 0.03 ? "silent here" : (S[OPEN] >> q) & 1 ? "playing" : "in a break");
   const leg = ORDER.map((q) => `<div><b style="color:${COL[q * 3]}">${PART[q]}</b> <span>${player(q) ? (player(q) === PLAYERS.out ? "silent" : player(q).n) : loud[q] < 0.03 ? "silent" : QUADS[q][S[INST + q]].n}</span></div>`).join("");
   if (draw.leg !== leg) $("leg").innerHTML = draw.leg = leg;
   for (let i = 0; i < 8; i++) lamp($("t" + i), S[LED + i] / 255);
   const sd = S[SEED] * 65536 + S[SEED + 1];
-  if (sd !== seed || S[TOSTOP] !== stop || S[WANT] !== side) { seed = sd; stop = S[TOSTOP]; side = S[WANT]; show(); }
+  if (sd !== seed || S[TOSTOP] !== stop) { seed = sd; stop = S[TOSTOP]; show(); }
   roll();
 }
 const cv = $("pr"), g2 = cv.getContext("2d");
@@ -818,7 +790,7 @@ function roll() {
 }
 
 /* the controls */
-const code = () => `QD6 ${seed.toString(16).padStart(8, "0")} f=${f.map((v) => Math.round(v * 100)).join(",")} pin=${pins.map((p) => p + 1).join(",")} stop=${stop}${side ? " side=B" : ""}${x8 !== X8D ? " x8=" + x8 : ""}`;
+const code = () => `QD6 ${seed.toString(16).padStart(8, "0")} f=${f.map((v) => Math.round(v * 100)).join(",")} pin=${pins.map((p) => p + 1).join(",")} stop=${stop}${x8 !== X8D ? " x8=" + x8 : ""}`;
 function show() {
   f.forEach((v, q) => { $("f" + (q + 1)).style.setProperty("--v", v); $("f" + (q + 1)).setAttribute("aria-valuenow", Math.round(v * 100)); });
   $("vl").textContent = "vol " + Math.round(vol * 100);
@@ -871,7 +843,6 @@ const load = () => {
   $("code").blur(); sail = null; picked = -1;
   seed = parseInt(m[1], 16) || 1; f = (four("f") || [0, 0, 0, 0]).map((v) => clamp(v / 100, 0, 1)); pins = (four("pin") || [0, 0, 0, 0]).map((p, q) => clamp(p - 1, -1, QUADS[q].length - 1));
   stop = clamp(+(/\bstop=(-?\d)/i.exec(c) || [0, 0])[1], -3, 3); x8 = kinds((/\bx8=(\d{16})\b/i.exec(c) || [])[1]) || X8D;
-  side = /\bside=B\b/i.test(c) ? 1 : 0;
   clear(); send(first()); show(); $("msg").textContent = "Loaded, from the start.";
 };
 $("load").addEventListener("click", load);
@@ -883,13 +854,13 @@ $("keys").innerHTML = [
   ["PLAY tapped", "Start and stop. After a stop the pads and held basses fade in two seconds; the next tap brings the same chord back."], ["PLAY held 0.6 s", "The last mix off or on."],
   ["RWD, FFWD tapped", "One stop slower or faster: 1/8, 1/4, 1/2, x1, x2, x4, x8. It takes hold on the next beat and stays there from harbor to harbor. The side lights show the stop for a second, and for x8 all four blink. At 1/4, 1/8 and x4 every harbor has a visitor of its own. x8 isn't faster: the drums go, and the rest is heard through one of four effects."], ["RWD held", "The record drags, pitch and all."], ["FFWD held, let go", "A build, then a beat of silence, then everything lands."],
   ["•• and T, held", "T1 repeats the echo, T2 stops the tape, T3 runs it backwards, T4 freezes the reverb."],
-  ["•• and RWD, FFWD", "The key a fifth down or up, from the next bar."], ["•• and PLAY", "New lines. The key, the places and the mix stay."], ["•• tapped twice", "The other side of the harbor you are in, from the next bar line. T1 and T2 light for side A, T3 and T4 for side B. A place saved on T1 to T4 keeps its side."],
+  ["•• and RWD, FFWD", "The key a fifth down or up, from the next bar."], ["•• and PLAY", "New lines. The key, the places and the mix stay."],
 ].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join("");
 
 /* keep that: a take is asked for, played again elsewhere, and is a WAV */
 const TK = { n: 0, list: [], ask: {}, on: null, src: null, live: null }, kmsg = (t) => put("kmsg", t), take = (id) => TK.list.find((t) => t.id === id);
 const slug = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/♭/g, "b").replace(/♯/g, "s").replace(/[^A-Za-z0-9.]+/g, "-").replace(/^-|-$/g, "");
-const wasAt = (b) => { const o = (b.side ? HB : HA)[b.h], h = H[b.h], y = h.by && h.by.find((x) => x.prog === b.prog); return { n: sideOf(b.h, b.side).n, k: `${keyOf(b.key, b.side)} ${o ? (o.to && b.dst > 1 ? o.to[1] : o.s) : y ? y.s : b.prog > 13 && b.prog < 17 ? "minor" : h.s}` }; };
+const wasAt = (b) => { const o = HA[b.h], h = H[b.h], y = h.by && h.by.find((x) => x.prog === b.prog); return { n: at(b.h).n, k: `${keyOf(b.key, o)} ${o ? (b.dst > 1 ? o.to[1] : o.s) : y ? y.s : b.prog > 13 && b.prog < 17 ? "minor" : h.s}` }; };
 function ask(n) {
   if (!sink) { kmsg("Start the sound first. From then on the page remembers it."); return; }
   if (TK.busy) { kmsg("One at a time: the last one is still being made."); return; }

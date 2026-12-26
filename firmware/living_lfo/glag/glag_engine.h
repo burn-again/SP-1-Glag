@@ -355,7 +355,6 @@ extern void (*gl_cross_hook)(int ch, float note, float vel);   /* each note of i
 void gl_held(int ch, float attack, float decay, float sustain, float release, int notes);
 void gl_held_tone(int ch, float start, float end, float secs);
 void gl_ch_gain(int ch, float g);
-void gl_ch_dry(int ch, float g);
 #endif
 void gl_kit_tune(int id, float v);    /* the Kit tuning page: one of its numbers (glag_kit.h, KT_*) */
 int gl_kit_tunes(void);               /* how many there are */
