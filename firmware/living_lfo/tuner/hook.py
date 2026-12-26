@@ -76,6 +76,10 @@ put("""	smp_clk += (uint32_t)n;
 			control();
 """, """	smp_clk += (uint32_t)n;
 	if (lt_asleep()) {
+		if (!lt_slept) {                        /* (its echo and room do not wait for it) */
+			lt_slept = 1;
+			lt_empty();
+		}
 		for (int i = 0; i < n; i++) {
 			if (subpos == 0) {
 				lt_now = lt_base + i;
@@ -87,8 +91,9 @@ put("""	smp_clk += (uint32_t)n;
 		lt_now = lt_base += n;
 		return;
 	}
+	lt_slept = 0;
 	for (int i = 0; i < n; i++) {
-		if (lt_mv | lt_wp)
+		if (lt_mv | lt_wp | lt_t.on)
 			lt_move();
 		if (subpos == 0) {
 			lt_now = lt_base + i;
@@ -117,6 +122,7 @@ put("""				arr_g[s->kind == K_LEAD ? 1 : s->kind == K_COMP ? 4 : 2];
 			if (lt_any)
 				y *= lt_g[LT_OF[s->part]];
 			lt_see(LT_OF[s->part], y);
+			LT_CAP(k, s, y);
 """)
 put("""	const float lv = snd[S_DR_LVL] * 0.6f * mg4[3] * arr_g[3];
 """, """	const float lv = snd[S_DR_LVL] * 0.6f * mg4[3] * arr_g[3] * lt_level(LG_DRUMS);
@@ -130,9 +136,9 @@ put("""			const float orr = rd_frac(cho_buf[1], CHO_N, cho_pos, d1);
 """)
 put("			const float ol = rd_frac(cho_buf[0], CHO_N, cho_pos, d0);\n", "			const float ol = rd_frac(cho_buf[0], CHO_N, cho_pos, d0) * lt_fx;\n")
 put("			const float ol = rd_frac(dly_buf[0], DLY_N, dly_pos, dly_s);\n			const float orr = rd_frac(dly_buf[1], DLY_N, dly_pos, dly_s);\n",
-    "			const float ol = rd_frac(dly_buf[0], DLY_N, dly_pos, dly_s) * lt_fx;\n			const float orr = rd_frac(dly_buf[1], DLY_N, dly_pos, dly_s) * lt_fx;\n")
+    "			const float ol = rd_frac(dly_buf[0], DLY_N, dly_pos, dly_s) * lt_fd;\n			const float orr = rd_frac(dly_buf[1], DLY_N, dly_pos, dly_s) * lt_fd;\n")
 put("		const float wl = (y[0] - y[2] + y[4] - y[6]) * 0.5f;\n		const float wr = (y[1] - y[3] + y[5] - y[7]) * 0.5f;\n",
-    "		const float wl = (y[0] - y[2] + y[4] - y[6]) * 0.5f * lt_fx;\n		const float wr = (y[1] - y[3] + y[5] - y[7]) * 0.5f * lt_fx;\n")
+    "		const float wl = (y[0] - y[2] + y[4] - y[6]) * 0.5f * lt_fr;\n		const float wr = (y[1] - y[3] + y[5] - y[7]) * 0.5f * lt_fr;\n")
 # Lesnoto, by itself: the end of the sample loop, for when the rest is asleep
 put("		} else {\n			lg_away++;\n			L[i] = o2[0];\n			R[i] = o2[1];\n		}\n	}\n}", "		} else {\n			lg_away++;\n			L[i] = o2[0];\n			R[i] = o2[1];\n		}\n	}\n	lt_now = lt_base += n;\n}")
 put("/* ---- once a millisecond ---- */\nstatic void control(void)\n{\n", "/* ---- once a millisecond ---- */\nstatic void control(void);\n#include \"lt_ms.h\"\nstatic void control(void)\n{\n")

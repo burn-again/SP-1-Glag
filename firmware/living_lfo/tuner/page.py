@@ -46,6 +46,10 @@ def like(h, g, bass):
     for t, c in sorted(n.items(), key=lambda x: -x[1])[:2]:
         if c > 0.3 * max(n.values()): out += [i for i in (LOWS if bass else LIKE).get(t, LIKE[t]) if i not in out]
     return out
+NOTES = {(int(a), int(b)): [round(float(c)), round(float(d))] for a, b, c, d in (l.split() for l in open("build/notes.txt"))}      # (t/reach.c)
+REACH = {int(l.split()[0]): [max(200, int(x)) for x in l.split()[1:]] for l in open("build/reach.txt")}
+for r in REACH.values():               # (what only begins with a longer note)
+    for i in range(len(r) - 2, -1, -1): r[i] = r[i] if r[i] > 200 or r[i + 1] < 700 else round(r[i + 1] / 1.7)
 H, warn = [], []
 for h in range(16):
     R = [x for x in S if x["h"] == h]
@@ -74,6 +78,7 @@ for h in range(16):
         t["poly"] = 1 if ch else min(4, poly)
         t["t"] = "drums" if g in (8, 9, 13) else "noise" if g in (10, 11, 12) else "bass" if g in (5, 14) else "chords" if g == 0 or (g == 6 and poly >= 3) else "line"
         t["ref"], t["lv"], fix, far, est = 1, -60, {}, {}, {}
+        if (h, g) in NOTES: t["nt"] = NOTES[h, g]
         lk = like(h, g, t["t"] == "bass") if g not in (0, 8, 9) and g < 13 else []
         if m:
             t["ref"], t["lv"] = m["ref"], m["own"]
@@ -113,7 +118,7 @@ html = open("page_c.html").read()
 js = open("page.js").read()
 b64 = lambda f: base64.b64encode(open("build/" + f, "rb").read()).decode()
 dial = "{" + open("build/dial.txt").read().strip() + "}"
-for a, b in (("@@DATA@@", json.dumps(H, ensure_ascii=False, separators=(",", ":"))), ("@@DIAL@@", dial), ("@@CORE@@", open("core.js").read()), ("@@WASML@@", b64("l.wasm")), ("@@WASMQ@@", b64("q.wasm"))):
+for a, b in (("@@DATA@@", json.dumps(H, ensure_ascii=False, separators=(",", ":"))), ("@@DIAL@@", dial), ("@@REACH@@", "{" + ",".join(f"{i}:[{chr(44).join(map(str, r))}]" for i, r in sorted(REACH.items())) + "}"), ("@@CORE@@", open("core.js").read()), ("@@WASML@@", b64("l.wasm")), ("@@WASMQ@@", b64("q.wasm"))):
     assert js.count(a) == 1, a
     js = js.replace(a, b)
 for a, b in (("@@CSS@@", open("page_css.txt").read()), ("@@JS@@", js)):

@@ -8,9 +8,14 @@ static uint8_t lt_out[LG_N];            /* let go */
 static float lt_g[LG_N], lt_gt[LG_N], lt_gi[LG_N];      /* its level, where that is going, and by how much a sample */
 static int lt_zz, lt_zz_;                       /* in a millisecond nobody hears (lt_sleep) */
 static int lt_begun, lt_any, lt_mv, lt_mute;      /* any level but 1; samples they still move; no sound wanted */
+static int lt_slept;
 static int lt_wp;                       /* samples: down to LT_W the effects go, there they are emptied, and to 0 they come back */
 #define LT_W 480
-static float lt_fx = 1.0f;
+static float lt_fx = 1.0f, lt_fd = 1.0f, lt_fr = 1.0f;    /* the chorus; and with what follows the dials, the echo and the room */
+/* What rings in the echo and the room went in at its part's level as it was. So that a level is heard at once: how much of it is whose, as if every level were 1, and
+ * all of it as it went in. What comes back is brought to the levels as they are (lt_tail) */
+#define LT_TN 512                       /* steps of 4 ms */
+static struct { float en[LG_N], y[LG_N][LT_TN], ya[LT_TN], r[LG_N], ra, gd, gr, gdt, grt; int at, ms, on; } lt_t;
 static int lt_base, lt_now, lt_ms_;     /* where in the tick */
 static struct { int i, g; uint32_t age; float midi, vel, len; int wait, at, on; } lt_p;
 static float lt_chord[PADT], lt_open;
@@ -83,10 +88,20 @@ static inline void lt_see(int g, float x)
 		x = x < 0.0f ? -x : x;
 		lt_seen[g] = x > lt_seen[g] ? x : lt_seen[g];
 		lt_sum[g] += x * x;
+		lt_t.en[g] += x * x;
 	}
+}
+static void lt_first(void)
+{
+	if (lt_begun)
+		return;
+	lt_begun = 1;
+	for (int g = 0; g < LG_N; g++)
+		lt_g[g] = lt_gt[g] = 1.0f;
 }
 static void lt_aim(int g, float to)
 {
+	lt_first();
 	if (lt_gt[g] == to)
 		return;
 	lt_gt[g] = to;
@@ -108,7 +123,7 @@ int lt_asleep(void)
 {
 	if (lt_mute)
 		return 1;
-	if (lt_mv || lt_wp)
+	if (lt_mv || lt_wp || (lt_t.on && (lt_t.gd != lt_t.gdt || lt_t.gr != lt_t.grt)))      /* (what rings has yet to fade) */
 		return 0;
 	for (int g = 0; g < LG_CH0; g++)
 		if (!lt_out[g])
@@ -121,20 +136,32 @@ void lt_tick(void)
 	lt_evn = 0;
 	lt_base = lt_now = lt_ms_ = 0;
 }
+static void lt_tail0(void)
+{
+	for (int g = 0; g < LG_N; g++) {
+		lt_t.en[g] = lt_t.r[g] = 0.0f;
+		for (int i = 0; i < LT_TN; i++)
+			lt_t.y[g][i] = 0.0f;
+	}
+	for (int i = 0; i < LT_TN; i++)
+		lt_t.ya[i] = 0.0f;
+	lt_t.ra = 0.0f;
+	lt_t.gd = lt_t.gr = lt_t.gdt = lt_t.grt = 1.0f;
+	lt_t.on = 0;
+}
 /* with ls_init(): what is let go stays so, from the first sample */
 static void lt_start(void)
 {
+	lt_first();
 	lt_any = 0;
 	for (int g = 0; g < LG_N; g++) {
-		if (!lt_begun)
-			lt_gt[g] = 1.0f;
 		lt_g[g] = lt_gt[g];
 		lt_gi[g] = lt_seen[g] = 0.0f;
 		lt_any |= lt_g[g] != 1.0f;
 	}
-	lt_begun = 1;
 	lt_mv = lt_wp = 0;
-	lt_fx = 1.0f;
+	lt_fx = lt_fd = lt_fr = 1.0f;
+	lt_tail0();
 	lt_p.on = 0;
 	for (int t = 0; t < PADT; t++)
 		lt_chord[t] = 0.0f;
@@ -159,6 +186,14 @@ static void lt_move(void)
 		if (lt_wp == LT_W)
 			lt_empty();
 	}
+	if (lt_t.on) {
+		const float a = lt_t.gdt - lt_t.gd, b = lt_t.grt - lt_t.gr;
+		lt_t.gd = a < 1e-3f && a > -1e-3f ? lt_t.gdt : lt_t.gd + 0.003f * a;
+		lt_t.gr = b < 1e-3f && b > -1e-3f ? lt_t.grt : lt_t.gr + 0.003f * b;
+		lt_t.on = lt_t.gd != 1.0f || lt_t.gr != 1.0f || lt_t.gdt != 1.0f || lt_t.grt != 1.0f;
+	}
+	lt_fd = lt_fx * lt_t.gd;
+	lt_fr = lt_fx * lt_t.gr;
 }
 /* v23's governor silences layers by the notes that sound. With parts let go it would count too few, and bring back what v23 keeps quiet: so then it does what it
  * does in this harbor at this stop with everything there, 40 seconds of it over and over (t/shed.c) */

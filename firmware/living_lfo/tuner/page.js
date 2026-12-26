@@ -106,6 +106,14 @@ function change(g, d, key) {
   after();
 }
 function after() { show(); weigh(); remember(); }
+/* a slider: the sound first, at once, and its own number; all the rest of the page once the hand rests */
+let resting = 0;
+function turn(t, s, x) {
+  const k = s[0], g = t.g, was = part(set, g), v = from(s, t, x); if (v === was[k]) return;
+  commit(k + g); original = false; write(set, g, { ...was, [k]: v }); send(all(false)); put("o" + k + g, s[7](v));
+  est.id++; clearTimeout(due); clearTimeout(resting); resting = setTimeout(() => { resting = 0; show(); if (owed || k === "len" || (isCut(k) && !was[k] !== !v)) weigh(); }, 180); clearTimeout(kept); kept = setTimeout(remember, 250);
+}
+let kept = 0;
 function back(from, to) {
   if (!from.length) return;
   to.push(snap()); stamp = ["", 0]; const [h, e] = JSON.parse(from.pop()); E = e; original = false;
@@ -117,14 +125,23 @@ $("orig").addEventListener("click", () => { original = !original; send(all(true)
 $("reset").addEventListener("click", () => { commit(""); original = false; solo = -1; delete E[set]; send(all(true)); put("smsg", ""); after(); });
 
 /* ---- the parts ---- */
-const LO = Math.log(200), HI = Math.log(9000), toLp = (x) => x >= 100 ? 0 : Math.round(Math.exp(LO + (HI - LO) * x / 100) / 10) * 10, ofLp = (v) => v ? Math.round(100 * (Math.log(v) - LO) / (HI - LO)) : 100;
-const HL = Math.log(40), HH = Math.log(2000), toHp = (x) => x <= 0 ? 0 : Math.round(Math.exp(HL + (HH - HL) * x / 100) / 5) * 5, ofHp = (v) => v ? Math.max(1, Math.round(100 * (Math.log(v) - HL) / (HH - HL))) : 0;
+/* the cuts' sliders go only where the player has something to cut: from as high as it reaches with this part's notes (measured: t/reach.c) down to its lowest, and the other way round */
+const REACH = @@REACH@@;
+function span(t, p) {
+  const oct = 12 * p.oct, [mid, high] = t.nt || [52, 62], r = REACH[p.i] || [8000], f = isKit(p.i) ? 60 : 440 * Math.pow(2, (mid + oct - 69) / 12), at = clamp((high + oct - 36) / 16, 0, 2), k = Math.min(1, Math.floor(at)), top = r.length < 3 ? r[0] : r[k] * Math.pow(r[k + 1] / r[k], at - k);
+  const hi = clamp(1.2 * top, 5 * f, 9000), lo = clamp(0.8 * f, 65, 0.25 * hi); return { lp: [lo, hi], hp: [clamp(0.6 * f, 30, 400), clamp(8 * f, 700, 3500)] };
+}
+const near3 = (v) => { const d = v >= 1000 ? 50 : v >= 200 ? 10 : 5; return Math.round(v / d) * d; };
+const toCut = (k, t, p, x) => { const [a, b] = span(t, p)[k]; return k === "lp" ? x >= 100 ? 0 : near3(a * Math.pow(b / a, x / 99)) : x <= 0 ? 0 : near3(a * Math.pow(b / a, (x - 1) / 99)); };
+const ofCut = (k, t, p) => { const v = p[k]; if (!v) return k === "lp" ? 100 : 0; const [a, b] = span(t, p)[k], x = 99 * Math.log(v / a) / Math.log(b / a); return k === "lp" ? clamp(Math.round(x), 0, 99) : clamp(Math.round(1 + x), 1, 100); };
 const hz = (v) => v >= 1000 ? (v / 1000).toFixed(1) + " kHz" : v + " Hz", sg = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d), pct = (v) => v ? sg(v * 100) + "%" : "as it is", db = (v) => v ? sg(v, 1) + " dB" : "as it is";
 /* a slider: field, name, least, most, step, to the slider, from it, in words */
 const VOL = ["g", "Volume", -24, 12, 0.5, (v) => v, (x) => x, db];
-const CUT = [["lp", "High cut", 0, 100, 1, ofLp, toLp, (v) => v ? "above " + hz(v) : "off"], ["hp", "Low cut", 0, 100, 1, ofHp, toHp, (v) => v ? "below " + hz(v) : "off"]];
+const CUT = [["lp", "High cut", 0, 100, 1, null, null, (v) => v ? "above " + hz(v) : "off"], ["hp", "Low cut", 0, 100, 1, null, null, (v) => v ? "below " + hz(v) : "off"]];
 const MORE = [...[["tone", "Brightness"], ["len", "Length"], ["echo", "Echo"], ["verb", "Room"]].map(([k, n]) => [k, n, -60, 60, 2, (v) => Math.round(v * 100), (x) => x / 100, pct]), ["chr", "Character", -2, 100, 2, (v) => v < 0 ? -2 : Math.round(v * 100), (x) => x < 0 ? -1 : x / 100, (v) => v < 0 ? "its own" : Math.round(v * 100) + "%"]];
-const SL = [VOL, ...CUT, ...MORE];
+const SL = [VOL, ...CUT, ...MORE], isCut = (k) => k === "lp" || k === "hp";
+/* what a slider at x sets, and where a setting puts it */
+const from = ([k, , , , , , un], t, x) => isCut(k) ? toCut(k, t, part(set, t.g), x) : un(x), onto = ([k, , , , , to], t, p) => isCut(k) ? ofCut(k, t, p) : to(p[k]);
 const drumsy = (t) => t.t === "drums", noisy = (t) => t.t === "noise";
 const nameI = (h, i) => i === OWN ? "" : i === COPY ? "A light copy" : i >= WITH ? `Together with ${low(P(h, i - WITH))}` : i >= KIT0 ? KIT[i - KIT0] : i >= AIR0 ? AIR[i - AIR0] : VOICE[i], label = (i) => i >= KIT0 && i < WITH ? KIT[i - KIT0] : i >= AIR0 && i < KIT0 ? AIR[i - AIR0] : LONG[i] || VOICE[i];
 const low = (t) => (/^(the|its) /i.test(t.n) ? "" : "the ") + t.n[0].toLowerCase() + t.n.slice(1), nameOf = (t, p) => p.i === OWN ? t.own : nameI(set, p.i);
@@ -167,7 +184,7 @@ function cards() {
     const step = (d) => { const l = [OWN, ...new Set(choices(t).flatMap(([, x]) => x))]; let i = l.indexOf(part(set, g).i); for (let n = 0; n < l.length; n++) { i = (i + d + l.length) % l.length; if (!cant(set, g, l[i])) break; } to(l[i]); };
     $("i" + g).addEventListener("change", (e) => to(+e.target.value));
     if (!noisy(t)) { $("b" + g).addEventListener("click", () => step(-1)); $("a" + g).addEventListener("click", () => step(1)); $("d" + g).addEventListener("click", () => shuffle([t], true)); $("l" + g).addEventListener("click", () => { const n = set + "." + g; if (locks[n]) delete locks[n]; else locks[n] = 1; show(); remember(); }); }
-    for (const [k, , , , , , un] of SL) $(k + g).addEventListener("input", (e) => change(g, { [k]: un(+e.target.value) }, k + g));
+    for (const s of SL) $(s[0] + g).addEventListener("input", (e) => turn(t, s, +e.target.value));
     $("m" + g).addEventListener("click", () => { commit(""); original = false; write(set, g, { ...part(set, g), m: part(set, g).m ? 0 : 1 }); send(all(false)); after(); }); $("so" + g).addEventListener("click", () => { solo = solo === g ? -1 : g; send(all(false)); show(); });
     $("r" + g).addEventListener("click", () => change(g, ZERO));
     $("n_" + g).addEventListener("change", (e) => change(g, { n: +e.target.value })); for (const n of ["rot", "oct"]) $(n + g).addEventListener("change", (e) => change(g, { [n]: +e.target.value }));
@@ -179,7 +196,7 @@ function cards() {
     for (const t of f) $("q" + t.g).addEventListener("click", () => { commit(""); original = false; write(set, t.g, { ...part(set, t.g), m: part(set, t.g).m ? 0 : 1 }); send(all(false)); after(); });
   }
   $("room").innerHTML = `<div><h2 id="nroom">Echo and room of the new players</h2><p>Glag’s, set from v23’s own at this harbor.</p></div>${[["echo", "Echo"], ["verb", "Room"]].map(([k, n]) => `<label for="w${k}">${n} <output id="ow${k}"></output><input type="range" id="w${k}" min="-60" max="60" step="2"></label>`).join("")}`;
-  for (const k of ["echo", "verb"]) $("w" + k).addEventListener("input", (e) => { commit("w" + k); original = false; const w = { ...((E[set] || {}).w || {}) }; if (+e.target.value) w[k] = e.target.value / 100; else delete w[k]; E[set] = E[set] || {}; if (Object.keys(w).length) E[set].w = w; else delete E[set].w; if (!Object.keys(E[set]).length) delete E[set]; send(all(false)); after(); });
+  for (const k of ["echo", "verb"]) $("w" + k).addEventListener("input", (e) => { commit("w" + k); original = false; const w = { ...((E[set] || {}).w || {}) }; if (+e.target.value) w[k] = e.target.value / 100; else delete w[k]; E[set] = E[set] || {}; if (Object.keys(w).length) E[set].w = w; else delete E[set].w; if (!Object.keys(E[set]).length) delete E[set]; send(all(false)); put("ow" + k, pct(((E[set] || {}).w || {})[k] || 0)); clearTimeout(resting); resting = setTimeout(() => { resting = 0; show(); if (owed) weigh(); }, 180); clearTimeout(kept); kept = setTimeout(remember, 250); });
 }
 const list = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "";
 /* everything on the page that shows a setting */
@@ -198,8 +215,8 @@ function show() {
     const only = up(7).filter((k) => heardAt(t, k - 3)), some = only.length < 7 ? only.length && only[0] === 0 && only.every((k, i) => k === i) ? `Heard at ${STOPS[only[only.length - 1]][1]} and slower` : only[only.length - 1] === 6 && only.every((k, i) => k === only[0] + i) ? `Heard from ${STOPS[only[0]][1]} up` : `Heard at ${list(only.map((k) => STOPS[k][1]))}` : "";
     put("w" + g, [isNew(p) ? `Was ${t.own}` : "", some, at.length ? `${list(at.map((x) => x.n))} share${at.length > 1 ? "" : "s"} it` : ""].filter(Boolean).join(". "));
     const full = !noisy(t) && !onGlag(p.i) && !drumsy(t) && l.filter((x) => x.g !== g && onGlag(part(set, x.g).i)).length >= 4;
-    put("y" + g, full ? "All four of Glag’s instruments are taken. Share one, or use the light pad." : ""); $("y" + g).hidden = !full;
-    for (const [k, , , , , to, , say] of SL) { $("l" + k + g).hidden = !dialOf(t, p, k); const x = to(p[k]), e = $(k + g); if (+e.value !== x) e.value = x; put("o" + k + g, say(p[k])); }
+    put("y" + g, full ? "All four of Glag’s instruments are taken. Share one, or use the light pad." : o >= 0 ? `One player for both: ${low(P(set, o))}’s high cut and low cut are on this part too.` : ""); $("y" + g).hidden = !full && o < 0;
+    for (const s of SL) { const k = s[0], e = $(k + g); $("l" + k + g).hidden = !dialOf(t, p, k); if (from(s, t, +e.value) !== p[k]) e.value = onto(s, t, p); put("o" + k + g, s[7](p[k])); }
     for (const k of ["n", "rot", "oct"]) $("l" + k + g).hidden = !dialOf(t, p, k);
     $("n_" + g).value = p.n; $("rot" + g).value = p.rot; $("oct" + g).value = p.oct;
     $("more" + g).hidden = !["n", "rot", "oct", ...MORE.map((x) => x[0])].some((k) => dialOf(t, p, k));
@@ -218,7 +235,9 @@ function show() {
 /* ---- what it costs ----
  * v23's own: weighed on the cycle model at x1/8, x1 and x8 (cpu/), between them drawn straight. The new players: a second, silent copy of the engine plays the
  * harbor's own notes to them, ahead of time */
-const est = { l: null, q: null, tape: {}, id: 0 }, wait = () => new Promise((r) => setTimeout(r)), MOST = [57.5, 67];
+const est = { l: null, q: null, tape: {}, id: 0, at: 0 }, wait = () => new Promise((r) => setTimeout(r)), MOST = [57.5, 67];
+/* never longer than a few ms at a time: the sliders and the picture go first. false: something newer is asked for */
+const breath = async (id) => { if (performance.now() - est.at < 7) return true; await wait(); est.at = performance.now(); return id === est.id; };
 const costAt = (c, k = stop) => k <= 0 ? c[1] + (c[0] - c[1]) * (-k / 3) : c[1] + (c[2] - c[1]) * (k / 3);
 /* the harbor's notes and swells at this stop, some seconds of them */
 async function tape(h, k, id) {
@@ -229,7 +248,7 @@ async function tape(h, k, id) {
   for (let i = 0; i < warm + long; i++) {
     l.lw_faders(...[8, 4, 2, 1].map((b) => h & b ? 1 : 0)); l.lc_tick(); const m = l.lc_evn();
     a.push([m, M(l.lc_ev(), 9 * m).slice(), M(l.lc_ctl(), 160).slice(), M(l.lc_space(), 6).slice()]);
-    if (i % 300 === 299) { await wait(); if (id !== est.id) return null; }
+    if (i % 4 === 3 && !await breath(id)) return null;
   }
   return (est.tape[n] = { a, warm, les: h === 1 ? M(l.lc_les(), 48).slice() : null });
 }
@@ -245,7 +264,7 @@ async function costNew(h, k, get, id) {
   for (let i = 0; i < T.a.length; i++) {
     const [m, e, c, x] = T.a[i]; if (i === T.warm) q.lq_cost_begin();
     ev.set(e); ct.set(c); sp.set(x); q.lq_tick(m);
-    if (i % 250 === 249) { await wait(); if (id !== est.id) return null; }
+    if (i % 4 === 3 && !await breath(id)) return null;
   }
   return { avg: q.lq_cost(0), top: q.lq_cost(1), p: up(17).map((g) => q.lq_cost(3 + g)) };
 }
@@ -259,8 +278,8 @@ async function cost(h, k, get, id) {
   r.avg = r.fx + r.space + r.brain + Object.values(r.p).reduce((a, x) => a + x, 0); r.top += r.avg;
   return r;
 }
-let weight = null, due = 0; const cost_ = {}, was_ = {};
-function weigh() { clearTimeout(due); due = setTimeout(weighNow, 160); }
+let weight = null, due = 0, owed = false; const cost_ = {}, was_ = {};
+function weigh() { owed = true; clearTimeout(due); due = setTimeout(weighNow, 160); }
 async function weighNow() {
   const id = ++est.id, h = set, k = stop, c = {}; for (const t of H[h].parts) c[t.g] = heard(h, t.g);
   if (!was_[h + "|" + k]) { const w = await cost(h, k, () => ZERO, id); if (!w) return; was_[h + "|" + k] = w; }
@@ -268,6 +287,7 @@ async function weighNow() {
   weight = { ...r, h, k };
   /* (the code has it at x1) */
   if (!original) { if (k === 0) cost_[h] = `${r.avg.toFixed(0)}/${r.top.toFixed(0)}`; else { const o = await cost(h, 0, (g) => c[g], id); if (o) cost_[h] = `${o.avg.toFixed(0)}/${o.top.toFixed(0)}`; } }
+  if (id === est.id) owed = false;
   bill(); codes();
 }
 function bill() {
@@ -475,14 +495,14 @@ function draw() {
 $("start").addEventListener("click", async () => {
   const on = (v) => { put("start", v ? "Stop sound" : "Start sound"); $("start").classList.toggle("on", v); };
   if (ctx) { if (ctx.state === "running") { await ctx.suspend(); on(false); } else { await ctx.resume(); on(true); } return; }
-  try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: "playback" }); } catch (e) { ctx = new AudioContext(); }
+  try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: "balanced" }); } catch (e) { ctx = new AudioContext(); }
   const opt = { l: wasmL, q: wasmQ, first: [go()], rate: ctx.sampleRate, vol };
   try {
     await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
     const n = new AudioWorkletNode(ctx, "tuner", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: opt });
     n.port.onmessage = (e) => onState(e.data); n.connect(ctx.destination); sink = (m) => n.port.postMessage(m);
   } catch (e) {
-    const c = new TCore(opt), s = ctx.createScriptProcessor(4096, 0, 2);
+    const c = new TCore(opt), s = ctx.createScriptProcessor(2048, 0, 2);
     s.onaudioprocess = (v) => { const m = c.run(v.outputBuffer.getChannelData(0), v.outputBuffer.getChannelData(1)); if (m) onState(m); };
     s.connect(ctx.destination); sink = (m) => c.cmd(m);
   }
@@ -496,4 +516,4 @@ if (hot && hot.snapshot) hot.snapshot(state);
 cards(); show(); takesNow(); weigh(); draw();
 const again = (d) => { if (!d || !d.E) return; recall(d); takesNow(); sail(set); };
 if (hot && hot.ready) hot.ready(again); else if (hot) again(hot.data);
-window.sc = () => ({ told, tape, wasmQ, part, H, E, set, weight, was_, notes, past, line, parse, cost, est, ZERO, fitsIt, standins, trim });
+window.sc = () => ({ toCut, told, tape, wasmQ, part, H, E, set, weight, was_, notes, past, line, parse, cost, est, ZERO, fitsIt, standins, trim });

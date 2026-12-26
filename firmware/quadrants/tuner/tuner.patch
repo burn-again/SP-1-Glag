@@ -197,13 +197,17 @@ index f29d48e..990291d 100644
  			ds_note(c, note, kind == 0 ? 0 : vel, kind == 3 ? 1 : h->row[dark()][c]);
  	}
 diff --git a/firmware/quadrants/descents_names.h b/firmware/quadrants/descents_names.h
-index c60678d..52d14ce 100644
+index c60678d..050f958 100644
 --- a/firmware/quadrants/descents_names.h
 +++ b/firmware/quadrants/descents_names.h
-@@ -146,3 +146,9 @@
+@@ -146,3 +146,13 @@
  #define gl_world_style d_gl_world_style
  #define gl_xp_info d_gl_xp_info
  #define gl_xp_sec d_gl_xp_sec
++#define gl_tail_dial d_gl_tail_dial
++#define gl_tail_in d_gl_tail_in
++#define gl_tail_split d_gl_tail_split
++#define gl_tail_who d_gl_tail_who
 +#define gl_tune d_gl_tune
 +#define gl_tune_g d_gl_tune_g
 +#define gl_tune_units d_gl_tune_units
@@ -699,10 +703,10 @@ index ac48479..b951fdb 100644
  /* (their Glag channel only holds a light voice, silent) */
 diff --git a/firmware/quadrants/tune.c b/firmware/quadrants/tune.c
 new file mode 100644
-index 0000000..de3927f
+index 0000000..654b726
 --- /dev/null
 +++ b/firmware/quadrants/tune.c
-@@ -0,0 +1,605 @@
+@@ -0,0 +1,611 @@
 +/* SPDX-License-Identifier: MIT
 + * tune.h: how. Each hook does nothing for a part nobody has touched, so an untouched harbor is the firmware's to the sample. */
 +#include "qd_core.h"
@@ -1253,10 +1257,9 @@ index 0000000..de3927f
 +static void through(int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v)
 +{
 +	tune_eq *t = q < 0 ? 0 : &U.eq[q];
-+	if (!t || !te_tick(t)) {
-+		mix(hl, hr, e, v);
-+		return;
-+	}
++	const int on = t && te_tick(t), src = 5 + q;    /* (0 to 3 are Glag's channels: tune_filter.h) */
++	const float g = on ? t->g : 1.0f;
++	gl_tail_dial(src, on ? t->gt : 1.0f, 1.0f, 1.0f, on && t->lpt < 8800.0f ? t->lpt : 0.0f, on && t->hpt >= 10.0f ? t->hpt : 0.0f);
 +	float was[4][24], *to[4] = {hl, hr, e, v};
 +	for (int j = 0; j < 4; j++)
 +		for (int i = 0; i < 24; i++)
@@ -1264,11 +1267,13 @@ index 0000000..de3927f
 +	mix(hl, hr, e, v);
 +	/* (the sends take every other sample: the same cuts, by a copy of the filter that runs on their own) */
 +	static tune_eq side_[4][2];
-+	for (int j = 0; j < 4; j++) {
-+		tune_eq *u = j < 2 ? t : &side_[q][j - 2];
-+		if (j > 1) {
++	for (int j = on ? 0 : 2; j < 4; j++) {
++		tune_eq *u = !on ? 0 : j < 2 ? t : &side_[q][j - 2];
++		if (on && j > 1) {
 +			const float s1 = u->s1[0], s2 = u->s2[0], l = u->l[0];
++			const unsigned char w = u->warm[0];
 +			*u = *t;
++			u->warm[0] = t->lp_on ? w : 0;
 +			u->s1[0] = s1;
 +			u->s2[0] = s2;
 +			u->l[0] = l;
@@ -1276,11 +1281,16 @@ index 0000000..de3927f
 +		float d[24];
 +		for (int i = 0; i < 24; i++)
 +			d[i] = to[j][i] - was[j][i];
-+		te_run(u, j & 1 && j < 2, d, 24);
-+		for (int i = 0; i < 24; i++)
-+			to[j][i] = was[j][i] + d[i];
++		if (on)
++			te_run(u, j & 1 && j < 2, d, 24);
++		if (j > 1)
++			gl_tail_in(src, j - 2, d, 24, j == 2 ? 1.0f : 0.0f, j == 3 ? 1.0f : 0.0f, g, 1.0f, 1.0f, u);
++		if (on)
++			for (int i = 0; i < 24; i++)
++				to[j][i] = was[j][i] + d[i];
 +	}
-+	te_done(t);
++	if (on)
++		te_done(t);
 +}
 +void tune_around(int src, int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v)
 +{
@@ -1521,20 +1531,21 @@ index 0000000..2558172
 +}
 diff --git a/firmware/quadrants/tune_filter.h b/firmware/quadrants/tune_filter.h
 new file mode 100644
-index 0000000..e43cfcb
+index 0000000..531927a
 --- /dev/null
 +++ b/firmware/quadrants/tune_filter.h
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,114 @@
 +/* SPDX-License-Identifier: MIT
 + * The tuning page's filter: a high cut (12 dB an octave) and a low cut (6), with a gain, 24 samples at 24 kHz. */
 +#ifndef TUNE_FILTER_H
 +#define TUNE_FILTER_H
++#define TE_GLIDE 0.1f                   /* a ms: there in some 20 ms */
 +typedef struct {
 +	float g, gt;                    /* the gain, and where it is going */
 +	float lp, lpt, hp, hpt;         /* the cuts in Hz; 9000 and up, 0: none */
 +	float a1, a2, a3, h;            /* from them */
 +	float s1[2], s2[2], l[2];
-+	unsigned char on, lp_on, hp_on;
++	unsigned char on, lp_on, hp_on, warm[2];        /* warm: the high cut has begun, from what sounded just then */
 +} tune_eq;
 +static inline float te_tan(float x) { return x * (15.0f - x * x) / (15.0f - 6.0f * x * x); }
 +static inline void te_set(tune_eq *q, float g, float lp, float hp)
@@ -1551,13 +1562,13 @@ index 0000000..e43cfcb
 +			q->s1[i] = q->s2[i] = q->l[i] = 0.0f;
 +	}
 +}
-+/* each ms, before its sides: the settings glide there in some 20 ms. 0: it does nothing */
++/* each ms, before its sides: the settings glide. 0: it does nothing */
 +static inline int te_tick(tune_eq *q)
 +{
 +	if (!q->on)
 +		return 0;
-+	q->lp += (q->lpt - q->lp) * 0.06f;
-+	q->hp += (q->hpt - q->hp) * 0.06f;
++	q->lp += (q->lpt - q->lp) * TE_GLIDE;
++	q->hp += (q->hpt - q->hp) * TE_GLIDE;
 +	if (q->lpt >= 9000.0f && q->lp > 8800.0f)
 +		q->lp = 9000.0f;
 +	if (q->hpt == 0.0f && q->hp < 12.0f)
@@ -1575,6 +1586,8 @@ index 0000000..e43cfcb
 +	}
 +	q->lp_on = l;
 +	q->hp_on = h;
++	if (!l)
++		q->warm[0] = q->warm[1] = 0;
 +	const float d = q->gt - q->g;
 +	if (!l && !h && d < 1e-4f && d > -1e-4f && q->gt == 1.0f) {
 +		q->g = 1.0f;
@@ -1586,8 +1599,14 @@ index 0000000..e43cfcb
 +}
 +static inline void te_run(tune_eq *q, int side, float *x, int n)
 +{
-+	const float g0 = q->g, dg = (q->gt - q->g) * 0.06f / (float)n;
++	const float g0 = q->g, dg = (q->gt - q->g) * TE_GLIDE / (float)n;
 +	float g = g0, s1 = q->s1[side], s2 = q->s2[side], l = q->l[side];
++	const float in = !q->warm[side] && q->lp_on ? 1.0f / (float)n : 0.0f;        /* it begins: from what sounds, and over this ms */
++	if (in > 0.0f) {
++		s1 = 0.0f;
++		s2 = x[0] - l;
++	}
++	q->warm[side] = q->lp_on;
 +	for (int i = 0; i < n; i++) {
 +		float y = x[i];
 +		if (q->hp_on) {
@@ -1598,7 +1617,7 @@ index 0000000..e43cfcb
 +			const float v3 = y - s2, v1 = q->a1 * s1 + q->a2 * v3, v2 = s2 + q->a2 * s1 + q->a3 * v3;
 +			s1 = 2.0f * v1 - s1;
 +			s2 = 2.0f * v2 - s2;
-+			y = v2;
++			y = in > 0.0f ? y + (v2 - y) * in * (float)(i + 1) : v2;
 +		}
 +		g += dg;
 +		x[i] = y * g;
@@ -1616,14 +1635,26 @@ index 0000000..e43cfcb
 +		q->hp = q->hpt;
 +	}
 +}
-+static inline void te_done(tune_eq *q) { q->g += (q->gt - q->g) * 0.06f; }
++/* ---- what still rings follows the dials: tune_glag.h, tune_glag2.h ---- */
++#define TT_SRC 20                       /* sources: the four channels, unless gl_tail_who() says otherwise, and whatever comes in by gl_ext_pre */
++#define TT_B 5
++/* x, n samples of source s at 24 kHz (side: 0, or 1 for a second signal of its own), dials and all, as they go into the echo at ke and into the reverb at kv; of
++ * that its dials are gain, se, sv and q's cuts */
++void gl_tail_in(int s, int side, const float *x, int n, float ke, float kv, float gain, float se, float sv, const tune_eq *q);
++/* where a source's dials are now (a channel's own are known) */
++void gl_tail_dial(int s, float gain, float se, float sv, float lp, float hp);
++/* channel c is source s */
++void gl_tail_who(int c, int s);
++/* n play as one, as source s: whose, how much of its sound is each one's, and the level each has within it */
++void gl_tail_split(int s, int n, const int *who, const float *share, const float *dial);
++static inline void te_done(tune_eq *q) { q->g += (q->gt - q->g) * TE_GLIDE; }
 +#endif
 diff --git a/firmware/quadrants/tune_glag.h b/firmware/quadrants/tune_glag.h
 new file mode 100644
-index 0000000..19250cd
+index 0000000..eac9b15
 --- /dev/null
 +++ b/firmware/quadrants/tune_glag.h
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,62 @@
 +/* The tuning page's hands on a Glag, in glag_engine.c: each channel's gain and cuts after its instrument and before its
 + * pan and sends, a little more or less of its tone and sends, and what it is doing. Never in the firmware. */
 +#include "tune_filter.h"
@@ -1631,7 +1662,11 @@ index 0000000..19250cd
 +static float te_echo[GL_NCH], te_verb[GL_NCH], te_tone[GL_NCH], te_g[GL_NCH];
 +static float te_seen[GL_NCH];
 +static int te_krot;                     /* the Kit's drums trade places, 0..2 */
-+static int te_wipe;                     /* ms: 50 to 11 the echo and the reverb go, at 10 they are emptied, and to 0 they come back */
++static const int te_wipe = 1;           /* (te_wiped() has the echo and the reverb to itself, every ms) */
++static int te_wc;                       /* ms: 50 to 11 they go, at 10 they are emptied, and to 0 they come back */
++/* What rings in the echo and the reverb went in at its part's dials as they were. So that a dial is heard at once: in five bands, how much of what comes back is
++ * whose, and what it would be at the dials as they are now (tune_glag2.h). While nothing is turned this is 1, and does nothing */
++static int tt_who[GL_NCH] = {0, 1, 2, 3};
 +void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
 +void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute)
 +{
@@ -1650,6 +1685,17 @@ index 0000000..19250cd
 +/* what channel c would be mixed at, whether or not it is muted here */
 +float gl_tune_g(int c);
 +float gl_tune_g(int c) { return te_g[c & 3]; }
++/* a channel's send, as its dial has it: all of it where the patch is made from dials (TT_SENDS), and otherwise only what the dial adds to it, as a factor: what
++ * the piece itself does with its sends is no dial, and rings as it went in */
++static float te_send(float own, float add)
++{
++	const float x = clampf(own + add, 0.0f, 1.0f);
++#ifdef TT_SENDS
++	return x;
++#else
++	return add == 0.0f ? 1.0f : x / (own > 0.02f ? own : 0.02f);
++#endif
++}
 +/* how loud channel c has been since the last look */
 +static void te_look(int c, const float *x, int n)
 +{
@@ -1657,6 +1703,8 @@ index 0000000..19250cd
 +		const float a = (x[i] < 0.0f ? -x[i] : x[i]) * te_g[c];
 +		te_seen[c] = a > te_seen[c] ? a : te_seen[c];
 +	}
++	const float es = clampf(P.ch[c][CP_ECHO] + te_echo[c], 0.0f, 1.0f), vs = clampf(P.ch[c][CP_VERB] + te_verb[c], 0.0f, 1.0f);
++	gl_tail_in(tt_who[c], 0, x, n, 4.0f * te_g[c] * es, 4.0f * te_g[c] * vs, te_ch[c].on ? te_ch[c].g : 1.0f, te_send(P.ch[c][CP_ECHO], te_echo[c]), te_send(P.ch[c][CP_VERB], te_verb[c]), &te_ch[c]);
 +}
 +float gl_tune_seen(int c);
 +float gl_tune_seen(int c)
@@ -1667,14 +1715,14 @@ index 0000000..19250cd
 +}
 +/* another instrument: what the echo and the reverb still have of the old one goes */
 +void gl_tune_wipe(void);
-+void gl_tune_wipe(void) { te_wipe = te_wipe > 10 ? te_wipe : 50; }
++void gl_tune_wipe(void) { te_wc = te_wc > 10 ? te_wc : 50; }
 +static void te_wiped(const float *dl, const float *dr, float *l, float *r);
 diff --git a/firmware/quadrants/tune_glag2.h b/firmware/quadrants/tune_glag2.h
 new file mode 100644
-index 0000000..d06e5c3
+index 0000000..7f83cd5
 --- /dev/null
 +++ b/firmware/quadrants/tune_glag2.h
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,213 @@
 +/* (at the end of glag_engine.c) the notes that ring on a channel, a string counted as one */
 +int gl_tune_units(int ch);
 +int gl_tune_units(int ch)
@@ -1694,14 +1742,184 @@ index 0000000..d06e5c3
 +}
 +int gl_tune_voice(int ch);
 +int gl_tune_voice(int ch) { return CH[ch & 3].voice; }
++/* ---- the tail follows the dials ---- */
++#define TT_MS 4                         /* a step */
++#define TT_N 1024                       /* steps of the echo's tape: 4 s */
++static struct {
++	float lp[TT_SRC][2][TT_B - 1];
++	float in[TT_SRC][2][TT_B], a[2][TT_B];                          /* this step's, into the echo and the reverb: as if every dial were at 1, and as it went in */
++	float dial[TT_SRC][2][TT_B];                                    /* the dials now */
++	float y[TT_SRC][TT_B][TT_N], ya[TT_B][TT_N];                    /* on the tape */
++	float re[TT_SRC][TT_B], rv[TT_SRC][TT_B], ra[TT_B];             /* in the reverb, by the echo and straight */
++	float g[TT_B], gt[TT_B], s[2][TT_B - 1];
++	struct { int n, who[TT_SRC]; float share[TT_SRC], dial[TT_SRC]; } split[TT_SRC];
++	int at, ms, begun;
++	uint8_t on[TT_SRC];
++} tt;
++static const float TT_K[TT_B - 1] = {0.0510f, 0.1453f, 0.3593f, 0.6921f};      /* one pole at 200, 600, 1700, 4500 Hz, of 24000 */
++static const float TT_HZ[TT_B] = {90.0f, 350.0f, 1000.0f, 2800.0f, 6500.0f};
++/* by band: what a ms of the reverb gives back of what it holds, and how much shorter than it says it rings, as it is and by the second (t/tailcal.c) */
++static const float TT_RV[TT_B][3] = {{0.0015f, 1.1f, 0.0f}, {0.0011f, 1.17f, 0.013f}, {0.00055f, 1.2f, 0.034f}, {0.00016f, 1.15f, 0.062f}, {0.00003f, 1.05f, 0.083f}};
++static float tt_cut(int b, float lp, float hp)          /* 0: no such cut */
++{
++	float h = 1.0f;
++	if (lp > 0.0f) {
++		const float r = TT_HZ[b] / lp;
++		h /= 1.0f + r * r * r * r;
++	}
++	return hp > 0.0f ? h * TT_HZ[b] * TT_HZ[b] / (TT_HZ[b] * TT_HZ[b] + hp * hp) : h;
++}
++void gl_tail_in(int s, int side, const float *x, int n, float ke, float kv, float gain, float se, float sv, const tune_eq *q)
++{
++	float e[TT_B] = {0}, *lp = tt.lp[s][side];
++	for (int i = 0; i < n; i++) {
++		float was = 0.0f;
++		for (int b = 0; b < TT_B - 1; b++) {
++			lp[b] += TT_K[b] * (x[i] - lp[b]);
++			const float y = lp[b] - was;
++			e[b] += y * y;
++			was = lp[b];
++		}
++		e[TT_B - 1] += (x[i] - was) * (x[i] - was);
++	}
++	const float cl = q && q->on && q->lp_on ? q->lp : 0.0f, ch = q && q->on && q->hp_on ? q->hp : 0.0f, k[2] = {ke * ke, kv * kv}, d[2] = {gain * gain * se * se, gain * gain * sv * sv};
++	const int m = tt.split[s].n;
++	for (int b = 0; b < TT_B; b++) {
++		const float h = tt_cut(b, cl, ch);
++		for (int j = 0; j < 2; j++) {
++			const float in = e[b] * k[j], at = d[j] * h;
++			if (at < 1e-7f)
++				continue;
++			tt.a[j][b] += in;
++			if (!m)
++				tt.in[s][j][b] += in / at;
++			for (int i = 0; i < m; i++) {
++				const float w = tt.split[s].dial[i];
++				if (w > 1e-4f)
++					tt.in[tt.split[s].who[i]][j][b] += in * tt.split[s].share[i] / (at * w * w);
++			}
++		}
++	}
++	tt.on[s] = 1;
++	for (int i = 0; i < m; i++)
++		tt.on[tt.split[s].who[i]] = 1;
++}
++void gl_tail_dial(int s, float gain, float se, float sv, float lp, float hp)
++{
++	const float a = gain * gain * se * se, v = gain * gain * sv * sv;
++	const int m = tt.split[s].n;
++	for (int b = 0; b < TT_B; b++) {
++		const float h = tt_cut(b, lp, hp);
++		if (!m) {
++			tt.dial[s][0][b] = a * h;
++			tt.dial[s][1][b] = v * h;
++		}
++		for (int i = 0; i < m; i++) {
++			const float w = tt.split[s].dial[i] * tt.split[s].dial[i];
++			tt.dial[tt.split[s].who[i]][0][b] = a * h * w;
++			tt.dial[tt.split[s].who[i]][1][b] = v * h * w;
++		}
++	}
++}
++void gl_tail_who(int c, int s) { tt_who[c & 3] = s; }
++void gl_tail_split(int s, int n, const int *who, const float *share, const float *dial)
++{
++	tt.split[s].n = n;
++	for (int i = 0; i < n; i++) {
++		tt.split[s].who[i] = who[i];
++		tt.split[s].share[i] = share[i];
++		tt.split[s].dial[i] = dial[i];
++	}
++}
++static void tt_step(void)
++{
++	const int long_ = (int)(tp.len * (1.0f / (8.0f * TT_MS)) + 0.5f), one = w_pingpong || tp.string;
++	const int l = long_ < 1 ? 1 : long_ > TT_N - 1 ? TT_N - 1 : long_, h_ = (int)((w_pingpong ? 0.5f : 0.75f) * (float)l), h = h_ < 1 ? 1 : h_;
++	const float f1 = one ? tp.fb * tp.fb : 0.36f * tp.fb * tp.fb, f2 = one ? 0.0f : 0.16f * tp.fb * tp.fb;
++	const float dec = clampf(0.75f + 0.22f * rv.last_rv, 0.0f, 0.975f), rt = 3.0f * 0.725f / (-4.0f * flog2(dec) * 0.30103f) * (rv.d ? rv.d->rt_k : 1.0f);
++	const float em = tp.mix * tp.mix;
++	float keep[TT_B], back[TT_B];
++	for (int b = 0; b < TT_B; b++) {
++		keep[b] = fexp2(-19.93f * 0.001f * (float)TT_MS * (TT_RV[b][1] + TT_RV[b][2] * rt) / (rt > 0.1f ? rt : 0.1f));
++		back[b] = TT_RV[b][0] * (float)TT_MS;
++	}
++	const int at = tt.at = (tt.at + 1) % TT_N, il = (at + TT_N - l) % TT_N, ih = (at + TT_N - h) % TT_N;
++	for (int c = 0; c < GL_NCH; c++) {
++		const tune_eq *q = &te_ch[c];
++		gl_tail_dial(tt_who[c], q->on ? q->gt : 1.0f, te_send(P.ch[c][CP_ECHO], te_echo[c]), te_send(P.ch[c][CP_VERB], te_verb[c]),
++			q->on && q->lpt < 8800.0f ? q->lpt : 0.0f, q->on && q->hpt >= 10.0f ? q->hpt : 0.0f);
++	}
++	float num[TT_B] = {0};
++	for (int s = 0; s < TT_SRC; s++) {
++		if (!tt.on[s])
++			continue;
++		for (int b = 0; b < TT_B; b++) {
++			float *y = tt.y[s][b];
++			const float o = y[il] + y[ih];
++			y[at] = tt.in[s][0][b] + f1 * y[il] + f2 * y[ih];
++			tt.re[s][b] = tt.re[s][b] * keep[b] + 0.0625f * o;
++			tt.rv[s][b] = tt.rv[s][b] * keep[b] + 0.25f * tt.in[s][1][b];
++			num[b] += tt.dial[s][0][b] * (em * o + back[b] * tt.re[s][b]) + tt.dial[s][1][b] * back[b] * tt.rv[s][b];
++			tt.in[s][0][b] = tt.in[s][1][b] = 0.0f;
++		}
++	}
++	for (int b = 0; b < TT_B; b++) {
++		float *y = tt.ya[b];
++		const float o = y[il] + y[ih];
++		y[at] = tt.a[0][b] + f1 * y[il] + f2 * y[ih];
++		tt.ra[b] = tt.ra[b] * keep[b] + 0.0625f * o + 0.25f * tt.a[1][b];
++		tt.a[0][b] = tt.a[1][b] = 0.0f;
++		const float den = em * o + back[b] * tt.ra[b], r = den > 1e-12f ? num[b] / den : 1.0f;
++		tt.gt[b] = r > 0.985f && r < 1.015f ? 1.0f : __builtin_sqrtf(r > 9.0f ? 9.0f : r < 0.0f ? 0.0f : r);
++	}
++}
 +static void te_wiped(const float *dl, const float *dr, float *l, float *r)
 +{
-+	const int t = te_wipe--;
++	if (!tt.begun) {
++		tt.begun = 1;
++		for (int b = 0; b < TT_B; b++)
++			tt.g[b] = tt.gt[b] = 1.0f;
++	}
++	if (++tt.ms >= TT_MS) {
++		tt.ms = 0;
++		tt_step();
++	}
++	int still = 1;
++	float dg[TT_B], g[TT_B];
++	for (int b = 0; b < TT_B; b++) {
++		const float d = tt.gt[b] - (g[b] = tt.g[b]);
++		tt.g[b] = d < 0.002f && d > -0.002f ? tt.gt[b] : g[b] + 0.12f * d;
++		dg[b] = (tt.g[b] - g[b]) * (1.0f / (float)VSUB);
++		still &= g[b] == 1.0f && tt.g[b] == 1.0f;
++	}
++	for (int j = 0; j < 2; j++) {
++		const float *d = j ? dr : dl;
++		float *x = j ? r : l, *s = tt.s[j], k[TT_B];
++		for (int b = 0; b < TT_B; b++)
++			k[b] = g[b];
++		for (int i = 0; i < (int)VSUB; i++) {
++			const float w = x[i] - d[i];
++			float was = 0.0f, y = 0.0f;
++			for (int b = 0; b < TT_B - 1; b++) {
++				s[b] += TT_K[b] * (w - s[b]);
++				k[b] += dg[b];
++				y += k[b] * (s[b] - was);
++				was = s[b];
++			}
++			k[TT_B - 1] += dg[TT_B - 1];
++			y += k[TT_B - 1] * (w - was);
++			if (!still)
++				x[i] = d[i] + y;
++		}
++	}
++	if (!te_wc)
++		return;
++	const int t = te_wc--;
 +	const float a = t > 10 ? (float)(t - 10) * (1.0f / 40.0f) : (float)(10 - t) * 0.1f, b = t > 10 ? (float)(t - 11) * (1.0f / 40.0f) : (float)(11 - t) * 0.1f;
 +	for (int i = 0; i < (int)VSUB; i++) {
-+		const float g = a + (b - a) * (float)i * (1.0f / (float)VSUB);
-+		l[i] = dl[i] + (l[i] - dl[i]) * g;
-+		r[i] = dr[i] + (r[i] - dr[i]) * g;
++		const float w = a + (b - a) * (float)i * (1.0f / (float)VSUB);
++		l[i] = dl[i] + (l[i] - dl[i]) * w;
++		r[i] = dr[i] + (r[i] - dr[i]) * w;
 +	}
 +	if (t == 11) {
 +		memset(tape, 0, sizeof tape);
@@ -1711,6 +1929,11 @@ index 0000000..d06e5c3
 +		memset(rv.ul, 0, sizeof rv.ul);
 +		memset(rv.ur, 0, sizeof rv.ur);
 +		tp.acc = tp.lp = tp.hp = tp.l0 = tp.r0 = tp.l1 = tp.r1 = 0.0f;
++		memset(tt.y, 0, sizeof tt.y);
++		memset(tt.ya, 0, sizeof tt.ya);
++		memset(tt.re, 0, sizeof tt.re);
++		memset(tt.rv, 0, sizeof tt.rv);
++		memset(tt.ra, 0, sizeof tt.ra);
 +	}
 +}
 diff --git a/firmware/quadrants/tune_match.h b/firmware/quadrants/tune_match.h
@@ -1736,10 +1959,10 @@ index 0000000..4597d32
 +	{1.2f, 6.3f, -0.4f, 1.5f, 1.5f, 12.6f, -9.9f, 3.4f, -1.4f, 3.4f, 3.4f, 3.4f, 3.4f, 3.4f, 10.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -5.1f, 0.0f, -20.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -8.4f, -6.9f, -16.6f, -11.4f, -6.1f, -12.5f, -0.7f, -1.9f, -4.7f, -9.3f, -6.4f, -5.5f, -5.3f, -11.2f, -6.8f, -7.4f, 2.0f, -8.4f, -8.6f, -11.6f, -9.0f, -4.1f}};
 diff --git a/firmware/quadrants/web/build_tuner.sh b/firmware/quadrants/web/build_tuner.sh
 new file mode 100644
-index 0000000..7e2157f
+index 0000000..1c9e854
 --- /dev/null
 +++ b/firmware/quadrants/web/build_tuner.sh
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,32 @@
 +#!/bin/sh
 +# SPDX-License-Identifier: MIT
 +# The page: the firmware's own C files as WebAssembly, inside one HTML file.
@@ -1764,6 +1987,10 @@ index 0000000..7e2157f
 +import glob, json, os
 +fix = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob("tuner_fix/*.json")}     # (tuner_level.js, then trimmed: at most +8 dB, +4 for low ones, struck pads 3 dB less)
 +page = page.replace("@@HAS@@", open("tuner_has.json").read().strip())     # (tuner_has.js)
++reach = {int(l.split()[0]): [max(200, int(x)) for x in l.split()[1:]] for l in open("reach.txt")}     # (living_lfo/tuner/t/reach.c)
++for r in reach.values():
++    for i in range(len(r) - 2, -1, -1): r[i] = r[i] if r[i] > 200 or r[i + 1] < 700 else round(r[i + 1] / 1.7)
++page = page.replace("@@REACH@@", "{" + ",".join(f"{i}:[{','.join(map(str, r))}]" for i, r in sorted(reach.items())) + "}")
 +page = page.replace("@@FIX@@", json.dumps(fix, separators=(",", ":"), sort_keys=True))
 +open("buildt/tuner.html", "w").write(page.replace("@@WASM@@", base64.b64encode(open("buildt/tuner.wasm", "rb").read()).decode()))
 +P
@@ -1855,6 +2082,101 @@ index 2c5aed5..1bf4426 100644
 +EXPORT float qw_est(int i) { return est_get(i); }
 +EXPORT float qw_guess(int q, int v, int kit) { return est_guess(q, v, kit); }
 +#endif
+diff --git a/firmware/quadrants/web/reach.txt b/firmware/quadrants/web/reach.txt
+new file mode 100644
+index 0000000..9b1ee0b
+--- /dev/null
++++ b/firmware/quadrants/web/reach.txt
+@@ -0,0 +1,89 @@
++0 352 844 2086
++1 984 2156 3398
++2 188 352 844
++3 23 844 1336
++4 586 1406 2156
++5 352 844 2086
++6 8812 8648 7617
++7 328 656 844
++8 539 1242 1898
++9 211 516 1242
++10 23 2672 844
++11 609 1102 2719
++12 609 562 984
++13 1641 1805 2086
++14 352 820 1266
++16 609 984 1242
++17 188 352 445
++18 1664 2461 3328
++19 1781 2133 2508
++20 398 633 1242
++21 1242 1805 2086
++22 4430 4266 3750
++23 6773 6750 5836
++27 23 656 1266
++28 375 492 445
++29 94 188 445
++30 469 844 1242
++31 1453 1477 1641
++32 4266 4008 3750
++34 562 820 844
++35 258 281 633
++36 562 820 1242
++37 820 1008 1242
++38 1805 516 1242
++40 281 656 445
++42 23 328 492
++43 773 1125 1312
++44 773 984 1641
++101 375 820 1242
++102 4359 1828 3023
++103 656 1477 2109
++104 492 516 914
++105 680 1500 2906
++106 656 1477 3328
++107 703 1641 3680
++108 8461 5625 1664
++109 3445 1805 3352
++110 2859 352 820
++111 422 1008 2508
++200 6281
++201 5438
++202 2859
++203 4312
++204 4266
++205 5578
++206 6984
++207 4852
++208 6516
++209 5602
++210 6211
++211 4219
++212 5367
++213 7008
++214 4758
++220 9188
++221 7852
++222 10547
++230 3328
++231 10195
++232 9445
++233 9398
++234 6234
++235 9305
++236 1078
++237 7359
++238 6188
++239 10125
++240 3539
++241 1805
++242 7125
++243 9516
++244 9141
++245 9656
++246 10828
++247 5367
++248 9562
++249 9891
++250 3281
++251 7547
 diff --git a/firmware/quadrants/web/tuner_fix/0.json b/firmware/quadrants/web/tuner_fix/0.json
 new file mode 100644
 index 0000000..3df4b11
@@ -2068,10 +2390,10 @@ index 0000000..4aa2694
 + fs.writeFileSync(__dirname+`/tuner_fix/${set}.json`,JSON.stringify(out));}
 diff --git a/firmware/quadrants/web/tuner_page.html b/firmware/quadrants/web/tuner_page.html
 new file mode 100644
-index 0000000..1029af3
+index 0000000..d5787f9
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_page.html
-@@ -0,0 +1,715 @@
+@@ -0,0 +1,733 @@
 +<!DOCTYPE html>
 +<html lang="en">
 +<head>
@@ -2417,6 +2739,13 @@ index 0000000..1029af3
 +}
 +function change(q, d, key) { commit(key); original = false; write(set, q, { ...part(set, q), ...d }); sendSet(set); after(q); }
 +function after() { show(); weigh(); remember(); }
++/* a slider: the sound first, at once, and its own number; all the rest of the page once the hand rests */
++let resting = 0, kept = 0;
++function turn(t, s, x) {
++  const k = s[0], q = t.q, was = part(set, q), v = from(s, t, x); if (v === was[k]) return;
++  commit(k + q); original = false; write(set, q, { ...was, [k]: v }); sendSet(set); put("o" + k + q, s[7](v));
++  est.id++; clearTimeout(due); clearTimeout(resting); resting = setTimeout(() => { resting = 0; show(); if (owed || k === "len" || k === "tone" || k === "chr" || ((k === "lp" || k === "hp") && !was[k] !== !v)) weigh(); }, 180); clearTimeout(kept); kept = setTimeout(remember, 250);
++}
 +function back(from, to) {
 +  if (!from.length) return;
 +  to.push(snap()); stamp = ["", 0];
@@ -2430,13 +2759,22 @@ index 0000000..1029af3
 +$("reset").addEventListener("click", () => { commit(""); original = false; delete E[set]; sendSet(set); after(); });
 +
 +/* ---- the four parts ---- */
-+const LO = Math.log(200), HI = Math.log(9000), toLp = (x) => x >= 100 ? 0 : Math.round(Math.exp(LO + (HI - LO) * x / 100) / 10) * 10, ofLp = (v) => v ? Math.round(100 * (Math.log(v) - LO) / (HI - LO)) : 100;
-+const HL = Math.log(40), HH = Math.log(2000), toHp = (x) => x <= 0 ? 0 : Math.round(Math.exp(HL + (HH - HL) * x / 100) / 5) * 5, ofHp = (v) => v ? Math.max(1, Math.round(100 * (Math.log(v) - HL) / (HH - HL))) : 0;
++/* the cuts' sliders go only where the player has something to cut: from as high as it reaches (measured on side C's page) down to its lowest, and the other way round */
++const REACH = @@REACH@@, RANGE = { line: [60, 72], bass: [38, 46], chords: [54, 64] };
++function span(t, p) {
++  const id = t.type === "drums" ? 200 + p.k : p.v < 0 ? t.pre : p.v, [mid, high] = RANGE[t.type] || [54, 66], oct = 12 * p.oct, r = (t.type === "drums" ? p.k >= 0 : t.type !== "tex") && REACH[id] || [8000], f = t.type === "drums" ? 60 : 440 * Math.pow(2, (mid + oct - 69) / 12), at = clamp((high + oct - 36) / 16, 0, 2), k = Math.min(1, Math.floor(at)), top = r.length < 3 ? r[0] : r[k] * Math.pow(r[k + 1] / r[k], at - k);
++  const hi = clamp(1.2 * top, 5 * f, 9000), lo = clamp(0.8 * f, 65, 0.25 * hi); return { lp: [lo, hi], hp: [clamp(0.6 * f, 30, 400), clamp(8 * f, 700, 3500)] };
++}
++const near3 = (v) => { const d = v >= 1000 ? 50 : v >= 200 ? 10 : 5; return Math.round(v / d) * d; };
++const toCut = (k, t, p, x) => { const [a, b] = span(t, p)[k]; return k === "lp" ? x >= 100 ? 0 : near3(a * Math.pow(b / a, x / 99)) : x <= 0 ? 0 : near3(a * Math.pow(b / a, (x - 1) / 99)); };
++const ofCut = (k, t, p) => { const v = p[k]; if (!v) return k === "lp" ? 100 : 0; const [a, b] = span(t, p)[k], x = 99 * Math.log(v / a) / Math.log(b / a); return k === "lp" ? clamp(Math.round(x), 0, 99) : clamp(Math.round(1 + x), 1, 100); };
 +const hz = (v) => v >= 1000 ? (v / 1000).toFixed(1) + " kHz" : v + " Hz", sg = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d), pct = (v) => v ? sg(v * 100) + "%" : "as it is";
 +/* a slider: field, name, least, most, step, to the slider, from it, in words */
-+const SL = [["g", "Volume", -24, 12, 0.5, (v) => v, (x) => x, (v) => v ? sg(v, 1) + " dB" : "as it is"], ["lp", "High cut", 0, 100, 1, ofLp, toLp, (v) => v ? "above " + hz(v) : "off"], ["hp", "Low cut", 0, 100, 1, ofHp, toHp, (v) => v ? "below " + hz(v) : "off"]];
++const SL = [["g", "Volume", -24, 12, 0.5, (v) => v, (x) => x, (v) => v ? sg(v, 1) + " dB" : "as it is"], ["lp", "High cut", 0, 100, 1, null, null, (v) => v ? "above " + hz(v) : "off"], ["hp", "Low cut", 0, 100, 1, null, null, (v) => v ? "below " + hz(v) : "off"]];
 +const MORE = [["tone", "Brightness"], ["len", "Length"], ["echo", "Echo"], ["verb", "Room"]].map(([k, n]) => [k, n, -60, 60, 2, (v) => Math.round(v * 100), (x) => x / 100, pct]);
 +const CHR = ["chr", "Character", -2, 100, 2, (v) => v < 0 ? -2 : Math.round(v * 100), (x) => x < 0 ? -1 : x / 100, (v) => v < 0 ? "its own" : Math.round(v * 100) + "%"];
++/* what a slider at x sets, and where a setting puts it */
++const from = ([k, , , , , , un], t, x) => k === "lp" || k === "hp" ? toCut(k, t, part(set, t.q), x) : un(x), onto = ([k, , , , , to], t, p) => k === "lp" || k === "hp" ? ofCut(k, t, p) : to(p[k]);
 +const slidersOf = (t) => [...SL, ...(t.type === "tex" ? [] : MORE), ...(t.type === "drums" || t.type === "tex" ? [] : [CHR])];
 +const choices = (t) => t.type === "drums" ? KITS : t.type === "tex" ? [["Textures", up(5)]] : t.type === "chords" && !t.desc ? [["Quadrants’ light pads", up(11).map((i) => 101 + i)], ...GROUPS] : GROUPS;
 +/* (an instrument that never sounds on this part here is not offered) */
@@ -2473,7 +2811,7 @@ index 0000000..1029af3
 +    const q = t.q, list = choices(t).flatMap(([, l]) => l).filter((v) => heardAs(t, v)), k = fk(t), to = (v) => change(q, { [k]: v }), step = (d) => { const l = [-1, ...list], i = l.indexOf(part(set, q)[k]); to(l[(i + d + l.length) % l.length]); };
 +    $("i" + q).addEventListener("change", (e) => to(+e.target.value)); $("b" + q).addEventListener("click", () => step(-1)); $("a" + q).addEventListener("click", () => step(1));
 +    $("d" + q).addEventListener("click", () => shuffle([t], true)); $("l" + q).addEventListener("click", () => { const n = set + "." + q; if (locks[n]) delete locks[n]; else locks[n] = 1; show(); remember(); });
-+    for (const [f_, , , , , , un] of slidersOf(t)) $(f_ + q).addEventListener("input", (e) => change(q, { [f_]: un(+e.target.value) }, f_ + q));
++    for (const s of slidersOf(t)) $(s[0] + q).addEventListener("input", (e) => turn(t, s, +e.target.value));
 +    $("m" + q).addEventListener("click", () => change(q, { m: part(set, q).m ? 0 : 1 })); $("so" + q).addEventListener("click", () => { solo = solo === q ? -1 : q; sendSet(set); show(); });
 +    $("r" + q).addEventListener("click", () => change(q, ZERO));
 +    for (const n of ["rot", "turn", "oct"]) if ($(n + q)) $(n + q).addEventListener("input", (e) => change(q, { [n]: +e.target.value }, n === "turn" ? n + q : ""));
@@ -2482,7 +2820,7 @@ index 0000000..1029af3
 +}
 +/* the blows far away, in the three harbors that have them */
 +$("ham").innerHTML = `<div><h2 id="n4">Far hammer</h2><p>One blow at a distance, now and then.</p></div>${slide({ q: 4 }, SL[0])}<button class="pb" type="button" id="m4" aria-label="Mute the far hammer">Mute</button>`;
-+$("g4").addEventListener("input", (e) => change(4, { g: +e.target.value }, "g4")); $("m4").addEventListener("click", () => change(4, { m: part(set, 4).m ? 0 : 1 }));
++$("g4").addEventListener("input", (e) => turn({ q: 4 }, SL[0], +e.target.value)); $("m4").addEventListener("click", () => change(4, { m: part(set, 4).m ? 0 : 1 }));
 +/* what the harbor has, in a sentence */
 +function having() {
 +  const w = {}, d = DESC[home()], l = IN(); for (const t of l) { const k = t.type; w[k] = (w[k] || 0) + 1; }
@@ -2504,7 +2842,7 @@ index 0000000..1029af3
 +    put("w" + q, [v >= 0 ? `Was ${t.own}` : "", has(set, q)[0] === 2 ? `In while F${has(set, q)[1] + 1} is up` : "", madeOf(t) ? "Made from what the other parts play, so it can’t be heard alone" : ""].filter(Boolean).join(". "));
 +    for (const k of Object.keys(BIT)) if ($("l" + k + q)) $("l" + k + q).hidden = !does(set, t, p, k);      /* (only the dials that do something) */
 +    if ($("more" + q)) $("more" + q).hidden = !["oct", "tone", "len", "echo", "verb", "chr"].some((k) => $("l" + k + q) && does(set, t, p, k));
-+    for (const [k, , , , , to, , say] of slidersOf(t)) { const x = to(p[k]), e = $(k + q); if (+e.value !== x) e.value = x; put("o" + k + q, say(p[k])); }
++    for (const s of slidersOf(t)) { const k = s[0], e = $(k + q); if (from(s, t, +e.value) !== p[k]) e.value = onto(s, t, p); put("o" + k + q, s[7](p[k])); }
 +    if ($("rot" + q)) $("rot" + q).value = p.rot; if ($("oct" + q)) $("oct" + q).value = p.oct;
 +    if ($("turn" + q)) { $("turn" + q).value = p.turn; put("oturn" + q, p.turn ? `${p.turn} sixteenth${p.turn > 1 ? "s" : ""} on` : "as written"); }
 +    $("m" + q).setAttribute("aria-pressed", !!p.m); $("so" + q).disabled = madeOf(t); if (madeOf(t) && solo === q) { solo = -1; sendSet(set); } $("so" + q).setAttribute("aria-pressed", solo === q); $("l" + q).setAttribute("aria-pressed", !!locks[set + "." + q]);
@@ -2518,7 +2856,9 @@ index 0000000..1029af3
 +}
 +
 +/* ---- what it costs: a second, silent copy of the engine, run ahead ---- */
-+const est = { w: new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports, at: null, was: {}, id: 0 }, wait = () => new Promise((r) => setTimeout(r));
++const est = { w: new WebAssembly.Instance(new WebAssembly.Module(wasm), {}).exports, at: null, was: {}, id: 0, t: 0 }, wait = () => new Promise((r) => setTimeout(r));
++/* never longer than a few ms at a time: the sliders and the picture go first. false: something newer is asked for */
++const breath = async (id) => { if (performance.now() - est.t < 7) return true; await wait(); est.t = performance.now(); return id === est.id; };
 +est.w.qw_tune_init();
 +const MOST = [57.5, 67];
 +/* the average, the worst 2 ms, the four parts, with these settings; blocks of 2 ms. null: something newer came */
@@ -2535,19 +2875,19 @@ index 0000000..1029af3
 +    est.at = { s: now, m: mem().slice() };
 +  } else mem().set(est.at.m);
 +  for (const [x, q, v] of tunes(s, t)) v.forEach((y, k) => w.qw_tune(x, q, k, y));
-+  w.qw_est_begin(); w.qw_est_run(300); w.qw_est_begin();
-+  for (let i = 0; i < blocks; i += 500) { w.qw_est_run(500); await wait(); if (id !== est.id) return null; }
++  w.qw_est_begin(); for (let i = 0; i < 300; i += 20) { w.qw_est_run(20); if (!await breath(id)) return null; } w.qw_est_begin();
++  for (let i = 0; i < blocks; i += 20) { w.qw_est_run(20); if (!await breath(id)) return null; }
 +  return { avg: w.qw_est(0), top: w.qw_est(1), p: Q4.map((q) => w.qw_est(2 + q)) };
 +}
-+let weight = null, due = 0;
++let weight = null, due = 0, owed = false;
 +const settled = (s) => { const c = {}; for (const q of Q5) c[q] = part(s, q); return (q) => c[q]; };
-+function weigh() { clearTimeout(due); due = setTimeout(weighNow, 180); }
++function weigh() { owed = true; clearTimeout(due); due = setTimeout(weighNow, 180); }
 +async function weighNow() {
 +  const id = ++est.id, s = set, key = keyOf(s);
 +  if (!est.was[key]) { const r = await cost(s, () => ZERO, 12000, id); if (!r) return; est.was[key] = r; }
 +  const r = touched(s) ? await cost(s, settled(s), 12000, id) : est.was[key];
 +  if (!r || s !== set || key !== keyOf(s)) return;
-+  weight = { ...r, s };
++  weight = { ...r, s }; if (id === est.id) owed = false;
 +  prices(); bill(); codes();
 +}
 +/* what each of the others would take in its place */
@@ -2581,7 +2921,7 @@ index 0000000..1029af3
 +    if (what.rot && does(set, t, d, "rot")) d.rot = any([0, 0, 1, 2, 3, 4, 5]);
 +    if (what.turn && !t.desc && does(set, t, d, "turn")) d.turn = any([0, 0, 2, 3, 4, 6, 7, 8, 10, 12, 13]);
 +  } else if (what.v) d.v = t.type === "tex" ? any([-1, ...up(5)].filter((v) => v !== p.v && TEX[v] !== t.own && (v < 0 || heardAs(t, v)))) : any([...MAY[t.type], ...(t.type === "chords" && !t.desc ? up(11).map((i) => 101 + i) : [])].filter((v) => v !== p.v && heardAs(t, v) && !taken.has(VOICE[v] || AIR[v - 100])));
-+  if (what.mix) { d.g = any([-6, -4.5, -3, -1.5, 0, 0, 1.5, 3]); d.lp = Math.random() < 0.3 ? 0 : toLp(20 + Math.random() * 70); d.hp = Math.random() < 0.6 ? 0 : toHp(10 + Math.random() * 50); }
++  if (what.mix) { d.g = any([-6, -4.5, -3, -1.5, 0, 0, 1.5, 3]); d.lp = Math.random() < 0.3 ? 0 : toCut("lp", t, d, 20 + Math.random() * 70); d.hp = Math.random() < 0.6 ? 0 : toCut("hp", t, d, 10 + Math.random() * 50); }
 +  return d;
 +}
 +async function shuffle(list, one) {
@@ -2760,7 +3100,7 @@ index 0000000..1029af3
 +$("start").addEventListener("click", async () => {
 +  const on = (v) => { put("start", v ? "Stop sound" : "Start sound"); $("start").classList.toggle("on", v); };
 +  if (ctx) { if (ctx.state === "running") { await ctx.suspend(); on(false); } else { await ctx.resume(); on(true); } return; }
-+  try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: "playback" }); } catch (e) { ctx = new AudioContext(); }
++  try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: "balanced" }); } catch (e) { ctx = new AudioContext(); }
 +  const opt = { wasm, first: [all(), go()], rate: ctx.sampleRate, vol };
 +  try {
 +    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));

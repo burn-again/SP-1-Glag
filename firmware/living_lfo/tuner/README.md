@@ -8,7 +8,7 @@ It is built on top of Quadrants 0.19 (`f2431af`) with side A's `firmware/quadran
     cp -r firmware/living_lfo/tuner/measured firmware/living_lfo/tuner/build
     sh firmware/living_lfo/tuner/build_c.sh       # -> firmware/living_lfo/tuner/build/side-c.html
 
-The page is put together from the measurements in `measured/`. What takes them again: `t/survey.c`, `t/poly.js`, `t/shed.c`, `t/dials.c`, `t/match.sh`, `cpu/all.sh`, `cpu/after.sh`, `cpu/extra.sh`. The checks: `t/same.c` and `t/wsame.js` (untouched it is v23), `t/swap.js` (no clicks), `t/hang.js` (nothing keeps sounding), `t/stand.js`, `t/use.js` and `t/look.js` (the page itself).
+The page is put together from the measurements in `measured/`. What takes them again: `t/reach.c`, `t/survey.c`, `t/poly.js`, `t/shed.c`, `t/dials.c`, `t/match.sh`, `cpu/all.sh`, `cpu/after.sh`, `cpu/extra.sh`. The checks: `t/same.c` and `t/wsame.js` (untouched it is v23), `t/swap.js` and `t/click.js` (no clicks), `t/hang.js` (nothing keeps sounding), `t/stand.js`, `t/use.js` and `t/look.js` (the page itself).
 
 ## Two engines in one page
 
@@ -19,6 +19,17 @@ The page is put together from the measurements in `measured/`. What takes them a
 When the last part of v23's own goes, its chorus, delay, reverb and tape stop, and so does the work that only served them.
 
 v23 has a governor that drops layers by its own estimate of the load. With parts let go it would count too few and bring layers back, so it then follows what it did in that harbor with everything there (`lt_shed.h`).
+
+## Dials are heard at once
+
+A volume is there in 20 to 30 ms, and the echo and the room of the part with it (`t/quick.js`), without a click (`t/click.js`).
+
+- The page sends a slider's change first and draws after. The estimate works in slices of 7 ms (`t/drag.js` drags every slider on a slowed-down processor).
+- What already rings follows the dials: `quadrants/tune_glag2.h` for the new players, in five bands, and `lt_tail()` in `lt_ms.h` for the volumes of v23's own parts. While nothing is turned, both do nothing.
+- Parts that share a player each keep their own volume. The cuts are the player's, for all of them.
+- The high cut and the low cut reach only as far as the instrument does with that part's notes (`t/reach.c`).
+
+Built in, none of this is needed: the levels are then simply the harbor's.
 
 ## The code: one line per harbor
 

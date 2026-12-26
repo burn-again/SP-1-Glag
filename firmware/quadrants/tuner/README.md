@@ -50,6 +50,14 @@ Kits: Glag's Kit in its 15 tunings (Glag, Cumbia Bell, Brush Boom, Brush Comb, B
 
 At a swap it fades the old sound out in 70 ms, stops Quadrants' own drums, pads and saws, and clears the echo, the reverb and the held textures of both Glags (`cuts()` and `forget()` in `tune.c`, `gl_tune_wipe()`). Built in, a harbor has only its new instrument, so there is nothing to stop.
 
+## Dials are heard at once
+
+- A slider's change goes to the engine first, and the page follows. The estimate works in slices of 7 ms, so that it never holds a slider up.
+- What already rings follows too. `tune_glag2.h` keeps, in five bands, how much of the echo and the reverb came from which part and with which dials, and scales what comes back to the dials as they are now. While nothing is turned it does nothing, sample for sample. What a harbor does with its own sends does not count as a dial.
+- The high cut and the low cut reach only as far as the instrument does (`web/reach.txt`, from side C's `t/reach.c`).
+
+Built in, none of this is needed: the levels are then simply the harbor's.
+
 ## What each harbor has
 
 `web/tuner_has.json` says which parts can be heard in each harbor, what a slider brings in, and which dials change each instrument or kit there. `web/tuner_has.js` measures it. A dial counts if it changes the part by 0.25 dB or more on average. The page shows no others.

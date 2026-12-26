@@ -74,11 +74,11 @@ float lt_ev[LT_EVN * LT_EVW], lt_ctl[10 * LC_N], lt_space[6];     /* (as the oth
 static float les[48], user_echo, user_verb;     /* Lesnoto's own settings; the harbor's echo and room, more or less of them */
 static gl_patch now_, was_;
 static int here0;                               /* harbor 0001 */
-static int posted, age, idle, begun;
+static int posted, age, idle, begun, turned;    /* (turned: a dial, so not to wait for the next 20 ms) */
 static uint32_t seed_ = 1;
 
 #define NHELD 64
-typedef struct { uint8_t on, g, note, line; int16_t from; int wait, left; uint32_t id, at; float vel; } held_t;      /* on: 1 waiting, 2 sounding */
+typedef struct { uint8_t on, g, note, line; int16_t from; int wait, left; uint32_t id, at; float vel, raw; } held_t;      /* on: 1 waiting, 2 sounding */
 static held_t H[NHELD];
 static uint32_t clock_;
 static float chord_[5];
@@ -103,6 +103,37 @@ static int hushed(int o)
 			return 0;
 	return 1;
 }
+/* those who share a player: how loud each one's notes were meant, and were played, as far as they still sound. So that a shared part's level, too, is heard at once: the player
+ * goes to where they would be at the levels as they are now */
+static float raw_[LG_N], got_[LG_N], mix_[LG_N];     /* (let go, or struck: dying away); by player: its level for it */
+static int shared_(int o)
+{
+	for (int g = 0; g < LG_N; g++)
+		if (g != o && owner(g) == o)
+			return 1;
+	return 0;
+}
+/* a player's own dial */
+static float level_(int g) { return hushed(g) ? 0.0f : T[g].f[F_GAIN]; }
+static float own_g(int g) { return T[g].f[F_MUTE] != 0.0f ? 0.0f : owner(g) == g ? 1.0f : T[g].f[F_GAIN]; }
+/* what a note of part g is played at, and it is written down */
+static float play_(int g, float vel, float most)
+{
+	const int o = owner(g);
+	/* (next to nothing of the others sounds: the player at this part's level, and the note as hard as it was meant) */
+	float left = 0.0f;
+	for (int k = 0; k < LG_N; k++)
+		if (owner(k) == o)
+			left += got_[k];
+	for (int i = 0; i < NHELD; i++)
+		left += H[i].on == 2 && owner(H[i].g) == o ? H[i].vel * H[i].vel : 0.0f;
+	if (left < 0.02f * vel * vel) {
+		const float to = own_g(g);
+		mix_[o] = to < 0.05f ? 0.05f : to > 4.0f ? 4.0f : to;
+	}
+	const float want = vel * own_g(g) / (mix_[o] > 0.05f ? mix_[o] : 0.05f), v = want < 0.03f ? 0.03f : want > most ? most : want;
+	return v;
+}
 static int poly_(const part *p) { const int n = (int)p->f[F_POLY]; return n < 1 ? 8 : n; }
 
 /* ---- the notes ---- */
@@ -118,6 +149,8 @@ static void end_(held_t *h)
 {
 	if (h->on == 2) {
 		const part *p = &T[owner(h->g)];
+		raw_[h->g] += h->raw * h->raw;
+		got_[h->g] += h->vel * h->vel;
 		if (p->ch >= 0) {
 			if (!same(h))
 				gl_midi_note(p->ch, h->note, 0);
@@ -147,7 +180,8 @@ static void begin_(held_t *h)
 		}
 	if (n >= poly_(p) && old >= 0)
 		end_(&H[old]);
-	const float v = h->vel < 0.04f ? 0.04f : h->vel > 1.0f ? 1.0f : h->vel;
+	const float v = shared_(o) ? play_(h->g, h->raw, 1.0f) : h->raw < 0.04f ? 0.04f : h->raw > 1.0f ? 1.0f : h->raw;
+	h->vel = v;
 	if (p->ch >= 0) {
 		if (same(h))
 			gl_midi_note(p->ch, h->note, 0);
@@ -203,7 +237,7 @@ static void note_(int g, float midi, float vel, int wait, int left, uint32_t id)
 	}
 	if (H[k].on)
 		end_(&H[k]);
-	H[k] = (held_t){.on = 1, .g = (uint8_t)g, .note = (uint8_t)m, .wait = wait, .left = left < 25 ? 25 : left, .id = id, .vel = vel * (p != own ? own->f[F_GAIN] : 1.0f), .at = clock_};
+	H[k] = (held_t){.on = 1, .g = (uint8_t)g, .note = (uint8_t)m, .wait = wait, .left = left < 25 ? 25 : left, .id = id, .raw = vel, .at = clock_};
 }
 static void chord_on(int g)
 {
@@ -222,11 +256,15 @@ static void struck(int g, int role, int soft, float vel, float ring)
 	const part *p = &T[o], *own = &T[g];
 	if (p->inst < I_KIT || p->inst >= I_WITH || own->f[F_MUTE] != 0.0f)
 		return;
-	if (p != own)
-		vel *= own->f[F_GAIN];
 	const int kit = p->inst - I_KIT;
 	role = (role + (int)p->f[F_ROT]) % 3;
-	vel = vel < 0.03f ? 0.03f : vel > 1.0f ? 1.0f : vel;
+	if (shared_(o)) {
+		const float raw = vel;
+		vel = play_(g, raw, 1.0f);
+		raw_[g] += raw * raw;
+		got_[g] += vel * vel;
+	} else
+		vel = vel < 0.03f ? 0.03f : vel > 1.0f ? 1.0f : vel;
 	if (kit >= 30) {
 		tune_light(kit - 30, role, soft, role == 0 ? 36 : role == 1 ? 50 : 74, vel, ring, 1.0f);
 		return;
@@ -301,7 +339,7 @@ static struct {
 	float lp[2], bp[2], g, a1, a2, a3, low, band;   /* the wind */
 	float pk[2][2];
 	uint32_t sph, si; float sg;                     /* the siren */
-	float hph, henv, hlp, hvel, hf, h1; int hn;     /* the hammer */
+	float hph, henv, hlp, hvel, hf, h1, hg; int hn;     /* the hammer */
 	float seen[3];
 } X;
 static inline float white_(void) { X.rn = X.rn * 1664525u + 1013904223u; return (float)(int32_t)X.rn * (1.0f / 2147483648.0f); }
@@ -329,7 +367,7 @@ static void copies_mix(const float *c, float *hl, float *hr, float *e, float *v)
 	const float wg = w->inst == I_COPY && w->f[F_MUTE] == 0.0f ? c[LC_WIND] * w->f[F_GAIN] : 0.0f, dw = (wg - X.g) * (1.0f / 24.0f);
 	if (wg > 1e-5f || X.g > 1e-5f) {
 		const float vs = 0.5f * clamp01(0.3f + w->f[F_VERB]) * 2.0f, es = clamp01(w->f[F_ECHO]);
-		float g = X.g, top = 0.0f;
+		float g = X.g, top = 0.0f, sum[24];
 		for (int i = 0; i < 24; i++) {
 			g += dw;
 			float o[2];
@@ -341,16 +379,20 @@ static void copies_mix(const float *c, float *hl, float *hr, float *e, float *v)
 			}
 			hl[i] += o[0];
 			hr[i] += o[1];
-			v[i] += vs * (o[0] + o[1]);
-			e[i] += es * (o[0] + o[1]);
+			sum[i] = o[0] + o[1];
+			v[i] += vs * sum[i];
+			e[i] += es * sum[i];
 			top = o[0] > top ? o[0] : top;
 		}
+		gl_tail_in(LG_WIND, 0, sum, 24, es, vs, w->f[F_GAIN], es, vs, 0);
 		X.seen[0] = top > X.seen[0] ? top : X.seen[0];
 	}
 	X.g = wg;
+	if (w->inst == I_COPY)
+		gl_tail_dial(LG_WIND, level_(LG_WIND), clamp01(w->f[F_ECHO]), clamp01(0.3f + w->f[F_VERB]), 0.0f, 0.0f);
 	const float sg = s->inst == I_COPY && s->f[F_MUTE] == 0.0f ? c[LC_SIREN] * s->f[F_GAIN] : 0.0f, ds = (sg - X.sg) * (1.0f / 24.0f);
 	if (sg > 1e-6f || X.sg > 1e-6f) {
-		float g = X.sg;
+		float g = X.sg, sum[24];
 		const float es = 1.2f * (1.0f + 2.0f * s->f[F_ECHO]), vs = 0.3f * (1.0f + 2.0f * s->f[F_VERB]);
 		for (int i = 0; i < 24; i++) {
 			g += ds;
@@ -360,14 +402,23 @@ static void copies_mix(const float *c, float *hl, float *hr, float *e, float *v)
 			hr[i] += 0.4f * y;
 			e[i] += es * y;
 			v[i] += vs * y;
+			sum[i] = y;
 		}
+		gl_tail_in(LG_SIREN, 0, sum, 24, es, vs, s->f[F_GAIN], es, vs, 0);
 		X.seen[1] = sg > X.seen[1] ? sg : X.seen[1];
 	}
 	X.sg = sg;
+	if (s->inst == I_COPY)
+		gl_tail_dial(LG_SIREN, level_(LG_SIREN), 1.2f * (1.0f + 2.0f * s->f[F_ECHO]), 0.3f * (1.0f + 2.0f * s->f[F_VERB]), 0.0f, 0.0f);
+	const float hes = 0.35f * (1.0f + 2.0f * h->f[F_ECHO]), hvs = 0.9f * (1.0f + h->f[F_VERB]);
+	if (h->inst == I_COPY)
+		gl_tail_dial(LG_HAMMER, level_(LG_HAMMER), hes, hvs, 0.0f, 0.0f);
 	if (X.henv > 1e-4f) {
-		const float g = X.hvel * h->f[F_GAIN] * (h->f[F_MUTE] != 0.0f ? 0.0f : 1.0f);
-		float top = 0.0f;
+		const float to = h->f[F_GAIN] * (h->f[F_MUTE] != 0.0f ? 0.0f : 1.0f), dg = (to - X.hg) * (1.0f / 24.0f) * 0.2f;
+		float top = 0.0f, sum[24];
 		for (int i = 0; i < 24; i++) {
+			X.hg += dg;
+			const float g = X.hvel * X.hg;
 			X.hph += X.hf * (1.0f + 0.8f * X.henv * X.henv) * (1.0f / 24000.0f);
 			X.hph -= X.hph >= 1.0f ? 1.0f : 0.0f;
 			X.hlp += (white_() - X.hlp) * 0.154f;
@@ -378,10 +429,12 @@ static void copies_mix(const float *c, float *hl, float *hr, float *e, float *v)
 			X.hn++;
 			hl[i] += 0.3f * y;
 			hr[i] += 0.3f * y;
-			v[i] += 0.9f * y * (1.0f + h->f[F_VERB]);
-			e[i] += 0.35f * y * (1.0f + 2.0f * h->f[F_ECHO]);
+			sum[i] = y;
+			v[i] += hvs * y;
+			e[i] += hes * y;
 			top = y > top ? y : top;
 		}
+		gl_tail_in(LG_HAMMER, 0, sum, 24, hes, hvs, X.hg, hes, hvs, 0);
 		X.seen[2] = top > X.seen[2] ? top : X.seen[2];
 	}
 }
@@ -389,7 +442,7 @@ static void copies_mix(const float *c, float *hl, float *hr, float *e, float *v)
 /* ---- into Glag's mix, before its echo and room ---- */
 static int16_t pcm[96];
 static const float *ctl_now;
-static void through(int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v, float *seen)
+static void through(int q, int src, float dial, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v, float *seen)
 {
 	tune_eq *t = &eq[q];
 	float was[4][24], *to[4] = {hl, hr, e, v};
@@ -402,7 +455,9 @@ static void through(int q, void (*mix)(float *, float *, float *, float *), floa
 		tune_eq *u = j < 2 ? t : &eqs[q][j - 2];
 		if (j > 1) {
 			const float s1 = u->s1[0], s2 = u->s2[0], l = u->l[0];
+			const unsigned char w = u->warm[0];
 			*u = *t;
+			u->warm[0] = t->lp_on ? w : 0;
 			u->s1[0] = s1;
 			u->s2[0] = s2;
 			u->l[0] = l;
@@ -412,6 +467,8 @@ static void through(int q, void (*mix)(float *, float *, float *, float *), floa
 			d[i] = to[j][i] - was[j][i];
 		if (on)
 			te_run(u, j & 1 && j < 2, d, 24);
+		if (j > 1 && src >= 0)
+			gl_tail_in(src, j - 2, d, 24, j == 2 ? 1.0f : 0.0f, j == 3 ? 1.0f : 0.0f, dial, 1.0f, 1.0f, u);
 		for (int i = 0; i < 24; i++) {
 			to[j][i] = was[j][i] + d[i];
 			if (j < 2) {
@@ -423,17 +480,19 @@ static void through(int q, void (*mix)(float *, float *, float *, float *), floa
 	if (on)
 		te_done(t);
 }
+static int light_pad(void);
+static int light_kit(int from);
 static void pre(float *hl, float *hr, float *e, float *v, int n)
 {
 	(void)n;
 	if (airs_busy())
-		through(0, airs_mix, hl, hr, e, v, &air_seen);
+		through(0, light_pad(), light_pad() >= 0 && T[light_pad()].dyn > 0.01f ? eq[0].g / (T[light_pad()].dyn * mix_[light_pad()]) : 0.0f, airs_mix, hl, hr, e, v, &air_seen);
 	else {
 		airs_mix(hl, hr, e, v);         /* (its table is drawn) */
 		te_there(&eq[0]);
 	}
 	if (drums_busy())
-		through(1, drums_mix, hl, hr, e, v, &drum_seen);
+		through(1, light_kit(0), light_kit(0) >= 0 && T[light_kit(0)].dyn > 0.01f ? eq[1].g / (T[light_kit(0)].dyn * mix_[light_kit(0)]) : 0.0f, drums_mix, hl, hr, e, v, &drum_seen);
 	else
 		te_there(&eq[1]);
 	if (ctl_now)
@@ -524,7 +583,7 @@ static void patch(void)
 	g = light_kit(0);
 	if (g >= 0) {
 		const part *t = &T[g];
-		te_set(&eq[1], 1.0f, t->f[F_LP], t->f[F_HP]);
+		te_set(&eq[1], level_(g) * t->dyn * mix_[g], t->f[F_LP], t->f[F_HP]);
 	}
 	int same_ = 1;
 	const uint8_t *a = (const uint8_t *)&now_, *b = (const uint8_t *)&was_;
@@ -592,6 +651,52 @@ static void cost(void)
 	C.n++;
 }
 
+/* each ms: who is how much of what a shared player sounds, and where the dials are, for what still rings (tune_glag2.h) */
+static void shares_ms(void)
+{
+	for (int g = 0; g < LG_N; g++) {
+		raw_[g] *= T[owner(g)].inst >= I_KIT ? 0.993f : 0.997f;
+		got_[g] *= T[owner(g)].inst >= I_KIT ? 0.993f : 0.997f;
+	}
+	for (int o = 0; o < LG_N; o++) {
+		const part *t = &T[o];
+		if (t->inst < 0 || t->inst >= I_WITH)
+			continue;
+		if (t->ch >= 0)
+			gl_tail_who(t->ch, o);
+		if (!shared_(o)) {
+			mix_[o] = 1.0f;
+			gl_tail_split(o, 0, 0, 0, 0);
+		} else {
+			int who[LG_N], n = 0;
+			float at[LG_N], is[LG_N], sum = 0.0f, was = 0.0f;
+			for (int g = 0; g < LG_N; g++) {
+				if (owner(g) != o)
+					continue;
+				float r = raw_[g], v = got_[g];
+				for (int i = 0; i < NHELD; i++)
+					if (H[i].on == 2 && H[i].g == g) {
+						r += H[i].raw * H[i].raw;
+						v += H[i].vel * H[i].vel;
+					}
+				at[n] = own_g(g);
+				is[n] = r * at[n] * at[n];
+				sum += is[n];
+				was += v;
+				who[n++] = g;
+			}
+			float to = was > 1e-7f ? __builtin_sqrtf(sum / was) : 1.0f;
+			to = to > 4.0f ? 4.0f : to;
+			mix_[o] += (to - mix_[o]) * 0.12f;
+			for (int k = 0; k < n; k++)
+				is[k] = sum > 1e-9f ? is[k] / sum : 0.0f;
+			gl_tail_split(o, n, who, is, at);
+		}
+		if (t->ch < 0)
+			gl_tail_dial(o, level_(o), 1.0f, 1.0f, t->f[F_LP], t->f[F_HP]);
+	}
+}
+
 /* ---- the page's side ---- */
 
 static float out[960];
@@ -633,6 +738,10 @@ EXPORT void lq_init(uint32_t seed)
 	for (int i = 0; i < NHELD; i++)
 		H[i].on = 0;
 	line_[0] = line_[1] = line_[2] = 0;
+	for (int g = 0; g < LG_N; g++) {
+		raw_[g] = got_[g] = 0.0f;
+		mix_[g] = 1.0f;
+	}
 	for (int i = 0; i < 5; i++)
 		chord_[i] = 0.0f;
 	if (!begun)
@@ -715,10 +824,11 @@ EXPORT int lq_set(int g, int f, float v)
 		else
 			p->fresh = 1;
 	}
+	turned |= p->f[f] != v;
 	p->f[f] = v;
 	return 1;
 }
-EXPORT void lq_world(int k, float v) { if (k == 0) user_echo = v; else if (k == 1) user_verb = v; else here0 = v != 0.0f; }
+EXPORT void lq_world(int k, float v) { turned = 1; if (k == 0) user_echo = v; else if (k == 1) user_verb = v; else here0 = v != 0.0f; }
 EXPORT void lq_wipe(void) { gl_tune_wipe(); }
 EXPORT int lq_channel(int g) { return T[g % LG_N].ch; }
 EXPORT int lq_busy(void)
@@ -737,6 +847,8 @@ EXPORT float *lq_tick(int evn)
 		for (; e < evn && lt_ev[LT_EVW * e] < 48.0f * (float)(ms + 1); e++) {
 			const float *v = &lt_ev[LT_EVW * e];
 			if ((int)v[1] == LE_HAMMER && T[LG_HAMMER].inst == I_COPY) {
+				if (X.henv < 1e-3f)
+					X.hg = T[LG_HAMMER].f[F_GAIN] * (T[LG_HAMMER].f[F_MUTE] != 0.0f ? 0.0f : 1.0f);
 				X.henv = 1.0f;
 				X.hph = 0.0f;
 				X.hn = 0;
@@ -750,7 +862,8 @@ EXPORT float *lq_tick(int evn)
 					cost_hit(T[o].inst - I_KIT, (int)v[1] == LE_DRUM ? ROLE_[(int)v[3] % 9] : (int)v[1] == LE_HAT ? 2 : (int)v[3] == 36 ? 0 : (int)v[3] == 42 ? 2 : 1, 0.7f);
 			}
 		}
-		if (age++ % 20 == 0) {
+		if (age++ % 20 == 0 || turned) {
+			turned = 0;
 			for (int g = 0; g < LG_N; g++)
 				T[g].tdyn = g == LG_PAD ? 0.10f * (c[LC_PAD_OPEN] - 3.5f) : here0 ? 0.0f : 0.08f * c[LC_OPEN];
 			for (int g = 0; g < LG_N; g++)
@@ -766,18 +879,18 @@ EXPORT float *lq_tick(int evn)
 			float d = CTL[g] == LC_N ? 1.0f : g == LG_PAD ? c[LC_PAD] / ref : c[CTL[g]];
 			d = d > 2.0f ? 2.0f : d;
 			t->dyn += (d - t->dyn) * 0.12f;
-			if (g == LG_PAD)
-				t->dyn *= 1.0f;
-			if (t->ch >= 0)
-				gl_ch_gain(t->ch, t->dyn);
 		}
+		shares_ms();
+		for (int g = 0; g < LG_N; g++)
+			if (T[g].ch >= 0)
+				gl_ch_gain(T[g].ch, T[g].dyn * mix_[g]);
 		if (T[LG_PAD].inst >= 0 && T[LG_PAD].fresh && T[owner(LG_PAD)].inst < I_KIT) {
 			T[LG_PAD].fresh = 0;
 			chord_on(LG_PAD);
 		}
 		int g = light_pad();
 		if (g >= 0)
-			te_set(&eq[0], hushed(g) ? 0.0f : T[g].f[F_GAIN] * T[g].dyn, T[g].f[F_LP], T[g].f[F_HP]);
+			te_set(&eq[0], level_(g) * T[g].dyn * mix_[g], T[g].f[F_LP], T[g].f[F_HP]);
 		else
 			te_set(&eq[0], eq[0].gt, 0.0f, 0.0f);
 		g = light_kit(0);
@@ -786,7 +899,8 @@ EXPORT float *lq_tick(int evn)
 			ch[CP_LEVEL] = 0.7f;
 			ch[CP_ECHO] = clamp01(0.25f + base_(g, 0) - 0.08f + T[g].f[F_ECHO]);
 			ch[CP_VERB] = clamp01(0.30f + base_(g, 1) - 0.14f + T[g].f[F_VERB]);
-			tune_light_levels(T[g].inst - I_KIT - 30, ch, hushed(g) ? 0.0f : T[g].f[F_GAIN] * T[g].dyn);
+			tune_light_levels(T[g].inst - I_KIT - 30, ch, 1.0f);
+			te_set(&eq[1], level_(g) * T[g].dyn * mix_[g], T[g].f[F_LP], T[g].f[F_HP]);
 		}
 		for (int i = 0; i < NHELD; i++) {
 			held_t *h = &H[i];

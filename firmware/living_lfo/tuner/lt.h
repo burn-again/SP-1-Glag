@@ -28,6 +28,9 @@ extern float lt_sum[LG_N], lt_act[LG_N];  /* and its level's square, summed; how
 extern int lt_look;
 extern float lt_sheds[8];
 extern int lt_shed_own;
+#ifndef LT_CAP
+#define LT_CAP(k, s, y)                /* (slim/cap.c: each note by itself) */
+#endif
 void lt_tick(void);                     /* a tick begins */
 void lt_part(int g, int on, float gain);
 void lt_wipe(void);                     /* the chorus, the echo and the room let go of what they hold, over 50 ms, and come back */

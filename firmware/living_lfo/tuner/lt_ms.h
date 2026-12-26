@@ -19,6 +19,39 @@ static void lt_empty(void)
 		fdn_lp[i] = 0.0f;
 	for (int i = 0; i < STN; i++)
 		st_buf[0][i] = st_buf[1][i] = 0.0f;
+	lt_tail0();
+}
+static float lt_root(float x) { return x > 1e-9f ? p2(0.5f * lg2(x)) : 0.0f; }
+/* each ms: how much of what comes back from the echo and the room is whose, and what it would be at the levels as they are now */
+static void lt_tail(void)
+{
+	/* (about what each part sends to the echo, and to the room, squared: ll_synth.c) */
+	static const float KD[LG_CH0] = {0.02f, 1.0f, 1.0f, 1.0f, 1.0f, 0.01f, 0.25f, 1.0f, 0.03f, 0.05f, 0.0f, 1.44f, 0.0f},
+		KR[LG_CH0] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.015f, 0.5f, 1.0f, 0.04f, 0.1f, 0.36f, 0.09f, 1.0f};
+	if (++lt_t.ms < 4)
+		return;
+	lt_t.ms = 0;
+	const int at = lt_t.at = (lt_t.at + 1) % LT_TN, d = (int)(dly_s * (1.0f / 192.0f) + 0.5f), il = (at + LT_TN - (d < 1 ? 1 : d > LT_TN - 1 ? LT_TN - 1 : d)) % LT_TN;
+	const float fb = clampf(snd[S_DLY_FB] + 0.15f * env_slow + arr_fb + dub_fb, 0.0f, 0.85f), m = clampf(snd[S_DLY_MIX] + arr_dly, 0.0f, 1.0f);
+	const float keep = p2(lg2(fdn_g[0] > 1e-6f ? fdn_g[0] : 1e-6f) * 384.0f / 2203.0f), f2 = fb * fb, m2 = 0.5f * m * m;
+	float o = 0.0f, da = 0.0f, ra = 0.0f, rn = 0.0f;
+	for (int g = 0; g < LG_CH0; g++) {
+		const float w = lt_g[g] * lt_g[g], u = w > 1e-6f ? lt_t.en[g] / w : 0.0f, now = lt_gt[g] * lt_gt[g], y = lt_t.y[g][il];
+		o += y * now;
+		da += KD[g] * u * w;
+		ra += KR[g] * u * w;
+		lt_t.y[g][at] = KD[g] * u + f2 * y;
+		lt_t.r[g] = lt_t.r[g] * keep + KR[g] * u + m2 * y;
+		rn += lt_t.r[g] * now;
+		lt_t.en[g] = 0.0f;
+	}
+	const float a = lt_t.ya[il], x = a > 1e-12f ? o / a : 1.0f;
+	lt_t.ya[at] = da + f2 * o;
+	lt_t.ra = lt_t.ra * keep + ra + m2 * o;
+	const float z = lt_t.ra > 1e-12f ? rn / lt_t.ra : 1.0f;
+	lt_t.gdt = x > 0.985f && x < 1.015f ? 1.0f : lt_root(x > 9.0f ? 9.0f : x);
+	lt_t.grt = z > 0.985f && z < 1.015f ? 1.0f : lt_root(z > 9.0f ? 9.0f : z);
+	lt_t.on |= lt_t.gdt != 1.0f || lt_t.grt != 1.0f;
 }
 /* after control(): what a part that is let go had sounding ends once it is silent; and what moves it, for who plays it instead */
 static void lt_ms(void)
@@ -36,6 +69,8 @@ static void lt_ms(void)
 		for (int k = 0; k < NCRK; k++)
 			ck[k].on = 0;
 	lt_flush();
+	if (lt_look && !lt_mute)
+		lt_tail();
 	if (lt_look) {
 		for (int k = 0; k < NSLOT; k++)
 			lt_act[LT_OF[sl[k].part]] += sl[k].on && sl[k].wait <= 0;
