@@ -15,7 +15,9 @@ Everything is behind `QD_TUNE` and `GL_HOST_TUNE`. Without them the firmware and
 
 - `QT1`, then the harbor's sliders and side. `1001A+1011A` is Doom strums, bouncing: one harbor in two places. `0110A-dark` and `0111A-dark` are the second halves of Glass Tower and Last Ferry Home.
 - Then the parts that differ from 0.19: `arp`, `drums`, `pad`, `texture`. In the two descents they are Glag's channels, with their role for the reader: `ch2(Line)`.
-- `cpu` is the page's estimate at the harbor's own corner at x1 (a dark half: at 1/4): the average and the worst 2 ms block, in points of the cycle model. The limits are 57.5 and 67.
+- `hammer=-6dB` or `hammer=off`: the blows far away in Room tone, Hammer room and Doom (`room.c`), against the original's.
+- A part that never sounds in that harbor, and a dial that does nothing for the chosen instrument, are left out of the line.
+- `cpu` is the page's estimate at x1 (a dark half: at 1/4), with the sliders where the reader has them: the average and the worst 2 ms block, in points of the cycle model. The limits are 57.5 and 67.
 
 What a part can say, all of it optional:
 
@@ -40,7 +42,18 @@ Kits: Glag's Kit in its 15 tunings (Glag, Cumbia Bell, Brush Boom, Brush Comb, B
 - `rot` and `turn`: `tune_hit()`, `tune_strike()` and `tune_turn()` in `tune.c` show where.
 - `lp` and `hp`: Glag has no such filter on a channel. `tune_filter.h` is one. It costs about 1.5 points for a high cut and 1.1 for a low cut, and twice that on a stereo voice. Turning `tone` down instead is free, but not the same.
 - A tiny kit: its row in `TINY[]`.
+- `hammer`: one factor on the blow's level in `room.c`.
+- Room tone's pad has two loops, and Off-world's saws are a source of their own (`offworld.c`). A new instrument there takes over both loops, or the saws' four notes: `tune_second()` and `tune_chord()` in `tune.c`.
+- `rot` in Last Ferry Home: Glag keeps that piece's written pattern whatever `rot_r` says. The page passes it by (`te_krot` in `glag_kit.h`).
+
+## What the page does that the firmware need not
+
+At a swap it fades the old sound out in 70 ms, stops Quadrants' own drums, pads and saws, and clears the echo, the reverb and the held textures of both Glags (`cuts()` and `forget()` in `tune.c`, `gl_tune_wipe()`). Built in, a harbor has only its new instrument, so there is nothing to stop.
+
+## What each harbor has
+
+`web/tuner_has.json` says which parts can be heard in each harbor, what a slider brings in, and which dials change each instrument or kit there. `web/tuner_has.js` measures it. A dial counts if it changes the part by 0.25 dB or more on average. The page shows no others.
 
 ## How far to trust the CPU figure
 
-`tune_est.c` adds up what each instrument, note and hit was weighed at on the cycle model (`tune_cost.h`). Against 23 full runs of the model, most with swaps, it was out by 1.0 points on average and 4.8 at most; its worst block by 3.8 at most. The descents were not checked, because they only run on the page. Weigh a line on the model before building it in.
+`tune_est.c` adds up what each instrument, note and hit was weighed at on the cycle model (`tune_cost.h`). Against 23 full runs of the model, most with swaps, it was out by 1.0 points on average and 4.8 at most; its worst block by 3.8 at most. With a slider raised, in four more runs, it was out by 1.8 at most, and its worst block by 3.1. The descents were not checked, because they only run on the page. Weigh a line on the model before building it in.

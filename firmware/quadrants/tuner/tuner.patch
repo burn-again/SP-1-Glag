@@ -1,5 +1,5 @@
 diff --git a/firmware/living_lfo/glag/glag_engine.c b/firmware/living_lfo/glag/glag_engine.c
-index 4e5e26d..d2864ef 100644
+index 4e5e26d..e1d2bad 100644
 --- a/firmware/living_lfo/glag/glag_engine.c
 +++ b/firmware/living_lfo/glag/glag_engine.c
 @@ -964,9 +964,15 @@ static struct {
@@ -28,7 +28,7 @@ index 4e5e26d..d2864ef 100644
  #endif
  			if (g <= 0.0f)
  				continue;                   /* silent: its envelopes still run in control() */
-@@ -6504,10 +6513,24 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
+@@ -6504,10 +6513,22 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
  			if (!rendered) {
  #else
  			if (!chan_render(&CH[c], ca, cb)) {
@@ -40,20 +40,18 @@ index 4e5e26d..d2864ef 100644
  				continue;
  			}
 +#ifdef GL_HOST_TUNE
-+			if (te_mute[c])
-+				for (uint32_t i = 0; i < VSUB; i++)
-+					ca[i] = cb[i] = 0.0f;
-+			else if (te_tick(&te_ch[c])) {
++			if (te_tick(&te_ch[c])) {
 +				te_run(&te_ch[c], 0, ca, (int)VSUB);
 +				if (st)
 +					te_run(&te_ch[c], 1, cb, (int)VSUB);
 +				te_done(&te_ch[c]);
 +			}
++			te_look(c, ca, (int)VSUB);
 +#endif
  			if (OFF_ONE(pc) || OFF_ONE(pump_prev[c])) {
  				/* the pump's duck, gliding sample by sample from the last block's: a duck in
  				 * steps of a millisecond would click once the drums no longer cover it */
-@@ -6530,6 +6553,12 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
+@@ -6530,6 +6551,12 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
  				dist_block(cb, VSUB, 7);
  			}
  			float pan = P.ch[c][CP_PAN], es = P.ch[c][CP_ECHO] * g, vs = P.ch[c][CP_VERB] * g;
@@ -66,7 +64,26 @@ index 4e5e26d..d2864ef 100644
  			float *VV = V;
  			if (!PLUCK[vo]) {
  				int hn = HOME[vo] + 12 * (stepped(P.ch[c][CP_REGISTER], 5) - 2);
-@@ -8625,3 +8654,7 @@ void gl_randomize(gl_patch *p, uint32_t seed)
+@@ -6663,7 +6690,18 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
+ 		}
+ 		if (VOICE_HALF && opt_space24) {
+ 			PROF_MARK(p_s);
++#ifdef GL_HOST_TUNE
++			float dl[VSUB], dr[VSUB];
++			for (uint32_t i = 0; i < VSUB && te_wipe; i++) {
++				dl[i] = HL[i];
++				dr[i] = HR[i];
++			}
++#endif
+ 			space_block(E, V, HL, HR, 1);           /* the space into the mix, at 24 kHz */
++#ifdef GL_HOST_TUNE
++			if (te_wipe)
++				te_wiped(dl, dr, HL, HR);
++#endif
+ 			PROF_ADD(p_spc, p_s);
+ 		}
+ 		/* the ~10 Hz high-pass (DC blocker) at 24 kHz, on everything but the Pulse's noise (no
+@@ -8625,3 +8663,7 @@ void gl_randomize(gl_patch *p, uint32_t seed)
  	p->g[GP_DRIFT] = 0.1f + 0.6f * rrnd();
  	p->g[GP_MOTION] = 0.2f + 0.6f * rrnd();
  	}
@@ -74,11 +91,55 @@ index 4e5e26d..d2864ef 100644
 +#ifdef GL_HOST_TUNE
 +#include "../../quadrants/tune_glag2.h"
 +#endif
+diff --git a/firmware/living_lfo/glag/glag_kit.h b/firmware/living_lfo/glag/glag_kit.h
+index 0276111..84096b8 100644
+--- a/firmware/living_lfo/glag/glag_kit.h
++++ b/firmware/living_lfo/glag/glag_kit.h
+@@ -977,6 +977,10 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
+ 		return;                                     /* (a hat fill's bar: the groove's hats held) */
+ 	if (k->rot_r && k->rot_r < 4 && !wm_x && !xp_x)   /* (4: armed, not turning yet; the world and outer pieces' patterns kept) */
+ 		lane = kit_rot(lane, k->rot_r);
++#ifdef GL_HOST_TUNE
++	if (te_krot)                            /* (the tuning page's: whatever the piece) */
++		lane = kit_rot(lane, te_krot);
++#endif
+ 	if (kit_solo && !KSOLO(lane))
+ 		return;
+ 	/* the director's dropout bar: the kick, the hats or all but the hats left out */
 diff --git a/firmware/quadrants/airs.c b/firmware/quadrants/airs.c
-index 1b7185c..26c0c9b 100644
+index 1b7185c..6130fd8 100644
 --- a/firmware/quadrants/airs.c
 +++ b/firmware/quadrants/airs.c
-@@ -500,7 +500,7 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
+@@ -248,6 +248,11 @@ void air_note(int i, int note, int vel)
+ 		v->z[0] = v->z[1] = 0.6f;
+ 		v->pa = v->pb = v->ga = v->gb = 0;
+ 	}
++	TUNE(if (vw.preset[3] != 6) {           /* (the hum in another harbor: its notes have that one's shape) */
++		v->a = 2.0f * S.a;
++		v->dec = S.dec * S.dec;
++		v->s = S.s;
++	})
+ 	v->stage = 1;
+ 	v->t = 0;
+ 	v->open = S.f0;
+@@ -257,6 +262,16 @@ void air_end(int i)
+ 	if (V[i].stage)
+ 		V[i].stage = 3;
+ }
++#ifdef QD_TUNE
++void air_cut(void)                      /* (tune.c has faded them out) */
++{
++	for (int i = 0; i < SIX; i++) {
++		V[i].stage = 0;
++		V[i].now = V[i].env = V[i].note = 0.0f;
++		V[i].ga = V[i].gb = 0;
++	}
++}
++#endif
+ static int sounds(void) { return V[0].stage || V[1].stage || V[2].stage || V[3].stage || V[4].stage || V[5].stage; }
+ int airs_busy(void) { return sounds() || S.wait || (S.at < WAVE && (S.fresh || !MOVES(S.kind))); }
+ /* a ms of one voice: its shape, its pitch, where its oscillators are */
+@@ -500,7 +515,7 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
  	if (!S.kind || !sounds())
  		return;
  	const air_def *d = &K[S.kind];
@@ -88,10 +149,10 @@ index 1b7185c..26c0c9b 100644
  	const float tone = 0.25f + 1.35f * c[CP_TONE];
  	const float slide = sea.soft > 0.06f ? 1.0f - 0.004f / (sea.soft < 1.0f ? sea.soft : 1.0f) : 0.97f;
 diff --git a/firmware/quadrants/descents.c b/firmware/quadrants/descents.c
-index f29d48e..216e842 100644
+index f29d48e..990291d 100644
 --- a/firmware/quadrants/descents.c
 +++ b/firmware/quadrants/descents.c
-@@ -11,6 +11,36 @@
+@@ -11,6 +11,35 @@
  #include "qd_glag.c"
  #include "descents.h"
  #include "descent.h"
@@ -109,7 +170,7 @@ index f29d48e..216e842 100644
 +int ds_tune_space(int i) { return P.space[i]; }
 +void ds_tune_kit(int c, int kit, int rot)
 +{
-+	static uint8_t turned, on, own;
++	static uint8_t on, own;
 +	if (kit < 0 && !on)
 +		own = (uint8_t)kit_tune_cur;
 +	const int to = kit >= 0 ? kit : on ? own : kit_tune_cur;
@@ -118,9 +179,8 @@ index f29d48e..216e842 100644
 +		kit_tuning(to);
 +	}
 +	on = kit >= 0;
-+	if (rot >= 0 || turned)
-+		CH[c & 3].kt.rot_r = (uint8_t)(rot > 0 ? rot : 0);
-+	turned = rot >= 0;
++	te_krot = rot > 0 ? rot : 0;
++	(void)c;
 +}
 +#else
 +#define TUNE(x)
@@ -128,7 +188,7 @@ index f29d48e..216e842 100644
  enum { FERRY, SEQUENCER, DUB, TOWER, CANVAS, RAIN };
  #ifndef DS_VOL
  #define DS_VOL 1.0f
-@@ -307,6 +337,7 @@ static void heard(void)
+@@ -307,6 +336,7 @@ static void heard(void)
  			if (w % (E.stop == 2 ? 3u : 5u) == 1u)
  				queue(0, step_s() * (E.stop == 2 ? 1.5f : 2.0f), 1, 0, up > 74 ? up - 12 : up, 0.55f);
  		}
@@ -137,10 +197,10 @@ index f29d48e..216e842 100644
  			ds_note(c, note, kind == 0 ? 0 : vel, kind == 3 ? 1 : h->row[dark()][c]);
  	}
 diff --git a/firmware/quadrants/descents_names.h b/firmware/quadrants/descents_names.h
-index c60678d..20d185f 100644
+index c60678d..52d14ce 100644
 --- a/firmware/quadrants/descents_names.h
 +++ b/firmware/quadrants/descents_names.h
-@@ -146,3 +146,7 @@
+@@ -146,3 +146,9 @@
  #define gl_world_style d_gl_world_style
  #define gl_xp_info d_gl_xp_info
  #define gl_xp_sec d_gl_xp_sec
@@ -148,6 +208,27 @@ index c60678d..20d185f 100644
 +#define gl_tune_g d_gl_tune_g
 +#define gl_tune_units d_gl_tune_units
 +#define gl_tune_voice d_gl_tune_voice
++#define gl_tune_seen d_gl_tune_seen
++#define gl_tune_wipe d_gl_tune_wipe
+diff --git a/firmware/quadrants/drums.c b/firmware/quadrants/drums.c
+index 9c7d6fc..8b2e9d0 100644
+--- a/firmware/quadrants/drums.c
++++ b/firmware/quadrants/drums.c
+@@ -457,6 +457,14 @@ __attribute__((always_inline)) static inline void lanes(const uint8_t *w, const
+ 	}
+ }
+ int drums_busy(void) { return used || waiting; }
++#ifdef QD_TUNE
++void drums_cut(void)                    /* (tune.c has faded them out) */
++{
++	for (int i = 0; i < VOICES; i++)
++		V[i].kind = 0;
++	used = waiting = 0;
++}
++#endif
+ /* into Glag's mix, a ms at 24 kHz */
+ void drums_mix(float *hl, float *hr, float *e, float *v)
+ {
 diff --git a/firmware/quadrants/harbor.c b/firmware/quadrants/harbor.c
 index aab728c..3eeb516 100644
 --- a/firmware/quadrants/harbor.c
@@ -280,7 +361,7 @@ index 4c1bd44..18cedd2 100644
 +}
 +#endif
 diff --git a/firmware/quadrants/offworld.c b/firmware/quadrants/offworld.c
-index 75f4b66..dc5548d 100644
+index 75f4b66..da73ecf 100644
 --- a/firmware/quadrants/offworld.c
 +++ b/firmware/quadrants/offworld.c
 @@ -117,6 +117,7 @@ static float deep(float hz)             /* into the octave from 36 Hz */
@@ -291,7 +372,7 @@ index 75f4b66..dc5548d 100644
  	for (int t = 0; t < TONES; t++) {
  		W.to[t] = hz_of(n[t]);
  		if (W.env <= 0.0f)
-@@ -132,6 +133,7 @@ void saws_chord(const int n[4])
+@@ -132,10 +133,20 @@ void saws_chord(const int n[4])
  }
  void saws_end(float s)
  {
@@ -299,7 +380,20 @@ index 75f4b66..dc5548d 100644
  	W.on = 0;
  	W.low_ms = W.low_new = 0;
  	W.rel = exp2_(-0.00996578f / (s > 0.05f ? s : 0.05f));
-@@ -146,6 +148,7 @@ void saws_how(int alone, int thin)
+ }
++#ifdef QD_TUNE
++void saws_cut(void)                     /* (tune.c has faded them out; the answer to the tenor goes on) */
++{
++	if (!W.on)
++		W.env = 0.0f;
++	W.low_env = 0.0f;
++	W.low_ms = W.low_new = 0;
++}
++#endif
+ void saws_how(int alone, int thin)
+ {
+ 	if (W.alone != alone)
+@@ -146,6 +157,7 @@ void saws_how(int alone, int thin)
  /* the bass, for so many ms: an octave below the pad's root, down to A0, or the fifth below that. Twelve seconds at most */
  void saws_bass(int fifth, int ms)
  {
@@ -307,8 +401,17 @@ index 75f4b66..dc5548d 100644
  	W.low_next = fifth ? 0.25f * W.to[1] : 0.5f * W.to[0];
  	W.low_fall = 1.0f / (ms > 24000 ? 12000.0f : 0.5f * (float)ms);
  	W.low_new = ms > 12000 ? 12000 : ms;
+@@ -162,7 +174,7 @@ static void says(int note, float vel, int ms)
+ static float glide(float x, float to, float up, float down) { return x < to ? (x + up > to ? to : x + up) : x - down < to ? to : x - down; }
+ void saws_mix(float *hl, float *hr, float *e, float *v)
+ {
+-	const float *c = pt.ch[3];
++	const float *c = TUNE(tune_ch(3)) NOTUNE(pt.ch[3]);
+ 	const float slow = vw.stop >= -1 ? (vw.stop == -1 ? 0.5f : 1.0f) : vw.stop == -2 ? 0.33f : 0.25f;
+ 	/* what moves once a ms */
+ 	W.env = W.on ? glide(W.env, 1.0f, 1.0f / 60.0f, 0.0f) : W.env * W.rel;
 diff --git a/firmware/quadrants/pads.c b/firmware/quadrants/pads.c
-index 5b62d4e..b3cda50 100644
+index 5b62d4e..c5deb3b 100644
 --- a/firmware/quadrants/pads.c
 +++ b/firmware/quadrants/pads.c
 @@ -20,11 +20,11 @@ static const struct { uint8_t n, root, lo, air, deep; } RANGE[KINDS] = {
@@ -325,44 +428,52 @@ index 5b62d4e..b3cda50 100644
  	if (KIND != SAWS)
  		saws_end(1.5f);
  }
-@@ -650,7 +650,7 @@ static void patch(float *c)
+@@ -45,6 +45,7 @@ static int count(void)
+ {
+ 	/* (with F3 on its way down, a chord thins) */
+ 	const int n = RANGE[KIND].n > 2 && vw.x[2] < 0.35f && qd_harbor_at(sea.at[3])->inst[3] != QD_NONE && (as_one(sea.at[3]) & 2) ? 2 : RANGE[KIND].n;
++	TUNE(if (KIND == HUM && tune_pad() && !pad_air()) return 2;)     /* (one of Glag's has four notes: two for each of its loops) */
+ 	return vw.lean >= 2 && n > 2 ? 2 : n;
+ }
+ /* the note of pitch class pc nearest to m, from lo to lo + 23 */
+@@ -650,8 +651,8 @@ static void patch(float *c)
  	const float r = P.shape == 0 ? chr.r : P.shape == 1 ? change_s() : 0.25f;
  	if (pad_air())
  		air_shape(rise_s(), r);
 -	else if (KIND != SAWS) {
+-		gl_held(3, chr.a, chr.d, chr.s, r, count());
 +	else if (KIND != SAWS TUNE(|| tune_pad())) {
- 		gl_held(3, chr.a, chr.d, chr.s, r, count());
++		gl_held(3, chr.a, chr.d, chr.s, r, TUNE((KIND == HUM || KIND == SAWS) && tune_pad() ? 4 :) count());
  		gl_held_tone(3, chr.f0, chr.f1, chr.ft);
  	}
+ 	/* (Doom strums' bows are 5 dB louder than Bouncing's drone: a stop at a time they come down to it, and it up to them) */
 diff --git a/firmware/quadrants/percs.c b/firmware/quadrants/percs.c
-index 0c957bb..26ba931 100644
+index 0c957bb..dad4822 100644
 --- a/firmware/quadrants/percs.c
 +++ b/firmware/quadrants/percs.c
-@@ -36,14 +36,17 @@ static void play_next(void)
+@@ -36,6 +36,8 @@ static void play_next(void)
  	gl_hit h = queue[0].h;
  	h.vel *= guest.soft;
  	const int l = queue[0].l, v = (int)(127.0f * clamp01(h.vel));
--	if (queue[0].what == KIT) {
-+	const float said = h.note;
-+	if (0 TUNE(|| tune_hit(l, queue[0].what == KIT ? 0 : queue[0].what == KNOCK ? 1 : 2, &h)))
-+		;
-+	else if (queue[0].what == KIT) {
++	TUNE(const float said = h.note;)
++	TUNE(if (tune_hit(l, queue[0].what == KIT ? 0 : queue[0].what == KNOCK ? 1 : 2, &h)); else)
+ 	if (queue[0].what == KIT) {
  		h.vel *= KG[h.lane];
  		gl_kit_hit(1, &h);
- 	} else if (queue[0].what == KNOCK)
+@@ -43,7 +45,7 @@ static void play_next(void)
  		gl_perc_hit(1, h.note, h.vel * PG[h.lane], h.lane);
  	else
  		gl_gong_hit(1, h.lane, h.note, h.vel);
 -	shown(l, h.note, v, queue[0].ms);
-+	shown(l, (int)said, v, queue[0].ms);
++	shown(l, TUNE((int)said) NOTUNE(h.note), v, queue[0].ms);
  	waiting--;
  	for (int i = 0; i < waiting; i++)
  		queue[i] = queue[i + 1];
 diff --git a/firmware/quadrants/qd_core.h b/firmware/quadrants/qd_core.h
-index 32ed11c..881d994 100644
+index 32ed11c..7e7f5be 100644
 --- a/firmware/quadrants/qd_core.h
 +++ b/firmware/quadrants/qd_core.h
-@@ -159,6 +159,30 @@ void sea_land(int h, uint32_t k);       /* side A again, in harbor h, its first
+@@ -159,6 +159,38 @@ void sea_land(int h, uint32_t k);       /* side A again, in harbor h, its first
  
  /* ---- side.c: the other side of each harbor ---- */
  #include "descents.h"
@@ -382,8 +493,16 @@ index 32ed11c..881d994 100644
 +void tune_ds(int c, int note, int vel, int kind);
 +const float *tune_ch(int q);
 +const gl_patch *tune_patch(const gl_patch *p);
-+void tune_around(int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v);
++void tune_around(int src, int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v);
 +void pads_worn(void);
++void tune_second(int i, int note);
++int tune_second_has(int note);
++float tune_hammer(void);
++void air_cut(void);
++void drums_cut(void);
++void saws_cut(void);
++void tex_forget(void);
++extern float tune_seen[6];              /* the peak of what is made here: light drums, light pads, the saws, the box, the texture, the hammer */
 +#define TUNE(x) x
 +#define NOTUNE(x)
 +#else
@@ -394,7 +513,7 @@ index 32ed11c..881d994 100644
  	uint8_t on;                     /* side B has the players */
  	uint8_t busy, soon, take;       /* the four bars over; they begin at the next bar line; side B takes the players now */
 diff --git a/firmware/quadrants/quadrants.c b/firmware/quadrants/quadrants.c
-index d5f5db0..1ae5071 100644
+index d5f5db0..e571b1f 100644
 --- a/firmware/quadrants/quadrants.c
 +++ b/firmware/quadrants/quadrants.c
 @@ -77,7 +77,10 @@ uint32_t clock_ph, tick;
@@ -409,7 +528,32 @@ index d5f5db0..1ae5071 100644
  static uint8_t rest_[QD_QUADS];         /* it sits this sixteenth out: the next is its first */
  static uint8_t began;                   /* parts (bits) with a note begun in this sixteenth */
  static uint8_t since, jobs;             /* ms since a sixteenth began; due: 1 and 2 the sea's sums, 4 the patch, 8 handing it to Glag */
-@@ -427,6 +430,7 @@ void on(int l, int note, int vel, int ms)
+@@ -364,9 +367,11 @@ static void off(int l)
+ 	if (!lp[l].off_ms)
+ 		return;
+ 	lp[l].off_ms = 0;
+-	if (l >= 3 * QD_LANES && pad_air())
+-		air_end(l - 3 * QD_LANES);
+-	else if (lp[l].sent)
++	if (l >= 3 * QD_LANES && pad_air()) {
++		TUNE(if (lp[l].sent))           /* (in the place of Off-world's saws its notes come from tune_chord, and this is only for show) */
++			air_end(l - 3 * QD_LANES);
++	}
++	else if (lp[l].sent TUNE(&& !(l / QD_LANES == 3 && tune_second_has(lp[l].off_note))))
+ 		gl_midi_note(l / QD_LANES, lp[l].off_note, 0);
+ 	if (qd_note_hook)
+ 		qd_note_hook(l, lp[l].off_note, 0, now_ms);
+@@ -376,6 +381,9 @@ uint32_t qd_now(void) { return now_ms; }
+ void second(int i, int note)
+ {
+ 	static uint8_t was[QD_LANES];
++	TUNE(if (tune_pad() && !pad_air())
++		tune_second(i, note);
++	else)
+ 	if (note)
+ 		air_note(QD_LANES + i, note, i ? 84 : 92);
+ 	else
+@@ -427,6 +435,7 @@ void on(int l, int note, int vel, int ms)
  			perc_drum(l ? 2 : 10, note - 12, 0.006f * (float)vel, l ? 0.08f : 0.16f);
  		perc_tap(l, (float)vel * (1.0f / 127.0f));
  	}
@@ -417,7 +561,7 @@ index d5f5db0..1ae5071 100644
  	off(l);
  	if (l >= 3 * QD_LANES && pad_air())
  		air_note(l - 3 * QD_LANES, note, vel);
-@@ -589,7 +593,7 @@ static void parts(void)
+@@ -589,7 +598,7 @@ static void parts(void)
  				due[q] = AFTER[q] + 1;
  			}
  			if (due[q] && --due[q] == 0 && !rest_[q])
@@ -426,7 +570,7 @@ index d5f5db0..1ae5071 100644
  		}
  		if (since == AFTER[q]) {
  			beat_of(q, vw.step - 1u);
-@@ -633,7 +637,7 @@ static void patch(void)
+@@ -633,7 +642,7 @@ static void patch(void)
  static void post(void)
  {
  	patch();
@@ -435,7 +579,7 @@ index d5f5db0..1ae5071 100644
  }
  
  /* side B's ms (side.c): the same clock and the same jobs, its own notes */
-@@ -676,13 +680,14 @@ static void ms_b(void)
+@@ -676,13 +685,14 @@ static void ms_b(void)
  			pt.g[GP_TEMPO] = vw.bpm < 120.0f ? (vw.bpm - 20.0f) * 0.01f : 1.0f;
  			jobs |= 8;
  		} else
@@ -451,7 +595,7 @@ index d5f5db0..1ae5071 100644
  	if (side.on) {
  		ms_b();
  		return;
-@@ -782,7 +787,7 @@ static void ms(void)
+@@ -782,7 +792,7 @@ static void ms(void)
  			patch();
  			jobs |= 8;
  		} else
@@ -460,7 +604,7 @@ index d5f5db0..1ae5071 100644
  	}
  	soon_ms();
  	if (deal.at)
-@@ -796,6 +801,7 @@ static void wear(int q, int p)
+@@ -796,6 +806,7 @@ static void wear(int q, int p)
  	const preset_def *d = ps[q] = &QUAD[q][p];
  	vw.preset[q] = (uint8_t)p;
  	pt.voice[q] = d->voice;
@@ -468,56 +612,97 @@ index d5f5db0..1ae5071 100644
  	pt.ch[q][CP_LEVEL] = d->level;
  	pt.ch[q][CP_CHAR] = d->chr;
  	pt.ch[q][CP_ECHO] = d->echo;
+diff --git a/firmware/quadrants/room.c b/firmware/quadrants/room.c
+index acbcace..6aad27e 100644
+--- a/firmware/quadrants/room.c
++++ b/firmware/quadrants/room.c
+@@ -75,7 +75,7 @@ void room_mix(float *hl, float *hr, float *e, float *v)
+ 	static uint32_t w = 1;
+ 	if (R.env < 1e-4f)
+ 		return;
+-	const float df = R.f * (1.0f / 24000.0f), k = LOUD * R.vel;
++	const float df = R.f * (1.0f / 24000.0f), k = LOUD * R.vel TUNE(* tune_hammer());
+ 	for (int i = 0; i < 24; i++) {
+ 		R.ph += df * (1.0f + 0.8f * R.env * R.env);
+ 		if (R.ph >= 1.0f)
 diff --git a/firmware/quadrants/texs.c b/firmware/quadrants/texs.c
-index ac48479..e03c2b3 100644
+index ac48479..b951fdb 100644
 --- a/firmware/quadrants/texs.c
 +++ b/firmware/quadrants/texs.c
-@@ -724,21 +724,19 @@ static __attribute__((noinline)) void others(float *hl, float *hr, float *e, flo
+@@ -722,23 +722,28 @@ static float lim = 1.0f, peak;          /* the ceiling's gain; the last ms's lou
+ /* what else is made here, 24 kHz (on its own, so that the rest of mix() keeps its registers) */
+ static __attribute__((noinline)) void others(float *hl, float *hr, float *e, float *v)
  {
- 	room_mix(hl, hr, e, v);
+-	room_mix(hl, hr, e, v);
++	TUNE(tune_around(5, -1, room_mix, hl, hr, e, v)) NOTUNE(room_mix(hl, hr, e, v));
  	if (drums_busy())
 -		drums_mix(hl, hr, e, v);
-+		TUNE(tune_around(1, drums_mix, hl, hr, e, v)) NOTUNE(drums_mix(hl, hr, e, v));
++		TUNE(tune_around(0, 1, drums_mix, hl, hr, e, v)) NOTUNE(drums_mix(hl, hr, e, v));
  	if (airs_busy())
 -		airs_mix(hl, hr, e, v);
-+		TUNE(tune_around(3, airs_mix, hl, hr, e, v)) NOTUNE(airs_mix(hl, hr, e, v));
++		TUNE(tune_around(1, 3, airs_mix, hl, hr, e, v)) NOTUNE(airs_mix(hl, hr, e, v));
  	if (saws_on)
 -		saws_mix(hl, hr, e, v);
-+		TUNE(tune_around(3, saws_mix, hl, hr, e, v)) NOTUNE(saws_mix(hl, hr, e, v));
++		TUNE(tune_around(2, 3, saws_mix, hl, hr, e, v)) NOTUNE(saws_mix(hl, hr, e, v));
  	if (bells_on)
 -		bells_mix(hl, hr, e, v);
-+		TUNE(tune_around(2, bells_mix, hl, hr, e, v)) NOTUNE(bells_mix(hl, hr, e, v));
++		TUNE(tune_around(3, 2, bells_mix, hl, hr, e, v)) NOTUNE(bells_mix(hl, hr, e, v));
  	if (side.dirt > 0.001f)
  		side_mix(hl, hr);
  }
--static void mix(float *hl, float *hr, float *e, float *v, int n)
++#ifdef QD_TUNE
 +static void mix_own(float *hl, float *hr, float *e, float *v)
++{
++#else
+ static void mix(float *hl, float *hr, float *e, float *v, int n)
  {
--	(void)n;                                /* (24: a ms) */
+ 	(void)n;                                /* (24: a ms) */
++#endif
  	const int kind = KIND;
 -	others(hl, hr, e, v);
++	NOTUNE(others(hl, hr, e, v);)
  	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
  		had = 0;
  		return;
-@@ -816,6 +814,12 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
+@@ -816,6 +821,14 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
  		for (int i = 0; i < 12; i++)
  			e[2 * i] += es * mid[i];
  }
++#ifdef QD_TUNE
 +static void mix(float *hl, float *hr, float *e, float *v, int n)
 +{
 +	(void)n;                                /* (24: a ms) */
 +	others(hl, hr, e, v);
-+	TUNE(tune_around(2, mix_own, hl, hr, e, v)) NOTUNE(mix_own(hl, hr, e, v));
++	tune_around(4, 2, mix_own, hl, hr, e, v);
 +}
++#endif
  void tex_init(void)
  {
  	gl_ext_pre = mix;
+@@ -826,6 +839,17 @@ void tex_init(void)
+ 	mute = 0;
+ 	had = 0;
+ }
++#ifdef QD_TUNE
++void tex_forget(void)                   /* what it has taken from the others: faded over 30 ms, and its memory empty */
++{
++	mute = 30;
++	had = 0;
++	fz.hold = 0.0f;
++	fz.have = 0;
++	for (unsigned i = 0; i < MEM; i++)
++		mem[i] = 0;
++}
++#endif
+ static void none(float *c) { (void)c; }
+ 
+ /* (their Glag channel only holds a light voice, silent) */
 diff --git a/firmware/quadrants/tune.c b/firmware/quadrants/tune.c
 new file mode 100644
-index 0000000..031a3af
+index 0000000..de3927f
 --- /dev/null
 +++ b/firmware/quadrants/tune.c
-@@ -0,0 +1,507 @@
+@@ -0,0 +1,605 @@
 +/* SPDX-License-Identifier: MIT
 + * tune.h: how. Each hook does nothing for a part nobody has touched, so an untouched harbor is the firmware's to the sample. */
 +#include "qd_core.h"
@@ -533,6 +718,9 @@ index 0000000..031a3af
 +void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
 +void d_gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
 +float d_gl_tune_g(int c);
++void gl_tune_wipe(void);
++void d_gl_tune_wipe(void);
++float tune_seen[6];
 +
 +static struct {
 +	uint8_t tex_now;
@@ -545,6 +733,9 @@ index 0000000..031a3af
 +	float g[4], match[4], level[4];
 +	uint32_t bar;
 +	uint8_t thrown;
++	uint8_t cut[4];                 /* ms until what played a part here, before its new instrument, has faded and is stopped */
++	uint8_t second[QD_LANES];       /* the hum's second voice, on another instrument */
++	float hammer[TN_SETS];          /* the hammer, far off: its loudness by harbor */
 +} U;
 +/* a level (its loudness goes as its square) in dB */
 +static float db2(float x)
@@ -572,6 +763,7 @@ index 0000000..031a3af
 +{
 +	for (int s = 0; s < TN_SETS; s++) {
 +		any[s] = 0;
++		U.hammer[s] = 1.0f;
 +		for (int q = 0; q < 4; q++)
 +			TN[s][q] = SAME;
 +	}
@@ -580,11 +772,14 @@ index 0000000..031a3af
 +		U.took[q] = 0;
 +		U.g[q] = 1.0f;
 +		U.eq[q].on = 0;
++		U.cut[q] = 0;
 +	}
 +	U.kit = -1;
 +}
 +void tune_set(int set, int q, int f, float v)
 +{
++	if ((unsigned)set < TN_SETS && q == 4 && f == 6)
++		U.hammer[set] = v;
 +	if ((unsigned)set >= TN_SETS || (unsigned)q >= 4u)
 +		return;
 +	tn_track *t = &TN[set][q];
@@ -621,6 +816,7 @@ index 0000000..031a3af
 +int tune_air(int own) { const int v = side.on ? -1 : U.voice[3]; return v < 0 ? own : v >= TN_AIR ? v - TN_AIR : 0; }
 +int tune_pad(void) { return !side.on && U.voice[3] >= 0; }
 +int tune_oct(int l) { return side.on ? 0 : 12 * cur(l / QD_LANES)->oct; }
++float tune_hammer(void) { return side.on ? 1.0f : U.hammer[chr.now & 15]; }
 +int tune_tex(int h) { return h < 16 && any[h] ? TN[h][2].voice : -1; }
 +uint32_t tune_turn(int q, uint32_t k) { return q == 1 && !side.on ? k + cur(1)->turn : k; }
 +/* a part puts its preset on: from now on with its new harbor's instrument */
@@ -631,6 +827,64 @@ index 0000000..031a3af
 +		U.kit = cur(1)->kit;
 +}
 +extern uint8_t hush[QD_QUADS];
++/* is part q made here, and not on its channel of Glag's? */
++#define OFF_SAWS 17
++static int own_saws(void) { return U.voice[3] < 0 && vw.preset[3] == OFF_SAWS; }
++static int here(int q)
++{
++	return q == 1 ? U.kit >= TN_LIGHT || (U.kit < 0 && vw.preset[1] != QD_NONE && vw.preset[1] >= QD_HEAVY) : q == 2 ? 1 : q == 3 && vw.preset[3] != QD_NONE && (pad_air() || own_saws());
++}
++/* what has replayed the old instrument forgets it: the echo, the reverb, and a texture made of what the others played */
++static void forget(void)
++{
++	gl_tune_wipe();
++#ifdef QD_DESCENTS
++	d_gl_tune_wipe();
++#endif
++	if (vw.preset[2] != QD_NONE && vw.preset[2] != 2 && vw.preset[2] != 4)
++		tex_forget();
++}
++static void cuts(void)
++{
++	for (int q = 1; q < 4; q += 2)
++		if (U.cut[q] && --U.cut[q] == 0) {
++			if (q == 1)
++				drums_cut();
++			else {
++				if (!pad_air())
++					air_cut();
++				saws_cut();
++			}
++			if (!own_saws() || q == 1)
++				U.eq[q].g = 0.0f;
++			patch_soon();
++		}
++}
++/* the hum's second voice, 0..2, on an instrument of Glag's: the first may hold the same note */
++int tune_second_has(int note)
++{
++	for (int i = 0; i < QD_LANES; i++)
++		if (U.second[i] && U.second[i] == note)
++			return 1;
++	return 0;
++}
++void tune_second(int i, int note)
++{
++	const int was = U.second[i];
++	U.second[i] = 0;
++	if (was && !tune_second_has(was)) {
++		int first = 0;
++		for (int l = 3 * QD_LANES; l < 4 * QD_LANES; l++)
++			first |= lp[l].off_ms && lp[l].off_note == was;
++		if (!first)
++			gl_midi_note(3, was, 0);
++	}
++	if (note) {
++		note += tune_oct(3 * QD_LANES);
++		U.second[i] = (uint8_t)note;
++		gl_midi_note(3, note, i ? 84 : 92);
++	}
++}
 +static void ds_quiet(int c)
 +{
 +	for (int i = 0; i < 8; i++) {
@@ -653,6 +907,7 @@ index 0000000..031a3af
 +			const int w = ds_wants(c), v = w ? cur(c)->voice : -1;
 +			if (w != U.took[c] || (w && v != U.voice[c])) {
 +				ds_quiet(c);
++				forget();
 +				U.took[c] = (uint8_t)w;
 +				U.voice[c] = (int16_t)v;
 +				patch_soon();
@@ -671,7 +926,8 @@ index 0000000..031a3af
 +#endif
 +		}
 +	}
-+	if (side.on)
++	cuts();
++	if (side.on || noir.on)                 /* (City pop's other band has players of its own) */
 +		return;
 +	if (U.tex_now) {
 +		U.tex_now = 0;
@@ -686,14 +942,20 @@ index 0000000..031a3af
 +			continue;
 +		if (q == 1 ? U.kit == cur(1)->kit : U.voice[q] == voice_for(q))
 +			continue;
-+		if (qd_now() < 40u) {           /* (nothing has played yet) */
++		if (qd_now() < 100u) {          /* (nothing has played yet) */
 +			tune_worn(q);
 +			if (q == 3)
 +				pads_worn();
 +			patch_soon();
 +			continue;
 +		}
-+		const int rest = hush[q];
++		const int rest = hush[q], was = here(q);
++		if (q == 3) {
++			for (int i = 0; i < QD_LANES; i++)
++				second(i, 0);
++			if (vw.preset[3] == OFF_SAWS)
++				saws_end(0.05f);
++		}
 +		for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++)
 +			let_go(l);
 +		if (q == 3)
@@ -703,7 +965,11 @@ index 0000000..031a3af
 +			part_again(3);
 +		else if (q == 3)
 +			pads_worn();
-+		hush[q] = rest > 45 ? (uint8_t)rest : 45;
++		if (was && !(q == 3 && U.voice[3] != -1 && pad_air() && vw.preset[3] != OFF_SAWS))      /* (from one light pad to another airs.c has its own way) */
++			U.cut[q] = 70;
++		const int least = U.cut[q] ? 76 : 45;
++		hush[q] = rest > least ? (uint8_t)rest : (uint8_t)least;
++		forget();
 +		patch_soon();
 +	}
 +}
@@ -780,9 +1046,9 @@ index 0000000..031a3af
 +		if (was[i] == to)
 +			continue;
 +		if (tune_air(0)) {
-+			if (i < 3 && !to)
++			if (!to)
 +				air_end(i);
-+			else if (i < 3)
++			else
 +				air_note(i, to, 90);
 +		} else {
 +			if (was[i])
@@ -909,7 +1175,7 @@ index 0000000..031a3af
 +		s |= n >= 0 && any[n];
 +		U.match[q] = 0.0f;
 +	}
-+	if (!s && !U.took[0] && !U.took[1] && !U.took[2] && !U.took[3]) {
++	if (noir.on || (!s && !U.took[0] && !U.took[1] && !U.took[2] && !U.took[3])) {
 +		for (int q = 0; q < 4; q++) {
 +			gl_tune(q, 1.0f, 0, 0, 0, 0, 0, 0);
 +			if (U.eq[q].on)
@@ -958,66 +1224,83 @@ index 0000000..031a3af
 +			c[CP_CHAR] = t->chr;
 +		c[CP_LENGTH] = clamp01(c[CP_LENGTH] + t->len);
 +		/* (what is made here takes these from the patch; Glag's channels from the call below, past their smoothing) */
-+		const int here = q == 1 ? U.kit >= TN_LIGHT || (U.kit < 0 && kind >= QD_HEAVY) : q == 2 ? 1 : v >= 0 ? v >= TN_AIR : q == 3 && pad_air();
-+		if (here) {
++		const int mine = here(q);
++		if (mine) {
 +			c[CP_TONE] = clamp01(c[CP_TONE] + t->tone);
 +			c[CP_ECHO] = clamp01(c[CP_ECHO] + t->echo);
 +			c[CP_VERB] = clamp01(c[CP_VERB] + t->verb);
 +		}
 +		g *= db(U.match[q]);
 +		U.g[q] = g;
-+		if (q && (here || U.eq[q].on))
++		if (U.cut[q])                   /* (it goes, and the next one waits) */
++			te_set(&U.eq[q], 0.0f, U.eq[q].lpt, U.eq[q].hpt);
++		else if (mine) {
 +			te_set(&U.eq[q], g, t->lp, t->hp);
-+		gl_tune(q, g, t->lp, t->hp, here && q != 2 ? 0.0f : t->tone, here && q != 2 ? 0.0f : t->echo, here && q != 2 ? 0.0f : t->verb, 0);
++			if (q == 1 ? !drums_busy() : q == 3 && !saws_on && !airs_busy())        /* (silent: its next note begins at the right level) */
++				te_there(&U.eq[q]);
++		}
++		else if (U.eq[q].on)
++			te_set(&U.eq[q], t->mute ? 0.0f : 1.0f, 0, 0);
++		if (q == 0 && lent_())          /* (a visitor: it is not the arp, so only Mute reaches it) */
++			gl_tune(0, 1.0f, 0, 0, 0, 0, 0, t->mute);
++		else
++			gl_tune(q, g, t->lp, t->hp, mine && q != 2 ? 0.0f : t->tone, mine && q != 2 ? 0.0f : t->echo, mine && q != 2 ? 0.0f : t->verb, 0);
 +	}
 +	return o;
 +}
 +
-+/* ---- what is made here, into the mix through its part's cuts ---- */
-+void tune_around(int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v)
++/* ---- what is made here, into the mix through its part's cuts; and how loud it is there ---- */
++static void through(int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v)
 +{
-+	tune_eq *t = &U.eq[q];
-+#ifdef TE_BARE
-+	if (t->lpt >= 9000.0f && t->hpt == 0.0f && t->gt > 0.0f) {
-+		mix(hl, hr, e, v);
-+		return;
-+	}
-+#endif
-+	if (!te_tick(t)) {
++	tune_eq *t = q < 0 ? 0 : &U.eq[q];
++	if (!t || !te_tick(t)) {
 +		mix(hl, hr, e, v);
 +		return;
 +	}
 +	float was[4][24], *to[4] = {hl, hr, e, v};
-+	const int n[4] = {24, 24, 24, 24};
 +	for (int j = 0; j < 4; j++)
-+		for (int i = 0; i < n[j]; i++)
++		for (int i = 0; i < 24; i++)
 +			was[j][i] = to[j][i];
 +	mix(hl, hr, e, v);
-+	for (int j = 0; j < 2; j++) {
-+		float d[24];
-+		for (int i = 0; i < 24; i++)
-+			d[i] = to[j][i] - was[j][i];
-+		te_run(t, j, d, 24);
-+		for (int i = 0; i < 24; i++)
-+			to[j][i] = was[j][i] + d[i];
-+	}
-+	/* the sends take every other sample: the same cuts, by a copy of the filter that runs on their own */
++	/* (the sends take every other sample: the same cuts, by a copy of the filter that runs on their own) */
 +	static tune_eq side_[4][2];
-+	for (int j = 2; j < 4; j++) {
-+		tune_eq *u = &side_[q][j - 2];
-+		const float s1 = u->s1[0], s2 = u->s2[0], l = u->l[0];
-+		*u = *t;
-+		u->s1[0] = s1;
-+		u->s2[0] = s2;
-+		u->l[0] = l;
++	for (int j = 0; j < 4; j++) {
++		tune_eq *u = j < 2 ? t : &side_[q][j - 2];
++		if (j > 1) {
++			const float s1 = u->s1[0], s2 = u->s2[0], l = u->l[0];
++			*u = *t;
++			u->s1[0] = s1;
++			u->s2[0] = s2;
++			u->l[0] = l;
++		}
 +		float d[24];
 +		for (int i = 0; i < 24; i++)
 +			d[i] = to[j][i] - was[j][i];
-+		te_run(u, 0, d, 24);
++		te_run(u, j & 1 && j < 2, d, 24);
 +		for (int i = 0; i < 24; i++)
 +			to[j][i] = was[j][i] + d[i];
 +	}
 +	te_done(t);
++}
++void tune_around(int src, int q, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v)
++{
++#ifdef TE_BARE
++	if (q < 0 || (U.eq[q].lpt >= 9000.0f && U.eq[q].hpt == 0.0f && U.eq[q].gt > 0.0f)) {
++		mix(hl, hr, e, v);
++		return;
++	}
++#endif
++	float was[3][4];
++	const float *of[3] = {hl, hr, v};
++	for (int j = 0; j < 3; j++)
++		for (int i = 0; i < 4; i++)
++			was[j][i] = of[j][6 * i];
++	through(q, mix, hl, hr, e, v);
++	for (int j = 0; j < 3; j++)
++		for (int i = 0; i < 4; i++) {
++			const float d = of[j][6 * i] - was[j][i], a = d < 0.0f ? -d : d;
++			tune_seen[src] = a > tune_seen[src] ? a : tune_seen[src];
++		}
 +}
 +float tune_match(int q) { return U.match[q & 3]; }
 +float tune_level(int q) { return U.level[q & 3]; }
@@ -1337,16 +1620,18 @@ index 0000000..e43cfcb
 +#endif
 diff --git a/firmware/quadrants/tune_glag.h b/firmware/quadrants/tune_glag.h
 new file mode 100644
-index 0000000..6e35ea6
+index 0000000..19250cd
 --- /dev/null
 +++ b/firmware/quadrants/tune_glag.h
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,45 @@
 +/* The tuning page's hands on a Glag, in glag_engine.c: each channel's gain and cuts after its instrument and before its
 + * pan and sends, a little more or less of its tone and sends, and what it is doing. Never in the firmware. */
 +#include "tune_filter.h"
 +static tune_eq te_ch[GL_NCH];
 +static float te_echo[GL_NCH], te_verb[GL_NCH], te_tone[GL_NCH], te_g[GL_NCH];
-+static unsigned char te_mute[GL_NCH];
++static float te_seen[GL_NCH];
++static int te_krot;                     /* the Kit's drums trade places, 0..2 */
++static int te_wipe;                     /* ms: 50 to 11 the echo and the reverb go, at 10 they are emptied, and to 0 they come back */
 +void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
 +void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute)
 +{
@@ -1355,7 +1640,7 @@ index 0000000..6e35ea6
 +	if (lp <= 0.0f && hp <= 0.0f && gain > 0.0f)
 +		gain = 1.0f;
 +#endif
-+	te_mute[c] = (unsigned char)mute;
++	gain = mute ? 0.0f : gain;
 +	te_tone[c] = tone;
 +	te_echo[c] = echo;
 +	te_verb[c] = verb;
@@ -1365,12 +1650,31 @@ index 0000000..6e35ea6
 +/* what channel c would be mixed at, whether or not it is muted here */
 +float gl_tune_g(int c);
 +float gl_tune_g(int c) { return te_g[c & 3]; }
++/* how loud channel c has been since the last look */
++static void te_look(int c, const float *x, int n)
++{
++	for (int i = 0; i < n; i += 3) {
++		const float a = (x[i] < 0.0f ? -x[i] : x[i]) * te_g[c];
++		te_seen[c] = a > te_seen[c] ? a : te_seen[c];
++	}
++}
++float gl_tune_seen(int c);
++float gl_tune_seen(int c)
++{
++	const float x = te_seen[c & 3];
++	te_seen[c & 3] = 0.0f;
++	return x;
++}
++/* another instrument: what the echo and the reverb still have of the old one goes */
++void gl_tune_wipe(void);
++void gl_tune_wipe(void) { te_wipe = te_wipe > 10 ? te_wipe : 50; }
++static void te_wiped(const float *dl, const float *dr, float *l, float *r);
 diff --git a/firmware/quadrants/tune_glag2.h b/firmware/quadrants/tune_glag2.h
 new file mode 100644
-index 0000000..d0183e5
+index 0000000..d06e5c3
 --- /dev/null
 +++ b/firmware/quadrants/tune_glag2.h
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,38 @@
 +/* (at the end of glag_engine.c) the notes that ring on a channel, a string counted as one */
 +int gl_tune_units(int ch);
 +int gl_tune_units(int ch)
@@ -1390,6 +1694,25 @@ index 0000000..d0183e5
 +}
 +int gl_tune_voice(int ch);
 +int gl_tune_voice(int ch) { return CH[ch & 3].voice; }
++static void te_wiped(const float *dl, const float *dr, float *l, float *r)
++{
++	const int t = te_wipe--;
++	const float a = t > 10 ? (float)(t - 10) * (1.0f / 40.0f) : (float)(10 - t) * 0.1f, b = t > 10 ? (float)(t - 11) * (1.0f / 40.0f) : (float)(11 - t) * 0.1f;
++	for (int i = 0; i < (int)VSUB; i++) {
++		const float g = a + (b - a) * (float)i * (1.0f / (float)VSUB);
++		l[i] = dl[i] + (l[i] - dl[i]) * g;
++		r[i] = dr[i] + (r[i] - dr[i]) * g;
++	}
++	if (t == 11) {
++		memset(tape, 0, sizeof tape);
++		memset(rring, 0, sizeof rring);
++		memset(sp_up, 0, sizeof sp_up);
++		memset(sp_lp, 0, sizeof sp_lp);
++		memset(rv.ul, 0, sizeof rv.ul);
++		memset(rv.ur, 0, sizeof rv.ur);
++		tp.acc = tp.lp = tp.hp = tp.l0 = tp.r0 = tp.l1 = tp.r1 = 0.0f;
++	}
++}
 diff --git a/firmware/quadrants/tune_match.h b/firmware/quadrants/tune_match.h
 new file mode 100644
 index 0000000..4597d32
@@ -1413,10 +1736,10 @@ index 0000000..4597d32
 +	{1.2f, 6.3f, -0.4f, 1.5f, 1.5f, 12.6f, -9.9f, 3.4f, -1.4f, 3.4f, 3.4f, 3.4f, 3.4f, 3.4f, 10.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -5.1f, 0.0f, -20.1f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -8.4f, -6.9f, -16.6f, -11.4f, -6.1f, -12.5f, -0.7f, -1.9f, -4.7f, -9.3f, -6.4f, -5.5f, -5.3f, -11.2f, -6.8f, -7.4f, 2.0f, -8.4f, -8.6f, -11.6f, -9.0f, -4.1f}};
 diff --git a/firmware/quadrants/web/build_tuner.sh b/firmware/quadrants/web/build_tuner.sh
 new file mode 100644
-index 0000000..efe5a19
+index 0000000..7e2157f
 --- /dev/null
 +++ b/firmware/quadrants/web/build_tuner.sh
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,28 @@
 +#!/bin/sh
 +# SPDX-License-Identifier: MIT
 +# The page: the firmware's own C files as WebAssembly, inside one HTML file.
@@ -1440,12 +1763,13 @@ index 0000000..efe5a19
 +assert page.count("@@WASM@@") == 1
 +import glob, json, os
 +fix = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob("tuner_fix/*.json")}     # (tuner_level.js, then trimmed: at most +8 dB, +4 for low ones, struck pads 3 dB less)
++page = page.replace("@@HAS@@", open("tuner_has.json").read().strip())     # (tuner_has.js)
 +page = page.replace("@@FIX@@", json.dumps(fix, separators=(",", ":"), sort_keys=True))
 +open("buildt/tuner.html", "w").write(page.replace("@@WASM@@", base64.b64encode(open("buildt/tuner.wasm", "rb").read()).decode()))
 +P
 +echo "buildt/tuner.html ($(wc -c < buildt/tuner.html) bytes)"
 diff --git a/firmware/quadrants/web/qd_wasm.c b/firmware/quadrants/web/qd_wasm.c
-index 2c5aed5..27b4a62 100644
+index 2c5aed5..1bf4426 100644
 --- a/firmware/quadrants/web/qd_wasm.c
 +++ b/firmware/quadrants/web/qd_wasm.c
 @@ -36,13 +36,22 @@ static int16_t pcm[2 * FRAMES];
@@ -1472,7 +1796,7 @@ index 2c5aed5..27b4a62 100644
  	e[2] = (float)note;
  	e[3] = (float)vel;
  }
-@@ -117,3 +126,41 @@ EXPORT int qw_harbor_number(int h, int k)       /* key, chords, tempo, bars a ch
+@@ -117,3 +126,58 @@ EXPORT int qw_harbor_number(int h, int k)       /* key, chords, tempo, bars a ch
  		qd_own(h, 0), qd_own(h, 1), qd_own(h, 2), qd_own(h, 3), qd_hard(h)};
  	return n[k < 0 || k > 12 ? 0 : k];
  }
@@ -1509,6 +1833,23 @@ index 2c5aed5..27b4a62 100644
 +	default: return (float)tune_kit();
 +	}
 +}
++/* how loud something has been since the last look: 0..3 Glag's channels, 4..7 the second Glag's; 8 light drums, 9 light pads, 10 the saws,
++ * 11 the box, 12 the texture, 13 the hammer. And a part, 0..3, all of it: qw_loud */
++float gl_tune_seen(int c);
++float d_gl_tune_seen(int c);
++extern float tune_seen[6];
++EXPORT float qw_seen(int i)
++{
++	if (i < 4)
++		return gl_tune_seen(i);
++	if (i < 8)
++		return d_gl_tune_seen(i - 4);
++	const float x = tune_seen[(i - 8) % 6];
++	tune_seen[(i - 8) % 6] = 0.0f;
++	return x;
++}
++EXPORT int qw_noir(void) { return vw.noir; }
++EXPORT int qw_guest(void) { return vw.guest; }
 +EXPORT void qw_est_begin(void) { est_begin(); }
 +EXPORT void qw_est_run(int blocks) { ms += 2u * (uint32_t)blocks; est_run(blocks); }
 +EXPORT float qw_est(int i) { return est_get(i); }
@@ -1516,67 +1857,67 @@ index 2c5aed5..27b4a62 100644
 +#endif
 diff --git a/firmware/quadrants/web/tuner_fix/0.json b/firmware/quadrants/web/tuner_fix/0.json
 new file mode 100644
-index 0000000..dd04c27
+index 0000000..3df4b11
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/0.json
 @@ -0,0 +1 @@
-+{"0":{"0":2,"1":-1,"2":-1.5,"3":-2,"4":-3,"5":1,"6":2.5,"7":1.5,"8":-3.5,"9":1,"10":-3.5,"11":-0.5,"12":-1,"13":-1,"14":-0.5,"16":0.5,"17":4.5,"18":-2,"19":1,"21":0.5,"22":2.5,"23":4,"27":1.5,"29":-0.5,"30":2,"31":-0.5,"32":1.5,"34":2.5,"35":4,"36":2.5,"37":1.5,"40":2,"42":2,"43":1,"44":1},"1":{"0":1,"1":1,"2":-1,"3":1,"4":1,"5":2,"6":-1.5,"7":0.5,"8":1,"9":1,"10":1.5,"11":0.5,"12":1,"13":1,"14":2,"20":-1.5,"21":-1.5,"22":-2.5,"30":-2,"31":-0.5,"32":-5.5,"33":-2.5,"34":-1,"35":-2.5,"36":-1,"37":-2.5,"38":-5,"39":-2.5,"40":-5,"41":-2,"42":-2,"43":-4,"44":-1,"45":-3,"46":1,"47":-2,"48":-3,"49":-2.5,"50":-7,"51":-1},"3":{"0":1.5,"1":-1,"2":4,"3":-0.5,"4":-9.5,"5":2.5,"6":-12.5,"7":5.5,"8":-3,"9":0.5,"10":3.5,"11":5,"12":-12.5,"13":4,"14":4.5,"16":3.5,"17":2,"18":-12.5,"19":-0.5,"20":4,"21":4,"22":-2.5,"23":-6,"27":6.5,"28":-8,"29":8,"30":-10.5,"31":8,"32":-10,"34":4.5,"35":2,"36":4,"37":8,"38":4.5,"40":3,"42":3,"43":-6.5,"44":7.5,"101":-8,"102":-6,"103":-8,"104":-6.5,"105":-9.5,"106":-8,"107":-8.5,"108":-6,"109":-7,"110":-6,"111":-5.5}}
++{"0":{"0":2,"1":-1,"2":-1.5,"3":-2,"4":-3,"5":1,"6":2.5,"7":1.5,"8":-3.5,"9":1,"10":-3.5,"11":-0.5,"12":-1,"13":-1,"14":-0.5,"16":0.5,"17":4.5,"18":-2,"19":1,"21":0.5,"22":2.5,"23":4,"27":1.5,"29":-0.5,"30":2,"31":-0.5,"32":1.5,"34":2.5,"35":4,"36":2.5,"37":1.5,"40":2,"42":2,"43":1,"44":1},"1":{"0":1,"1":1,"2":-1,"3":1,"4":1,"5":2,"6":-1.5,"7":0.5,"8":1,"9":1,"10":1.5,"11":0.5,"12":1,"13":1,"14":2,"20":-1.5,"21":-1.5,"22":-2.5,"30":-2,"31":-0.5,"32":-5.5,"33":-2.5,"34":-1,"35":-2.5,"36":-1,"37":-2.5,"38":-5,"39":-2.5,"40":-5,"41":-2,"42":-2,"43":-4,"44":-1,"45":-3,"46":1,"47":-2,"48":-3,"49":-2.5,"50":-7,"51":-1},"3":{"0":1,"1":-3.5,"2":4,"3":-2,"4":-10,"5":2,"6":-10.5,"7":4.5,"8":-5,"9":1,"10":0.5,"11":1,"12":-11,"13":2,"14":3,"16":1.5,"18":-10.5,"19":-0.5,"20":1,"21":4,"22":-3,"23":-6,"27":5,"28":-7,"29":5.5,"30":-9.5,"31":7,"32":-8.5,"34":2.5,"35":-0.5,"36":1.5,"37":4,"42":1,"43":-10,"44":5.5,"101":-8,"102":-6,"103":-8,"104":-6.5,"105":-9.5,"106":-8,"107":-8.5,"108":-6,"109":-7,"110":-6,"111":-5.5}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/1.json b/firmware/quadrants/web/tuner_fix/1.json
 new file mode 100644
-index 0000000..71f43c5
+index 0000000..4f8cb18
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/1.json
 @@ -0,0 +1 @@
-+{"0":{"0":-4.5,"1":-2,"2":-4.5,"3":-1.5,"4":-1,"5":-5,"6":-3,"7":-5,"8":-1.5,"9":-5,"10":-1.5,"11":-4.5,"13":-1,"14":-1,"16":-5,"17":-5.5,"18":-2,"19":-7,"20":-4,"21":-6.5,"22":0.5,"23":-1.5,"27":-6,"28":-2,"29":-7,"30":-1.5,"31":-13,"32":-4,"34":-7,"35":-1.5,"36":-6.5,"37":-5,"40":-1,"42":0.5,"43":-0.5,"44":-12},"1":{"0":2,"1":3.5,"5":2,"7":1.5,"8":2,"9":2.5,"10":2,"11":1,"12":2,"13":2,"14":1.5,"20":3,"21":0.5,"30":0.5,"31":2,"32":-4,"34":1.5,"36":2,"38":-3,"39":-0.5,"40":-2.5,"41":1,"42":0.5,"43":-0.5,"44":1.5,"46":0.5,"47":1,"49":0.5,"50":0.5,"51":1.5},"3":{"0":8,"1":8,"2":4,"3":8,"4":2.5,"5":4,"6":6,"7":8,"8":8,"9":8,"10":8,"11":8,"12":5.5,"13":8,"14":8,"16":8,"17":8,"18":2,"19":8,"20":4,"21":4,"22":8,"23":8,"27":8,"28":5.5,"29":8,"30":2,"31":8,"32":4,"34":8,"35":4,"36":8,"37":8,"38":8,"40":8,"42":8,"43":8,"44":8,"101":8,"102":1,"103":2,"104":2,"105":1,"106":2.5,"107":2,"108":3.5,"109":2.5,"110":2.5,"111":3}}
++{"0":{"0":-4.5,"1":-2,"2":-4.5,"3":-1.5,"4":-1,"5":-5,"6":-3,"7":-5,"8":-1.5,"9":-5,"10":-1.5,"11":-4.5,"13":-1,"14":-1,"16":-5,"17":-5.5,"18":-2,"19":-7,"20":-4,"21":-6.5,"22":0.5,"23":-1.5,"27":-6,"28":-2,"29":-7,"30":-1.5,"31":-13,"32":-4,"34":-7,"35":-1.5,"36":-6.5,"37":-5,"40":-1,"42":0.5,"43":-0.5,"44":-12},"1":{"0":2,"1":3.5,"5":2,"7":1.5,"8":2,"9":2.5,"10":2,"11":1,"12":2,"13":2,"14":1.5,"20":3,"21":0.5,"30":0.5,"31":2,"32":-4,"34":1.5,"36":2,"38":-3,"39":-0.5,"40":-2.5,"41":1,"42":0.5,"43":-0.5,"44":1.5,"46":0.5,"47":1,"49":0.5,"50":0.5,"51":1.5},"3":{"0":8,"1":8,"2":4,"3":8,"4":2.5,"5":4,"6":6,"7":8,"8":8,"9":8,"10":8,"11":8,"12":5.5,"13":8,"14":8,"16":8,"17":8,"18":2,"19":8,"20":4,"21":4,"22":8,"23":8,"27":8,"28":5.5,"29":8,"30":2,"31":8,"32":4,"34":8,"35":4,"36":8,"37":8,"38":8,"40":8,"42":8,"43":8,"44":8,"101":-2,"102":1,"103":2,"104":2,"105":1,"106":2.5,"107":2,"108":3.5,"109":2.5,"110":2.5,"111":3}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/10.json b/firmware/quadrants/web/tuner_fix/10.json
 new file mode 100644
-index 0000000..b5635d3
+index 0000000..ab50995
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/10.json
 @@ -0,0 +1 @@
-+{"0":{"0":2.5,"2":1,"3":1,"4":-1,"5":4,"6":2.5,"7":3,"8":-1,"9":3.5,"10":-0.5,"11":1.5,"12":0.5,"13":0.5,"14":2.5,"16":3,"17":4,"18":-0.5,"19":2,"20":2.5,"21":3.5,"22":1.5,"23":3.5,"27":3,"28":0.5,"29":6,"31":7.5,"32":1.5,"34":4.5,"36":4,"37":4.5,"38":2,"40":2,"42":3.5,"43":0.5,"44":8},"1":{"0":1,"1":-0.5,"2":-4.5,"3":-0.5,"4":-0.5,"6":-4,"7":-1.5,"8":1,"9":-0.5,"10":1.5,"11":-3,"12":-0.5,"13":-0.5,"20":-0.5,"21":-6,"22":-8,"30":-1,"31":-0.5,"32":-1.5,"33":-0.5,"34":1,"35":-0.5,"36":-2,"37":-1,"38":-2.5,"40":-1.5,"41":-1.5,"42":-1,"43":-1.5,"44":0.5,"46":1,"48":-0.5,"50":-3.5,"51":0.5},"3":{"0":2,"2":4,"3":-1,"4":-8.5,"5":2.5,"6":-5.5,"7":8,"8":-4,"9":2,"10":3.5,"11":2.5,"12":-4,"13":4.5,"14":6.5,"16":0.5,"17":2.5,"18":-7.5,"19":0.5,"20":4,"21":4,"22":0.5,"23":-1.5,"27":8,"28":-5,"29":8,"30":-8.5,"31":8,"32":-6,"34":7.5,"35":3.5,"36":7,"37":8,"38":1.5,"40":3.5,"42":4,"43":-2,"44":8,"101":8,"102":-1.5,"103":-2,"105":-2,"106":-2,"107":-1.5,"108":0.5,"109":-1.5,"110":-1,"111":-1}}
++{"0":{"0":2.5,"2":1,"3":1,"4":-1,"5":4,"6":2.5,"7":3,"8":-1,"9":3.5,"10":-0.5,"11":1.5,"12":0.5,"13":0.5,"14":2.5,"16":3,"17":4,"18":-0.5,"19":2,"20":2.5,"21":3.5,"22":1.5,"23":3.5,"27":3,"28":0.5,"29":6,"31":7.5,"32":1.5,"34":4.5,"36":4,"37":4.5,"38":2,"40":2,"42":3.5,"43":0.5,"44":8},"1":{"0":-2.5,"1":-2,"2":-3.5,"3":-3,"4":-3,"5":-2.5,"6":-3,"7":-1.5,"8":-2.5,"9":-3,"10":-2.5,"11":-2.5,"12":-3,"13":-3.5,"14":-2,"20":-2,"21":-1,"22":-5,"30":-1.5,"31":-1,"32":-3.5,"33":-1,"34":-1,"35":-2,"36":-2,"37":-1.5,"38":-1.5,"39":-3,"40":-1.5,"41":-1.5,"42":-1.5,"43":-2,"44":-2,"45":-1.5,"46":-1.5,"47":-2,"48":-2,"49":-2.5,"50":-2.5,"51":-2},"3":{"0":2,"2":4,"3":-1,"4":-8.5,"5":2.5,"6":-5.5,"7":8,"8":-4,"9":2,"10":3.5,"11":2.5,"12":-4,"13":4.5,"14":6.5,"16":0.5,"17":2.5,"18":-7.5,"19":0.5,"20":4,"21":4,"22":0.5,"23":-1.5,"27":8,"28":-5,"29":8,"30":-8.5,"31":8,"32":-6,"34":7.5,"35":3.5,"36":7,"37":8,"38":1.5,"40":3.5,"42":4,"43":-2,"44":8,"101":-12.5,"102":-1.5,"103":-2,"105":-2,"106":-2,"107":-1.5,"108":0.5,"109":-1.5,"110":-1,"111":-1}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/12.json b/firmware/quadrants/web/tuner_fix/12.json
 new file mode 100644
-index 0000000..6f4f4a1
+index 0000000..a88bbf6
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/12.json
 @@ -0,0 +1 @@
-+{"0":{"0":-1,"1":1.5,"2":-1,"3":2,"4":2,"5":-0.5,"6":1,"8":1.5,"9":0.5,"10":1.5,"11":-0.5,"12":0.5,"13":1,"14":1,"16":-1.5,"17":3,"18":2.5,"19":-1.5,"21":-0.5,"22":-0.5,"23":1,"27":-1,"28":1.5,"29":2.5,"30":1.5,"31":-0.5,"32":0.5,"34":-0.5,"35":1,"36":-0.5,"37":-2.5,"40":1.5,"42":-1,"43":-0.5,"44":-2},"1":{"0":2,"1":1,"2":-0.5,"3":0.5,"4":0.5,"5":0.5,"6":0.5,"7":0.5,"8":2,"9":1.5,"10":2.5,"12":1.5,"13":1.5,"14":1.5,"20":-0.5,"21":-3,"22":-1,"30":-0.5,"32":-4,"33":-0.5,"35":-0.5,"37":-1,"38":-4.5,"39":-1.5,"40":-3.5,"41":-1.5,"42":-0.5,"43":-3,"44":0.5,"45":-1.5,"46":2,"47":-0.5,"48":-0.5,"49":-0.5,"51":0.5},"3":{"0":0.5,"1":-4.5,"2":0.5,"3":-2.5,"4":-2.5,"5":0.5,"6":-2.5,"7":0.5,"8":0.5,"9":0.5,"10":0.5,"11":0.5,"12":-2.5,"13":0.5,"14":0.5,"16":0.5,"17":0.5,"18":-2.5,"19":0.5,"20":0.5,"21":0.5,"22":-2.5,"23":-2.5,"27":0.5,"28":-2.5,"29":0.5,"30":0.5,"31":0.5,"32":-2.5,"34":0.5,"35":0.5,"36":0.5,"37":0.5,"38":0.5,"40":0.5,"42":0.5,"43":-2.5,"44":0.5}}
++{"0":{"0":-1,"1":1.5,"2":-1,"3":2,"4":2,"5":-0.5,"6":1,"8":1.5,"9":0.5,"10":1.5,"11":-0.5,"12":0.5,"13":1,"14":1,"16":-1.5,"17":3,"18":2.5,"19":-1.5,"21":-0.5,"22":-0.5,"23":1,"27":-1,"28":1.5,"29":2.5,"30":1.5,"31":-0.5,"32":0.5,"34":-0.5,"35":1,"36":-0.5,"37":-2.5,"40":1.5,"42":-1,"43":-0.5,"44":-2},"1":{"0":2,"1":1,"2":-0.5,"3":0.5,"4":0.5,"5":0.5,"6":0.5,"7":0.5,"8":2,"9":1.5,"10":2.5,"12":1.5,"13":1.5,"14":1.5,"20":-0.5,"21":-3,"22":-1,"30":-0.5,"32":-4,"33":-0.5,"35":-0.5,"37":-1,"38":-4.5,"39":-1.5,"40":-3.5,"41":-1.5,"42":-0.5,"43":-3,"44":0.5,"45":-1.5,"46":2,"47":-0.5,"48":-0.5,"49":-0.5,"51":0.5},"3":{"0":3,"1":-6.5,"2":-1.5,"3":-6.5,"4":-16,"5":1,"6":-9.5,"7":-5,"8":-11,"10":-3.5,"11":-3.5,"12":-11,"13":-1,"14":-0.5,"16":-0.5,"17":-2,"18":-15.5,"19":0.5,"20":-3.5,"21":-4,"22":-6.5,"23":-5.5,"27":-2.5,"28":-11.5,"29":-2,"30":-14,"31":-5,"32":-10.5,"34":-3.5,"35":-2.5,"36":-4,"37":-3.5,"38":-5.5,"40":-1.5,"42":-3,"43":-11.5,"44":-1.5,"101":-1.5,"103":0.5,"104":0.5,"106":0.5,"107":0.5,"108":1,"109":0.5,"110":1,"111":0.5}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/13.json b/firmware/quadrants/web/tuner_fix/13.json
 new file mode 100644
-index 0000000..46a7c43
+index 0000000..ea7b609
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/13.json
 @@ -0,0 +1 @@
-+{"0":{"0":-2,"1":1.5,"2":-2,"3":0.5,"4":1.5,"5":-1.5,"6":-1,"7":-1.5,"8":1,"9":-2,"10":-1,"11":-3.5,"13":-1,"14":-0.5,"16":-3,"17":2,"18":3,"19":-3,"20":-1.5,"21":-3,"22":-1.5,"23":0.5,"27":1,"28":2.5,"29":0.5,"31":1.5,"32":-2,"34":-1,"35":3,"36":-0.5,"37":-3,"38":-1.5,"40":2.5,"42":1,"43":-1.5,"44":-3.5},"1":{"0":-0.5,"1":-0.5,"2":-2,"3":-1.5,"4":-1.5,"5":0.5,"6":-4.5,"7":-2.5,"8":-0.5,"9":-0.5,"10":-0.5,"11":-2.5,"12":-0.5,"13":-0.5,"14":-0.5,"20":1,"21":-1,"22":-1.5,"30":-1.5,"32":-6.5,"33":-2.5,"35":-3,"36":-3,"37":-1.5,"38":-6.5,"39":-2,"40":-1.5,"41":-1.5,"42":-2,"43":-5,"44":-2,"45":-3.5,"46":1.5,"47":-2.5,"48":-3.5,"49":-3,"50":-4,"51":-1.5},"3":{"0":0.5,"1":-2,"2":-0.5,"3":-3,"4":-2,"6":-3,"7":3.5,"8":0.5,"9":-0.5,"10":-1,"11":1.5,"12":-2.5,"13":1,"14":1.5,"16":3.5,"17":0.5,"18":-3,"19":-0.5,"21":-2,"27":-1,"28":-2.5,"29":1.5,"30":2,"31":-1,"32":-1.5,"34":8,"35":1,"36":8,"37":5.5,"38":1,"40":1.5,"42":0.5,"44":1.5,"101":8,"102":-4,"103":-1,"104":-3,"105":-2,"106":-1,"107":-1.5,"108":-1.5,"109":-1,"110":-1,"111":-1.5}}
++{"0":{"0":-2,"1":1.5,"2":-2,"3":0.5,"4":1.5,"5":-1.5,"6":-1,"7":-1.5,"8":1,"9":-2,"10":-1,"11":-3.5,"13":-1,"14":-0.5,"16":-3,"17":2,"18":3,"19":-3,"20":-1.5,"21":-3,"22":-1.5,"23":0.5,"27":1,"28":2.5,"29":0.5,"31":1.5,"32":-2,"34":-1,"35":3,"36":-0.5,"37":-3,"38":-1.5,"40":2.5,"42":1,"43":-1.5,"44":-3.5},"1":{"0":-0.5,"1":-0.5,"2":-2,"3":-1.5,"4":-1.5,"5":0.5,"6":-4.5,"7":-2.5,"8":-0.5,"9":-0.5,"10":-0.5,"11":-2.5,"12":-0.5,"13":-0.5,"14":-0.5,"20":1,"21":-1,"22":-1.5,"30":-1.5,"32":-6.5,"33":-2.5,"35":-3,"36":-3,"37":-1.5,"38":-6.5,"39":-2,"40":-1.5,"41":-1.5,"42":-2,"43":-5,"44":-2,"45":-3.5,"46":1.5,"47":-2.5,"48":-3.5,"49":-3,"50":-4,"51":-1.5},"3":{"0":0.5,"1":-2,"2":-0.5,"3":-3,"4":-2,"6":-3,"7":3.5,"8":0.5,"9":-0.5,"10":-1,"11":1.5,"12":-2.5,"13":1,"14":1.5,"16":3.5,"17":0.5,"18":-3,"19":-0.5,"21":-2,"27":-1,"28":-2.5,"29":1.5,"30":2,"31":-1,"32":-1.5,"34":8,"35":1,"36":8,"37":5.5,"38":1,"40":1.5,"42":0.5,"44":1.5,"101":-4.5,"102":-4,"103":-1,"104":-3,"105":-2,"106":-1,"107":-1.5,"108":-1.5,"109":-1,"110":-1,"111":-1.5}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/14.json b/firmware/quadrants/web/tuner_fix/14.json
 new file mode 100644
-index 0000000..1113bed
+index 0000000..85f5f95
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/14.json
 @@ -0,0 +1 @@
-+{"0":{"0":1,"1":-0.5,"2":-0.5,"3":1.5,"4":0.5,"5":3,"6":-2.5,"7":-1,"8":1,"9":1,"12":-0.5,"13":-1,"14":0.5,"16":0.5,"19":-0.5,"20":1,"21":2,"22":-2.5,"23":-3.5,"27":2,"28":0.5,"29":1.5,"30":0.5,"31":5,"32":-2.5,"34":0.5,"35":-0.5,"37":-0.5,"38":1.5,"42":1,"43":-1.5,"44":8},"1":{"0":-0.5,"1":-0.5,"2":-2,"3":-0.5,"4":-0.5,"5":0.5,"6":-0.5,"7":-1,"9":-1.5,"11":-1,"12":-1.5,"13":-1.5,"14":0.5,"20":-0.5,"21":-0.5,"22":-1.5,"30":-1,"31":-1,"32":-1.5,"33":-0.5,"34":-1,"36":-1,"37":-0.5,"38":-0.5,"39":-0.5,"40":-2.5,"41":-1.5,"42":-1,"43":-1,"44":0.5,"46":-1.5,"48":-1,"50":-1.5,"51":-0.5},"3":{"0":-3,"1":-6.5,"2":-3,"3":-4.5,"4":-4,"5":-3,"6":-5,"8":-1.5,"9":-3,"10":-2,"11":-3.5,"12":-3.5,"13":-2,"14":-2,"16":-2,"17":-0.5,"18":-5,"19":-4,"20":-3,"21":-3.5,"22":-5.5,"23":-5,"27":-3.5,"28":-6,"29":2,"30":-2,"31":-4,"32":-5,"34":-1,"35":-1,"36":-1,"38":-2,"40":-3,"42":-2,"43":-4,"44":-5,"101":8,"102":-1,"103":0.5,"104":-1,"105":2,"108":1,"109":1.5,"110":2,"111":0.5}}
++{"0":{"0":1,"1":-0.5,"2":-0.5,"3":1.5,"4":0.5,"5":3,"6":-2.5,"7":-1,"8":1,"9":1,"12":-0.5,"13":-1,"14":0.5,"16":0.5,"19":-0.5,"20":1,"21":2,"22":-2.5,"23":-3.5,"27":2,"28":0.5,"29":1.5,"30":0.5,"31":5,"32":-2.5,"34":0.5,"35":-0.5,"37":-0.5,"38":1.5,"42":1,"43":-1.5,"44":8},"1":{"0":-0.5,"1":-0.5,"2":-2,"3":-0.5,"4":-0.5,"5":0.5,"6":-0.5,"7":-1,"9":-1.5,"11":-1,"12":-1.5,"13":-1.5,"14":0.5,"20":-0.5,"21":-0.5,"22":-1.5,"30":-1,"31":-1,"32":-1.5,"33":-0.5,"34":-1,"36":-1,"37":-0.5,"38":-0.5,"39":-0.5,"40":-2.5,"41":-1.5,"42":-1,"43":-1,"44":0.5,"46":-1.5,"48":-1,"50":-1.5,"51":-0.5},"3":{"0":-3,"1":-6.5,"2":-3,"3":-4.5,"4":-4,"5":-3,"6":-5,"8":-1.5,"9":-3,"10":-2,"11":-3.5,"12":-3.5,"13":-2,"14":-2,"16":-2,"17":-0.5,"18":-5,"19":-4,"20":-3,"21":-3.5,"22":-5.5,"23":-5,"27":-3.5,"28":-6,"29":2,"30":-2,"31":-4,"32":-5,"34":-1,"35":-1,"36":-1,"38":-2,"40":-3,"42":-2,"43":-4,"44":-5,"101":-1.5,"102":-1,"103":0.5,"104":-1,"105":2,"108":1,"109":1.5,"110":2,"111":0.5}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/15.json b/firmware/quadrants/web/tuner_fix/15.json
 new file mode 100644
-index 0000000..1681f5a
+index 0000000..58961f6
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/15.json
 @@ -0,0 +1 @@
-+{"0":{"0":0.5,"1":1.5,"2":0.5,"3":0.5,"4":-1.5,"5":2,"6":-2.5,"8":0.5,"10":-1.5,"11":0.5,"12":-5.5,"13":-0.5,"14":1,"16":0.5,"17":4.5,"18":-1,"19":-1,"20":1.5,"21":2,"22":-1.5,"23":-1,"27":2,"28":1.5,"29":1.5,"30":0.5,"31":-0.5,"32":-1.5,"34":3.5,"35":3.5,"36":2.5,"37":3,"38":0.5,"40":3.5,"42":2,"43":-2},"1":{"0":-2,"1":-1,"2":-2.5,"3":-2.5,"4":-2.5,"5":-1.5,"6":-5,"7":-3.5,"8":-1.5,"9":-1,"10":-1.5,"11":-4,"12":-1,"13":-1,"14":-1,"20":0.5,"21":-1.5,"22":-2.5,"30":-3,"31":-4,"32":-2,"33":-0.5,"34":-1.5,"35":-4,"36":-4.5,"37":-3,"38":-2,"39":-2.5,"40":-6.5,"41":-5,"42":-3,"43":-2,"44":-2,"45":-2,"46":-5,"47":-2,"48":-3.5,"49":-1,"50":-4,"51":-2.5},"3":{"0":0.5,"1":4.5,"2":4,"3":2.5,"4":-3.5,"5":0.5,"6":0.5,"7":4.5,"8":0.5,"9":0.5,"10":6.5,"11":8,"12":0.5,"13":8,"14":8,"16":1,"17":6.5,"18":-2.5,"19":0.5,"20":4,"21":4,"22":5.5,"23":4.5,"27":8,"29":7.5,"30":-3,"31":8,"32":-1,"34":8,"35":4,"36":8,"37":8,"38":6,"40":8,"42":8,"43":-0.5,"44":8,"101":8,"102":0.5,"104":0.5,"105":-1.5,"106":-0.5,"107":-1,"108":-1,"110":-0.5,"111":-0.5}}
++{"0":{"0":0.5,"1":1.5,"2":0.5,"3":0.5,"4":-1.5,"5":2,"6":-2.5,"8":0.5,"10":-1.5,"11":0.5,"12":-5.5,"13":-0.5,"14":1,"16":0.5,"17":4.5,"18":-1,"19":-1,"20":1.5,"21":2,"22":-1.5,"23":-1,"27":2,"28":1.5,"29":1.5,"30":0.5,"31":-0.5,"32":-1.5,"34":3.5,"35":3.5,"36":2.5,"37":3,"38":0.5,"40":3.5,"42":2,"43":-2},"1":{"0":-2,"1":-1,"2":-2.5,"3":-2.5,"4":-2.5,"5":-1.5,"6":-5,"7":-3.5,"8":-1.5,"9":-1,"10":-1.5,"11":-4,"12":-1,"13":-1,"14":-1,"20":0.5,"21":-1.5,"22":-2.5,"30":-3,"31":-4,"32":-2,"33":-0.5,"34":-1.5,"35":-4,"36":-4.5,"37":-3,"38":-2,"39":-2.5,"40":-6.5,"41":-5,"42":-3,"43":-2,"44":-2,"45":-2,"46":-5,"47":-2,"48":-3.5,"49":-1,"50":-4,"51":-2.5},"3":{"0":0.5,"1":4.5,"2":4,"3":2.5,"4":-3.5,"5":0.5,"6":0.5,"7":4.5,"8":0.5,"9":0.5,"10":6.5,"11":8,"12":0.5,"13":8,"14":8,"16":1,"17":6.5,"18":-2.5,"19":0.5,"20":4,"21":4,"22":5.5,"23":4.5,"27":8,"29":7.5,"30":-3,"31":8,"32":-1,"34":8,"35":4,"36":8,"37":8,"38":6,"40":8,"42":8,"43":-0.5,"44":8,"101":-2.5,"102":0.5,"104":0.5,"105":-1.5,"106":-0.5,"107":-1,"108":-1,"110":-0.5,"111":-0.5}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/2.json b/firmware/quadrants/web/tuner_fix/2.json
 new file mode 100644
-index 0000000..e229646
+index 0000000..e200412
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/2.json
 @@ -0,0 +1 @@
-+{"0":{"0":-1,"1":-0.5,"2":-2,"3":-1,"4":-1,"5":-2,"6":0.5,"7":-2,"8":-1,"9":-2,"10":-1.5,"11":-1.5,"17":-1,"18":-1,"19":-1,"21":-2.5,"22":0.5,"23":0.5,"27":-1,"28":-0.5,"29":-3,"30":-0.5,"31":-9,"32":-0.5,"34":-2.5,"35":0.5,"36":-2.5,"37":-2.5,"38":-0.5,"40":-0.5,"42":-0.5,"44":-5},"1":{"0":-0.5,"2":-1.5,"3":-0.5,"4":-0.5,"5":-1,"7":-0.5,"8":-0.5,"9":-0.5,"10":-0.5,"11":-1,"12":-0.5,"13":-0.5,"14":-0.5,"30":-0.5,"32":-1.5,"33":-0.5,"34":-0.5,"36":-0.5,"37":-0.5,"38":-0.5,"39":-0.5,"40":-3,"41":-0.5,"42":-0.5,"44":-0.5,"46":-1,"47":-1,"48":-1.5,"50":-3.5,"51":-0.5},"3":{"0":-0.5,"1":-3.5,"3":-3.5,"4":-4,"6":-3.5,"8":-0.5,"9":-0.5,"10":-0.5,"11":-0.5,"12":-3.5,"16":-0.5,"17":-0.5,"18":-4,"19":-0.5,"22":-3.5,"23":-3.5,"28":-3.5,"30":-3.5,"32":-4,"35":-0.5,"38":-0.5,"40":-0.5,"43":-3,"101":-3.5,"102":0.5,"103":0.5,"104":3.5,"105":8,"106":7,"107":0.5,"108":-1.5,"109":1.5,"110":6.5,"111":-0.5}}
++{"0":{"0":-2.5,"1":0.5,"2":-4,"3":0.5,"4":-1,"5":-4,"6":1,"7":-5,"8":-1,"9":-4,"10":-1.5,"11":-3.5,"12":-1.5,"13":2.5,"14":2,"16":0.5,"17":-2.5,"18":-1.5,"19":-2,"20":1.5,"21":-5.5,"22":1.5,"27":-3,"29":-6,"30":-1,"31":-11.5,"32":-3,"34":-5,"35":4,"36":-5,"37":-5,"38":1.5,"40":2,"42":2.5,"43":-1.5,"44":-9.5},"1":{"0":-2,"1":-0.5,"2":-4.5,"3":-2.5,"4":-2.5,"5":-2.5,"7":-2,"8":-2,"9":-2,"10":-2,"11":-3.5,"12":-2.5,"13":-2.5,"14":-1.5,"20":-1,"21":-0.5,"30":-2,"31":-1,"32":-1,"33":-1,"34":-2.5,"35":-0.5,"36":-1,"37":-1.5,"38":-2,"39":-2,"40":-3.5,"41":-1.5,"42":-1.5,"43":0.5,"44":-0.5,"45":0.5,"46":-1,"47":-1,"48":-1.5,"49":-1,"50":-3,"51":-1},"3":{"0":3,"1":3.5,"2":4,"3":5,"4":-5,"5":0.5,"6":-7.5,"7":3.5,"8":1,"9":-0.5,"10":8,"11":8,"12":-6,"13":8,"14":8,"16":2,"17":8,"18":-5.5,"19":1,"20":4,"21":4,"22":-0.5,"23":-2.5,"27":8,"28":-3,"29":6,"30":-7,"31":8,"32":-7,"34":2.5,"35":4,"36":2,"37":3.5,"38":8,"40":7,"42":6.5,"43":-9.5,"44":8,"101":-3,"102":3.5,"103":1,"104":1.5,"105":0.5,"106":1.5,"107":1,"108":1,"109":1.5,"110":1,"111":2}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/22.json b/firmware/quadrants/web/tuner_fix/22.json
 new file mode 100644
@@ -1596,27 +1937,27 @@ index 0000000..baa6144
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/3.json b/firmware/quadrants/web/tuner_fix/3.json
 new file mode 100644
-index 0000000..0493480
+index 0000000..91770b7
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/3.json
 @@ -0,0 +1 @@
-+{"0":{"0":-3.5,"1":-1.5,"2":-8.5,"3":-1.5,"4":-2.5,"5":-4,"6":2.5,"7":-4.5,"8":-2,"9":-4.5,"10":-2.5,"11":-3,"12":-3.5,"13":-0.5,"14":0.5,"16":-0.5,"17":0.5,"18":-2.5,"19":-0.5,"20":-1.5,"21":-5.5,"22":1,"23":1,"27":-6,"28":-1.5,"29":-6,"30":-0.5,"31":-13.5,"32":-1.5,"34":-3,"35":2,"36":-3.5,"37":-4,"38":-1,"40":1.5,"42":1,"43":-2,"44":-5.5},"1":{"0":2,"1":1.5,"3":1.5,"4":1.5,"5":2,"6":2.5,"7":1,"8":2.5,"9":2.5,"10":2.5,"11":0.5,"12":2.5,"13":2.5,"14":3.5,"20":4.5,"21":3,"22":-1.5,"30":2,"31":1,"32":4,"33":2,"34":2,"35":1.5,"36":-1.5,"37":1.5,"38":2,"39":1,"40":-4,"41":0.5,"42":2,"43":1.5,"44":2,"45":1.5,"46":-1.5,"47":1.5,"48":1,"49":2,"50":2,"51":2},"3":{"0":5,"1":3,"2":4,"3":3,"4":-6,"5":4,"6":-5,"7":8,"8":-0.5,"9":3.5,"10":6,"11":6,"12":-7.5,"13":7.5,"14":8,"16":6,"17":6,"18":-6.5,"19":4,"20":4,"21":4,"22":-0.5,"23":0.5,"27":8,"28":-3.5,"29":8,"30":-7.5,"31":8,"32":-4,"34":8,"35":4,"36":8,"37":8,"38":6,"40":6,"42":6.5,"43":-6.5,"44":8,"101":8,"102":1,"103":1,"104":1,"105":-0.5,"106":1,"107":1,"108":1.5,"109":1,"110":2,"111":2}}
++{"0":{"0":-3.5,"1":-1.5,"2":-8.5,"3":-1.5,"4":-2.5,"5":-4,"6":2.5,"7":-4.5,"8":-2,"9":-4.5,"10":-2.5,"11":-3,"12":-3.5,"13":-0.5,"14":0.5,"16":-0.5,"17":0.5,"18":-2.5,"19":-0.5,"20":-1.5,"21":-5.5,"22":1,"23":1,"27":-6,"28":-1.5,"29":-6,"30":-0.5,"31":-13.5,"32":-1.5,"34":-3,"35":2,"36":-3.5,"37":-4,"38":-1,"40":1.5,"42":1,"43":-2,"44":-5.5},"1":{"0":2,"1":1.5,"3":1.5,"4":1.5,"5":2,"6":2.5,"7":1,"8":2.5,"9":2.5,"10":2.5,"11":0.5,"12":2.5,"13":2.5,"14":3.5,"20":4.5,"21":3,"22":-1.5,"30":2,"31":1,"32":4,"33":2,"34":2,"35":1.5,"36":-1.5,"37":1.5,"38":2,"39":1,"40":-4,"41":0.5,"42":2,"43":1.5,"44":2,"45":1.5,"46":-1.5,"47":1.5,"48":1,"49":2,"50":2,"51":2},"3":{"0":5,"1":3,"2":4,"3":3,"4":-6,"5":4,"6":-5,"7":8,"8":-0.5,"9":3.5,"10":6,"11":6,"12":-7.5,"13":7.5,"14":8,"16":6,"17":6,"18":-6.5,"19":4,"20":4,"21":4,"22":-0.5,"23":0.5,"27":8,"28":-3.5,"29":8,"30":-7.5,"31":8,"32":-4,"34":8,"35":4,"36":8,"37":8,"38":6,"40":6,"42":6.5,"43":-6.5,"44":8,"101":-6,"102":1,"103":1,"104":1,"105":-0.5,"106":1,"107":1,"108":1.5,"109":1,"110":2,"111":2}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/4.json b/firmware/quadrants/web/tuner_fix/4.json
 new file mode 100644
-index 0000000..da41c95
+index 0000000..8212581
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/4.json
 @@ -0,0 +1 @@
-+{"0":{"0":1,"1":0.5,"2":-0.5,"3":0.5,"4":-0.5,"5":1,"6":-5.5,"7":-0.5,"8":1,"9":0.5,"10":0.5,"11":-0.5,"12":-2.5,"13":0.5,"16":-0.5,"17":2.5,"19":-1,"20":1.5,"21":2,"22":-4.5,"23":-3.5,"27":2,"28":1.5,"29":1,"30":-1.5,"31":6.5,"32":-4,"34":1,"35":2,"37":-1.5,"38":1,"40":1,"42":1,"43":-1.5,"44":6.5},"1":{"0":0.5,"1":0.5,"2":2,"3":1.5,"4":1.5,"5":-4.5,"6":1,"7":-1,"9":-1,"10":-0.5,"11":1,"12":-1,"13":-0.5,"14":-1,"20":-3.5,"21":-5,"22":-5.5,"30":-4,"31":-4.5,"32":-1,"33":-3.5,"34":-4,"35":-4.5,"36":-4,"38":-5.5,"39":1,"40":-7.5,"41":-4.5,"42":-1.5,"43":-2.5,"44":-6,"45":-4,"46":-2,"47":-3.5,"48":-3.5,"49":-5,"50":-3.5,"51":-3.5},"3":{"0":3,"1":1,"2":4,"3":3,"4":-7.5,"5":4,"6":-5,"7":4.5,"8":-1.5,"9":1,"10":5.5,"11":8,"12":-5.5,"13":3,"14":7,"16":1,"17":7,"18":-7.5,"19":1,"20":4,"21":4,"22":-0.5,"23":-0.5,"27":6.5,"28":-5,"29":7.5,"30":-4.5,"31":6,"32":-5,"34":6.5,"35":4,"36":5.5,"37":6,"38":6,"40":5.5,"42":4,"43":4.5,"44":8,"101":8,"102":-0.5,"103":-0.5,"104":-1,"105":-0.5,"106":-1.5,"107":-1.5,"108":-1,"109":-0.5,"111":-1}}
++{"0":{"0":1,"1":0.5,"2":-0.5,"3":0.5,"4":-0.5,"5":1,"6":-5.5,"7":-0.5,"8":1,"9":0.5,"10":0.5,"11":-0.5,"12":-2.5,"13":0.5,"16":-0.5,"17":2.5,"19":-1,"20":1.5,"21":2,"22":-4.5,"23":-3.5,"27":2,"28":1.5,"29":1,"30":-1.5,"31":6.5,"32":-4,"34":1,"35":2,"37":-1.5,"38":1,"40":1,"42":1,"43":-1.5,"44":6.5},"1":{"0":0.5,"1":0.5,"2":2,"3":1.5,"4":1.5,"5":-4.5,"6":1,"7":-1,"9":-1,"10":-0.5,"11":1,"12":-1,"13":-0.5,"14":-1,"20":-3.5,"21":-5,"22":-5.5,"30":-4,"31":-4.5,"32":-1,"33":-3.5,"34":-4,"35":-4.5,"36":-4,"38":-5.5,"39":1,"40":-7.5,"41":-4.5,"42":-1.5,"43":-2.5,"44":-6,"45":-4,"46":-2,"47":-3.5,"48":-3.5,"49":-5,"50":-3.5,"51":-3.5},"3":{"0":3,"1":1,"2":4,"3":3,"4":-7.5,"5":4,"6":-5,"7":4.5,"8":-1.5,"9":1,"10":5.5,"11":8,"12":-5.5,"13":3,"14":7,"16":1,"17":7,"18":-7.5,"19":1,"20":4,"21":4,"22":-0.5,"23":-0.5,"27":6.5,"28":-5,"29":7.5,"30":-4.5,"31":6,"32":-5,"34":6.5,"35":4,"36":5.5,"37":6,"38":6,"40":5.5,"42":4,"43":4.5,"44":8,"101":-3,"102":-0.5,"103":-0.5,"104":-1,"105":-0.5,"106":-1.5,"107":-1.5,"108":-1,"109":-0.5,"111":-1}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/5.json b/firmware/quadrants/web/tuner_fix/5.json
 new file mode 100644
-index 0000000..ff316aa
+index 0000000..92dd8f9
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/5.json
 @@ -0,0 +1 @@
-+{"0":{"0":-1,"1":-2,"2":-3,"4":0.5,"5":-2,"6":-3,"7":-3.5,"9":-1,"10":-2,"11":-4,"12":0.5,"13":-1.5,"14":-2,"16":-2,"17":-3.5,"18":0.5,"19":-3.5,"20":1.5,"21":1,"22":-2.5,"23":-4,"27":4,"28":-1.5,"29":-0.5,"30":-1,"31":8,"32":-1.5,"34":-5,"36":-5,"37":-7,"38":-0.5,"40":-2,"42":-0.5,"43":-2.5,"44":5},"1":{"1":-10,"2":-12.5,"3":-6,"4":-6,"5":3.5,"6":-4,"8":-2,"9":-1.5,"10":1.5,"11":-2,"12":-1.5,"13":1,"14":-1.5,"20":-0.5,"21":-4.5,"22":-4.5,"30":-2,"31":-5.5,"32":-1,"33":-2,"34":-2,"35":-4.5,"36":-0.5,"37":-1,"38":0.5,"39":1,"40":-6.5,"41":-4,"42":-3,"43":-1,"44":-4.5,"45":-2,"46":-5.5,"47":-2,"48":-3.5,"49":-3,"50":-4.5,"51":-4},"3":{"0":2.5,"1":-7.5,"2":-2,"3":-9.5,"4":-14.5,"5":0.5,"6":-5,"7":-1.5,"8":-11,"9":3,"10":-5,"11":-2,"12":-5.5,"13":-3.5,"14":-2.5,"16":5.5,"17":-5,"18":-12.5,"19":5,"20":1,"21":-1.5,"22":-5,"23":-6,"27":1,"28":-12.5,"29":1.5,"30":-11,"31":2.5,"32":-8,"34":1,"35":-6,"36":0.5,"38":-5,"40":-3.5,"42":-3.5,"43":0.5,"44":5.5,"101":8,"102":-1.5,"103":-1.5,"104":-2,"105":-2.5,"106":-2,"107":-1.5,"108":-1.5,"109":-2,"110":-2.5,"111":-2}}
++{"0":{"0":-1,"1":-2,"2":-3,"4":0.5,"5":-2,"6":-3,"7":-3.5,"9":-1,"10":-2,"11":-4,"12":0.5,"13":-1.5,"14":-2,"16":-2,"17":-3.5,"18":0.5,"19":-3.5,"20":1.5,"21":1,"22":-2.5,"23":-4,"27":4,"28":-1.5,"29":-0.5,"30":-1,"31":8,"32":-1.5,"34":-5,"36":-5,"37":-7,"38":-0.5,"40":-2,"42":-0.5,"43":-2.5,"44":5},"1":{"1":-10,"2":-12.5,"3":-6,"4":-6,"5":3.5,"6":-4,"8":-2,"9":-1.5,"10":1.5,"11":-2,"12":-1.5,"13":1,"14":-1.5,"20":-0.5,"21":-4.5,"22":-4.5,"30":-2,"31":-5.5,"32":-1,"33":-2,"34":-2,"35":-4.5,"36":-0.5,"37":-1,"38":0.5,"39":1,"40":-6.5,"41":-4,"42":-3,"43":-1,"44":-4.5,"45":-2,"46":-5.5,"47":-2,"48":-3.5,"49":-3,"50":-4.5,"51":-4},"3":{"0":2.5,"1":-7.5,"2":-2,"3":-9.5,"4":-14.5,"5":0.5,"6":-5,"7":-1.5,"8":-11,"9":3,"10":-5,"11":-2,"12":-5.5,"13":-3.5,"14":-2.5,"16":5.5,"17":-5,"18":-12.5,"19":5,"20":1,"21":-1.5,"22":-5,"23":-6,"27":1,"28":-12.5,"29":1.5,"30":-11,"31":2.5,"32":-8,"34":1,"35":-6,"36":0.5,"38":-5,"40":-3.5,"42":-3.5,"43":0.5,"44":5.5,"101":-4,"102":-1.5,"103":-1.5,"104":-2,"105":-2.5,"106":-2,"107":-1.5,"108":-1.5,"109":-2,"110":-2.5,"111":-2}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/6.json b/firmware/quadrants/web/tuner_fix/6.json
 new file mode 100644
@@ -1636,19 +1977,73 @@ index 0000000..c5c42a1
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/8.json b/firmware/quadrants/web/tuner_fix/8.json
 new file mode 100644
-index 0000000..a000655
+index 0000000..a61fd02
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/8.json
 @@ -0,0 +1 @@
-+{"0":{"0":-2,"1":-0.5,"2":-1,"3":-0.5,"5":-0.5,"6":-3,"7":-1.5,"9":-1,"10":-1.5,"11":-1.5,"12":-1.5,"13":-1,"14":-1,"16":-2,"18":-0.5,"19":-2.5,"20":-0.5,"21":-0.5,"22":-3,"23":-3,"27":0.5,"29":1.5,"30":-0.5,"31":2.5,"32":-2,"34":-1,"35":-2.5,"36":-0.5,"37":-0.5,"38":-1,"40":-0.5,"42":-0.5,"43":-3,"44":1},"1":{"1":-0.5,"2":-0.5,"6":3,"7":0.5,"9":0.5,"12":0.5,"13":0.5,"14":1,"20":-2,"21":-2,"22":-2.5,"31":0.5,"32":-4,"33":0.5,"36":1.5,"37":-0.5,"38":-3,"39":-1,"40":1,"41":1,"42":1,"43":-0.5,"45":-1.5,"46":3,"47":0.5,"48":1,"49":-0.5,"50":0.5},"3":{"0":2.5,"1":5.5,"2":4,"3":5.5,"4":-3.5,"5":0.5,"6":-2,"7":5,"8":2,"9":1.5,"10":8,"11":7,"12":-1,"13":4.5,"14":8,"16":1.5,"17":8,"18":-3.5,"19":1.5,"20":4,"21":4,"22":-2,"23":1,"27":7.5,"28":-1.5,"29":7.5,"30":-4.5,"31":8,"32":-1.5,"34":5,"35":4,"36":4.5,"37":5.5,"38":6,"40":8,"42":7,"43":-4,"44":8,"101":8,"102":-2,"103":-1,"104":-1,"105":-2.5,"106":-1,"107":-1,"108":-1,"109":-1,"110":-1,"111":-1.5}}
++{"0":{"0":-2,"1":-0.5,"2":-1,"3":-0.5,"5":-0.5,"6":-3,"7":-1.5,"9":-1,"10":-1.5,"11":-1.5,"12":-1.5,"13":-1,"14":-1,"16":-2,"18":-0.5,"19":-2.5,"20":-0.5,"21":-0.5,"22":-3,"23":-3,"27":0.5,"29":1.5,"30":-0.5,"31":2.5,"32":-2,"34":-1,"35":-2.5,"36":-0.5,"37":-0.5,"38":-1,"40":-0.5,"42":-0.5,"43":-3,"44":1},"1":{"1":-0.5,"2":-0.5,"6":3,"7":0.5,"9":0.5,"12":0.5,"13":0.5,"14":1,"20":-2,"21":-2,"22":-2.5,"31":0.5,"32":-4,"33":0.5,"36":1.5,"37":-0.5,"38":-3,"39":-1,"40":1,"41":1,"42":1,"43":-0.5,"45":-1.5,"46":3,"47":0.5,"48":1,"49":-0.5,"50":0.5},"3":{"0":2.5,"1":5.5,"2":4,"3":5.5,"4":-3.5,"5":0.5,"6":-2,"7":5,"8":2,"9":1.5,"10":8,"11":7,"12":-1,"13":4.5,"14":8,"16":1.5,"17":8,"18":-3.5,"19":1.5,"20":4,"21":4,"22":-2,"23":1,"27":7.5,"28":-1.5,"29":7.5,"30":-4.5,"31":8,"32":-1.5,"34":5,"35":4,"36":4.5,"37":5.5,"38":6,"40":8,"42":7,"43":-4,"44":8,"101":-2.5,"102":-2,"103":-1,"104":-1,"105":-2.5,"106":-1,"107":-1,"108":-1,"109":-1,"110":-1,"111":-1.5}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_fix/9.json b/firmware/quadrants/web/tuner_fix/9.json
 new file mode 100644
-index 0000000..1097a22
+index 0000000..9dcf2dc
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_fix/9.json
 @@ -0,0 +1 @@
-+{"0":{"0":-1,"1":-1.5,"2":-1.5,"3":-2.5,"4":-2.5,"5":-0.5,"6":0.5,"8":-3,"9":-0.5,"10":-4,"11":-2,"12":-2,"13":-1.5,"14":-0.5,"17":-1,"18":-2,"19":-0.5,"20":-0.5,"22":2,"23":1,"27":-0.5,"28":-1.5,"29":0.5,"30":-1,"31":2.5,"34":2.5,"35":-2.5,"36":2,"37":3,"38":-1.5,"40":-0.5,"42":-0.5,"43":-1,"44":2},"1":{"0":2,"1":2.5,"2":1,"3":2,"4":2,"5":2.5,"6":-3,"7":-1,"8":1.5,"9":1,"10":2,"11":-1,"12":1,"13":1,"14":3,"20":0.5,"21":-1.5,"22":-5,"30":-0.5,"31":0.5,"32":-1,"33":-0.5,"34":-0.5,"35":-1,"37":-0.5,"38":-4.5,"39":-1,"40":-1,"42":-0.5,"43":-2,"45":-1.5,"46":-0.5,"47":-0.5,"48":-0.5,"49":-1,"50":-0.5},"3":{"0":4.5,"1":8,"2":4,"3":8,"4":0.5,"5":3,"6":1.5,"7":8,"8":6,"9":4,"10":8,"11":8,"12":2.5,"13":8,"14":8,"16":8,"17":8,"18":-0.5,"19":5.5,"20":4,"21":4,"22":8,"23":4,"27":8,"28":1.5,"29":8,"30":-1.5,"31":8,"32":-1,"34":8,"35":4,"36":8,"37":8,"38":8,"40":8,"42":8,"43":7,"44":8,"101":8,"102":-1,"103":-0.5,"104":-1.5,"105":-1.5,"106":-1,"107":-1,"108":-1,"110":-0.5,"111":-2}}
++{"0":{"0":-1,"1":-1.5,"2":-1.5,"3":-2.5,"4":-2.5,"5":-0.5,"6":0.5,"8":-3,"9":-0.5,"10":-4,"11":-2,"12":-2,"13":-1.5,"14":-0.5,"17":-1,"18":-2,"19":-0.5,"20":-0.5,"22":2,"23":1,"27":-0.5,"28":-1.5,"29":0.5,"30":-1,"31":2.5,"34":2.5,"35":-2.5,"36":2,"37":3,"38":-1.5,"40":-0.5,"42":-0.5,"43":-1,"44":2},"1":{"0":2,"1":2.5,"2":1,"3":2,"4":2,"5":2.5,"6":-3,"7":-1,"8":1.5,"9":1,"10":2,"11":-1,"12":1,"13":1,"14":3,"20":0.5,"21":-1.5,"22":-5,"30":-0.5,"31":0.5,"32":-1,"33":-0.5,"34":-0.5,"35":-1,"37":-0.5,"38":-4.5,"39":-1,"40":-1,"42":-0.5,"43":-2,"45":-1.5,"46":-0.5,"47":-0.5,"48":-0.5,"49":-1,"50":-0.5},"3":{"0":4.5,"1":8,"2":4,"3":8,"4":0.5,"5":3,"6":1.5,"7":8,"8":6,"9":4,"10":8,"11":8,"12":2.5,"13":8,"14":8,"16":8,"17":8,"18":-0.5,"19":5.5,"20":4,"21":4,"22":8,"23":4,"27":8,"28":1.5,"29":8,"30":-1.5,"31":8,"32":-1,"34":8,"35":4,"36":8,"37":8,"38":8,"40":8,"42":8,"43":7,"44":8,"101":-5.5,"102":-1,"103":-0.5,"104":-1.5,"105":-1.5,"106":-1,"107":-1,"108":-1,"110":-0.5,"111":-2}}
+\ No newline at end of file
+diff --git a/firmware/quadrants/web/tuner_has.js b/firmware/quadrants/web/tuner_has.js
+new file mode 100644
+index 0000000..22da1bc
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_has.js
+@@ -0,0 +1,40 @@
++/* SPDX-License-Identifier: MIT */
++/* What each harbor has, for the tuning page: which parts can be heard, what a slider brings in, and which dials change each instrument. -> tuner_has.json
++ * usage: node tuner_has.js SHARD OF > part.SHARD      (all shards; the better part of an hour with four at a time)
++ *        node tuner_has.js join part.* > tuner_has.json
++ * A dial does something if it changes the part, alone, by 0.25 dB or more: the mean difference in level of six bands in 50 ms windows, weighted by loudness. */
++const fs=require('fs');const M=new WebAssembly.Module(fs.readFileSync(__dirname+'/buildt/tuner.wasm'));const Z=[-1,-1,0,0,0,0,1,0,0,0,0,0,0,-1];
++const F={v:0,k:1,m:2,rot:3,turn:4,oct:5,g:6,lp:7,hp:8,tone:9,len:10,echo:11,verb:12,chr:13};
++function harbor(set,stop){const h=set&15,d=h===6||h===7,w=new WebAssembly.Instance(M,{}).exports,sets=h===9?[9,11]:[set];w.qw_tune_init();w.qw_init(7);w.qw_lean(1);for(let i=0;i<4;i++)w.qw_fader(i,h>>(3-i)&1);w.qw_wake(7);
++ const st=()=>new Float32Array(w.memory.buffer,w.qw_state(),88);w.qw_rock(stop!==undefined?stop:set>15?-2:0);if(set>15){w.qw_skip(2600);for(let i=0;i<1200&&st()[84]!==3;i++)w.qw_skip(100);}w.qw_skip(4000);const start=new Uint8Array(w.memory.buffer).slice();
++ const A=[1200,400,120,40].map((f)=>1-Math.exp(-2*Math.PI*f/24000)).concat(1-Math.exp(-2*Math.PI*4000/24000));
++ /* set(q) gives fields of a part; fad: slider and value; n: blocks of 10 ms */
++ const run=(f,n,fad,ham=1,skip=1500)=>{new Uint8Array(w.memory.buffer).set(start);if(fad)w.qw_fader(...fad);for(const s of sets){for(let q=0;q<4;q++){const x=[...Z],y=f(q)||{};for(const k in y)x[F[k]]=y[k];x.forEach((v,k)=>w.qw_tune(s,q,k,v));}w.qw_tune(s,4,6,ham);}
++  w.qw_skip(skip);for(let i=0;i<30;i++)w.qw_render();for(let i=0;i<14;i++)w.qw_seen(i);const out=[],z=[0,0,0,0,0];let e=new Float64Array(6),c=0,tot=0;
++  for(let i=0;i<n;i++){const a=new Int16Array(w.memory.buffer,w.qw_render(),960);for(let j=0;j<960;j+=4){const x=(a[j]+a[j+1])/65536;let p=x;z[4]+=A[4]*(p-z[4]);e[0]+=(p-z[4])**2;p=z[4];for(let b=0;b<4;b++){z[b]+=A[b]*(p-z[b]);e[b+1]+=(p-z[b])**2;p=z[b];}e[5]+=p*p;}if(++c===5){for(let b=0;b<6;b++){out.push(e[b]/1200);tot+=e[b]/1200;}e=new Float64Array(6);c=0;}}
++  return {o:out,db:10*Math.log10(tot/(out.length/6)+1e-12)};};
++ return {w,run,d,h,set};}
++const diff=(a,b)=>{let s=0,t=0;for(let i=0;i<a.o.length;i++){const x=a.o[i]+1e-7,y=b.o[i]+1e-7,g=Math.sqrt(Math.max(x,y)-9.9e-8);s+=g*Math.abs(10*Math.log10(x/y));t+=g;}return s/(t+1e-12);};
++const only=(q,y)=>(p)=>p===q?y:{m:1};
++const TRY={g:[{g:.35}],lp:[{lp:500}],hp:[{hp:700}],tone:[{tone:-.6},{tone:.6}],len:[{len:-.6},{len:.6}],echo:[{echo:-.6},{echo:.6}],verb:[{verb:-.6},{verb:.6}],chr:[{chr:0},{chr:.5},{chr:1}],oct:[{oct:-1},{oct:1}],turn:[{turn:3},{turn:6}],rot:[{rot:1},{rot:2}]};
++const dials=(H,q,base,n,fad,keys,alone=true)=>{const sk=+(process.env.SKIP||1500);const f=(y)=>alone?only(q,{...base,...y}):(p)=>p===q?{...base,...y}:{};const o=H.run(f({}),n,fad,1,sk),r={};for(const k of keys)r[k]=+Math.max(...TRY[k].map((y)=>diff(o,H.run(f(y),n,fad,1,sk)))).toFixed(2);return [r,o.db];};
++const isDrum=(H,q)=>H.d?H.h===7&&q===0:q===1;
++const VOICES=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,17,18,19,20,21,22,23,27,28,29,30,31,32,34,35,36,37,38,40,42,43,44],AIRS=Array.from({length:11},(_,i)=>101+i),KITS=[...Array(15).keys(),20,21,22,...Array.from({length:22},(_,i)=>30+i)],SETS=[0,1,2,3,4,5,6,7,8,9,10,12,13,14,15,22,23];
++const BIT={tone:1,len:2,echo:4,verb:8,chr:16,rot:32,turn:64,oct:128},MUTE=256,SLIDER=[0,1,2,2];
++/* chosen by ear and eye from these measurements: from where on a slider brings a part in, and the three that are too faint to work with or never sound */
++const FROM={'1.2':.8,'4.2':.7,'8.2':.6,'12.2':.95,'13.2':.7,'12.3':.88,'5.3':.2,'8.3':.2},FAINT={'2.2':3,'23.0':3,'5.2':0};
++/* a part: 0 nothing, 1 plays, 2 comes in with a slider, 3 too faint; the slider, from where, 1 if faint even then; then the dials of each instrument, -1 its own */
++function one(s,q){
++ const H=harbor(s),to=(v)=>[SLIDER[q],v],lost=(fad,sk)=>{const n=4000,a=H.run(()=>({}),n,fad,0,sk);return diff(a,H.run((p)=>p===q?{m:1}:{},n,fad,0,sk));};
++ let e=[1,0,0,0],fad=null;if(lost(null,1500)<.15){const up=H.d?0:lost(to(.95),5000);e=up>=.15?[2,SLIDER[q],FROM[s+'.'+q]||(q===1?.2:.15),q===2&&up<.6?1:0]:[0,0,0,0];if(up>=.15)fad=to(.95);}
++ if(FAINT[s+'.'+q]!==undefined)e=[FAINT[s+'.'+q],0,0,0];if(!e[0])return [...e,{}];
++ const dr=isDrum(H,q),tex=!H.d&&q===2,key=dr?'k':'v',m={},sk=fad?5000:200;
++ for(const v of [-1,...(dr?KITS:tex?[0,1,2,3,4]:q===3&&!H.d?[...VOICES,...AIRS]:VOICES)]){const y=v<0?{}:{[key]:v};let b=0;
++  if(tex){const f=(p)=>p===q?y:{},g=(p)=>p===q?{...y,m:1}:{};if(v>=0&&e[0]!==3&&diff(H.run(f,2500,fad,0,sk),H.run(g,2500,fad,0,sk))<.05)b=MUTE;}
++  else{let n=600,o=H.run(only(q,y),n,fad,1,sk);if(o.db<-60)o=H.run(only(q,y),n=3000,fad,1,sk);
++   for(const k of dr?['tone','len','echo','verb','rot',...(H.d?[]:['turn'])]:['tone','len','echo','verb','chr','oct'])if(TRY[k].some((t)=>diff(o,H.run(only(q,{...y,...t}),n,fad,1,sk))>=.25))b|=BIT[k];if(o.db<-75&&v>=0)b|=MUTE;}
++  m[v]=b;}
++ return [...e,m];}
++const a=process.argv.slice(2);
++if(a[0]==='join'){const o={};for(const f of a.slice(1))for(const l of fs.readFileSync(f,'utf8').trim().split('\n')){const [s,q,e]=JSON.parse(l);(o[s]=o[s]||{})[q]=e;}console.log(JSON.stringify(o));}
++else{let i=0;for(const s of a[2]?[+a[2]]:SETS)for(let q=0;q<4;q++)if(i++%+a[1]===+a[0])console.log(JSON.stringify([s,q,one(s,q)]));}
+diff --git a/firmware/quadrants/web/tuner_has.json b/firmware/quadrants/web/tuner_has.json
+new file mode 100644
+index 0000000..0811443
+--- /dev/null
++++ b/firmware/quadrants/web/tuner_has.json
+@@ -0,0 +1 @@
++{"0":{"0":[2,0,0.15,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":159,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":143}],"1":[2,1,0.2,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":111,"22":111,"30":108,"31":108,"32":108,"33":108,"34":108,"35":108,"36":108,"37":108,"38":108,"39":108,"40":108,"41":108,"42":108,"43":108,"44":108,"45":108,"46":108,"47":108,"48":108,"49":108,"50":108,"51":108,"-1":108}],"2":[1,0,0,0,{"0":0,"1":256,"2":0,"3":0,"4":256,"-1":0}],"3":[1,0,0,0,{"0":153,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":143,"8":143,"9":137,"10":159,"11":159,"12":143,"13":155,"14":155,"16":153,"17":142,"18":143,"19":137,"20":159,"21":157,"22":143,"23":157,"27":152,"28":138,"29":157,"30":159,"31":154,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":154,"42":138,"43":141,"44":155,"101":137,"102":129,"103":137,"104":137,"105":129,"106":129,"107":129,"108":129,"109":129,"110":136,"111":129,"-1":137}]},"1":{"0":[2,0,0.15,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":159,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":143}],"1":[2,1,0.2,0,{"0":44,"1":44,"2":44,"3":44,"4":44,"5":44,"6":44,"7":44,"8":44,"9":44,"10":44,"11":44,"12":44,"13":44,"14":44,"20":46,"21":44,"22":46,"30":44,"31":44,"32":44,"33":44,"34":44,"35":44,"36":44,"37":44,"38":44,"39":44,"40":44,"41":44,"42":44,"43":44,"44":44,"45":44,"46":44,"47":44,"48":44,"49":44,"50":44,"51":44,"-1":44}],"2":[2,2,0.8,1,{"0":0,"1":0,"2":0,"3":0,"4":0,"-1":0}],"3":[1,0,0,0,{"0":0,"1":131,"2":139,"3":139,"4":139,"5":0,"6":137,"7":128,"8":139,"9":128,"10":138,"11":139,"12":138,"13":131,"14":131,"16":0,"17":138,"18":138,"19":0,"20":130,"21":144,"22":131,"23":152,"27":144,"28":138,"29":144,"30":155,"31":0,"32":155,"34":129,"35":154,"36":129,"37":129,"38":139,"40":146,"42":130,"43":136,"44":16,"101":129,"102":128,"103":128,"104":128,"105":129,"106":128,"107":128,"108":128,"109":128,"110":128,"111":128,"-1":128}]},"2":{"0":[2,0,0.15,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":143,"14":159,"16":157,"17":159,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":141,"44":159,"-1":141}],"1":[2,1,0.2,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":108,"22":110,"30":108,"31":108,"32":108,"33":108,"34":108,"35":108,"36":108,"37":108,"38":108,"39":108,"40":108,"41":108,"42":108,"43":108,"44":108,"45":108,"46":108,"47":108,"48":108,"49":108,"50":108,"51":108,"-1":108}],"2":[3,0,0,0,{"0":0,"1":0,"2":0,"3":0,"4":0,"-1":0}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":143,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":156,"30":159,"31":156,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"101":129,"102":137,"103":137,"104":137,"105":137,"106":137,"107":137,"108":129,"109":137,"110":136,"111":137,"-1":1}]},"3":{"0":[2,0,0.15,0,{"0":157,"1":143,"2":143,"3":159,"4":143,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":143,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":157,"35":158,"36":157,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":157}],"1":[2,1,0.2,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":108,"22":110,"30":108,"31":108,"32":104,"33":108,"34":108,"35":108,"36":108,"37":108,"38":108,"39":108,"40":108,"41":108,"42":108,"43":108,"44":108,"45":108,"46":108,"47":108,"48":108,"49":108,"50":108,"51":108,"-1":108}],"2":[1,0,0,0,{"0":0,"1":0,"2":0,"3":0,"4":0,"-1":0}],"3":[1,0,0,0,{"0":0,"1":131,"2":128,"3":131,"4":139,"5":0,"6":137,"7":128,"8":138,"9":0,"10":130,"11":128,"12":138,"13":130,"14":128,"16":0,"17":130,"18":138,"19":0,"20":130,"21":128,"22":129,"23":144,"27":0,"28":130,"29":128,"30":155,"31":0,"32":147,"34":128,"35":146,"36":128,"37":128,"38":128,"40":128,"42":128,"43":128,"44":0,"101":0,"102":0,"103":0,"104":0,"105":0,"106":0,"107":0,"108":0,"109":0,"110":0,"111":0,"-1":0}]},"4":{"0":[2,0,0.15,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":158}],"1":[1,0,0,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":110,"22":111,"30":108,"31":108,"32":108,"33":108,"34":108,"35":108,"36":108,"37":108,"38":100,"39":108,"40":108,"41":108,"42":108,"43":108,"44":108,"45":108,"46":108,"47":108,"48":108,"49":108,"50":108,"51":108,"-1":108}],"2":[2,2,0.7,1,{"0":0,"1":0,"2":0,"3":0,"4":256,"-1":0}],"3":[2,2,0.15,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":159,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"101":141,"102":141,"103":141,"104":141,"105":141,"106":141,"107":141,"108":140,"109":141,"110":140,"111":141,"-1":141}]},"5":{"0":[2,0,0.15,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":143}],"1":[1,0,0,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":111,"22":111,"30":108,"31":108,"32":108,"33":108,"34":108,"35":108,"36":108,"37":108,"38":108,"39":108,"40":108,"41":108,"42":108,"43":108,"44":108,"45":108,"46":108,"47":108,"48":108,"49":108,"50":108,"51":108,"-1":108}],"2":[0,0,0,0,{}],"3":[2,2,0.2,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":143,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":142,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"101":140,"102":140,"103":141,"104":141,"105":141,"106":141,"107":141,"108":140,"109":141,"110":140,"111":141,"-1":141}]},"6":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":159,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":158}],"1":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":158}],"2":[1,0,0,0,{"0":157,"1":143,"2":143,"3":159,"4":143,"5":141,"6":157,"7":143,"8":143,"9":141,"10":159,"11":143,"12":143,"13":143,"14":143,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}]},"7":{"0":[1,0,0,0,{"0":45,"1":45,"2":44,"3":45,"4":45,"5":45,"6":45,"7":44,"8":45,"9":45,"10":45,"11":44,"12":45,"13":45,"14":45,"20":46,"21":44,"22":46,"30":32,"31":32,"32":32,"33":32,"34":32,"35":32,"36":32,"37":32,"38":32,"39":32,"40":32,"41":32,"42":32,"43":32,"44":32,"45":32,"46":32,"47":32,"48":32,"49":32,"50":32,"51":32,"-1":45}],"1":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":143,"8":143,"9":141,"10":159,"11":159,"12":143,"13":159,"14":159,"16":157,"17":158,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":157,"44":159,"-1":159}],"2":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}]},"8":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":143}],"1":[2,1,0.2,0,{"0":44,"1":44,"2":44,"3":44,"4":44,"5":44,"6":44,"7":44,"8":44,"9":44,"10":44,"11":44,"12":44,"13":44,"14":44,"20":46,"21":44,"22":46,"30":44,"31":44,"32":44,"33":44,"34":44,"35":44,"36":44,"37":44,"38":44,"39":40,"40":44,"41":44,"42":44,"43":44,"44":44,"45":44,"46":44,"47":44,"48":44,"49":44,"50":44,"51":44,"-1":44}],"2":[2,2,0.6,0,{"0":0,"1":0,"2":0,"3":0,"4":256,"-1":0}],"3":[2,2,0.2,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":143,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"101":136,"102":136,"103":137,"104":141,"105":137,"106":137,"107":137,"108":136,"109":137,"110":140,"111":137,"-1":136}]},"9":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":143}],"1":[2,1,0.2,0,{"0":44,"1":44,"2":44,"3":44,"4":44,"5":44,"6":44,"7":44,"8":44,"9":44,"10":44,"11":44,"12":44,"13":44,"14":44,"20":46,"21":44,"22":46,"30":44,"31":44,"32":44,"33":44,"34":44,"35":44,"36":44,"37":44,"38":44,"39":44,"40":44,"41":44,"42":44,"43":44,"44":44,"45":44,"46":44,"47":44,"48":44,"49":44,"50":44,"51":44,"-1":44}],"2":[0,0,0,0,{}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":143,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":141,"44":159,"101":137,"102":140,"103":137,"104":137,"105":137,"106":137,"107":137,"108":136,"109":137,"110":136,"111":141,"-1":137}]},"10":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}],"1":[2,1,0.2,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":108,"22":110,"30":108,"31":108,"32":104,"33":108,"34":104,"35":108,"36":108,"37":108,"38":108,"39":104,"40":108,"41":108,"42":108,"43":104,"44":108,"45":104,"46":104,"47":108,"48":108,"49":104,"50":104,"51":108,"-1":108}],"2":[1,0,0,0,{"0":0,"1":0,"2":0,"3":0,"4":256,"-1":0}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":142,"5":141,"6":157,"7":159,"8":142,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"101":141,"102":141,"103":137,"104":141,"105":137,"106":137,"107":137,"108":141,"109":137,"110":136,"111":137,"-1":157}]},"12":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":157}],"1":[1,0,0,0,{"0":44,"1":44,"2":44,"3":44,"4":44,"5":44,"6":44,"7":44,"8":44,"9":44,"10":44,"11":44,"12":44,"13":44,"14":44,"20":46,"21":44,"22":46,"30":44,"31":44,"32":44,"33":44,"34":44,"35":44,"36":44,"37":44,"38":44,"39":44,"40":44,"41":44,"42":44,"43":44,"44":44,"45":44,"46":44,"47":44,"48":44,"49":44,"50":44,"51":44,"-1":44}],"2":[2,2,0.95,1,{"0":0,"1":0,"2":0,"3":0,"4":256,"-1":0}],"3":[2,2,0.88,0,{"0":157,"1":159,"2":143,"3":159,"4":142,"5":141,"6":157,"7":159,"8":142,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"101":140,"102":140,"103":141,"104":141,"105":141,"106":141,"107":141,"108":140,"109":141,"110":140,"111":141,"-1":140}]},"13":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":143}],"1":[1,0,0,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":110,"22":111,"30":108,"31":108,"32":108,"33":108,"34":108,"35":108,"36":108,"37":108,"38":108,"39":108,"40":108,"41":108,"42":108,"43":108,"44":108,"45":108,"46":108,"47":108,"48":108,"49":108,"50":108,"51":108,"-1":108}],"2":[2,2,0.7,1,{"0":0,"1":0,"2":0,"3":0,"4":256,"-1":0}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":142,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":143,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"101":140,"102":140,"103":141,"104":141,"105":141,"106":141,"107":141,"108":140,"109":141,"110":140,"111":141,"-1":157}]},"14":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}],"1":[1,0,0,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":108,"22":110,"30":108,"31":108,"32":108,"33":108,"34":108,"35":108,"36":108,"37":108,"38":108,"39":104,"40":108,"41":108,"42":108,"43":108,"44":108,"45":108,"46":108,"47":108,"48":108,"49":104,"50":108,"51":108,"-1":108}],"2":[0,0,0,0,{}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":158,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"101":140,"102":140,"103":141,"104":141,"105":141,"106":141,"107":141,"108":140,"109":141,"110":140,"111":141,"-1":142}]},"15":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":143,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":159,"37":159,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}],"1":[1,0,0,0,{"0":108,"1":108,"2":108,"3":108,"4":108,"5":108,"6":108,"7":108,"8":108,"9":108,"10":108,"11":108,"12":108,"13":108,"14":108,"20":110,"21":108,"22":110,"30":108,"31":108,"32":108,"33":108,"34":108,"35":108,"36":108,"37":108,"38":108,"39":104,"40":108,"41":108,"42":108,"43":108,"44":108,"45":108,"46":108,"47":108,"48":108,"49":108,"50":108,"51":108,"-1":108}],"2":[1,0,0,0,{"0":0,"1":0,"2":0,"3":0,"4":256,"-1":0}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":143,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"101":141,"102":141,"103":141,"104":141,"105":141,"106":137,"107":137,"108":141,"109":137,"110":140,"111":137,"-1":137}]},"22":{"0":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":143,"8":143,"9":141,"10":159,"11":159,"12":142,"13":159,"14":159,"16":157,"17":158,"18":143,"19":141,"20":159,"21":157,"22":143,"23":156,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":141,"44":159,"-1":159}],"1":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":158}],"2":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":143,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":156,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":158}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":143,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":142,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}]},"23":{"0":[3,0,0,0,{"0":44,"1":44,"2":44,"3":44,"4":44,"5":44,"6":44,"7":44,"8":44,"9":44,"10":44,"11":44,"12":44,"13":44,"14":44,"20":46,"21":41,"22":34,"30":32,"31":32,"32":32,"33":32,"34":32,"35":32,"36":32,"37":32,"38":32,"39":32,"40":32,"41":32,"42":32,"43":32,"44":32,"45":32,"46":32,"47":32,"48":32,"49":32,"50":32,"51":32,"-1":41}],"1":[1,0,0,0,{"0":157,"1":143,"2":143,"3":159,"4":143,"5":141,"6":157,"7":143,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":159,"35":158,"36":143,"37":159,"38":143,"40":158,"42":142,"43":157,"44":159,"-1":159}],"2":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":159,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":157,"27":156,"28":142,"29":157,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}],"3":[1,0,0,0,{"0":157,"1":159,"2":143,"3":159,"4":143,"5":141,"6":157,"7":159,"8":143,"9":141,"10":143,"11":159,"12":143,"13":159,"14":159,"16":157,"17":142,"18":143,"19":141,"20":159,"21":157,"22":143,"23":156,"27":156,"28":142,"29":159,"30":159,"31":158,"32":159,"34":157,"35":158,"36":141,"37":157,"38":143,"40":158,"42":142,"43":159,"44":159,"-1":159}]}}
 \ No newline at end of file
 diff --git a/firmware/quadrants/web/tuner_level.js b/firmware/quadrants/web/tuner_level.js
 new file mode 100644
@@ -1673,10 +2068,10 @@ index 0000000..4aa2694
 + fs.writeFileSync(__dirname+`/tuner_fix/${set}.json`,JSON.stringify(out));}
 diff --git a/firmware/quadrants/web/tuner_page.html b/firmware/quadrants/web/tuner_page.html
 new file mode 100644
-index 0000000..61eaabf
+index 0000000..1029af3
 --- /dev/null
 +++ b/firmware/quadrants/web/tuner_page.html
-@@ -0,0 +1,631 @@
+@@ -0,0 +1,715 @@
 +<!DOCTYPE html>
 +<html lang="en">
 +<head>
@@ -1714,9 +2109,11 @@ index 0000000..61eaabf
 +.main{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;padding-top:0}
 +@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
 +.map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:12px}
-+.hb{position:relative;min-height:74px;border:0;border-radius:10px;padding:8px;text-align:left;line-height:1.15;display:flex;align-items:flex-end;color:var(--ink);background:var(--sea2);font-size:14px;font-weight:600;overflow-wrap:break-word;hyphens:auto}
++.hb{position:relative;min-height:86px;border:0;border-radius:10px;padding:24px 8px 8px;text-align:left;line-height:1.15;display:flex;align-items:flex-end;color:var(--ink);background:var(--sea2);font-size:14px;font-weight:600;overflow-wrap:break-word;hyphens:auto}
 +.hb[aria-pressed=true]{background:var(--foam);color:var(--sea)}
 +.hb i{position:absolute;right:8px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--sand);opacity:0}
++.dots{position:absolute;left:6px;top:8px;display:flex;gap:3px;padding:2px;border-radius:6px}.dots b{width:8px;height:8px;border-radius:50%}.hb[aria-pressed=true] .dots{background:var(--sea)}
++.key{display:flex;flex-wrap:wrap;gap:0 14px;font-size:14px;color:var(--mute);margin:-4px 0 12px}.key b{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 +.hb.ed i{opacity:1}.hb[aria-pressed=true] i{background:var(--sea)}
 +.six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 +.six .pb{padding:6px 2px;font-variant-numeric:tabular-nums}
@@ -1747,7 +2144,13 @@ index 0000000..61eaabf
 +.quads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(24px,3vw,40px)}
 +@media(max-width:1080px){.quads{grid-template-columns:repeat(2,minmax(0,1fr))}}
 +@media(max-width:620px){.quads{grid-template-columns:minmax(0,1fr)}}
-+.tk{border-top:6px solid var(--c);padding-top:12px}
++.lvl{height:6px;border-radius:3px;background:var(--sea3);overflow:hidden;margin-bottom:12px}.lvl i{display:block;height:100%;background:var(--c);transform-origin:0 50%;transition:transform .1s linear}
++@media(prefers-reduced-motion:reduce){.lvl i{transition:none}}
++.out h2{color:var(--mute)}.out p{color:var(--mute);margin:8px 0 12px}.out .lvl i{transform:scaleX(0)}
++@media(max-width:1080px){.out{order:1}}
++.has{margin:8px 0 12px}.has p{color:var(--sand);min-height:1.55em}
++.ham{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px clamp(24px,3vw,40px);align-items:center;margin-top:28px;padding-top:16px;border-top:1px solid var(--sea3);max-width:860px}.ham label{margin:0}.ham p{font-size:14px;color:var(--mute)}
++@media(max-width:620px){.ham{grid-template-columns:minmax(0,1fr) auto}.ham label{grid-column:1/-1;grid-row:2}}
 +.th{display:flex;align-items:baseline;gap:10px;justify-content:space-between}.th span{font-size:14px;color:var(--mute);text-align:right}
 +.was{font-size:14px;color:var(--mute);min-height:1.55em;margin-bottom:8px}
 +label,.lb{display:block;font-size:15px;font-weight:600;margin-top:12px}
@@ -1782,6 +2185,7 @@ index 0000000..61eaabf
 +<main class="band" style="padding-top:0"><div class="wrap main">
 +  <div>
 +    <div class="map" id="map" role="group" aria-label="Side A's harbors"></div>
++    <p class="key" id="key"></p>
 +    <div class="two set" id="halves" role="group" aria-label="Which half of the descent"><button class="pb" id="half0" type="button" aria-pressed="true">Bright half</button><button class="pb" id="half1" type="button" aria-pressed="false">Dark half</button></div>
 +    <div class="six" id="stops" role="group" aria-label="The rocker's stops"></div>
 +    <div class="fs" id="fs"></div>
@@ -1811,7 +2215,9 @@ index 0000000..61eaabf
 +    <div class="meter" id="meter" aria-hidden="true"></div>
 +    <p class="note" id="costs"></p>
 +  </div>
++  <div class="has"><h2 id="has"></h2><p id="live" role="status"></p></div>
 +  <div class="quads" id="quads"></div>
++  <section class="ham" id="ham" aria-labelledby="n4" hidden></section>
 +  <div class="act" style="margin-top:24px"><button class="pb" id="reset" type="button">Put this harbor back as it was</button></div>
 +</div></section>
 +
@@ -1836,8 +2242,10 @@ index 0000000..61eaabf
 +<section class="band cards"><div class="wrap">
 +  <h2>How it behaves</h2>
 +  <dl class="how cols">
-+    <div><dt>Volume</dt><dd>A new instrument or kit starts about as loud as the one it replaces: each was measured on each harbor’s own notes. Short, struck sounds in place of long ones are kept a little quieter, so that they don’t jump out.</dd>
-+    <dt>Processor load</dt><dd>Worked out from the cost of each instrument, note and hit on a model of the SP-1’s processor. Against 23 full runs of that model it was out by 1 point on average and 4.8 at most. Your SP-1 reads about 1.45 times these figures. It covers the harbor at its own corner at x1, or a dark half at 1/4.</dd></div>
++    <div><dt>What each harbor has</dt><dd>Every harbor was played and measured. A part has a card where you can hear it, and a dial shows only where it changes the instrument you picked. Light pads, textures and most kits have fewer dials.</dd>
++    <dt>Swaps</dt><dd>The old sound stops at once, and the echo and the room are cleared, so that nothing of it lingers under the new one. The new one comes in with the part’s next note, or takes up the chord that is held.</dd>
++    <dt>Volume</dt><dd>A new instrument or kit starts about as loud as the one it replaces: each was measured on each harbor’s own notes. Short, struck sounds in place of long ones are kept a little quieter, so that they don’t jump out.</dd>
++    <dt>Processor load</dt><dd>Worked out from the cost of each instrument, note and hit on a model of the SP-1’s processor. Against 23 full runs of that model it was out by 1 point on average and 4.8 at most. Your SP-1 reads about 1.45 times these figures. It is for x1, or 1/4 in a dark half, with the sliders where you have them.</dd></div>
 +    <div><dt>Glass Tower and Last Ferry Home</dt><dd>Each has a bright and a dark half, tuned separately. They run on this page only, not yet on the SP-1, so their load has not been checked against the model. Turning the rhythm and the light pads aren’t available there.</dd>
 +    <dt>Sliders</dt><dd>They bend the harbor as on the SP-1, but none of them can take you to another harbor here. Doom strums has two places on the map and one sound: a change there goes to both.</dd>
 +    <dt>Not covered yet</dt><dd>Side B, and the bars of glue between harbors.</dd></div>
@@ -1882,9 +2290,16 @@ index 0000000..61eaabf
 +function write(s, q, d) { const p = {}; for (const k of F) { const v = d[k]; if (v !== undefined && v !== ZERO[k]) p[k] = v; } (E[s] = E[s] || {})[q] = p; if (!touched(s)) delete E[s]; }
 +/* what brings another instrument or kit to the loudness of the one it replaces, dB: measured on each harbor's own notes, by set, part and number */
 +const FIX = @@FIX@@;
++/* what sounds in each harbor, and what each dial does there: measured (tuner_has.js). By set and part: 0 nothing, 1 plays, 2 comes in with a slider, 3 too
++ * faint to work with; the slider; from where on; 1 where even then it is faint; and by instrument, -1 its own, the dials that change it */
++const HAS = @@HAS@@;
++const BIT = { tone: 1, len: 2, echo: 4, verb: 8, chr: 16, rot: 32, turn: 64, oct: 128 }, MUTE = 256, HAMMER = [0, 1, 3], Q5 = [0, 1, 2, 3, 4];
++const has = (s, q) => HAS[s][q] || [1, 0, 0, 0, {}];
++/* does this dial do anything to what this part is given? */
++const does = (s, t, p, k) => { const m = has(s, t.q)[4][p[fk(t)]]; return !BIT[k] || m === undefined || !!(m & BIT[k]); };
 +const fix = (s, q, p) => { const v = Math.max(p.v, p.k), t = FIX[s] && FIX[s][q]; return (v >= 0 && t && t[v]) || 0; };
 +const fields = (p, s, q) => F.map((k) => k === "g" ? Math.pow(10, (p.g + fix(s, q, p)) / 20) : p[k]);
-+const tunes = (s, t = (q) => part(s, q)) => both(s).flatMap((h) => Q4.map((q) => [h, q, fields(t(q), s, q)]));
++const tunes = (s, t = (q) => part(s, q)) => both(s).flatMap((h) => [...Q4.map((q) => [h, q, fields(t(q), s, q)]), ...(HAMMER.includes(h) ? [[h, 4, F.map((k) => k === "g" ? (t(4).m ? 0 : Math.pow(10, t(4).g / 20)) : 0)]] : [])]);
 +
 +/* ---- the state of the page ---- */
 +let set = 14, f = [1, 1, 1, 0], vol = 0.8, stop = 0, S = null, P = null, notes = [], marks = [], lastChord = "", seen = 0, original = false, solo = -1, locks = {}, takes = [], what = { v: 1, k: 1, rot: 1, turn: 1, mix: 0, fit: 1 }, past = [], ahead = [], stamp = ["", 0];
@@ -1894,7 +2309,7 @@ index 0000000..61eaabf
 +function recall(d) {
 +  if (!d || typeof d !== "object") return;
 +  const e = {};
-+  for (const s of Object.keys(d.E || {})) if (+s < 32) for (const q of Q4) { const p = d.E[s][q]; if (p) { const c = {}; for (const k of F) if (Number.isFinite(p[k])) c[k] = p[k]; (e[s] = e[s] || {})[q] = c; } }
++  for (const s of Object.keys(d.E || {})) if (+s < 32) for (const q of Q5) { const p = d.E[s][q]; if (p) { const c = {}; for (const k of F) if (Number.isFinite(p[k])) c[k] = p[k]; (e[s] = e[s] || {})[q] = c; } }
 +  E = e; if (Number.isInteger(d.set) && d.set >= 0 && d.set < 32) set = d.set; if (Array.isArray(d.takes)) takes = d.takes.filter((t) => typeof t === "string").slice(0, 40); Object.assign(what, d.what || {}); locks = d.locks || {};
 +}
 +
@@ -1920,7 +2335,7 @@ index 0000000..61eaabf
 +  dark() { this.w.qw_skip(2600); for (let i = 0; i < 1200 && this.st()[84] !== 3; i++) this.w.qw_skip(100); this.w.qw_skip(300); }
 +  look() {
 +    const w = this.w, n = w.qw_log_take();
-+    return { st: this.st().slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice(), pt: Float32Array.from({ length: 32 }, (_, i) => w.qw_part(i >> 3, i & 7)) };
++    return { st: this.st().slice(), lg: new Float32Array(w.memory.buffer, w.qw_log(), n * 4).slice(), pt: Float32Array.from({ length: 32 }, (_, i) => w.qw_part(i >> 3, i & 7)), sn: Float32Array.from({ length: 16 }, (_, i) => i < 14 ? w.qw_seen(i) : i < 15 ? w.qw_noir() : w.qw_guest()) };
 +  }
 +  run(L, R) {
 +    const f = this.f, w = this.w, need = Math.ceil(this.pos + L.length * this.ratio) + 2;
@@ -1975,17 +2390,20 @@ index 0000000..61eaabf
 +
 +/* ---- the harbors ---- */
 +const GRAY = [0, 1, 3, 2];
-+$("map").innerHTML = GRAY.flatMap((r) => GRAY.map((c) => c * 4 + r)).map((h) => `<button class="hb" type="button" id="h${h}" lang="en"><i></i><span>${H[h].n}</span></button>`).join("");
++/* what plays in a harbor as you come into it, for the map */
++const kinds = (h) => { const l = parts(h).filter((t) => has(h === 11 ? 9 : h, t.q)[0] === 1).map((t) => ({ line: "Arp", bass: "Arp", chords: "Pad", drums: "Drums", tex: "Texture" })[t.type]); return Object.keys(TC).filter((k) => l.includes(k)); };
++$("map").innerHTML = GRAY.flatMap((r) => GRAY.map((c) => c * 4 + r)).map((h) => { const l = kinds(h); return `<button class="hb" type="button" id="h${h}" lang="en" aria-label="${H[h].n}: ${l.map((k) => k.toLowerCase()).join(", ")}"><span class="dots">${l.map((k) => `<b style="background:${TC[k]}"></b>`).join("")}</span><i></i><span>${H[h].n}</span></button>`; }).join("");
++$("key").innerHTML = Object.keys(TC).map((k) => `<span><b style="background:${TC[k]}"></b>${k}</span>`).join("");
 +for (const h of up(16)) $("h" + h).addEventListener("click", () => sail(h === 11 ? 9 : h, h));
 +$("stops").innerHTML = STOPS.map(([n, a]) => `<button class="pb" type="button" id="s${n + 3}">${a}</button>`).join("");
 +for (const [n] of STOPS) $("s" + (n + 3)).addEventListener("click", () => { stop = n; send({ t: "rock", v: n }); show(); });
 +$("fs").innerHTML = ["F1 notes", "F2 breaks", "F3 pads", "F4 drama"].map((n, i) => `<label for="f${i}" style="margin:0">${n} <output id="fo${i}"></output><input type="range" id="f${i}" min="0" max="100"></label>`).join("");
-+for (const i of Q4) $("f" + i).addEventListener("input", (e) => { f[i] = e.target.value / 100; send({ t: "f", i, v: aim(f[i], i) }); put("fo" + i, e.target.value); });
-+$("corner").addEventListener("click", () => { f = corner(home()); f.forEach((v, i) => send({ t: "f", i, v: aim(v, i) })); show(); });
++for (const i of Q4) $("f" + i).addEventListener("input", (e) => { f[i] = e.target.value / 100; send({ t: "f", i, v: aim(f[i], i) }); put("fo" + i, e.target.value); if (cards.key !== inKey()) show(); weigh(); });
++$("corner").addEventListener("click", () => { f = corner(home()); f.forEach((v, i) => send({ t: "f", i, v: aim(v, i) })); show(); weigh(); });
 +function sail(s, at = s & 15) {
 +  if (solo >= 0) { solo = -1; sendSet(set); }
 +  set = s; place = at; f = corner(at); stop = s > 15 ? -2 : 0; PT = parts(set);
-+  notes = []; marks = []; lastChord = ""; seen = 0;
++  notes = []; marks = []; lastChord = ""; seen = 0; quiet = {}; put("live", "");
 +  send(go()); cards(); show(); weigh();
 +}
 +for (const d of [0, 1]) $("half" + d).addEventListener("click", () => sail(home() + 16 * d));
@@ -2021,18 +2439,38 @@ index 0000000..61eaabf
 +const CHR = ["chr", "Character", -2, 100, 2, (v) => v < 0 ? -2 : Math.round(v * 100), (x) => x < 0 ? -1 : x / 100, (v) => v < 0 ? "its own" : Math.round(v * 100) + "%"];
 +const slidersOf = (t) => [...SL, ...(t.type === "tex" ? [] : MORE), ...(t.type === "drums" || t.type === "tex" ? [] : [CHR])];
 +const choices = (t) => t.type === "drums" ? KITS : t.type === "tex" ? [["Textures", up(5)]] : t.type === "chords" && !t.desc ? [["Quadrants’ light pads", up(11).map((i) => 101 + i)], ...GROUPS] : GROUPS;
++/* (an instrument that never sounds on this part here is not offered) */
++const madeOf = (t) => { const p = part(set, t.q), v = p.v < 0 ? t.pre : p.v; return t.type === "tex" && (v === 0 || v === 1 || v === 3); };
++const heardAs = (t, v) => !(has(set, t.q)[4][v] & MUTE) || part(set, t.q)[fk(t)] === v;
 +const label = (t, v) => t.type === "drums" ? KIT[v] : t.type === "tex" ? TEX[v] : v > 100 ? AIR[v - 100] : LONG[v] || VOICE[v], fk = (t) => t.type === "drums" ? "k" : "v";
-+const slide = (t, [k, n, a, b, st]) => `<label for="${k}${t.q}">${n} <output id="o${k}${t.q}"></output><input type="range" id="${k}${t.q}" min="${a}" max="${b}" step="${st}"></label>`;
++const slide = (t, [k, n, a, b, st]) => `<label for="${k}${t.q}" id="l${k}${t.q}">${n} <output id="o${k}${t.q}"></output><input type="range" id="${k}${t.q}" min="${a}" max="${b}" step="${st}"></label>`;
++/* which parts are in: the harbor's own, one a slider has brought in, a faint one that was opened */
++let opened = {}, quiet = {};
++const isIn = (t) => { const [st, sl, from] = has(set, t.q); return st === 1 || (st === 2 && f[sl] >= from) || (st === 3 && (!!opened[set + "." + t.q] || Object.keys((E[set] || {})[t.q] || {}).length > 0)); };
++const inKey = () => set + ":" + PT.map((t) => +isIn(t)).join(""), IN = () => PT.filter(isIn), low = (t) => t.name.toLowerCase(), them = (t) => t.type === "drums" ? "them" : "it";
++/* a part that isn't in: why, and what brings it in */
++function stub(t) {
++  const [st, sl, , faint] = has(set, t.q), p = part(set, t.q), n = esc(nameOf(t, p)), kept = Object.keys((E[set] || {})[t.q] || {}).length && st ? " Your settings for it are kept." : "";
++  const say = st === 0 ? `This harbor has no ${low(t)}.` : st === 3 ? t.type === "drums" ? `${n} play here, but so far under the rest that you would hardly hear a change.` : `${n} is here, but so rare and so far under the rest that you would hardly hear a change.` : `Not in yet. F${sl + 1} brings ${them(t)} in: ${n}${faint ? ", very faintly" : ""}.${kept}`;
++  return `<section class="tk out" style="--c:${t.c}" aria-labelledby="n${t.q}"><div class="lvl"><i></i></div><div class="th"><h2 id="n${t.q}">${t.name}</h2></div><p>${say}</p>${st ? `<button class="pb" type="button" id="in${t.q}">${st === 3 ? "Open " + them(t) + " anyway" : "Bring " + them(t) + " in"}</button>` : ""}</section>`;
++}
++function bring(t) {
++  const [st, sl] = has(set, t.q);
++  if (st === 3) opened[set + "." + t.q] = 1; else { f[sl] = 1; send({ t: "f", i: sl, v: aim(1, sl) }); }
++  show(); weigh(); $("n" + t.q).focus({ preventScroll: true });
++}
 +function cards() {
-+  $("quads").innerHTML = PT.map((t) => `<section class="tk" style="--c:${t.c}" aria-labelledby="n${t.q}"><div class="th"><h2 id="n${t.q}">${t.name}</h2><span id="p${t.q}"></span></div><p class="was" id="w${t.q}"></p>
-+  <label for="i${t.q}">${t.type === "drums" ? "Kit" : t.type === "tex" ? "Kind" : "Instrument"}<select id="i${t.q}"><option value="-1">${esc(t.own)}, as it is</option>${choices(t).map(([g, l]) => `<optgroup label="${g}">${l.map((v) => `<option value="${v}">${label(t, v)}</option>`).join("")}</optgroup>`).join("")}</select></label>
++  cards.key = inKey();
++  $("quads").innerHTML = PT.map((t) => !isIn(t) ? stub(t) : `<section class="tk" style="--c:${t.c}" aria-labelledby="n${t.q}"><div class="lvl" aria-hidden="true"><i id="v${t.q}"></i></div><div class="th"><h2 id="n${t.q}" tabindex="-1" style="outline:0">${t.name}</h2><span id="p${t.q}"></span></div><p class="was" id="w${t.q}"></p>
++  <label for="i${t.q}">${t.type === "drums" ? "Kit" : t.type === "tex" ? "Kind" : "Instrument"}<select id="i${t.q}"><option value="-1">${esc(t.own)}, as it is</option>${choices(t).map(([g, l]) => `<optgroup label="${g}">${l.filter((v) => heardAs(t, v)).map((v) => `<option value="${v}">${label(t, v)}</option>`).join("")}</optgroup>`).join("")}</select></label>
 +  <div class="pick"><button class="pb" type="button" id="b${t.q}" aria-label="${t.name}: the one before">Prev</button><button class="pb" type="button" id="a${t.q}" aria-label="${t.name}: the next one">Next</button><button class="pb" type="button" id="d${t.q}" aria-label="Shuffle ${t.name} only">Shuffle</button><button class="pb" type="button" id="l${t.q}" aria-label="Lock ${t.name}: Shuffle leaves it alone">Lock</button></div>
-+  ${t.type === "drums" ? `<label for="rot${t.q}">Drums trade places<select id="rot${t.q}">${ROT.map((r, i) => `<option value="${i}">${r}</option>`).join("")}</select></label>${t.desc ? "" : `<label for="turn${t.q}">Turn the rhythm <output id="oturn${t.q}"></output><input type="range" id="turn${t.q}" min="0" max="15" step="1"></label>`}` : ""}
++  ${t.type === "drums" ? `<label for="rot${t.q}" id="lrot${t.q}">Drums trade places<select id="rot${t.q}">${ROT.map((r, i) => `<option value="${i}">${r}</option>`).join("")}</select></label>${t.desc ? "" : `<label for="turn${t.q}" id="lturn${t.q}">Turn the rhythm <output id="oturn${t.q}"></output><input type="range" id="turn${t.q}" min="0" max="15" step="1"></label>`}` : ""}
 +  ${SL.map((x) => slide(t, x)).join("")}
 +  <div class="pick" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="pb" type="button" id="m${t.q}" aria-label="Mute ${t.name}">Mute</button><button class="pb" type="button" id="so${t.q}" aria-label="Hear only ${t.name}">Solo</button><button class="pb" type="button" id="r${t.q}" aria-label="Put ${t.name} back as it was">Reset</button></div>
-+  ${t.type === "tex" ? "" : `<details><summary>More</summary>${t.type === "drums" ? "" : `<label for="oct${t.q}">Octave<select id="oct${t.q}">${[-2, -1, 0, 1, 2].map((v) => `<option value="${v}">${v ? `${Math.abs(v) > 1 ? "Two" : "One"} ${v < 0 ? "down" : "up"}` : "As written"}</option>`).join("")}</select></label>`}${slidersOf(t).slice(3).map((x) => slide(t, x)).join("")}</details>`}</section>`).join("");
-+  for (const t of PT) {
-+    const q = t.q, list = choices(t).flatMap(([, l]) => l), k = fk(t), to = (v) => change(q, { [k]: v }), step = (d) => { const l = [-1, ...list], i = l.indexOf(part(set, q)[k]); to(l[(i + d + l.length) % l.length]); };
++  ${t.type === "tex" ? "" : `<details id="more${t.q}"><summary>More</summary>${t.type === "drums" ? "" : `<label for="oct${t.q}" id="loct${t.q}">Octave<select id="oct${t.q}">${[-2, -1, 0, 1, 2].map((v) => `<option value="${v}">${v ? `${Math.abs(v) > 1 ? "Two" : "One"} ${v < 0 ? "down" : "up"}` : "As written"}</option>`).join("")}</select></label>`}${slidersOf(t).slice(3).map((x) => slide(t, x)).join("")}</details>`}</section>`).join("");
++  for (const t of PT) if (!isIn(t) && $("in" + t.q)) $("in" + t.q).addEventListener("click", () => bring(t));
++  for (const t of IN()) {
++    const q = t.q, list = choices(t).flatMap(([, l]) => l).filter((v) => heardAs(t, v)), k = fk(t), to = (v) => change(q, { [k]: v }), step = (d) => { const l = [-1, ...list], i = l.indexOf(part(set, q)[k]); to(l[(i + d + l.length) % l.length]); };
 +    $("i" + q).addEventListener("change", (e) => to(+e.target.value)); $("b" + q).addEventListener("click", () => step(-1)); $("a" + q).addEventListener("click", () => step(1));
 +    $("d" + q).addEventListener("click", () => shuffle([t], true)); $("l" + q).addEventListener("click", () => { const n = set + "." + q; if (locks[n]) delete locks[n]; else locks[n] = 1; show(); remember(); });
 +    for (const [f_, , , , , , un] of slidersOf(t)) $(f_ + q).addEventListener("input", (e) => change(q, { [f_]: un(+e.target.value) }, f_ + q));
@@ -2040,25 +2478,41 @@ index 0000000..61eaabf
 +    $("r" + q).addEventListener("click", () => change(q, ZERO));
 +    for (const n of ["rot", "turn", "oct"]) if ($(n + q)) $(n + q).addEventListener("input", (e) => change(q, { [n]: +e.target.value }, n === "turn" ? n + q : ""));
 +  }
++  prices(); if (weight && weight.s === set) bill();
++}
++/* the blows far away, in the three harbors that have them */
++$("ham").innerHTML = `<div><h2 id="n4">Far hammer</h2><p>One blow at a distance, now and then.</p></div>${slide({ q: 4 }, SL[0])}<button class="pb" type="button" id="m4" aria-label="Mute the far hammer">Mute</button>`;
++$("g4").addEventListener("input", (e) => change(4, { g: +e.target.value }, "g4")); $("m4").addEventListener("click", () => change(4, { m: part(set, 4).m ? 0 : 1 }));
++/* what the harbor has, in a sentence */
++function having() {
++  const w = {}, d = DESC[home()], l = IN(); for (const t of l) { const k = t.type; w[k] = (w[k] || 0) + 1; }
++  const say = { line: d ? ["a line", "two lines", "three lines"] : ["an arp"], bass: ["a bass"], drums: ["drums"], chords: d ? ["chords", "two parts of chords"] : ["a pad"], tex: ["a texture"] }, a = ["drums", "bass", "line", "chords", "tex"].filter((k) => w[k]).map((k) => say[k][w[k] - 1]);
++  return `${H[home()].n.split(",")[0]}${d ? darkHalf() ? ", dark half," : ", bright half," : ""} plays ${a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0]}`;
 +}
 +/* everything on the page that shows a setting */
 +function show() {
-+  const h = home();
++  if (cards.key !== inKey()) cards();
++  const h = home(), l = IN();
 +  up(16).forEach((i) => { $("h" + i).setAttribute("aria-pressed", i === h || (h === 9 && i === 11)); $("h" + i).classList.toggle("ed", touched(i === 11 ? 9 : i) || touched(i + 16)); });
 +  $("halves").hidden = !DESC[h]; for (const d of [0, 1]) $("half" + d).setAttribute("aria-pressed", darkHalf() === !!d);
 +  for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === stop);
 +  f.forEach((v, i) => { const x = Math.round(v * 100); if (+$("f" + i).value !== x) $("f" + i).value = x; put("fo" + i, String(x)); });
-+  for (const t of PT) {
++  put("has", having());
++  for (const t of l) {
 +    const q = t.q, p = part(set, q), v = p[fk(t)];
 +    $("i" + q).value = v; $("i" + q).classList.toggle("ch", v >= 0);
-+    put("w" + q, v >= 0 ? `Was ${t.own}` : t.home === false ? `Comes in when you raise ${t.q === 0 ? "F1" : t.q === 1 ? "F2" : "F3"}` : "");
++    put("w" + q, [v >= 0 ? `Was ${t.own}` : "", has(set, q)[0] === 2 ? `In while F${has(set, q)[1] + 1} is up` : "", madeOf(t) ? "Made from what the other parts play, so it can’t be heard alone" : ""].filter(Boolean).join(". "));
++    for (const k of Object.keys(BIT)) if ($("l" + k + q)) $("l" + k + q).hidden = !does(set, t, p, k);      /* (only the dials that do something) */
++    if ($("more" + q)) $("more" + q).hidden = !["oct", "tone", "len", "echo", "verb", "chr"].some((k) => $("l" + k + q) && does(set, t, p, k));
 +    for (const [k, , , , , to, , say] of slidersOf(t)) { const x = to(p[k]), e = $(k + q); if (+e.value !== x) e.value = x; put("o" + k + q, say(p[k])); }
 +    if ($("rot" + q)) $("rot" + q).value = p.rot; if ($("oct" + q)) $("oct" + q).value = p.oct;
 +    if ($("turn" + q)) { $("turn" + q).value = p.turn; put("oturn" + q, p.turn ? `${p.turn} sixteenth${p.turn > 1 ? "s" : ""} on` : "as written"); }
-+    $("m" + q).setAttribute("aria-pressed", !!p.m); $("so" + q).setAttribute("aria-pressed", solo === q); $("l" + q).setAttribute("aria-pressed", !!locks[set + "." + q]);
++    $("m" + q).setAttribute("aria-pressed", !!p.m); $("so" + q).disabled = madeOf(t); if (madeOf(t) && solo === q) { solo = -1; sendSet(set); } $("so" + q).setAttribute("aria-pressed", solo === q); $("l" + q).setAttribute("aria-pressed", !!locks[set + "." + q]);
 +  }
++  const hm = HAMMER.includes(set), p4 = part(set, 4); $("ham").hidden = !hm; $("g4").value = p4.g; put("og4", SL[0][7](p4.g)); $("m4").setAttribute("aria-pressed", !!p4.m);
++  for (const k of ["v", "k", "rot", "turn"]) $("c" + k).hidden = !fits(k);
 +  $("undo").disabled = !past.length; $("redo").disabled = !ahead.length; $("orig").disabled = !touched(set); $("reset").disabled = !touched(set); $("orig").setAttribute("aria-pressed", original);
-+  const n = PT.map((t) => { const p = heard(set, t.q); return `<div><b style="color:${t.c}">${t.name}</b> <span>${p.m ? "silent" : esc(nameOf(t, p))}</span></div>`; }).join("");
++  const n = l.map((t) => { const p = heard(set, t.q); return `<div><b style="color:${t.c}">${t.name}</b> <span>${p.m ? "silent" : esc(nameOf(t, p))}</span></div>`; }).join("");
 +  if (show.leg !== n) $("leg").innerHTML = show.leg = n;
 +  codes();
 +}
@@ -2068,13 +2522,17 @@ index 0000000..61eaabf
 +est.w.qw_tune_init();
 +const MOST = [57.5, 67];
 +/* the average, the worst 2 ms, the four parts, with these settings; blocks of 2 ms. null: something newer came */
++const at = () => f.map((v, i) => aim(v, i).toFixed(2)).join(), keyOf = (s) => s + "|" + at();
 +async function cost(s, t, blocks, id) {
 +  const w = est.w, mem = () => new Uint8Array(w.memory.buffer);
-+  if (!est.at || est.at.s !== s) {
-+    for (const x of up(32)) for (const q of Q4) w.qw_tune(x, q, 14, 0);
++  if (!est.at || est.at.s !== keyOf(s)) {
++    const now = keyOf(s), to = f.map(aim);
++    for (const x of up(32)) { for (const q of Q4) w.qw_tune(x, q, 14, 0); w.qw_tune(x, 4, 6, 1); }
 +    w.qw_init(SEED); w.qw_lean(1); corner(s & 15).forEach((v, i) => w.qw_fader(i, v)); w.qw_wake(SEED); w.qw_rock(s > 15 ? -2 : 0); w.qw_skip(2600);
 +    if (s > 15) for (let i = 0; i < 1200 && new Float32Array(w.memory.buffer, w.qw_state(), 88)[84] !== 3; i++) { w.qw_skip(100); if (i % 50 === 49) await wait(); if (id !== est.id) { est.at = null; return null; } }
-+    w.qw_skip(300); est.at = { s, m: mem().slice() };
++    w.qw_skip(300);
++    if (f.some((v, i) => v !== corner(place)[i])) { to.forEach((v, i) => w.qw_fader(i, v)); w.qw_skip(5000); }      /* (what a slider brings in, too) */
++    est.at = { s: now, m: mem().slice() };
 +  } else mem().set(est.at.m);
 +  for (const [x, q, v] of tunes(s, t)) v.forEach((y, k) => w.qw_tune(x, q, k, y));
 +  w.qw_est_begin(); w.qw_est_run(300); w.qw_est_begin();
@@ -2082,51 +2540,58 @@ index 0000000..61eaabf
 +  return { avg: w.qw_est(0), top: w.qw_est(1), p: Q4.map((q) => w.qw_est(2 + q)) };
 +}
 +let weight = null, due = 0;
-+const settled = (s) => { const c = {}; for (const q of Q4) c[q] = part(s, q); return (q) => c[q]; };
++const settled = (s) => { const c = {}; for (const q of Q5) c[q] = part(s, q); return (q) => c[q]; };
 +function weigh() { clearTimeout(due); due = setTimeout(weighNow, 180); }
 +async function weighNow() {
-+  const id = ++est.id, s = set, w = est.w;
-+  if (!est.was[s]) { const r = await cost(s, () => ZERO, 12000, id); if (!r) return; est.was[s] = r; }
-+  const r = touched(s) ? await cost(s, settled(s), 12000, id) : est.was[s];
-+  if (!r || s !== set) return;
++  const id = ++est.id, s = set, key = keyOf(s);
++  if (!est.was[key]) { const r = await cost(s, () => ZERO, 12000, id); if (!r) return; est.was[key] = r; }
++  const r = touched(s) ? await cost(s, settled(s), 12000, id) : est.was[key];
++  if (!r || s !== set || key !== keyOf(s)) return;
 +  weight = { ...r, s };
-+  /* what each of the others would take in its place */
-+  for (const t of parts(s)) for (const o of $("i" + t.q) ? $("i" + t.q).options : []) if (+o.value >= 0 && document.activeElement !== $("i" + t.q)) { const v = +o.value, c = t.type === "tex" ? v === 4 ? 3.5 : 5 : t.type === "drums" ? w.qw_guess(t.q, -1, v) : w.qw_guess(t.q, v, -1); o.textContent = `${label(t, v)} (${c.toFixed(c < 10 ? 1 : 0)})`; }
-+  bill(); codes();
++  prices(); bill(); codes();
++}
++/* what each of the others would take in its place */
++function prices() {
++  const w = est.w; if (!weight || weight.s !== set) return;
++  for (const t of IN()) for (const o of $("i" + t.q) ? $("i" + t.q).options : []) if (+o.value >= 0 && document.activeElement !== $("i" + t.q)) { const v = +o.value, c = t.type === "tex" ? v === 4 ? 3.5 : 5 : t.type === "drums" ? w.qw_guess(t.q, -1, v) : w.qw_guess(t.q, v, -1); o.textContent = `${label(t, v)} (${c.toFixed(c < 10 ? 1 : 0)})`; }
 +}
 +function bill() {
-+  const r = weight, o = est.was[set]; if (!r || r.s !== set) return;
++  const r = weight, o = est.was[keyOf(set)]; if (!r || r.s !== set || !o) return;
 +  const over = r.avg > MOST[0] || r.top > MOST[1], a = r.avg.toFixed(0), b = r.top.toFixed(0), scale = 100 / 80;
 +  put("cost", over ? `About ${a} points of processor, and ${b} at its busiest: too much for the SP-1` : `About ${a} points of processor, and ${b} at its busiest: it fits`); $("cost").classList.toggle("over", over);
 +  $("meter").innerHTML = `<i style="width:${(r.avg - r.p.reduce((x, y) => x + y, 0)) * scale}%;background:#5f7f7c"></i>` + PT.map((t) => `<i style="width:${r.p[t.q] * scale}%;background:${t.c}"></i>`).join("") + `<span class="lim" style="left:${MOST[0] * scale}%"></span>`;
 +  put("costs", `The white line is the limit: 57.5 on average, and 67 in the busiest 2 ms. ${touched(set) ? `The original takes about ${o.avg.toFixed(0)} and ${o.top.toFixed(0)}. ` : ""}Grey is the echo, the reverb and the engine itself. On your SP-1 this would read about ${(r.avg * 1.45).toFixed(0)}%.${DESC[home()] ? " This harbor runs on this page only, so its figure is a rougher guess." : ""}`);
 +  put("mini", `CPU ${a}`); $("mini").classList.toggle("over", over);
-+  for (const t of PT) put("p" + t.q, `${r.p[t.q].toFixed(1)} points`);
++  points();
 +}
++/* beside each part's name: its points, or that it is resting. A change can't be heard while it rests */
++function points() { for (const t of IN()) { const w = weight && weight.s === set ? `${weight.p[t.q].toFixed(1)} points` : ""; put("p" + t.q, quiet[t.q] && !heard(set, t.q).m ? "silent just now" : w); } }
 +
 +/* ---- Shuffle ---- */
 +const CHIP = { v: "Instruments", k: "Drum kit", rot: "Drums trade places", turn: "Turn the rhythm", mix: "Volume and cuts", fit: "Only what fits the SP-1" };
 +$("chips").innerHTML = Object.keys(CHIP).map((k) => `<button class="pb" type="button" id="c${k}" aria-pressed="${!!what[k]}">${CHIP[k]}</button>`).join("");
 +for (const k of Object.keys(CHIP)) $("c" + k).addEventListener("click", () => { what[k] = what[k] ? 0 : 1; $("c" + k).setAttribute("aria-pressed", !!what[k]); remember(); });
++/* (a choice is there only where it has something to change) */
++function fits(k) { const l = IN(); return k === "v" ? l.some((t) => t.type !== "drums") : l.some((t) => t.type === "drums" && (k !== "turn" || !t.desc)); }
 +const any = (l) => l[Math.floor(Math.random() * l.length)], num = (n) => VOICE.indexOf(n);
 +function roll1(t, taken) {
 +  const p = part(set, t.q), d = { ...p };
 +  if (t.type === "drums") {
-+    if (what.k) d.k = any(KITS.flatMap(([, l]) => l).filter((k) => k !== p.k && KIT[k] !== t.own));
-+    if (what.rot) d.rot = any([0, 0, 1, 2, 3, 4, 5]);
-+    if (what.turn && !t.desc) d.turn = any([0, 0, 2, 3, 4, 6, 7, 8, 10, 12, 13]);
-+  } else if (what.v) d.v = t.type === "tex" ? any([-1, ...up(5)].filter((v) => v !== p.v && TEX[v] !== t.own)) : any([...MAY[t.type], ...(t.type === "chords" && !t.desc ? up(11).map((i) => 101 + i) : [])].filter((v) => v !== p.v && !taken.has(VOICE[v] || AIR[v - 100])));
++    if (what.k) d.k = any(KITS.flatMap(([, l]) => l).filter((k) => k !== p.k && KIT[k] !== t.own && heardAs(t, k)));
++    if (what.rot && does(set, t, d, "rot")) d.rot = any([0, 0, 1, 2, 3, 4, 5]);
++    if (what.turn && !t.desc && does(set, t, d, "turn")) d.turn = any([0, 0, 2, 3, 4, 6, 7, 8, 10, 12, 13]);
++  } else if (what.v) d.v = t.type === "tex" ? any([-1, ...up(5)].filter((v) => v !== p.v && TEX[v] !== t.own && (v < 0 || heardAs(t, v)))) : any([...MAY[t.type], ...(t.type === "chords" && !t.desc ? up(11).map((i) => 101 + i) : [])].filter((v) => v !== p.v && heardAs(t, v) && !taken.has(VOICE[v] || AIR[v - 100])));
 +  if (what.mix) { d.g = any([-6, -4.5, -3, -1.5, 0, 0, 1.5, 3]); d.lp = Math.random() < 0.3 ? 0 : toLp(20 + Math.random() * 70); d.hp = Math.random() < 0.6 ? 0 : toHp(10 + Math.random() * 50); }
 +  return d;
 +}
 +async function shuffle(list, one) {
 +  const l = list.filter((t) => (one && list.length === 1) || !locks[set + "." + t.q]), s = set;
 +  if (!l.length) return put("smsg", "Every part that plays here is locked.");
-+  if (!["v", "k", "rot", "turn", "mix"].some((k) => what[k])) return put("smsg", "Choose at least one thing for Shuffle to change.");
-+  clearTimeout(due); const id = ++est.id, was = est.was[s];
++  if (!["v", "k", "rot", "turn", "mix"].some((k) => what[k] && fits(k))) return put("smsg", "Choose at least one thing for Shuffle to change.");
++  clearTimeout(due); const id = ++est.id, was = est.was[keyOf(s)];
 +  let best = null, n = 0;
 +  while (n < 16) {
-+    const roll = {}, taken = new Set(PT.map((t) => nameOf(t, l.includes(t) ? ZERO : part(s, t.q)))); for (const t of l) { roll[t.q] = roll1(t, taken); taken.add(nameOf(t, roll[t.q])); }
++    const roll = {}, taken = new Set(IN().map((t) => nameOf(t, l.includes(t) ? ZERO : part(s, t.q)))); for (const t of l) { roll[t.q] = roll1(t, taken); taken.add(nameOf(t, roll[t.q])); }
 +    n++;
 +    if (!what.fit) { best = { roll, r: null }; break; }
 +    let r, o;
@@ -2144,9 +2609,7 @@ index 0000000..61eaabf
 +  sendSet(s); after();
 +  put("smsg", l.map((t) => `${t.name}: ${nameOf(t, part(s, t.q))}`).join(", ") + "." + (what.fit && best.o > 0 ? " Nothing in 16 tries fitted; this one is the nearest." : ""));
 +}
-+/* all the parts that sound now: where a harbor leaves one out, only once its slider brings it in */
-+const sounds = (t) => { const i = [0, 1, 2, 2][t.q]; return t.home !== false || Math.abs(f[i] - corner(place)[i]) > 0.3; };
-+$("shuffle").addEventListener("click", () => { const l = PT.filter(sounds); shuffle(l.length ? l : PT); });
++$("shuffle").addEventListener("click", () => shuffle(IN()));
 +
 +/* ---- the code: one line a harbor, only what differs ---- */
 +const cost_ = {};                       /* the last figures of each */
@@ -2155,14 +2618,15 @@ index 0000000..61eaabf
 +function line(s) {
 +  const out = ["QT1", who(s)];
 +  for (const t of parts(s)) {
-+    const p = part(s, t.q), a = [];
++    const p = part(s, t.q), a = []; if (!has(s, t.q)[0]) continue;
 +    if (p[fk(t)] >= 0) a.push(nameOf(t, p));
 +    if (p.m) a.push("off");
-+    if (p.g) a.push(plus(p.g, 1) + "dB"); if (p.lp) a.push("lp" + p.lp); if (p.hp) a.push("hp" + p.hp); if (p.oct) a.push("oct" + plus(p.oct, 0)); if (p.rot) a.push("rot" + p.rot); if (p.turn) a.push("turn" + p.turn);
-+    for (const [k, n] of [["tone", "tone"], ["len", "len"], ["echo", "echo"], ["verb", "room"]]) if (p[k]) a.push(n + plus(p[k])); if (p.chr >= 0) a.push("chr" + +p.chr.toFixed(2));
++    if (p.g) a.push(plus(p.g, 1) + "dB"); if (p.lp) a.push("lp" + p.lp); if (p.hp) a.push("hp" + p.hp); if (p.oct && does(s, t, p, "oct")) a.push("oct" + plus(p.oct, 0)); if (p.rot && does(s, t, p, "rot")) a.push("rot" + p.rot); if (p.turn && does(s, t, p, "turn")) a.push("turn" + p.turn);
++    for (const [k, n] of [["tone", "tone"], ["len", "len"], ["echo", "echo"], ["verb", "room"]]) if (p[k] && does(s, t, p, k)) a.push(n + plus(p[k])); if (p.chr >= 0 && does(s, t, p, "chr")) a.push("chr" + +p.chr.toFixed(2));
 +    const lv = level(s, t, p); if (a.length && lv) a.push("lv" + lv);
 +    if (a.length) out.push(`${t.key}=${a.join(",")}`);
 +  }
++  const p4 = part(s, 4); if (HAMMER.includes(s) && (p4.m || p4.g)) out.push(`hammer=${p4.m ? "off" : plus(p4.g, 1) + "dB"}`);
 +  if (cost_[s]) out.push(`cpu=${cost_[s]}`);
 +  return out.join("|");
 +}
@@ -2191,6 +2655,7 @@ index 0000000..61eaabf
 +  if (s > 15 && !DESC[h]) return null;
 +  for (const r of rest) {
 +    const [k, a = ""] = r.split("="); if (k === "cpu") continue;
++    const hm = k === "hammer" && HAMMER.includes(s) && /^(?:off|([+-][\d.]+)dB)$/i.exec(a); if (hm) { out[4] = { ...ZERO, ...(hm[1] ? { g: clamp(+hm[1], -24, 12) } : { m: 1 }) }; continue; }
 +    const t = P_.find((x) => x.key === k || x.key.startsWith(k + "(") || (/^ch\d/.test(k) && x.key.slice(0, 3) === k.slice(0, 3))); if (!t) { odd.push(k); continue; }
 +    const p = { ...ZERO };
 +    for (const x of a.split(",").map((y) => y.trim()).filter(Boolean)) {
@@ -2226,7 +2691,21 @@ index 0000000..61eaabf
 +let t0 = 0;
 +const ON = 2, TIME = 45, KEY = 3, PROG = 4, CHORD = 5, BPM = 1, DCH = 87, DST = 84;
 +const clockT = () => (S && S[ON] ? Math.min(performance.now() / 1000 + t0, seen + 0.3) : seen);
++/* how loud each part is now, by what the engine heard of it: Glag's channels, the second Glag's, then Quadrants' own drums, pads, saws, box and textures */
++const FROM = [[0], [1, 8], [2, 11, 12], [3, 9, 10]], VISITOR = ["", "Choir", "Gong", "Sax", "Upright", "Gong"], last = {};
++function levels(sn) {
++  const n = performance.now(); let told = false;
++  for (const t of IN()) {
++    const x = Math.max(...(t.desc ? [t.q, 4 + t.q, 8 * (t.type === "drums")] : FROM[t.q]).map((i) => sn[i])), k = set + "." + t.q, e = $("v" + t.q);
++    levels[t.q] = Math.max(x, (levels[t.q] || 0) * 0.93); if (e) e.style.transform = `scaleX(${clamp(1 + 20 * Math.log10(levels[t.q] + 1e-6) / 54, 0, 1).toFixed(3)})`;
++    if (x > 0.0015 || !last[k] || n - (last.at || 0) > 1000) last[k] = n;      /* (or the sound was stopped) */
++    const z = n - last[k] > 3500; if (z !== !!quiet[t.q]) { quiet[t.q] = z; told = true; }
++  }
++  last.at = n; if (told) points();
++  put("live", sn[14] ? "City pop’s own noir band has taken over at this stop. The cards don’t change it." : !DESC[home()] && VISITOR[sn[15]] ? `A visitor is playing: ${VISITOR[sn[15]]}. It comes at slow stops, and the cards don’t change it.` : "");
++}
 +function onState(m) {
++  if (sink && m.sn) levels(m.sn);
 +  S = m.st; P = m.pt; const T = S[TIME], n = performance.now() / 1000;
 +  if (T < seen) { notes = []; marks = []; lastChord = ""; }
 +  if (Math.abs(n + t0 - T) > 0.15) t0 = T - n; else t0 += (T - n - t0) * 0.05;
@@ -2248,11 +2727,11 @@ index 0000000..61eaabf
 +  const W = cv.clientWidth, HH = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2), desc = !!DESC[home()];
 +  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(HH * d)) { cv.width = Math.round(W * d); cv.height = Math.round(HH * d); }
 +  g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, HH);
-+  const drums = PT.some((t) => t.type === "drums"), now = clockT(), tex = desc ? 0 : 50, hits = drums ? 64 : 0, foot = hits + tex, top = 26, sec = W < 500 ? 8 : 12, x = (t) => W - (now - t) / sec * W, y = (n) => top + (1 - (n - 18) / 84) * (HH - foot - top - 8);
++  const drums = IN().some((t) => t.type === "drums"), now = clockT(), tex = IN().some((t) => t.type === "tex") ? 50 : 0, hits = drums ? 64 : 0, foot = hits + tex, top = 26, sec = W < 500 ? 8 : 12, x = (t) => W - (now - t) / sec * W, y = (n) => top + (1 - (n - 18) / 84) * (HH - foot - top - 8);
 +  g2.fillStyle = "#123940"; if (drums) g2.fillRect(0, HH - foot, W, 1); if (tex) g2.fillRect(0, HH - tex, W, 1);
 +  g2.font = "600 13px Archivo, system-ui, sans-serif";
 +  marks.forEach((m, i) => { g2.fillStyle = "#1b4a52"; g2.fillRect(x(m.t), 0, 1, HH - foot); if (marks[i + 1] && x(marks[i + 1].t) - x(m.t) < 34) return; g2.fillStyle = "#a6c0bb"; g2.fillText(m.c, x(m.t) + 6, 17); });
-+  const col = (n) => { const q = desc ? n.c : Math.floor(n.l / 3), t = PT.find((t) => t.q === q); return t ? t : { c: "#a6c0bb", type: "line" }; };
++  const col = (n) => { const q = desc ? n.c : n.l > 11 ? 3 : Math.floor(n.l / 3), t = PT.find((t) => t.q === q); return t ? t : { c: "#a6c0bb", type: "line" }; };
 +  for (const n of [...notes].sort((a, b) => (b.l > 5) - (a.l > 5))) {
 +    const a = x(n.t), e = x(n.e || now), t = col(n); g2.fillStyle = t.c;
 +    if (t.type === "drums") { g2.globalAlpha = 0.45 + 0.55 * n.v / 127; g2.beginPath(); g2.arc(a, HH - foot + 13 + (clamp(n.l, 3, 5) - 3) * 18, 2 + 5 * n.v / 127, 0, 7); g2.fill(); }      /* hits: as big as they are loud */
@@ -2303,7 +2782,7 @@ index 0000000..61eaabf
 +cards(); show(); takesNow(); weigh(); draw();
 +const again = (d) => { if (!d || !d.E) return; recall(d); for (const k of Object.keys(CHIP)) $("c" + k).setAttribute("aria-pressed", !!what[k]); for (const s of Object.keys(E)) sendSet(+s); takesNow(); sail(set); };
 +if (hot && hot.ready) hot.ready(again); else if (hot) again(hot.data);
-+window.qt = () => ({ S, P, E, set, weight, notes, past, line, parse, est });
++window.qt = () => ({ HAS, S, P, E, set, weight, notes, past, line, parse, est });
 +}
 +</script>
 +</body>
