@@ -1,0 +1,499 @@
+const $ = (id) => document.getElementById(id), clamp = (x, a, b) => x < a ? a : x > b ? b : x, up = (n) => [...Array(n).keys()], esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+const KEYS = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"], STOPS = [[-3, "1/8"], [-2, "1/4"], [-1, "1/2"], [0, "x1"], [1, "x2"], [2, "x4"], [3, "x8"]];
+
+/* ---- who can play (as in side A's tuner) ---- */
+const VOICE = ["Pad", "Bells", "Bass", "Piano", "Marimba", "Drone", "Kalimba", "Flute", "Arp", "Swell", "EP", "Gong", "Pizz", "Shimmer", "Tails", "Pulse", "Strings", "Glow", "Seq", "Super", "Ribbon", "Funk", "Harp", "Harpsichord", "Kit", "Lite Kit", "Perc", "Organ", "Music Box", "Breath", "Chip", "Choir", "Koto", "Grains", "Trumpet", "Timpani", "Sax", "Cello", "Upright", "Haze", "Vibes", "Brushes", "Rhodes", "Guitar", "Prophet"];
+const LONG = { 2: "Bass, one note at a time", 8: "Arp synth", 10: "EP, electric piano", 12: "Pizz, plucked strings", 18: "Seq, sequencer", 19: "Super, wide saws", 20: "Ribbon, one note at a time", 21: "Funk, one note at a time", 38: "Upright bass" };
+const AIR = ["", "Hum", "Bowed iron", "Light choir", "Turning wind", "Wandering wave", "Dub chords", "Melodica", "Tape flutes", "Low bows", "Rubbed glass", "Overtones"];
+const GROUPS = [["Keys and mallets", [3, 10, 42, 27, 23, 4, 40, 6, 28, 1, 11]], ["Plucked", [22, 32, 12, 43]], ["Wind and brass", [7, 34, 36, 29]], ["Bows and voices", [16, 37, 31]], ["Synths", [8, 18, 30, 17, 13, 14, 9, 19, 0, 44]], ["Low", [2, 38, 5, 20, 21, 35]]];
+const KIT = { 0: "Glag", 1: "Cumbia Bell", 2: "Brush Boom", 3: "Brush Comb", 4: "Brush Comb Wet", 5: "Drill Shimmer", 6: "Soggy", 7: "Chip Vespers", 8: "String Drum Mass", 9: "Rungler Rain", 10: "Bead Machine", 11: "1-bit Funeral", 12: "Rule of Three", 13: "Lich Canvas", 14: "Brush Ring", 20: "Lite Kit", 21: "Brushes", 22: "Pulse",
+  30: "Skins between bells", 31: "Rungler", 32: "Shaped noise", 33: "Cells", 34: "Hands on skins", 35: "Clean machine", 36: "Drops of water", 37: "Iron", 38: "Breath kit", 39: "One low drum", 40: "Ticks", 41: "Landings", 42: "Bells and tambourine", 43: "Raked strings",
+  44: "Tiny canvas", 45: "Tiny string drums", 46: "Tiny 1-bit", 47: "Tiny beads", 48: "Tiny brushes", 49: "Tiny drill", 50: "Tiny felt", 51: "Tiny gendy" };
+const KITS = [["Quadrants’ light drums", up(14).map((i) => 30 + i)], ["Tiny versions of Glag’s kits", up(8).map((i) => 44 + i)], ["Glag’s Kit, 15 tunings", up(15)], ["Glag’s other drums", [20, 21, 22]]];
+const ROT = ["As written", "One place on: the kick’s rhythm on the snare", "Two places on: the kick’s rhythm on the hats"];
+const OWN = -1, AIR0 = 100, KIT0 = 200, WITH = 300, COPY = 400;
+
+/* ---- the harbors: all of it measured on v23 (page.py) ----
+ * parts: g the engine's number, k its key in a code, n its name, t its type, own what v23 plays it with, rel how far under the harbor's loudest part it is at
+ * each stop (dB), cost at x1/8, x1, x8, ref what its notes' level is measured against, lv its loudness, fix what brings a player to that, near the closest five */
+const H = @@DATA@@;
+/* the dials that change each player: measured (t/dials.c). 1 brightness, 2 length, 4 echo, 8 room, 16 character, 32 octave, 64 notes at once, 128 trade places, 256 cuts */
+const DIAL = @@DIAL@@;
+const BIT = { tone: 1, len: 2, echo: 4, verb: 8, chr: 16, oct: 32, n: 64, rot: 128, lp: 256, hp: 256 };
+const COL = { pad: "#b8a5f2", low: "#9cc4ff", arp: "#ff6f59", mel: "#f2d091", ans: "#f09cc3", bass: "#b4e35f", comp: "#6fb0e8", more: "#e39a6a", kit: "#8fd3c7", hats: "#d9efe9", wind: "#a6c0bb", siren: "#ffb3a6", hammer: "#d0c49a", ch0: "#8fd3c7", ch1: "#b4e35f", ch2: "#f2d091", ch3: "#ff6f59" };
+const DOT = [["Notes", "#ff6f59", ["low", "arp", "mel", "ans", "comp", "more", "ch2", "ch3"]], ["Bass", "#b4e35f", ["bass", "ch1"]], ["Drums", "#8fd3c7", ["kit", "hats", "ch0"]], ["Pad", "#b8a5f2", ["pad"]], ["Noise", "#a6c0bb", ["wind", "siren", "hammer"]]];
+/* a part has a card where it is heard at some stop; what is far under the rest is in a list of its own */
+const heardAt = (t, k) => t.rel[k + 3] > -36, isCard = (t) => t.rel.some((r) => r > -36);
+
+/* ---- a part's settings: what is written down is only what differs ---- */
+const F = ["i", "m", "g", "lp", "hp", "oct", "tone", "len", "echo", "verb", "chr", "rot", "n"], ZERO = { i: OWN, m: 0, g: 0, lp: 0, hp: 0, oct: 0, tone: 0, len: 0, echo: 0, verb: 0, chr: -1, rot: 0, n: 0 };
+let E = {};                             /* by harbor, then by part's number; "w": the new players' echo and room */
+const part = (h, g, e = E) => ({ ...ZERO, ...(e[h] && e[h][g]) }), touched = (h) => !!E[h] && Object.keys(E[h]).length > 0;
+function write(h, g, d) { const p = {}; for (const k of F) { const v = d[k]; if (v !== undefined && v !== ZERO[k]) p[k] = v; } E[h] = E[h] || {}; if (Object.keys(p).length) E[h][g] = p; else delete E[h][g]; if (!Object.keys(E[h]).length) delete E[h]; }
+const P = (h, g) => H[h].parts.find((t) => t.g === g), isNew = (p) => p.i >= 0, withOf = (p) => p.i >= WITH && p.i < COPY ? p.i - WITH : -1, onGlag = (i) => (i >= 0 && i < AIR0) || (i >= KIT0 && i < KIT0 + 30), isAir = (i) => i > AIR0 && i < KIT0, isKit = (i) => i >= KIT0 && i < WITH, isLight = (i) => i >= KIT0 + 30 && i < WITH;
+/* z: a part v23 runs here without a sound, at no cost: it is there as long as any other of v23's own is, and goes with the last of them */
+const awake = (h, get) => H[h].parts.some((t) => !t.z && t.glag === undefined && get(t.g).i === OWN && !get(t.g).m);
+const fixOf = (t, i) => t.fix[i] || 0;
+const LOUDEST = (h) => Math.max(...H[h].parts.map((t) => t.lv));
+/* what the engine is told of a part (lq.c, enum F_) */
+function told(h, get, hush) {
+  const w = (E[h] && E[h].w) || {}, ow = awake(h, get), a = up(17).map(() => ({ own: ow ? 1 : 0, f: [OWN, 1, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0] }));
+  for (const t of H[h].parts) {
+    if (t.z) continue;
+    const p = get(t.g), o = withOf(p), out = p.m || (hush && hush(t)); let gain = p.g;
+    if (p.i === OWN) { a[t.g] = out ? { own: 0, f: [-2, 1, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0] } : { own: 1, f: [OWN, Math.pow(10, p.g / 20), 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0] }; continue; }
+    if (o >= 0) gain += t.lv - P(h, o).lv; else gain += fixOf(t, p.i);
+    a[t.g] = { own: 0, f: [p.i, Math.pow(10, gain / 20), p.lp, p.hp, p.oct, p.tone, p.len, p.echo, p.verb, p.chr, p.rot, p.n, t.ref, out ? 1 : 0] };
+  }
+  return { a, w: [w.echo || 0, w.verb || 0] };
+}
+
+/* ---- the state of the page ---- */
+let set = 6, vol = 0.8, stop = 0, sp = null, notes = [], marks = [], seen = 0, original = false, solo = -1, locks = {}, takes = [], past = [], ahead = [], stamp = ["", 0], quiet = {};
+const SEED = 7, state = () => ({ E, set, takes, vol, locks });
+const remember = () => { try { localStorage.setItem("side-c-tuner-1", JSON.stringify(state())); } catch (e) {} };
+function recall(d) {
+  if (!d || typeof d !== "object") return;
+  const e = {};
+  for (const h of Object.keys(d.E || {})) if (H[h]) for (const g of Object.keys(d.E[h])) { const p = d.E[h][g], c = {}; if (g !== "w" && !P(+h, +g)) continue; for (const k of g === "w" ? ["echo", "verb"] : F) if (Number.isFinite(p[k])) c[k] = p[k]; if (Object.keys(c).length) (e[h] = e[h] || {})[g] = c; }
+  E = e; if (H[d.set]) set = d.set; if (Array.isArray(d.takes)) takes = d.takes.filter((t) => typeof t === "string").slice(0, 60); locks = d.locks || {}; if (Number.isFinite(d.vol)) vol = clamp(d.vol, 0, 1);
+}
+
+/* ---- the instrument ---- */
+@@CORE@@
+const WORKLET = TCore.toString() + `
+registerProcessor("tuner", class extends AudioWorkletProcessor {
+  constructor(o) { super(); this.c = new TCore(o.processorOptions); this.port.onmessage = (e) => this.c.cmd(e.data); }
+  process(_, o) { const m = this.c.run(o[0][0], o[0][1]); if (m) this.port.postMessage(m); return true; }
+});`;
+const un64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)), wasmL = un64("@@WASML@@"), wasmQ = un64("@@WASMQ@@");
+try { recall(JSON.parse(localStorage.getItem("side-c-tuner-1") || "null")); } catch (e) {}
+const heard = (h, g) => original ? { ...ZERO } : part(h, g);
+const hush = (t) => solo >= 0 && t.g !== solo;
+const all = (wipe) => ({ t: "set", wipe, ...told(set, (g) => heard(set, g), hush) }), go = () => ({ t: "go", h: set, seed: SEED + set, k: stop, ...told(set, (g) => heard(set, g), hush) });
+let ctx = null, sink = null;
+const pre = new TCore({ l: wasmL, q: wasmQ, first: [go()], rate: 48000, vol });
+const send = (m) => { if (sink) sink(m); else pre.cmd(m); };
+
+/* ---- the harbors ---- */
+const GRAY = [0, 1, 3, 2], bits = (h) => h.toString(2).padStart(4, "0");
+const cardsOf = (h) => H[h].parts.filter(isCard), faintOf = (h) => H[h].parts.filter((t) => !isCard(t) && !t.z);
+$("map").innerHTML = GRAY.flatMap((r) => GRAY.map((c) => c * 4 + r)).map((h) => { const l = DOT.filter(([, , k]) => cardsOf(h).some((t) => k.includes(t.k))); return `<button class="hb" type="button" id="h${h}" lang="en" aria-label="${H[h].n}, ${bits(h)}: ${l.map(([n]) => n.toLowerCase()).join(", ")}"><span class="dots">${l.map(([, c]) => `<b style="background:${c}"></b>`).join("")}</span><i></i><span>${H[h].n}</span></button>`; }).join("");
+$("key").innerHTML = DOT.map(([n, c]) => `<span><b style="background:${c}"></b>${n}</span>`).join("");
+for (const h of up(16)) $("h" + h).addEventListener("click", () => sail(h));
+$("stops").innerHTML = STOPS.map(([n, a]) => `<button class="pb" type="button" id="s${n + 3}">${a}</button>`).join("");
+for (const [n] of STOPS) $("s" + (n + 3)).addEventListener("click", () => { stop = n; send({ t: "rock", v: n }); show(); weigh(); });
+$("vol").addEventListener("input", (e) => { vol = e.target.value / 100; send({ t: "vol", v: vol }); show(); remember(); });
+function sail(h) {
+  set = h; solo = -1; original = false; stop = 0; notes = []; marks = []; seen = 0; quiet = {}; put("live", ""); put("smsg", "");
+  send(go()); cards(); show(); weigh(); remember();
+}
+
+/* ---- changing something ---- */
+const snap = () => JSON.stringify([set, E]);
+function commit(key) {                  /* before a change: what Undo goes back to. One drag is one change */
+  const n = performance.now();
+  if (key && key === stamp[0] && n - stamp[1] < 1200) { stamp[1] = n; return; }
+  stamp = [key, n]; past.push(snap()); if (past.length > 200) past.shift(); ahead = [];
+}
+/* those who shared a player that is gone go back to v23's own */
+function orphans(h) { const l = []; for (const t of H[h].parts) { const p = part(h, t.g), o = withOf(p); if (o >= 0 && (part(h, o).i < 0 || withOf(part(h, o)) >= 0)) { write(h, t.g, { ...p, i: OWN, lp: 0, hp: 0, oct: 0 }); l.push(t.n); } } return l; }
+function change(g, d, key) {
+  commit(key); original = false; const was = part(set, g); write(set, g, { ...was, ...d });
+  const l = orphans(set), sw = d.i !== undefined || l.length > 0;
+  send(all(sw)); if (sw) put("smsg", l.length ? `${l.join(" and ")} shared that player, and ${l.length > 1 ? "are" : "is"} back to v23’s own.` : "");
+  after();
+}
+function after() { show(); weigh(); remember(); }
+function back(from, to) {
+  if (!from.length) return;
+  to.push(snap()); stamp = ["", 0]; const [h, e] = JSON.parse(from.pop()); E = e; original = false;
+  if (h !== set) sail(h); else send(all(true));
+  after();
+}
+$("undo").addEventListener("click", () => back(past, ahead)); $("redo").addEventListener("click", () => back(ahead, past));
+$("orig").addEventListener("click", () => { original = !original; send(all(true)); show(); weigh(); });
+$("reset").addEventListener("click", () => { commit(""); original = false; solo = -1; delete E[set]; send(all(true)); put("smsg", ""); after(); });
+
+/* ---- the parts ---- */
+const LO = Math.log(200), HI = Math.log(9000), toLp = (x) => x >= 100 ? 0 : Math.round(Math.exp(LO + (HI - LO) * x / 100) / 10) * 10, ofLp = (v) => v ? Math.round(100 * (Math.log(v) - LO) / (HI - LO)) : 100;
+const HL = Math.log(40), HH = Math.log(2000), toHp = (x) => x <= 0 ? 0 : Math.round(Math.exp(HL + (HH - HL) * x / 100) / 5) * 5, ofHp = (v) => v ? Math.max(1, Math.round(100 * (Math.log(v) - HL) / (HH - HL))) : 0;
+const hz = (v) => v >= 1000 ? (v / 1000).toFixed(1) + " kHz" : v + " Hz", sg = (v, d = 0) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d), pct = (v) => v ? sg(v * 100) + "%" : "as it is", db = (v) => v ? sg(v, 1) + " dB" : "as it is";
+/* a slider: field, name, least, most, step, to the slider, from it, in words */
+const VOL = ["g", "Volume", -24, 12, 0.5, (v) => v, (x) => x, db];
+const CUT = [["lp", "High cut", 0, 100, 1, ofLp, toLp, (v) => v ? "above " + hz(v) : "off"], ["hp", "Low cut", 0, 100, 1, ofHp, toHp, (v) => v ? "below " + hz(v) : "off"]];
+const MORE = [...[["tone", "Brightness"], ["len", "Length"], ["echo", "Echo"], ["verb", "Room"]].map(([k, n]) => [k, n, -60, 60, 2, (v) => Math.round(v * 100), (x) => x / 100, pct]), ["chr", "Character", -2, 100, 2, (v) => v < 0 ? -2 : Math.round(v * 100), (x) => x < 0 ? -1 : x / 100, (v) => v < 0 ? "its own" : Math.round(v * 100) + "%"]];
+const SL = [VOL, ...CUT, ...MORE];
+const drumsy = (t) => t.t === "drums", noisy = (t) => t.t === "noise";
+const nameI = (h, i) => i === OWN ? "" : i === COPY ? "A light copy" : i >= WITH ? `Together with ${low(P(h, i - WITH))}` : i >= KIT0 ? KIT[i - KIT0] : i >= AIR0 ? AIR[i - AIR0] : VOICE[i], label = (i) => i >= KIT0 && i < WITH ? KIT[i - KIT0] : i >= AIR0 && i < KIT0 ? AIR[i - AIR0] : LONG[i] || VOICE[i];
+const low = (t) => (/^(the|its) /i.test(t.n) ? "" : "the ") + t.n[0].toLowerCase() + t.n.slice(1), nameOf = (t, p) => p.i === OWN ? t.own : nameI(set, p.i);
+/* does this dial do anything to this player? */
+const dialOf = (t, p, k) => k === "g" || (p.i !== OWN && (withOf(p) >= 0 ? k === "oct" && !drumsy(t) : p.i === COPY ? ["tone", "echo", "verb"].includes(k) && (k !== "tone" || t.k === "wind") : !!((DIAL[p.i] || 0) & BIT[k]) && (k !== "n" || t.poly > 1) && (k !== "rot" || drumsy(t))));
+/* can this part have that player now? "" or why not: as on the SP-1, four of Glag's, a light pad and a light kit at once */
+function cant(h, g, i, get = (x) => part(h, x)) {
+  const o = H[h].parts.filter((t) => t.g !== g).map((t) => get(t.g).i);
+  if (onGlag(i) && o.filter(onGlag).length >= 4) return "All four of Glag’s are taken";
+  if (isAir(i) && o.some(isAir)) return "The light pad is taken";
+  if (isLight(i) && o.some(isLight)) return "The light kit is taken";
+  if (i >= KIT0 && i < KIT0 + 15 && o.some((x) => x >= KIT0 && x < KIT0 + 15)) return "Glag’s Kit is taken";
+  return "";
+}
+const partners = (h, t) => H[h].parts.filter((x) => x.g !== t.g && drumsy(x) === drumsy(t) && !noisy(x) && !noisy(t) && isNew(part(h, x.g)) && withOf(part(h, x.g)) < 0);
+const offered = (t, i) => t.fix[i] !== undefined || part(set, t.g).i === i;
+function choices(t) {
+  if (noisy(t)) return [["", [COPY]]];
+  const near = [["Closest", t.near]], w = partners(set, t).map((x) => WITH + x.g).filter((i) => !H[set].parts.some((x) => withOf(part(set, x.g)) === t.g));
+  const rest = drumsy(t) ? KITS.map(([n, l]) => [n, l.map((i) => KIT0 + i)]) : t.t === "chords" ? [["Quadrants’ light pads", up(11).map((i) => 101 + i)], ...GROUPS] : [...GROUPS, ["Quadrants’ light pads", up(11).map((i) => 101 + i)]];
+  return [...(w.length ? [["Share a player", w]] : []), ...near, ...rest.map(([n, l]) => [n, l.filter((i) => offered(t, i))])].filter(([, l]) => l.length);
+}
+const slide = (g, [k, n, a, b, st]) => `<label for="${k}${g}" id="l${k}${g}">${n} <output id="o${k}${g}"></output><input type="range" id="${k}${g}" min="${a}" max="${b}" step="${st}"></label>`;
+const NOTES = ["As written, up to four", "One", "Two", "Three"];
+const price = (t, i) => i === COPY ? t.copy : i >= WITH ? 0 : (t.est[i] || 0);
+function options(t) {
+  const p = part(set, t.g), used = new Set();
+  return `<option value="-1">${esc(t.own)}: v23’s own (${costAt(t.cost).toFixed(0)})</option>` + choices(t).map(([n, l]) => { const o = l.map((i) => { const dup = used.has(i) && n !== "Closest"; used.add(i); const no = p.i === i ? "" : cant(set, t.g, i); return `<option value="${i}"${dup ? " data-dup" : ""}${no ? " disabled" : ""}>${esc(i >= WITH ? nameI(set, i) : label(i))}${i >= WITH && i < COPY ? "" : ` (${price(t, i).toFixed(price(t, i) < 9.95 ? 1 : 0)})`}</option>`; }).join(""); return n ? `<optgroup label="${n}">${o}</optgroup>` : o; }).join("");
+}
+function cards() {
+  cards.key = set;
+  $("quads").innerHTML = cardsOf(set).map((t) => { const g = t.g; return `<section class="tk" style="--c:${COL[t.k]}" aria-labelledby="n${g}"><div class="lvl" aria-hidden="true"><i id="v${g}"></i></div><div class="th"><h2 id="n${g}">${t.n}</h2><span id="p${g}"></span></div><p class="was" id="w${g}"></p>
+  <label for="i${g}">Played by<select id="i${g}"></select></label><p class="why" id="y${g}"></p>
+  ${noisy(t) ? "" : `<div class="pick"><button class="pb" type="button" id="b${g}" aria-label="${t.n}: the one before">Prev</button><button class="pb" type="button" id="a${g}" aria-label="${t.n}: the next one">Next</button><button class="pb" type="button" id="d${g}" aria-label="Shuffle ${t.n} only">Shuffle</button><button class="pb" type="button" id="l${g}" aria-label="Lock ${t.n}: Shuffle and Cheap stand-ins leave it alone">Lock</button></div>`}
+  ${slide(g, VOL)}${CUT.map((x) => slide(g, x)).join("")}
+  <div class="pick" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="pb" type="button" id="m${g}" aria-label="Leave ${t.n} out">Leave out</button><button class="pb" type="button" id="so${g}" aria-label="Hear only ${t.n}">Solo</button><button class="pb" type="button" id="r${g}" aria-label="Put ${t.n} back to v23’s own">Reset</button></div>
+  <details id="more${g}"><summary>More</summary><label for="n_${g}" id="ln${g}">Notes at once<select id="n_${g}">${NOTES.map((n, i) => `<option value="${i}">${n}</option>`).join("")}</select></label><label for="rot${g}" id="lrot${g}">Drums trade places<select id="rot${g}">${ROT.map((r, i) => `<option value="${i}">${r}</option>`).join("")}</select></label><label for="oct${g}" id="loct${g}">Octave<select id="oct${g}">${[-2, -1, 0, 1, 2].map((v) => `<option value="${v}">${v ? `${Math.abs(v) > 1 ? "Two" : "One"} ${v < 0 ? "down" : "up"}` : "As written"}</option>`).join("")}</select></label>${MORE.map((x) => slide(g, x)).join("")}</details></section>`; }).join("");
+  for (const t of cardsOf(set)) {
+    const g = t.g, to = (i) => { const p = part(set, g); change(g, i === OWN ? { ...ZERO, m: p.m } : { ...p, i, g: p.i === OWN ? 0 : p.g, chr: -1 }); };
+    const step = (d) => { const l = [OWN, ...new Set(choices(t).flatMap(([, x]) => x))]; let i = l.indexOf(part(set, g).i); for (let n = 0; n < l.length; n++) { i = (i + d + l.length) % l.length; if (!cant(set, g, l[i])) break; } to(l[i]); };
+    $("i" + g).addEventListener("change", (e) => to(+e.target.value));
+    if (!noisy(t)) { $("b" + g).addEventListener("click", () => step(-1)); $("a" + g).addEventListener("click", () => step(1)); $("d" + g).addEventListener("click", () => shuffle([t], true)); $("l" + g).addEventListener("click", () => { const n = set + "." + g; if (locks[n]) delete locks[n]; else locks[n] = 1; show(); remember(); }); }
+    for (const [k, , , , , , un] of SL) $(k + g).addEventListener("input", (e) => change(g, { [k]: un(+e.target.value) }, k + g));
+    $("m" + g).addEventListener("click", () => { commit(""); original = false; write(set, g, { ...part(set, g), m: part(set, g).m ? 0 : 1 }); send(all(false)); after(); }); $("so" + g).addEventListener("click", () => { solo = solo === g ? -1 : g; send(all(false)); show(); });
+    $("r" + g).addEventListener("click", () => change(g, ZERO));
+    $("n_" + g).addEventListener("change", (e) => change(g, { n: +e.target.value })); for (const n of ["rot", "oct"]) $(n + g).addEventListener("change", (e) => change(g, { [n]: +e.target.value }));
+  }
+  const f = faintOf(set);
+  $("faint").hidden = !f.length;
+  if (f.length) {
+    $("faint").innerHTML = `<h2 id="nfaint">Too faint to hear</h2><p id="fsay"></p><div class="act" role="group" aria-label="Too faint to hear: which of them play">${f.map((t) => `<button class="pb" type="button" id="q${t.g}"></button>`).join("")}</div>`;
+    for (const t of f) $("q" + t.g).addEventListener("click", () => { commit(""); original = false; write(set, t.g, { ...part(set, t.g), m: part(set, t.g).m ? 0 : 1 }); send(all(false)); after(); });
+  }
+  $("room").innerHTML = `<div><h2 id="nroom">Echo and room of the new players</h2><p>Glag’s, set from v23’s own at this harbor.</p></div>${[["echo", "Echo"], ["verb", "Room"]].map(([k, n]) => `<label for="w${k}">${n} <output id="ow${k}"></output><input type="range" id="w${k}" min="-60" max="60" step="2"></label>`).join("")}`;
+  for (const k of ["echo", "verb"]) $("w" + k).addEventListener("input", (e) => { commit("w" + k); original = false; const w = { ...((E[set] || {}).w || {}) }; if (+e.target.value) w[k] = e.target.value / 100; else delete w[k]; E[set] = E[set] || {}; if (Object.keys(w).length) E[set].w = w; else delete E[set].w; if (!Object.keys(E[set]).length) delete E[set]; send(all(false)); after(); });
+}
+const list = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "";
+/* everything on the page that shows a setting */
+function show() {
+  if (cards.key !== set) cards();
+  const l = cardsOf(set), anyNew = H[set].parts.some((t) => isNew(part(set, t.g)));
+  up(16).forEach((i) => { $("h" + i).setAttribute("aria-pressed", i === set); $("h" + i).classList.toggle("ed", touched(i)); });
+  for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === stop);
+  if (+$("vol").value !== Math.round(vol * 100)) $("vol").value = Math.round(vol * 100); put("ovol", Math.round(vol * 100) + "%");
+  const own = l.filter((t) => part(set, t.g).i === OWN && !part(set, t.g).m).length;
+  put("has", own === l.length ? `${H[set].n[0].toUpperCase() + H[set].n.slice(1)} has ${l.length} part${l.length > 1 ? "s" : ""} you can hear, all as in v23` : own ? `${own} of ${l.length} parts are still v23’s own` : "Nothing you hear is v23’s own sound any more");
+  for (const t of l) {
+    const g = t.g, p = part(set, g), o = withOf(p), at = l.filter((x) => withOf(part(set, x.g)) === g);
+    const html = options(t); if ($("i" + g).dataset.h !== html && document.activeElement !== $("i" + g)) { $("i" + g).innerHTML = $("i" + g).dataset.h = html; } else if ($("i" + g).dataset.h !== html) { const v = document.activeElement; $("i" + g).innerHTML = $("i" + g).dataset.h = html; v.focus(); }
+    $("i" + g).value = p.i; $("i" + g).classList.toggle("ch", isNew(p));
+    const only = up(7).filter((k) => heardAt(t, k - 3)), some = only.length < 7 ? only.length && only[0] === 0 && only.every((k, i) => k === i) ? `Heard at ${STOPS[only[only.length - 1]][1]} and slower` : only[only.length - 1] === 6 && only.every((k, i) => k === only[0] + i) ? `Heard from ${STOPS[only[0]][1]} up` : `Heard at ${list(only.map((k) => STOPS[k][1]))}` : "";
+    put("w" + g, [isNew(p) ? `Was ${t.own}` : "", some, at.length ? `${list(at.map((x) => x.n))} share${at.length > 1 ? "" : "s"} it` : ""].filter(Boolean).join(". "));
+    const full = !noisy(t) && !onGlag(p.i) && !drumsy(t) && l.filter((x) => x.g !== g && onGlag(part(set, x.g).i)).length >= 4;
+    put("y" + g, full ? "All four of Glag’s instruments are taken. Share one, or use the light pad." : ""); $("y" + g).hidden = !full;
+    for (const [k, , , , , to, , say] of SL) { $("l" + k + g).hidden = !dialOf(t, p, k); const x = to(p[k]), e = $(k + g); if (+e.value !== x) e.value = x; put("o" + k + g, say(p[k])); }
+    for (const k of ["n", "rot", "oct"]) $("l" + k + g).hidden = !dialOf(t, p, k);
+    $("n_" + g).value = p.n; $("rot" + g).value = p.rot; $("oct" + g).value = p.oct;
+    $("more" + g).hidden = !["n", "rot", "oct", ...MORE.map((x) => x[0])].some((k) => dialOf(t, p, k));
+    $("m" + g).setAttribute("aria-pressed", !!p.m); $("so" + g).setAttribute("aria-pressed", solo === g); if ($("l" + g)) $("l" + g).setAttribute("aria-pressed", !!locks[set + "." + g]);
+  }
+  const f = faintOf(set);
+  for (const t of f) { const p = part(set, t.g); $("q" + t.g).setAttribute("aria-pressed", !p.m); put("q" + t.g, `${t.n}, ${costAt(t.cost).toFixed(0)} points`); }
+  if (f.length) { const on = f.filter((t) => !part(set, t.g).m), c = on.reduce((a, t) => a + costAt(t.cost), 0); put("fsay", `${f.length > 1 ? "These run" : "This runs"} in v23 too, far under everything else. ${on.length ? `Leaving ${on.length > 1 ? "them" : "it"} out saves about ${c.toFixed(0)} points${set === 1 ? ", and all of v23’s own echo, room and tape, which nothing you hear goes through" : ""}.` : "Left out now."}`); }
+  $("room").hidden = !anyNew; for (const k of ["echo", "verb"]) { const v = ((E[set] || {}).w || {})[k] || 0; if (+$("w" + k).value !== Math.round(v * 100)) $("w" + k).value = Math.round(v * 100); put("ow" + k, pct(v)); }
+  $("undo").disabled = !past.length; $("redo").disabled = !ahead.length; $("orig").disabled = !touched(set); $("reset").disabled = !touched(set); $("orig").setAttribute("aria-pressed", original);
+  const n = l.map((t) => { const p = heard(set, t.g); return `<div><b style="color:${COL[t.k]}">${t.n}</b> <span>${p.m ? "left out" : esc(nameOf(t, p))}</span></div>`; }).join("");
+  if (show.leg !== n) $("leg").innerHTML = show.leg = n;
+  codes();
+}
+
+/* ---- what it costs ----
+ * v23's own: weighed on the cycle model at x1/8, x1 and x8 (cpu/), between them drawn straight. The new players: a second, silent copy of the engine plays the
+ * harbor's own notes to them, ahead of time */
+const est = { l: null, q: null, tape: {}, id: 0 }, wait = () => new Promise((r) => setTimeout(r)), MOST = [57.5, 67];
+const costAt = (c, k = stop) => k <= 0 ? c[1] + (c[0] - c[1]) * (-k / 3) : c[1] + (c[2] - c[1]) * (k / 3);
+/* the harbor's notes and swells at this stop, some seconds of them */
+async function tape(h, k, id) {
+  const n = h + "|" + k; if (est.tape[n]) return est.tape[n];
+  if (!est.l) est.l = new WebAssembly.Instance(new WebAssembly.Module(wasmL), {}).exports;
+  const l = est.l, M = (p, x) => new Float32Array(l.memory.buffer, p, x), a = [], warm = k < -1 ? 800 : 300, long = k < -1 ? 4000 : 2000;
+  for (const g of up(17)) l.lc_part(g, 1, 1); l.lw_time_set(Math.pow(2, k)); l.lc_quiet(1); l.lc_init(SEED + h);
+  for (let i = 0; i < warm + long; i++) {
+    l.lw_faders(...[8, 4, 2, 1].map((b) => h & b ? 1 : 0)); l.lc_tick(); const m = l.lc_evn();
+    a.push([m, M(l.lc_ev(), 9 * m).slice(), M(l.lc_ctl(), 160).slice(), M(l.lc_space(), 6).slice()]);
+    if (i % 300 === 299) { await wait(); if (id !== est.id) return null; }
+  }
+  return (est.tape[n] = { a, warm, les: h === 1 ? M(l.lc_les(), 48).slice() : null });
+}
+async function costNew(h, k, get, id) {
+  const T = await tape(h, k, id); if (!T) return null;
+  if (!est.q) { est.q = new WebAssembly.Instance(new WebAssembly.Module(wasmQ), {}).exports; est.q.lq_init(1); }
+  const q = est.q, M = (p, x) => new Float32Array(q.memory.buffer, p, x), ev = M(q.lq_ev(), 2304), ct = M(q.lq_ctl(), 160), sp = M(q.lq_space(), 6), s = told(h, get);
+  /* (0001: what is still Lesnoto's own is Glag's too, and weighed the same way) */
+  if (h === 1) for (const t of H[1].parts) if (t.glag !== undefined && get(t.g).i === OWN && !get(t.g).m) s.a[t.g].f = [t.glag, 1, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0];
+  for (const g of up(17)) q.lq_set(g, 0, -1);
+  s.a.forEach((p, g) => { p.f.forEach((v, i) => { if (i) q.lq_set(g, i, v); }); }); s.a.forEach((p, g) => q.lq_set(g, 0, p.f[0]));
+  q.lq_world(0, s.w[0]); q.lq_world(1, s.w[1]); if (T.les) M(q.lq_les(), 48).set(T.les); q.lq_world(2, h === 1 ? 1 : 0); q.lq_init(SEED + h);
+  for (let i = 0; i < T.a.length; i++) {
+    const [m, e, c, x] = T.a[i]; if (i === T.warm) q.lq_cost_begin();
+    ev.set(e); ct.set(c); sp.set(x); q.lq_tick(m);
+    if (i % 250 === 249) { await wait(); if (id !== est.id) return null; }
+  }
+  return { avg: q.lq_cost(0), top: q.lq_cost(1), p: up(17).map((g) => q.lq_cost(3 + g)) };
+}
+/* all of it: r.fx what v23's echo, room, tape and the rest of its machinery take, r.brain its notes, r.space Glag's, r.p each part's */
+async function cost(h, k, get, id) {
+  const l = H[h].parts, own = l.filter((t) => !t.z && get(t.g).i === OWN && !get(t.g).m && t.glag === undefined), glagOwn = l.some((t) => t.glag !== undefined && get(t.g).i === OWN && !get(t.g).m), nw = l.some((t) => isNew(get(t.g)) && !get(t.g).m) || glagOwn, r = { p: {}, fx: 0, space: 0, brain: costAt(own.length ? H[h].brain : H[h].bare, k), top: 0 };
+  for (const t of own) r.p[t.g] = costAt(t.cost, k);
+  if (own.length) { r.fx = costAt(H[h].fx, k); r.top = costAt(H[h].top, k); }
+  if (!own.length) r.top = H[h].btop;
+  if (nw) { const n = await costNew(h, k, get, id); if (!n) return null; r.space = 36; l.forEach((t) => { if (!own.includes(t)) r.p[t.g] = n.p[t.g]; }); r.top += n.top - n.avg; }
+  r.avg = r.fx + r.space + r.brain + Object.values(r.p).reduce((a, x) => a + x, 0); r.top += r.avg;
+  return r;
+}
+let weight = null, due = 0; const cost_ = {}, was_ = {};
+function weigh() { clearTimeout(due); due = setTimeout(weighNow, 160); }
+async function weighNow() {
+  const id = ++est.id, h = set, k = stop, c = {}; for (const t of H[h].parts) c[t.g] = heard(h, t.g);
+  if (!was_[h + "|" + k]) { const w = await cost(h, k, () => ZERO, id); if (!w) return; was_[h + "|" + k] = w; }
+  const r = await cost(h, k, (g) => c[g], id); if (!r || h !== set || k !== stop) return;
+  weight = { ...r, h, k };
+  /* (the code has it at x1) */
+  if (!original) { if (k === 0) cost_[h] = `${r.avg.toFixed(0)}/${r.top.toFixed(0)}`; else { const o = await cost(h, 0, (g) => c[g], id); if (o) cost_[h] = `${o.avg.toFixed(0)}/${o.top.toFixed(0)}`; } }
+  bill(); codes();
+}
+function bill() {
+  const r = weight; if (!r || r.h !== set) return;
+  const over = r.avg > MOST[0] || r.top > MOST[1], a = r.avg.toFixed(0), b = r.top.toFixed(0), w = was_[r.h + "|" + r.k], at = STOPS[r.k + 3][1], scale = 100 / Math.max(80, r.avg);
+  put("cost", over ? r.avg > MOST[0] ? `About ${a} points of processor. The SP-1 has room for 57` : `About ${a} points of processor, but ${b} at its busiest: a little too much for the SP-1` : `About ${a} points of processor, ${b} at its busiest: it fits the SP-1`); $("cost").classList.toggle("over", over);
+  const l = H[set].parts.filter((t) => r.p[t.g] >= 0.05), seg = [["Glag’s echo, room and output", "#5f7f7c", r.space], ["v23’s echo, chorus, room and tape", "#4a686b", r.fx], ["v23’s note engine", "#7d9a96", r.brain], ...l.map((t) => [t.n, COL[t.k], r.p[t.g]])].filter((x) => x[2] >= 0.05);
+  const m = seg.map(([, c, v]) => `<i style="width:${v * scale}%;background:${c}"></i>`).join("") + `<span class="lim" style="left:${MOST[0] * scale}%"></span>`; $("meter").innerHTML = m;
+  $("bill").innerHTML = seg.map(([n, c, v]) => `<li><b style="background:${c}"></b>${n} ${v.toFixed(v < 9.95 ? 1 : 0)}</li>`).join("");
+  const own = H[set].parts.filter((t) => !t.z && t.glag === undefined && heard(set, t.g).i === OWN && !heard(set, t.g).m);
+  put("costs", `At ${at}. The white line is the limit: 57.5 on average, and 67 in the busiest moment. ${touched(set) && !original ? `v23 takes about ${w.avg.toFixed(0)} here. ` : ""}${r.fx && isNewAny() ? `v23’s own echo, chorus, room and tape stay as long as ${own.length > 2 ? "any part is" : list(own.map(low)) + (own.length > 1 ? " are" : " is")} v23’s own. ` : ""}${r.avg > 100 ? `That is about ${(r.avg / MOST[0]).toFixed(0)} times what fits.` : `On your SP-1 it would read about ${(r.avg * 1.45).toFixed(0)}%.`}`);
+  put("mini", `CPU ${a}`); $("mini").classList.toggle("over", over);
+  points();
+}
+const isNewAny = () => H[set].parts.some((t) => isNew(heard(set, t.g)));
+function points() { for (const t of cardsOf(set)) { const o = withOf(heard(set, t.g)), w = o >= 0 ? "shared" : weight && weight.h === set && weight.p[t.g] !== undefined ? `${weight.p[t.g].toFixed(weight.p[t.g] < 9.95 ? 1 : 0)} points` : ""; put("p" + t.g, heard(set, t.g).m ? "left out" : quiet[t.g] ? "silent just now" : w); } }
+
+/* ---- a cheap player for whatever is still v23's own ---- */
+const any = (l) => l[Math.floor(Math.random() * l.length)], free = (t) => !locks[set + "." + t.g];
+/* Glag's own version of the instrument first; then by how far it is from v23's sound (measured), what it costs and how much it would have to be lifted. No bells or
+ * cowbells for drums unasked */
+const DEEP = [2, 38, 5, 21, 17, 3, 37, 16, 27, 18, 44, 14, 42, 10, 9];
+const score = (t, i) => 0.6 * (t.far[i] === undefined ? 40 : t.far[i]) + 1.1 * price(t, i) + (fixOf(t, i) >= 13.9 ? 8 : 0) - (t.like.includes(i) ? 14 - 3 * t.like.indexOf(i) : 0) - (t.g === 0 && isAir(i) ? 12 : 0) + ([1, 30, 42].includes(i - KIT0) ? 20 : 0) + (isKit(i) && !isLight(i) ? 8 : 0) + (t.t === "bass" && !DEEP.includes(i) ? 15 : 0);
+const wants = (h, t, get) => Object.keys(t.fix).map(Number).filter((i) => !cant(h, t.g, i, get)).sort((a, b) => score(t, a) - score(t, b));
+function standins(h, roll, keep) {
+  const L = {}; for (const t of H[h].parts) L[t.g] = keep(t) ? part(h, t.g) : { ...ZERO };
+  const rank = (t) => t.g === 0 ? 3 : drumsy(t) ? 2 - (t.k === "hats") : t.t === "bass" ? 1 : 0;
+  const get = (g) => L[g], order = cardsOf(h).filter((t) => !keep(t)).sort((a, b) => rank(b) - rank(a) || b.lv - a.lv), waiting = [], pad = order.some((t) => t.g === 0);
+  for (const t of order) {
+    if (noisy(t)) { L[t.g].i = COPY; continue; }
+    if (t.k === "hats" && isNew(L[8] || ZERO) && withOf(L[8]) < 0) { L[t.g].i = WITH + 8; continue; }
+    const taken = new Set(H[h].parts.map((x) => L[x.g].i)), l = wants(h, t, get).filter((i) => !taken.has(i) && !(isAir(i) && t.g !== 0 && (pad || t.t !== "chords")));
+    /* (its own instrument plays already, for another part: rather that one, shared, than a stranger) */
+    const o = H[h].parts.find((x) => x.g !== t.g && x.g !== 0 && t.like.slice(0, 2).includes(L[x.g].i)); if (!roll && o && !t.like.includes(l[0])) { L[t.g].i = WITH + o.g; continue; }
+    if (!l.length) { waiting.push(t); continue; }
+    L[t.g].i = roll ? any(l.slice(0, 10)) : l[0];
+  }
+  for (const t of waiting) { const by = (x) => score(t, L[x.g].i) + (x.t === "bass" ? 15 : 0), o = H[h].parts.filter((x) => x.g !== t.g && drumsy(x) === drumsy(t) && !noisy(x) && x.g !== 0 && isNew(L[x.g]) && withOf(L[x.g]) < 0).sort((a, b) => by(a) - by(b))[0]; if (o) L[t.g].i = WITH + o.g; else L[t.g].m = 1; }
+  for (const t of faintOf(h)) if (!keep(t)) L[t.g].m = 1;
+  return L;
+}
+const fitsIt = (r) => r.avg <= MOST[0] && r.top <= MOST[1];
+/* until it fits: whoever takes the most gets fewer notes at once (a chord keeps two), then a cheaper player as close to v23's sound. Glag's own version of the instrument stays */
+async function trim(h, L, id, keep) {
+  let r = await cost(h, 0, (g) => L[g], id);
+  const least = (t) => t.t === "chords" ? 2 : 1, tried = {};
+  for (let i = 0; r && !fitsIt(r) && i < 9; i++) {
+    const l = H[h].parts.filter((x) => isNew(L[x.g]) && withOf(L[x.g]) < 0 && !drumsy(x) && !noisy(x) && !keep(x) && !tried[x.g]).sort((a, b) => r.p[b.g] - r.p[a.g]), t = l[0]; if (!t) break;
+    const was = { ...L[t.g] }, far = (x) => t.far[x] === undefined ? 40 : t.far[x]; if (Math.min(was.n || 4, t.poly) > least(t)) L[t.g].n = Math.min(was.n || 4, t.poly) - 1;
+    else { tried[t.g] = 1; const taken = new Set(H[h].parts.map((x) => L[x.g].i)), c = wants(h, t, (g) => g === t.g ? ZERO : L[g]).filter((x) => !taken.has(x) && isAir(x) === isAir(was.i) && !t.like.includes(was.i) && far(x) < far(was.i) + 3 && price(t, x) < price(t, was.i) - 0.7).sort((a, b) => price(t, a) - price(t, b))[0]; if (c === undefined) continue; L[t.g].i = c; }
+    r = await cost(h, 0, (g) => L[g], id);
+  }
+  return r;
+}
+function take(h, L) { commit(""); original = false; for (const t of H[h].parts) write(h, t.g, L[t.g]); orphans(h); send(all(true)); after(); }
+$("stand").addEventListener("click", async () => {
+  const h = set, keep = (t) => !free(t) || t.glag !== undefined || isNew(part(h, t.g)) || part(h, t.g).m; if (!H[h].parts.some((t) => !keep(t))) return put("smsg", "Every part here has a new player already, or is locked.");
+  clearTimeout(due); put("smsg", "Finding players…"); const id = ++est.id, L = standins(h, 0, keep), r = await trim(h, L, id, keep); if (!r || h !== set) return;
+  const n = cardsOf(h).filter((t) => !keep(t)); take(h, L);
+  put("smsg", `${n.length ? "" : "Lesnoto is Glag’s own already, so only what nobody hears went. "}${n.map((t) => `${t.n}: ${L[t.g].m ? "left out" : nameI(h, L[t.g].i)}`).join(", ")}${n.length ? ". " : ""}${fitsIt(r) ? "A start that fits the SP-1: now go by ear." : h === 1 ? `About ${r.avg.toFixed(0)} points now, close to what Glag takes to play it.` : `Still ${r.avg.toFixed(0)} points, ${r.brain.toFixed(0)} of them v23’s note engine. Leaving a part out or letting two share brings it lower.`}`);
+});
+async function shuffle(l, one) {
+  const h = set, s = l.filter((t) => !noisy(t) && (one || free(t))), keep = (t) => !s.includes(t); if (!s.length) return put("smsg", "Every part that plays here is locked.");
+  clearTimeout(due); const id = ++est.id, from = performance.now(); let best = null;
+  for (let n = 0; n < (one ? 1 : 12) && (!n || performance.now() - from < 700); n++) {      /* (the lightest of what it can weigh in 0.7 s) */
+    let L, same = 0; do L = standins(h, 1, keep); while (s.every((t) => L[t.g].i === part(h, t.g).i) && same++ < 20);      /* (not what is there already) */
+    if (one) for (const t of faintOf(h)) L[t.g] = part(h, t.g);
+    const r = await cost(h, 0, (g) => L[g], id); if (!r || h !== set) return;
+    if (!best || r.avg < best.r.avg) best = { L, r }; if (fitsIt(r)) { best = { L, r }; break; }
+  }
+  take(h, best.L); put("smsg", s.map((t) => `${t.n}: ${nameI(h, part(h, t.g).i)}`).join(", ") + ".");
+}
+$("shuffle").addEventListener("click", () => shuffle(cardsOf(set)));
+
+/* ---- the code: one line a harbor, only what differs ---- */
+const plus = (v, d = 2) => (v < 0 ? "-" : "+") + String(+Math.abs(v).toFixed(d));
+function line(h) {
+  const out = ["QC1", bits(h) + "C"], off = [];
+  for (const t of H[h].parts) {
+    const p = part(h, t.g), a = [], o = withOf(p); if (p.m && p.i === OWN) { off.push(t.k); continue; }
+    if (o >= 0) a.push("with " + P(h, o).k); else if (p.i === COPY) a.push("light copy"); else if (isNew(p)) a.push(label(p.i).split(",")[0]);
+    if (p.m) a.push("off"); if (p.g) a.push(plus(p.g, 1) + "dB"); if (isNew(p) && o < 0 && fixOf(t, p.i)) a.push("match" + plus(fixOf(t, p.i), 1));
+    if (dialOf(t, p, "lp")) { if (p.lp) a.push("lp" + p.lp); if (p.hp) a.push("hp" + p.hp); } if (p.oct && dialOf(t, p, "oct")) a.push("oct" + plus(p.oct, 0)); if (p.rot && dialOf(t, p, "rot")) a.push("rot" + p.rot); if (p.n && dialOf(t, p, "n")) a.push("notes" + p.n);
+    for (const [k, n] of [["tone", "tone"], ["len", "len"], ["echo", "echo"], ["verb", "room"]]) if (p[k] && dialOf(t, p, k)) a.push(n + plus(p[k])); if (p.chr >= 0 && dialOf(t, p, "chr")) a.push("chr" + +p.chr.toFixed(2));
+    if (a.length) out.push(`${t.k}=${a.join(",")}`);
+  }
+  if (off.length) out.push("off=" + off.join(",")); const w = (E[h] || {}).w; if (w) out.push("world=" + [w.echo ? "echo" + plus(w.echo) : "", w.verb ? "room" + plus(w.verb) : ""].filter(Boolean).join(","));
+  if (cost_[h]) out.push(`cpu=${cost_[h]}`);
+  return out.join("|");
+}
+function codes() { const t = touched(set); $("code").value = t ? line(set) : "No changes here yet."; $("copy").disabled = $("keep").disabled = !t; $("copyall").disabled = !Object.keys(E).length; }
+async function copy(t, say) { try { await navigator.clipboard.writeText(t); put("cmsg", say); } catch (e) { $("code").value = t; $("code").focus(); $("code").select(); put("cmsg", "Copying isn’t allowed here: the code is selected, so copy it by hand."); } }
+$("copy").addEventListener("click", () => copy(line(set), "Copied. Paste it to Claude to build it in."));
+$("copyall").addEventListener("click", () => { const l = Object.keys(E).map(Number); copy(l.map(line).join("\n"), `Copied ${l.length} ${l.length === 1 ? "line" : "lines"}.`); });
+const NAMES = {}; VOICE.forEach((n, i) => { NAMES[n.toLowerCase()] = i; }); AIR.forEach((n, i) => { if (i) NAMES[n.toLowerCase()] = AIR0 + i; }); GROUPS.forEach(([, l]) => l.forEach((i) => { NAMES[label(i).split(",")[0].toLowerCase()] = i; }));
+const KITNO = {}; for (const k of Object.keys(KIT)) KITNO[KIT[k].toLowerCase()] = KIT0 + +k;
+function parse(s) {
+  const [tag, w, ...rest] = s.trim().split("|"), m = /^([01]{4})C$/.exec(w || ""); if (tag !== "QC1" || !m) return null;
+  const h = parseInt(m[1], 2), out = {}, odd = [];
+  for (const r of rest) {
+    const [k, a = ""] = r.split("="), xs = a.split(",").map((y) => y.trim()).filter(Boolean); if (k === "cpu") continue;
+    if (k === "off") { for (const x of xs) { const t = H[h].parts.find((y) => y.k === x); if (t) out[t.g] = { ...ZERO, m: 1 }; else odd.push(x); } continue; }
+    if (k === "world") { const o = {}; for (const x of xs) { const z = /^(echo|room)([+-][\d.]+)$/.exec(x); if (z) o[z[1] === "room" ? "verb" : "echo"] = clamp(+z[2], -0.6, 0.6); } if (Object.keys(o).length) out.w = o; continue; }
+    const t = H[h].parts.find((y) => y.k === k); if (!t) { odd.push(k); continue; }
+    const p = { ...ZERO };
+    for (const x of xs) {
+      let z; const n = x.toLowerCase();
+      if (n === "off") p.m = 1; else if ((z = /^([+-][\d.]+)db$/.exec(n))) p.g = clamp(+z[1], -24, 12); else if (/^match/.test(n)) continue; else if (n === "light copy" && noisy(t)) p.i = COPY;
+      else if ((z = /^with (\w+)$/.exec(n))) { const o = H[h].parts.find((y) => y.k === z[1]); if (o && o.g !== t.g) p.i = WITH + o.g; else odd.push(x); }
+      else if ((z = /^(lp|hp)(\d+)$/.exec(n))) p[z[1]] = z[1] === "lp" ? clamp(+z[2], 200, 8990) : clamp(+z[2], 40, 2000);
+      else if ((z = /^oct([+-]\d)$/.exec(n))) p.oct = clamp(+z[1], -2, 2); else if ((z = /^rot([12])$/.exec(n))) p.rot = +z[1]; else if ((z = /^notes([123])$/.exec(n))) p.n = +z[1];
+      else if ((z = /^(tone|len|echo|room)([+-][\d.]+)$/.exec(n))) p[z[1] === "room" ? "verb" : z[1]] = clamp(+z[2], -0.6, 0.6); else if ((z = /^chr([\d.]+)$/.exec(n))) p.chr = clamp(+z[1], 0, 1);
+      else { const v = drumsy(t) ? KITNO[n] : NAMES[n]; if (v === undefined || noisy(t) || t.fix[v] === undefined) odd.push(x); else p.i = v; }
+    }
+    out[t.g] = p;
+  }
+  /* (no more at once than the page allows) */
+  const L = (g) => ({ ...ZERO, ...out[g] }); for (const t of H[h].parts) if (isNew(L(t.g)) && cant(h, t.g, L(t.g).i, L)) { odd.push(`${t.k}=${nameI(h, L(t.g).i)}`); out[t.g] = { ...L(t.g), i: OWN }; }
+  return { h, out, odd };
+}
+function load(txt, id) {
+  const got = txt.split(/\n+/).filter((l) => l.trim()).map(parse), ok = got.filter(Boolean);
+  if (!ok.length) return put(id, /^\s*QT1/.test(txt) ? "That is a code for side A. Its own tuner loads it." : "That isn’t a code from this page. Those start with QC1.");
+  commit(""); original = false;
+  for (const g of ok) { delete E[g.h]; for (const q of Object.keys(g.out)) if (q !== "w") write(g.h, +q, g.out[q]); if (g.out.w) (E[g.h] = E[g.h] || {}).w = g.out.w; orphans(g.h); }
+  const odd = ok.flatMap((g) => g.odd), bad = got.length - ok.length;
+  if (ok[0].h !== set) sail(ok[0].h); else send(all(true)); after();
+  put(id, `Loaded ${ok.map((g) => H[g.h].n).join("; ")}.${odd.length ? ` Not understood or no room for it, so left out: ${odd.join(", ")}.` : ""}${bad ? ` ${bad} line${bad > 1 ? "s" : ""} skipped.` : ""}`);
+}
+$("load").addEventListener("click", () => load($("paste").value, "lmsg"));
+function takesNow() {
+  $("takes").innerHTML = takes.map((t, i) => { const g = parse(t); return `<li><span><b>${g ? esc(H[g.h].n) : ""}</b><br>${esc(t.split("|").slice(2).join(" · "))}</span><button class="pb" type="button" id="tp${i}">Play</button><button class="pb" type="button" id="tx${i}" aria-label="Remove take ${i + 1}">Remove</button></li>`; }).join("");
+  takes.forEach((t, i) => { $("tp" + i).addEventListener("click", () => load(t, "cmsg")); $("tx" + i).addEventListener("click", () => { takes.splice(i, 1); takesNow(); remember(); }); });
+}
+$("keep").addEventListener("click", () => { const l = line(set); if (!takes.includes(l)) takes.unshift(l); takes = takes.slice(0, 60); takesNow(); remember(); put("cmsg", "Kept below, on this device."); });
+
+/* ---- the notes, and the score ---- */
+let t0 = 0; const last = {}, lv = {};
+const clockT = () => Math.min(performance.now() / 1000 + t0, seen + 0.3);
+/* the pad's chord by its tones */
+function chordName(r, f, t, s) {
+  const n = (x) => ((Math.round(x) - Math.round(r)) % 12 + 12) % 12, a = n(t), b = n(f), c = s ? n(s) : -1, third = a === 3 ? "m" : a === 4 ? "" : a === 2 ? "sus2" : a === 5 ? "sus4" : "", five = b === 6 ? (a === 3 ? "dim" : "♭5") : b === 8 ? "+" : "";
+  return KEYS[((Math.round(r) % 12) + 12) % 12] + (five === "dim" ? "dim" : third + five) + (c === 10 ? "7" : c === 11 ? "maj7" : c === 9 ? "6" : c === 2 ? "add9" : "");
+}
+const LANE = [0, 1, 1, 2, 2, 2, 1, 1, 1];
+function levels(sn) {
+  const n = performance.now(); let told_ = false;
+  for (const t of cardsOf(set)) {
+    const g = t.g, x = sn[g], e = $("v" + g); lv[g] = Math.max(x, (lv[g] || 0) * 0.93); if (e) e.style.transform = `scaleX(${clamp(1 + 20 * Math.log10(lv[g] + 1e-6) / 54, 0, 1).toFixed(3)})`;
+    if (x > 0.0008 || !last[g] || n - (last.at || 0) > 1000) last[g] = n;
+    const z = n - last[g] > 3500; if (z !== !!quiet[g]) { quiet[g] = z; told_ = true; }
+  }
+  last.at = n; if (told_) points();
+}
+function onState(m) {
+  if (m.h !== set) return;
+  if (sink) levels(m.sn); sp = m.sp;
+  const T = m.time, n = performance.now() / 1000; if (T < seen) { notes = []; marks = []; }
+  if (Math.abs(n + t0 - T) > 0.15) t0 = T - n; else t0 += (T - n - t0) * 0.05; seen = T;
+  for (let i = 0; i < m.ev.length; i += 9) {
+    const [t, k, g, a, b, c, id, d, w] = m.ev.slice(i, i + 9), at = t + w / 48000, on = H[set].parts.some((x) => x.g === g);
+    if (k === 0 && on) notes.push({ t: at, g, n: a, v: Math.min(1, 0.7 * b / (P(set, g).ref || 1)), e: at + Math.max(0.03, c), id });
+    else if (k === 1) { const x = notes.find((y) => y.id === id && y.e > t); if (x) x.e = t; }
+    else if (k === 2 && on) notes.push({ t: at, g, d: LANE[a] || 0, v: Math.min(1, b), e: at }); else if (k === 3 && on) notes.push({ t: at, g, d: a === 1 ? 1 : 2, v: Math.min(1, 4 * b), e: at });
+    else if (k === 8) notes.push({ t: at, g, d: { 36: 0, 41: 0, 45: 0, 38: 1, 37: 1, 39: 1, 40: 1 }[a] === undefined ? 2 : { 36: 0, 41: 0, 45: 0 }[a] === 0 ? 0 : 1, v: b, e: at });
+    else if (k === 4) { const pad = P(set, 0); for (const y of notes) if (y.p && y.e > t) y.e = t; if (pad && isCard(pad)) for (const x of [a, b, c, id]) if (x > 0) notes.push({ t, g: 0, n: x, v: 0.6, e: 1e9, p: 1 }); if (H[set].chords) { const nm = chordName(a, b, c, id); if (!marks.length || marks[marks.length - 1].c !== nm) { marks.push({ t, c: nm }); put("chord", nm); } } }
+    else if (k === 5) notes.push({ t: at, g, n: 26, v: 0.8, e: at + 0.25 });
+    else if (k === 6) notes.push({ t: at, g, n: a, v: b, e: 1e9, l: a }); else if (k === 7) for (const x of notes) if (x.g === g && x.e > 1e8 && (!a || x.l === a)) x.e = Math.max(at, x.t + 0.03);
+  }
+  notes = notes.filter((x) => x.e > T - 14); while (marks.length > 1 && marks[0].t < T - 14) marks.shift();
+}
+const cv = $("pr"), g2 = cv.getContext("2d");
+function roll() {
+  const W = cv.clientWidth, HT = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(HT * d)) { cv.width = Math.round(W * d); cv.height = Math.round(HT * d); }
+  g2.setTransform(d, 0, 0, d, 0, 0); g2.clearRect(0, 0, W, HT);
+  const drums = cardsOf(set).some(drumsy), now = clockT(), foot = drums ? 64 : 0, top = 26, sec = W < 500 ? 8 : 12, x = (t) => W - (now - t) / sec * W, y = (n) => top + (1 - (clamp(n, 20, 100) - 18) / 84) * (HT - foot - top - 8);
+  if (drums) { g2.fillStyle = "#123940"; g2.fillRect(0, HT - foot, W, 1); }
+  g2.font = "600 13px Archivo, system-ui, sans-serif";
+  marks.forEach((m, i) => { g2.fillStyle = "#1b4a52"; g2.fillRect(x(m.t), 0, 1, HT - foot); if (marks[i + 1] && x(marks[i + 1].t) - x(m.t) < 40) return; g2.fillStyle = "#a6c0bb"; g2.fillText(m.c, x(m.t) + 6, 17); });
+  for (const n of [...notes].sort((a, b) => (a.g > 0) - (b.g > 0))) {
+    const t = P(set, n.g), a = x(n.t); if (!t || a > W || !isCard(t) || heard(set, n.g).m || (solo >= 0 && solo !== n.g)) continue; g2.fillStyle = COL[t.k]; const e = x(Math.min(n.e, now)), oct = 12 * heard(set, n.g).oct;
+    if (n.d !== undefined) { g2.globalAlpha = 0.35 + 0.65 * n.v; g2.beginPath(); g2.arc(a, HT - foot + 13 + n.d * 18, 2 + 5 * n.v, 0, 7); g2.fill(); }
+    else if (n.p) { g2.globalAlpha = 0.4; g2.fillRect(a, y(n.n + oct) - 5, Math.max(3, e - a), 10); }
+    else { g2.globalAlpha = 0.4 + 0.6 * Math.min(1, n.v); g2.fillRect(a, y(n.n + oct) - 3, Math.max(3, e - a), 6); }
+  }
+  g2.globalAlpha = 1;
+  if (drums) ["Kick", "Snare", "Hats"].forEach((s, i) => { const yy = HT - foot + 14 + i * 18, w = g2.measureText(s).width; g2.globalAlpha = 0.8; g2.fillStyle = "#0a2226"; g2.fillRect(0, yy - 11, w + 14, 16); g2.globalAlpha = 1; g2.fillStyle = "#a6c0bb"; g2.fillText(s, 8, yy + 2); });
+}
+const f32 = new Float32Array(1024);
+function draw() {
+  requestAnimationFrame(draw);
+  if (!sink) {                           /* before Start: silent, in real time */
+    const n = performance.now(); if (!draw.at || n - draw.at > 200) draw.at = n - 10; let k = 0;
+    while (draw.at + 10 <= n && k++ < 6) { pre.tick(f32, 0, 1023); draw.at += 10; }
+    if (k) onState(pre.look());
+  }
+  const h = H[set]; let bpm = sp ? sp[5] : 0; while (bpm > 170) bpm /= 2; while (bpm > 1 && bpm < 34) bpm *= 2;
+  if (!h.chords && $("chord").textContent !== h.big) put("chord", h.big);
+  put("sub", `${h.n[0].toUpperCase() + h.n.slice(1)}, ${bits(set)}${h.key ? ", in " + h.key : ""}${bpm ? `, about ${Math.round(bpm)} BPM` : ""}`);
+  roll();
+}
+
+/* ---- the sound ---- */
+$("start").addEventListener("click", async () => {
+  const on = (v) => { put("start", v ? "Stop sound" : "Start sound"); $("start").classList.toggle("on", v); };
+  if (ctx) { if (ctx.state === "running") { await ctx.suspend(); on(false); } else { await ctx.resume(); on(true); } return; }
+  try { ctx = new AudioContext({ sampleRate: 48000, latencyHint: "playback" }); } catch (e) { ctx = new AudioContext(); }
+  const opt = { l: wasmL, q: wasmQ, first: [go()], rate: ctx.sampleRate, vol };
+  try {
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+    const n = new AudioWorkletNode(ctx, "tuner", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: opt });
+    n.port.onmessage = (e) => onState(e.data); n.connect(ctx.destination); sink = (m) => n.port.postMessage(m);
+  } catch (e) {
+    const c = new TCore(opt), s = ctx.createScriptProcessor(4096, 0, 2);
+    s.onaudioprocess = (v) => { const m = c.run(v.outputBuffer.getChannelData(0), v.outputBuffer.getChannelData(1)); if (m) onState(m); };
+    s.connect(ctx.destination); sink = (m) => c.cmd(m);
+  }
+  notes = []; marks = []; seen = 0; send(go());          /* (whatever changed while it was starting) */
+  await ctx.resume(); on(true);
+});
+
+/* ---- as it was left ---- */
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(state);
+cards(); show(); takesNow(); weigh(); draw();
+const again = (d) => { if (!d || !d.E) return; recall(d); takesNow(); sail(set); };
+if (hot && hot.ready) hot.ready(again); else if (hot) again(hot.data);
+window.sc = () => ({ told, tape, wasmQ, part, H, E, set, weight, was_, notes, past, line, parse, cost, est, ZERO, fitsIt, standins, trim });

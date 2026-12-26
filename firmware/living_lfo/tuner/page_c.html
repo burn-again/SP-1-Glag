@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Side C tuner</title>
+<meta name="claude:search" content="Side C tuner: the sixteen harbors of the Living LFO v23, sounding in full as they were, each on a tuning page for the SP-1. Hand its parts one by one to cheap instruments and drum kits from Glag and Quadrants, set volume, cuts and echo, watch the processor load fall to what the SP-1 can do, and copy a short code of the changes. Dark sea green, like the Harbor tuner for side A. Also called a harbor mixer, re-orchestrator or patch editor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+@@CSS@@
+/* side C's own */
+.top a{color:var(--foam)}
+.seven{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.seven .pb{padding:6px 2px;font-variant-numeric:tabular-nums}
+.cost h2{font-size:clamp(22px,3vw,30px)}
+.meter{overflow:visible}.meter i:first-child{border-radius:6px 0 0 6px}
+.lim{top:-5px;bottom:-5px;transition:left .25s}
+.bill{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:2px 20px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}.bill b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+@media(prefers-reduced-motion:reduce){.lim{transition:none}}
+.faint{margin-top:28px;padding-top:16px;border-top:1px solid var(--sea3)}.faint p{color:var(--mute);max-width:70ch;margin:6px 0 10px}
+.why{font-size:14px;color:var(--sand);margin-top:6px}
+.nw{white-space:nowrap}
+.sm{display:none}
+@media(max-width:430px){.sm{display:inline}.lg{display:none}.bar .wrap{gap:5px}.bar .btn,.bar .pb{padding-inline:8px;font-size:14px}#mini{font-size:14px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div><h1>Side C tuner</h1>
+  <p>All sixteen harbors of the Living LFO v23, in their full sound. Hand the parts one by one to cheaper players and watch the processor load fall. The notes, the chords and the tempo stay v23’s. Side A has <a href="https://claude.ai/artifact/WGWAunurLGurmiaPdzw8AN">its own tuner</a>.</p></div>
+  <button id="start" type="button">Start sound</button>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap main">
+  <div>
+    <div class="map" id="map" role="group" aria-label="v23’s harbors, by where the four faders are"></div>
+    <p class="key" id="key"></p>
+    <div class="seven" id="stops" role="group" aria-label="The rocker’s stops"></div>
+    <label for="vol">Listening volume <output id="ovol"></output><input type="range" id="vol" min="0" max="100"></label>
+  </div>
+  <div>
+    <div class="now" id="chord">–</div>
+    <p id="sub"></p>
+    <canvas id="pr" role="img" aria-label="Rolling score of the last seconds: notes by pitch, and the drum hits in three lines under them"></canvas>
+    <div class="leg" id="leg"></div>
+  </div>
+</div></main>
+
+<div class="bar"><div class="wrap">
+  <button class="btn" id="stand" type="button" aria-label="Cheap stand-ins"><span class="lg">Cheap stand-ins</span><span class="sm">Stand-ins</span></button>
+  <button class="pb" id="shuffle" type="button">Shuffle</button>
+  <button class="pb" id="undo" type="button">Undo</button>
+  <button class="pb" id="redo" type="button">Redo</button>
+  <button class="pb" id="orig" type="button" aria-pressed="false" aria-label="Hear v23 as it was">v23</button>
+  <span id="mini"></span>
+</div></div>
+
+<section class="band cards" aria-label="The parts"><div class="wrap">
+  <p class="msg" id="smsg" role="status"></p>
+  <div class="cost" style="margin-top:4px">
+    <h2 id="cost">Working out the processor load</h2>
+    <div class="meter" id="meter" aria-hidden="true"></div>
+    <ul class="bill" id="bill"></ul>
+    <p class="note" id="costs" style="margin-top:10px"></p>
+  </div>
+  <div class="has"><h2 id="has"></h2><p id="live" role="status"></p></div>
+  <div class="quads" id="quads"></div>
+  <section class="ham" id="room" aria-labelledby="nroom" hidden></section>
+  <section class="faint" id="faint" aria-labelledby="nfaint" hidden></section>
+  <div class="act" style="margin-top:24px"><button class="pb" id="reset" type="button">Put this harbor back to v23</button></div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+  <div>
+    <h2>Code for this harbor</h2>
+    <label for="code" id="codel">Only what differs from v23</label>
+    <textarea id="code" rows="4" readonly spellcheck="false"></textarea>
+    <div class="act"><button class="btn" id="copy" type="button">Copy this harbor</button><button class="pb" id="copyall" type="button">Copy all my harbors</button><button class="pb" id="keep" type="button">Keep as a take</button></div>
+    <p class="msg" id="cmsg" role="status"></p>
+    <ul id="takes"></ul>
+  </div>
+  <div>
+    <h2>Load a code</h2>
+    <label for="paste">Paste one harbor or several, a line each</label>
+    <textarea id="paste" rows="4" spellcheck="false" autocomplete="off"></textarea>
+    <div class="act"><button class="btn" id="load" type="button">Load</button></div>
+    <p class="msg" id="lmsg" role="status"></p>
+  </div>
+</div></section>
+
+<section class="band cards"><div class="wrap">
+  <h2>How it behaves</h2>
+  <dl class="how cols">
+    <div><dt>Untouched, it is v23</dt><dd>Until you change something, a harbor is v23’s own sound, sample for sample. The v23 button takes you back to it to compare.</dd>
+    <dt>Why one swap saves so little</dt><dd>v23 has its own echo, chorus, reverb and tape, and they run while any part is still v23’s. The new players share Glag’s cheaper echo and room. The big drop comes when the last of v23’s own parts goes.</dd>
+    <dt>Who can play</dt><dd>As on the SP-1: four of Glag’s instruments at once (a Glag kit is one of them), one light pad and one light kit. With more parts than that, let two share an instrument: “Together with…” in the list.</dd>
+    <dt>Closest</dt><dd>First Glag’s own version of the instrument, where it has one. Then those that came nearest when every player played the part’s own notes and was compared with v23 for colour and for how it swells and fades. That is a measurement, so trust your ears over the order.</dd></div>
+    <div><dt>Volume</dt><dd>A new player starts as loud as the part it replaces, measured on the same notes. Where that would need a great lift, it is kept quieter.</dd>
+    <dt>Processor load</dt><dd>v23’s own parts were weighed by running all of v23 on a model of the SP-1’s processor. The new players use the same model’s figures. Your SP-1 reads about 1.45 times these.</dd>
+    <dt>The note engine</dt><dd>What writes v23’s notes and moves its swells takes about 13 points by itself, and stays in every total here. Building a harbor into Quadrants may make it lighter; that isn’t counted on.</dd>
+    <dt>What changes with the players</dt><dd>v23’s own shading of each note (its vibrato, the stutter at fast stops, the tape’s wobble) belongs to v23’s sound, and goes with it. The notes, their lengths, the pauses and the swells of each part stay.</dd>
+    <dt>Not here</dt><dd>The faders stay at the harbor’s corner. The water between harbors isn’t covered.</dd></div>
+  </dl>
+</div></section>
+<script>
+{
+@@JS@@
+}
+</script>
+</body>
+</html>
