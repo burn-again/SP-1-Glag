@@ -10,6 +10,7 @@
 #define GL_HOST_TEX
 #define GL_HOST_PADS
 #define GL_HOST_CROSS
+#define GL_HOST_NAIL
 #include "../living_lfo/glag/glag_engine.h"
 
 /* a line's ranges. A preset's step() may read len and div its own way: see arps.c */
@@ -37,7 +38,7 @@ extern const preset_def ARP[QD_PRESETS], PERC[QD_PRESETS], TEX[QD_PRESETS], PAD[
 /* a chord: five pitch classes above the key, and its root. Off-world's also have the bars each lasts (0: the harbor's), and
  * their seven tones as The Living LFO has them: root, ninth, third, fourth, fifth, sixth, seventh, in semitones over the
  * key. A progression is as many chords as it likes */
-#define QD_PROGS 24                     /* (from 19 on, side B's) */
+#define QD_PROGS 27                     /* (19 to 23 side B's; then those between Doom strums and Bouncing) */
 #define QP_PIVOT QD_PROGS               /* the way over between the sides: two chords made for it (side.c) */
 #define QD_ROOM 17                      /* Room tone's: more chords than a row has steps */
 #define QD_SECOND 18                    /* and its second voice's, right after them: played over them (pads.c) */
@@ -140,12 +141,19 @@ int sea_leap(void);                     /* the arps' dice for it */
 void sea_long(void);                    /* how long a chord lasts, worked out again: the rocker has moved */
 int sea_home(int up, int prog);         /* on the next bar line, the key so many semitones up and these chords; prog -1, the harbor's own */
 void sea_back(int key, uint32_t k);     /* City pop again after its noir: from the third of its chords, in this key */
+void sea_stop(void);                    /* the key and the chords the rocker's stop has, in the harbor that has others at each */
 int sea_plain(void);                    /* no other home, no fifth and no drop is waiting for the bar line */
 float sea_level(int q, int h);          /* the level part q has in harbor h with the sliders where they are */
 int sea_wanted(int q);                  /* the preset a part should play, or QD_NONE */
 void sea_fifth(int up);                 /* the key up so many semitones, on the next bar line */
 void sea_build(int on);                 /* FFWD held; let go, the drop (drama.c) */
 
+/* Bouncing (1001) and Doom strums (1011) are one harbor, whichever end F3 is at, and the rocker goes from one to the other: Doom
+ * strums at 1/8 and 1/4, Bouncing at x4, and at the three stops between something of both */
+int joined(int h);                      /* is h that one */
+int row_at(int h);                      /* where the tables have harbor h now: h, or for that one 11, 16, 17, 18 or 9 */
+int as_one(int h);                      /* h; for that one the one of the two it is nearer to, 11 or 9 */
+float sea_mix(void);                    /* and where the rocker has it: 0 Doom strums, 1 Bouncing */
 int sea_corner(void);                   /* the harbor all four sliders are at or on their way to, or -1 */
 void sea_land(int h, uint32_t k);       /* side A again, in harbor h, its first sixteenth k */
 

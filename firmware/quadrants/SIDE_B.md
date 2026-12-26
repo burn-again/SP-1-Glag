@@ -1,6 +1,6 @@
 # Side B
 
-A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a). **On trial, page only: 0.18.** All of it is a
+A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a) and, since 0.19, [Doom strums and Bouncing](README.md#doom-strums-bouncing), which are one. **On trial, page only: 0.19.** All of it is a
 first draft; nobody has listened to it, and none of it has run on an SP-1. The released firmware is still 0.12, without side B.
 
 "••" tapped twice turns the harbor over (the page has a button too); one tap still shows the battery. It takes four bars from
@@ -42,13 +42,17 @@ rocker at x1 they play the same notes as there. What the sliders do is laid out 
 | Slider | Last Ferry Home, 0111 | Glass Tower, 0110 |
 |---|---|---|
 | F1 | down; up, the trumpet is louder, and in the dark its phrases are fuller | down; up, the two Glows are louder; in the dark the vibes, with fuller phrases |
-| F2 | up; down, the drums are quieter | up; down, the sequencer is quieter; in the dark the Rhodes |
+| F2 | up; down, the drums are quieter | up; down, the harp is quieter; in the dark the Rhodes |
 | F3 | up; down, the saxophone is quieter; in the dark the Prophet | up; down, the strings are quieter; in the dark the pad |
 | F4 | up; down, closer and drier | down; up, more echo and room |
 
 Glass Tower's far brush, which its F2 brings in on side B, is not at 0110: F2 is up at home there. They arrive and leave
 over four bars and two pivot chords, as a turn to side B does. Heavy dub and Dub are still in the source and in the firmware
 file (0.12): the two need the second Glag, so only the page has them (`AT_A` in `sides.h`, under `QD_DESCENTS`).
+
+New in 0.19: Glass Tower's low arp, Glag's sequencer until then, is on Glag's harp, at both of its places. The notes, their steps and the
+other three lines are the same. The harp is plucked as softly as it goes, on one side as the sequencer was, at the same loudness. It has less
+under 90 Hz and more above 1.4 kHz than the sequencer had. Four strings may ring at a time (`SEQ_STRINGS`), and in the SP-1 version two.
 
 ### The SP-1 versions
 
@@ -63,12 +67,13 @@ version, over 40 s of the bright part:
 
 What it costs, on the model of the processor. 1 is 1 % of 64 MHz; the heaviest harbors of 0.12 were kept to 57.5 on average
 and 67 in the worst 2 ms, and a real SP-1 reads about 1.45 times the model. These are the pieces by themselves plus 2.2 for the
-rest of the instrument, as if the SP-1's one Glag played them:
+rest of the instrument, as if the SP-1's one Glag played them. (Glass Tower with the sequencer, weighed over the same seconds as here with the
+harp: 58.0 and 65.9 at x1, 57.8 and 63.1 at x4.)
 
 | | average | worst 2 ms |
 |---|---|---|
-| Glass Tower, bright, x1 | 57.2 (in full 70) | 65.2 (in full 83.2) |
-| Glass Tower, bright, x4 | 58.6 | 63.1 |
+| Glass Tower, bright, x1 | 58.1 | 64.7 |
+| Glass Tower, bright, x4 | 56.4 | 61.6 |
 | Glass Tower, let go | 54.6 | 59.7 |
 | Last Ferry Home, bright, x1 | 51.9 | 62.8 |
 | Last Ferry Home, let go | 58.4 | 65.0 |

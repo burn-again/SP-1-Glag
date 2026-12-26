@@ -19,7 +19,7 @@ typedef struct {
 	uint8_t env, filter, gate, echo, glue;
 	uint8_t drop[8];                /* a bar of its own dropouts in eighths; the first 0: none */
 } row;
-static const row R[QD_HARBORS] = {
+static const row R[QD_HARBORS + 3] = {
 	{{0}, {0}, 0, 50, SWELL, OPENS, UNGATED, E1, G_WASH, {0}},
 	{{0}, {0}, 0, 50, SWELL, CLOSES, UNGATED, E2D, G_STOP, {S_, S_, S_, S_, 0, 0, 0, 0}},
 	{{0}, {0}, 0, 50, SWELL, STILL, UNGATED, E2, G_FILTER, {0}},
@@ -36,6 +36,10 @@ static const row R[QD_HARBORS] = {
 	{{8, 8, 8}, {16, 16, 16}, 0, 50, STAB, SNAP, UNGATED, E4, G_HITS, {A, D, P, A, D, P, A, D}},
 	{{16, 16, 16}, {16, 16, 16}, 0, 58, STAB, SNAP, OFFBEATS, E8, G_VAMP, {S_, S_, S_, S_, S_, S_, 0, S_}},
 	{{12, 12, 12}, {16, 16, 16}, 0, 50, BREATH, WAVE, FIVES, E4D, G_FILL, {S_, S_, S_, S_, S_, S_, S_, 0}},
+	/* from Doom strums (1011) to Bouncing (1001), at 1/2, x1 and x2: the echo ever shorter; at x1 the first half of one's rests, the second of the other's */
+	{{0}, {0}, 0, 50, BACKWARDS, CLOSES, UNGATED, E2, G_SLOWING, {A, A, A, A, P, P, P, P}},
+	{{0}, {0}, 0, 50, HOLD, CLOSES, UNGATED, E4D, G_SLOWING, {A, A, A, A, 0, 0, S_, 0}},
+	{{0}, {0}, 0, 50, HOLD, OPENS, UNGATED, E4, G_STOP, {S_, 0, 0, S_, 0, 0, S_, 0}},
 };
 /* a held note: seconds up, down, the level it stays at, seconds to nothing; its filter: 0 shut to 1 open, at its
  * start and later, and how long between */
@@ -47,11 +51,11 @@ struct chr_ chr;
 static struct { float wave, to, in, out; uint8_t n; } C;
 int qd_character(int h, int k)
 {
-	const row *r = &R[h & 15];
+	const row *r = &R[row_at(h & 15)];
 	const int n[6] = {r->env, r->filter, r->gate, r->echo, r->glue, r->swing};
 	return n[k < 0 || k > 5 ? 0 : k];
 }
-static const row *home(void) { return &R[chr.now]; }
+static const row *home(void) { return &R[row_at(chr.now)]; }
 
 /* a sine for 2^32 a turn, -1..1 */
 static float sine(uint32_t p)
@@ -65,7 +69,7 @@ int euclid(uint32_t s, int hits, int steps) { return (int)(s * (uint32_t)hits % 
 static const row *row_of(int q)
 {
 	const int h = sea.at[q];
-	return qd_harbor_at(h)->inst[q] == vw.preset[q] ? &R[h] : 0;
+	return qd_harbor_at(h)->inst[q] == vw.preset[q] ? &R[row_at(h)] : 0;
 }
 int len_now(int l)
 {
@@ -77,11 +81,11 @@ int len_now(int l)
 	return n ? n : ld(l)->len;
 }
 int char_euclid(void) { const row *r = row_of(1); return r && r->even; }
-int char_own(void) { return R[chr.now].drop[0] != 0; }
-int char_drop(uint32_t e) { return R[chr.now].drop[e & 7u]; }
+int char_own(void) { return home()->drop[0] != 0; }
+int char_drop(uint32_t e) { return home()->drop[e & 7u]; }
 void cast(int h, int q, int ms)
 {
-	if (chr.now != h || chr.glue)
+	if (as_one(chr.now) != h || chr.glue)
 		return;
 	chr.cast[q] = (uint16_t)ms;
 	patch_soon();
@@ -100,7 +104,7 @@ void char_bar(void)
 	if (chr.glue)
 		done();
 	if (drama_glue() && !noir.on && sea.to == QD_NONE && vw.due == QD_NONE && !side.busy && !side.soon) {
-		chr.glue = R[chr.now].glue;
+		chr.glue = home()->glue;
 		patch_soon();
 	}
 	vw.glue = chr.glue;
@@ -193,7 +197,7 @@ static void shape(float k)
 void char_tick(void)
 {
 	shape(vw.bpm * (0.02f / 60.0f * 0.5f));
-	sea.swing = (uint32_t)(R[sea.at[1]].swing - 50) * 85899346u;    /* 2^32 / 50. (The kit's: it changes hands first) */
+	sea.swing = (uint32_t)(R[row_at(sea.at[1])].swing - 50) * 85899346u;    /* 2^32 / 50. (The kit's: it changes hands first) */
 	C.wave = home()->filter == WAVE ? sine(((vw.step - 1u) << 27) + (clock_ph >> 5)) : C.wave * 0.95f;
 	vw.chr = chr.now;
 	vw.glue = chr.glue;
@@ -218,7 +222,7 @@ static void level(void)
 		const float deep = r->gate ? 1.0f - sea.soft : ramp01(sea.hard, 0.15f, 0.8f);
 		if (deep > 0.02f) {
 			const uint32_t s = stop > 0 ? (vw.step - 1u) << stop | clock_ph >> (32 - stop) : stop < 0 ? (vw.step - 1u) >> 1 : vw.step - 1u;
-			to = (GATE[r->gate ? r->gate : OWN[chr.now % 4]] >> (s & 15u)) & 1u ? 1.0f : 1.0f - 0.85f * deep;
+			to = (GATE[r->gate ? r->gate : OWN[as_one(chr.now) % 4]] >> (s & 15u)) & 1u ? 1.0f : 1.0f - 0.85f * deep;
 			in = 1.0f / 40.0f;
 			out = 1.0f / 10.0f;
 		} else if (r->env == BREATH)    /* up on every half bar */

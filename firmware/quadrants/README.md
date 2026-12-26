@@ -14,7 +14,9 @@ Every harbor has an arp and a pad that no other has, on a voice that no other ha
 Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**On trial, page only: 0.18, [side B](SIDE_B.md).** "••" tapped twice turns each of the sixteen harbors over to another one, a first draft each. Six of them are played by a second Glag, which only the page has. Two of those six also play on side A there: Last Ferry Home at 0111 in place of Heavy dub, and Glass Tower, Lamp Lit at 0110 in place of Dub, each in two versions: in full, and [one light enough for the SP-1](SIDE_B.md#the-sp-1-versions). The other fourteen on side A are 0.12, sample for sample, and the firmware file is 0.12, with Heavy dub and Dub.
+**New in the source and on the page: 0.19, one harbor of two.** Bouncing (1001) and Doom strums (1011) are [one harbor](#doom-strums-bouncing), and the rocker goes from the one to the other. The firmware file is still 0.12, where they are two.
+
+**On trial, page only: [side B](SIDE_B.md).** "••" tapped twice turns each of the sixteen harbors over to another one, a first draft each. Six of them are played by a second Glag, which only the page has. Two of those six also play on side A there: Last Ferry Home at 0111 in place of Heavy dub, and Glass Tower, Lamp Lit at 0110 in place of Dub, each in two versions: in full, and [one light enough for the SP-1](SIDE_B.md#the-sp-1-versions). The other twelve on side A are 0.12, sample for sample, and the firmware file is 0.12, with Heavy dub and Dub.
 
 **On trial, page only: 0.14 A/B/C.** In Room tone that page (the later ones play A alone) has A, 0.12 as it is; B, with [the octaves on the move](#room-tones-chords), as in 0.13; or C, the same but up an octave, a 5th or a 7th. The firmware file is still
 0.12's; the source has B and C switched off (`qd_evolve`).
@@ -46,9 +48,9 @@ F1 is notes, F2 breaks, F3 pads, F4 drama. A harbor's code is F1 F2 F3 F4.
 | 0110 | Dub | A minor pentatonic | 74 | | Hands on skins | Dub chords | Tape haze |
 | 0111 | Heavy dub | D Aeolian | 70 | | Shaped noise, a one-drop | Melodica | Tape haze |
 | 1000 | Clashing loops | A Dorian | 96 | Clashing loops | | | |
-| 1001 | Bouncing, with stops | E harmonic minor | 88 | Bouncing | | Drone | |
+| 1001 | Doom strums, bouncing: at x4 | E harmonic minor | 88 | Bouncing | | Drone | |
 | 1010 | Lush arps | D Ionian | 76 | Two players | | Strings | Frozen chords |
-| 1011 | Doom strums | B Aeolian | 54 | Slow strums | | Low bows | |
+| 1011 | the same harbor: at 1/4 | B Aeolian | 54 | Slow strums | | Low bows | |
 | 1100 | Bells and skins | E Aeolian | 96 | Thumb pianos | Skins between bells | | |
 | 1101 | Parts taking turns | A Aeolian | 104 | Handed on | Rungler | Pad in turns | |
 | 1110 | City pop | G Ionian | 108 | Guitar | Clean machine | Rhodes | |
@@ -124,9 +126,9 @@ in the meantime is made of three things (`harbor.c`, `where()`):
 | 0110 | Organ off the beat | | | the pauses and the arc |
 | 0111 | Dub bass | | | |
 | 1000 | | Ticks | Tape flutes, Tape haze | the pauses and the arc |
-| 1001 | | Landings | more of its own | |
+| 1001 | | Landings, from x1 | more of its own | |
 | 1010 | | Bells and tambourine | | the pauses and the arc |
-| 1011 | | Raked strings | | |
+| 1011, the same | | Raked strings, to 1/2 | | |
 | 1100 | | | Rubbed glass, Tape haze | the pauses and the arc |
 | 1101 | | | more of its own, Tape haze | |
 | 1110 | | | | the pauses and the arc |
@@ -185,9 +187,8 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 | 0110 | one hit a bar into an echo that holds itself | steppers, and twice the stabs |
 | 0111 | the melodica sinks an octave; one far snare a bar | hats in twos, threes and fours over half time |
 | 1000 | long notes in loops of 16, 13 and 11 | the loops shrink to 7, 5 and 3, then 5, 3 and 3 |
-| 1001 | each bounce rings into the next, from a bar apart | every ball runs backwards |
+| 1001, 1011 | one strum spread over a bar | every ball runs backwards |
 | 1010 | the two players at full speed, quiet and far off | a third player, a chord tone above |
-| 1011 | one strum spread over a bar | a tremolo |
 | 1100 | 3 in 8, 5 in 13 and 4 in 11, weaving | the skins leave their steps and play along with the thumb pianos |
 | 1101 | two-bar solos | turns of a sixteenth |
 | 1110 | none: [down to noir](#down-to-noir) | day: home moves to C Lydian, the arp an octave up |
@@ -367,6 +368,26 @@ Hits wait their turn, one every 2 ms, because setting several up in one block wo
 **The hammer** (`room.c`) plays where F1 and F2 are both down, except in Off-world: soft knocks tuned to the chord's root, in groups of
 three, four or six, almost all of it in the reverb.
 
+## Doom strums, bouncing
+
+One harbor at two places, 1001 and 1011: F3 is at home at either end, and going from one end to the other is no crossing. The rocker decides
+what it is. At 1/8 and 1/4 it is Doom strums and at x4 Bouncing, both as in 0.12, sample for sample when it starts there. Between them:
+
+| | 1/4 | 1/2 | x1 | x2 | x4 |
+|---|---|---|---|---|---|
+| Notes | the strum and its answer, on a harp | the last string of each goes on falling like a ball | the whole strum falls, each time with two strings fewer | three balls, each landing first as a strum of three | three balls, on a koto |
+| Chords, in B | i9, ♭vi9, iv9, v11 | i9, ♭vi9, iv9, *I7sus♭9* | i9, *♭vii9*, iv9, *I7sus♭9* | i9, *♭vii9*, *♭IImaj7♯11*, *I7sus♭9* | *iv(maj9), ♭vii9, ♭IImaj7♯11, I7sus♭9* |
+| BPM | 54 | 61 | 69 | 78 | 88 |
+| Pad | low bows | low bows | the bows, on the drone's root and fifth | the drone | the drone |
+| Echo | dotted half | half | dotted quarter | quarter | quarter |
+| With F2 | Raked strings | Raked strings | Landings | Landings | Landings |
+
+The chords in italics are Bouncing's (at x4 its own i, iv, ♭VI and V in E). Each lasts as long as where it is from: two bars or four.
+From stop to stop the harp is plucked harder and rings shorter, until it is a koto (`GL_HOST_NAIL`), and the pads' loudness, 5 dB apart,
+is evened out. A move of the rocker changes the tempo over a few bars, chords and key on the next bar line, and one instrument a bar.
+F3 halfway pulls each end where it did before: the bows sink at 1/4, the drone and a texture rise at x4. The rows are in `harbor.c`
+(`row_at`), the notes in `arps.c` (17). 1/2, x1 and x2 were measured, and heard by nobody yet.
+
 ## The pads
 
 Sixteen, one for each harbor. Most hold: a note two chords share stays, the others go to the nearest, and a note that has to go is let go
@@ -468,9 +489,9 @@ Average / worst block:
 | Dub | 47.6 / 59.4 | 43.1 / 54.5 | 50.6 / 61.0 |
 | Heavy dub | 50.8 / 58.9 | 48.6 / 54.7 | 49.5 / 57.6 |
 | Clashing loops | 41.3 / 49.6 | 52.0 / 56.0 | 42.3 / 47.5 |
-| Bouncing | 48.1 / 56.5 | 48.1 / 54.5 | 46.2 / 56.9 |
 | Lush arps | 57.4 / 61.1 | 55.7 / 60.4 | 53.0 / 58.4 |
-| Doom strums | 54.4 / 59.4 | 53.4 / 57.5 | 54.3 / 58.1 |
+| Doom strums, bouncing | 54.8 / 61.6 | 48.9 / 55.7 | 44.7 / 56.6 |
+| the same at 1/4, 1/2, x2 | 53.8 / 57.5 | 55.1 / 61.9 | 52.0 / 61.2 |
 | Bells and skins | 41.0 / 49.7 | 46.9 / 52.7 | 44.4 / 53.1 |
 | Taking turns | 47.3 / 60.3 | 44.6 / 57.5 | 46.1 / 62.2 |
 | City pop | 51.4 / 60.7 | 54.4 / 60.4, the drift | 55.1 / 64.7 |

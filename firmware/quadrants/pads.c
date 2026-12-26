@@ -44,7 +44,7 @@ static uint32_t sig(int key, const chord_def *c, int half) { return ((uint32_t)(
 static int count(void)
 {
 	/* (with F3 on its way down, a chord thins) */
-	const int n = RANGE[KIND].n > 2 && vw.x[2] < 0.35f && qd_harbor_at(sea.at[3])->inst[3] != QD_NONE && (sea.at[3] & 2) ? 2 : RANGE[KIND].n;
+	const int n = RANGE[KIND].n > 2 && vw.x[2] < 0.35f && qd_harbor_at(sea.at[3])->inst[3] != QD_NONE && (as_one(sea.at[3]) & 2) ? 2 : RANGE[KIND].n;
 	return vw.lean >= 2 && n > 2 ? 2 : n;
 }
 /* the note of pitch class pc nearest to m, from lo to lo + 23 */
@@ -81,6 +81,8 @@ static void voicing(int key, const chord_def *c, int half, const int *was, int *
 		out[1] = out[0] + 7;
 		return;
 	}
+	if (KIND == BOWS && row_at(sea.at[3]) == 17 && n > 2)        /* (halfway to Bouncing: the bows have its drone's two notes, and one of the chord's) */
+		out[up++] = out[0] + 7;
 	const int lo = low ? 50 : RANGE[KIND].lo;
 	static const int HOME[2][3] = {{0, 5, 11}, {5, 10, 15}};        /* over lo, for a voice with nothing before it */
 	int best = 1 << 20;
@@ -652,7 +654,9 @@ static void patch(float *c)
 		gl_held(3, chr.a, chr.d, chr.s, r, count());
 		gl_held_tone(3, chr.f0, chr.f1, chr.ft);
 	}
-	c[CP_LEVEL] = PAD[KIND].level * fs[3];
+	/* (Doom strums' bows are 5 dB louder than Bouncing's drone: a stop at a time they come down to it, and it up to them) */
+	const float even = !joined(sea.at[3]) ? 1.0f : KIND == BOWS ? 1.0f - 0.6f * sea_mix() : 1.0f + 1.2f * (1.0f - sea_mix());
+	c[CP_LEVEL] = PAD[KIND].level * fs[3] * even;
 	c[CP_TONE] = clamp01((HELD ? 0.55f : 0.45f) + 0.15f * a - 0.25f * d);
 	c[CP_LENGTH] = KIND == STABS ? 0.25f : 0.5f;
 	c[CP_ECHO] = PAD[KIND].echo;

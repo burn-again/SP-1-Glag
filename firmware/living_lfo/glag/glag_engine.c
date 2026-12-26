@@ -938,17 +938,23 @@ void gl_macro(int ch, float depth, float period_s)
 		mac_period[ch] = period_s;
 	}
 }
+#ifdef GL_HOST_DESCENTS
+static int8_t seq_harp = -1;                         /* the channel whose sequencer plays the harp (Glass Tower's), or -1 */
+#define REG_OF(c, ch) (seq_harp >= 0 && (ch) == seq_harp && (c)->voice == GV_HARP ? GV_SEQ : (c)->voice)      /* (its notes stay the sequencer's) */
+#else
+#define REG_OF(c, ch) (c)->voice
+#endif
 static int reg_base(const chan *c, int ch)
 {
 	int jump = 0;
 	float d = mac_depth[ch];
-	float pj = d * (1.0f + d) * MW[c->voice][3] * 0.006f;   /* up to ~0.7 of notes leap at full */
+	float pj = d * (1.0f + d) * MW[REG_OF(c, ch)][3] * 0.006f;   /* up to ~0.7 of notes leap at full */
 	if (d > 0.0f && rnd() < pj) {
 		jump = rnd() < 0.6f ? 12 : -12;
 		if (d > 0.7f && rnd() < 0.4f)
 			jump *= 2;                                       /* two octaves, near full */
 	}
-	return HOME[c->voice] + 12 * (stepped(P.ch[ch][CP_REGISTER], 5) - 2) + jump;
+	return HOME[REG_OF(c, ch)] + 12 * (stepped(P.ch[ch][CP_REGISTER], 5) - 2) + jump;
 }
 
 static float eff_activity(int ch) { return clampf(P.ch[ch][CP_ACTIVITY] * w_act[ch] * tide_a[ch] * (1.0f + 0.6f * arc), 0.0f, 1.0f); }
@@ -1755,7 +1761,17 @@ static float syncopation(int ch)
 #define KOTO_EA1 0.35f
 #define KOTO_COMP 1.25f
 #endif
+#ifdef GL_HOST_DESCENTS
+#ifndef SEQ_STRINGS
+#define SEQ_STRINGS 4                                /* that harp's strings: fewer, and long enough for its lowest notes */
+#endif
+#ifndef SEQ_LEAN
+#define SEQ_LEAN 2                                   /* and in the light way, how many ring at a time */
+#endif
+static int ks_count(int voice) { return voice == GV_KALIMBA ? 3 : voice == GV_KOTO ? 4 : seq_harp >= 0 ? SEQ_STRINGS : KS_N; }
+#else
 static int ks_count(int voice) { return voice == GV_KALIMBA ? 3 : voice == GV_KOTO ? 4 : KS_N; }
+#endif
 /* string k plucked at hz: its excitation (noise through a one-pole low-pass, ea), the loop's
  * filter a (0.5: dark, toward 1: bright), -60 dB in T seconds. The excitation is written into
  * the string during its first period by the render, so a pluck costs no spike. tuned: an
@@ -1793,6 +1809,17 @@ static void ks_pluck(chan *c, int k, float hz, float vel, float ea, float a, flo
 static int ks_take(chan *c)
 {
 	int best = 0;
+#ifdef GL_HOST_DESCENTS
+	if (seq_harp >= 0) {
+		for (int k = 0; k < (gl_lean ? SEQ_LEAN : SEQ_STRINGS); k++) {
+			if (!c->ks_len[k])
+				return k;
+			if (c->ks_env[k] < c->ks_env[best])
+				best = k;
+		}
+		return best;
+	}
+#endif
 	for (int k = 0; k < KS_N; k++) {
 		if (!c->ks_len[k])
 			return budget_used() + 1 > fm_cap ? -1 : k;
@@ -1801,6 +1828,10 @@ static int ks_take(chan *c)
 	}
 	return best;
 }
+#ifdef GL_HOST_NAIL
+static float harp_nail;
+void gl_harp_nail(float u) { harp_nail = u; }
+#endif
 /* the harp: a string plucked, a finger's softness (TONE), ringing LENGTH (1.5..9 s), less up high */
 static void harp_pluck(chan *c, int ch, int note, float vel)
 {
@@ -1809,6 +1840,9 @@ static void harp_pluck(chan *c, int ch, int note, float vel)
 		return;
 	float n = ivl_note(ch, (float)note), tone = eff_tone(ch);
 	float T = expmap(P.ch[ch][CP_LENGTH] * (arp_live(ch) ? 0.12f : 1.0f), 1.5f, 9.0f) * clampf(1.0f - (n - 60.0f) * 0.025f, 0.35f, 1.3f);
+#ifdef GL_HOST_DESCENTS
+	if (seq_harp != ch)                          /* (there it is the bass) */
+#endif
 	vel *= clampf(1.0f - (60.0f - n) * 0.035f, 0.45f, 1.0f);   /* low strings carry more: evened out */
 	if (alt_m[GV_HARP] == 3) {                   /* audition: an FM harp (1:1, its index falling fast) */
 		nvoice *v = alloc(c, 4);
@@ -1819,6 +1853,15 @@ static void harp_pluck(chan *c, int ch, int note, float vel)
 		c->glow = vel;
 		return;
 	}
+#ifdef GL_HOST_NAIL
+	if (harp_nail > 0.0f) {                      /* on its way to the koto: its pluck, its string and its ring */
+		const float u = harp_nail;
+		T += u * (expmap(P.ch[ch][CP_LENGTH], 0.5f, 5.0f) - T);
+		ks_pluck(c, k, mtof(n) * speed * pbend, vel * (2.0f - u), 0.07f + 0.25f * tone + u * (KOTO_EA0 - 0.07f + (KOTO_EA1 - 0.25f) * tone), 0.5f + 0.2f * tone + u * (0.12f + 0.13f * tone), T, 1);
+		c->glow = vel;
+		return;
+	}
+#endif
 	ks_pluck(c, k, mtof(n) * speed * pbend, vel * (alt_m[GV_HARP] == 2 ? 0.45f : 2.0f), 0.07f + 0.25f * tone, 0.5f + 0.2f * tone, T, 1);
 	if (alt_m[GV_HARP] == 2)
 		c->ks_hold[k] = -1.0f;                   /* audition: a finger's pull, not a burst of noise */
@@ -2763,7 +2806,11 @@ static void chan_step(chan *c, int ch, uint32_t step)
 		c->glow = 0.8f;
 		break;
 	}
-	case GV_SEQ: {
+	case GV_SEQ:
+#ifdef GL_HOST_DESCENTS
+	as_seq:
+#endif
+	{
 		/* an analog arp. Its patterns (CHARACTER): octave bounce, broken thirds, a gallop, a
 		 * wandering walk. Its macro syncopates: rests on the grid, notes pushed onto the
 		 * sixteenth between */
@@ -2795,6 +2842,12 @@ static void chan_step(chan *c, int ch, uint32_t step)
 			c->arp_dir = (uint8_t)w;
 			note = notes[w];
 		}
+#ifdef GL_HOST_DESCENTS
+		if (c->voice == GV_HARP) {
+			harp_pluck(c, ch, note, ((step & 15) == 0 ? 0.85f : 0.6f) + 0.15f * rnd());
+			break;
+		}
+#endif
 		nvoice *v = alloc(c, 3);
 		if (!sounding(v))
 			make_room(v);
@@ -2844,6 +2897,10 @@ static void chan_step(chan *c, int ch, uint32_t step)
 		break;
 	}
 	case GV_HARP: {
+#ifdef GL_HOST_DESCENTS
+		if (seq_harp == ch)
+			goto as_seq;
+#endif
 		/* CHARACTER: single plucks, rolled chords, glissandi up (or down) the scale; ACTIVITY
 		 * how often. While a roll or a glissando runs (control), nothing new starts */
 		if (c->hq_i < c->hq_n)
@@ -4493,11 +4550,17 @@ static int ks_ring(chan *c, int k, int16_t *b, int i, int len, int32_t *sum, uin
 }
 #endif
 
+#ifdef GL_HOST_DESCENTS
+/* does its voice have two sides? (the sequencer's harp has one, as the sequencer has) */
+static int two_sides(const chan *c) { return seq_harp >= 0 && c->voice == GV_HARP ? 0 : STEREO[c->voice]; }
+#else
+#define two_sides(c) STEREO[(c)->voice]
+#endif
 /* render the channel into its two sides, A and B; returns whether anything sounded */
 static int chan_render(chan *c, float *A, float *B)
 {
 	int any = 0;
-	if (!STEREO[c->voice])
+	if (!two_sides(c))
 		B = A;                                  /* mono voice: both sides are one buffer */
 #ifdef GL_DEMO_PIECES
 	if (xp_x && xp_dv[c - CH])
@@ -4850,6 +4913,12 @@ static int chan_render(chan *c, float *A, float *B)
 				const int two = c->voice == GV_KOTO;
 				const int shaped = c->ks_hold[k] < 0.0f;
 				const int at = len - (int)c->ks_fill[k];
+#ifdef GL_HOST_DESCENTS
+				static uint32_t own = 77u;           /* (dice of its own: the other lines are what they were with the sequencer) */
+				const uint32_t dice = rng;
+				if (seq_harp >= 0)
+					rng = own;
+#endif
 				for (; n < m; n++) {
 					float src = rnd() * 2.0f - 1.0f;     /* (drawn even when shaped: the dice stay in step) */
 					if (shaped) {                        /* the string pulled at a seventh of its length */
@@ -4864,10 +4933,22 @@ static int chan_render(chan *c, float *A, float *B)
 						lp2 += ea * (lp - lp2);
 						x = lp2 * vel * KOTO_COMP;
 					}
+#ifdef GL_HOST_NAIL
+					else if (harp_nail > 0.0f && c->voice == GV_HARP) {
+						lp2 += ea * (lp - lp2);
+						x += harp_nail * (lp2 * vel * KOTO_COMP - x);
+					}
+#endif
 					b[i] = (int16_t)(x * 16000.0f);
 					out[n] += x * 1.8f;
 					i = i + 1 == len ? 0 : i + 1;
 				}
+#ifdef GL_HOST_DESCENTS
+				if (seq_harp >= 0) {
+					own = rng;
+					rng = dice;
+				}
+#endif
 				c->ks_elp[k] = lp;
 				c->ks_elp2[k] = lp2;
 				c->ks_fill[k] = (uint16_t)(c->ks_fill[k] - m);
@@ -4879,7 +4960,11 @@ static int chan_render(chan *c, float *A, float *B)
 					ks_any = 1;
 				}
 				i = ks_ring(c, k, b, i, len, ks_sum[k & 1] + n, VSUB - n,
-				            c->voice == GV_KOTO ? P.ch[(int)(c - CH)][CP_CHAR] : 0.0f);
+				            c->voice == GV_KOTO ? P.ch[(int)(c - CH)][CP_CHAR] :
+#ifdef GL_HOST_NAIL
+				            c->voice == GV_HARP ? 0.3f * harp_nail :
+#endif
+				            0.0f);
 				n = VSUB;
 			}
 #endif
@@ -6351,7 +6436,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 #endif
 			if (g <= 0.0f)
 				continue;                   /* silent: its envelopes still run in control() */
-			int vo = CH[c].voice, st = STEREO[vo];
+			int vo = CH[c].voice, st = two_sides(&CH[c]);
 			if (vo == GV_PULSE && (CH[c].ps_a > 1e-4f || CH[c].sn_a > 1e-4f)) {
 				/* its noise at 48 kHz, added in after the others come up (with distortion
 				 * before the effects, in with them at 24 kHz instead, to be distorted); its

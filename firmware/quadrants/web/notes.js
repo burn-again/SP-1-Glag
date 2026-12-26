@@ -177,23 +177,32 @@ const NOTES = [
       ["Likeness", "Tangerine Dream had a Mellotron, whose keys play tapes. The flutes F3 brings up here waver as such tapes do."],
       ["Proposed", "A Dorian, and the visitors: longer loops when slow, shorter when fast."],
       ["Here before, left behind", "Monolith."]] },
-  { sum: "Koto notes that fall like dropped balls, cut off by silence.",
+  { sum: "Slow strums of Doom's chords at 1/4, koto notes that fall like dropped balls at x4, and between the two, strums that fall.",
     does: [
-      ["Notes", "Three balls on a koto, dropped every 16, 14 and 20 sixteenths. Each gap is 0.72 to 0.85 of the one before, until the ball stops. Some climb or fall through the chord, and some run backwards."],
-      ["Pads", "Drone, quieter: the root and its fifth, the filter opening over four seconds."],
-      ["Echo", "A quarter long. The end of each ball goes into it."],
-      ["Rests", "Two times in three, every second bar keeps only its first, fourth and seventh eighths. With the pauses of the arc, every part is muted more than a third of the time."]],
+      ["At 1/8 and 1/4", "Doom strums, as it was. A harp rolls the chord over five to eight strings, and a second hand answers higher up, the other way. Over them, a loop of five high notes in dotted eighths. Low bows rise into each chord."],
+      ["At 1/2", "The same strums on the harp, but the last string of each goes on by itself, struck again and again, each gap shorter. The bows, a little quieter. One of Doom's four chords has given way to one of Bouncing's."],
+      ["At x1", "The whole strum falls. Each time it lands it has two strings fewer and comes sooner and softer, until one string is left. The bows hold the drone's root and fifth and one note of the chord. Two of the chords are from each."],
+      ["At x2", "Bouncing's three balls, but each lands first as a quick strum of three strings, on a harp plucked nearly as hard as the koto. The drone, a little louder. Three of the chords are Bouncing's."],
+      ["At x4", "Bouncing, as it was. Three balls on a koto, dropped every 16, 14 and 20 sixteenths. Each gap is 0.72 to 0.85 of the one before, until the ball stops. Some climb or fall through the chord, and some run backwards. Under them the drone, a root and its fifth."],
+      ["Echo", "A dotted half long at 1/4, a half at 1/2, a dotted quarter at x1, a quarter from x2."],
+      ["Rests", "Two times in three, in every second bar. Up to 1/2 the bar is split, strums and then bows. From x2 it keeps only its first, fourth and seventh eighths. At x1 its first half is as the one and its second as the other."],
+      ["Going between them", "The rocker's stop changes the tempo over a few bars, the chords and the key at the next bar line, and one instrument a bar. F3 may be at either end: it is the same harbor."]],
     why: [
       ["The first brief", "“bouncing ball (gap *= 0.8 each hit, then reset on button)”"],
       ["Request for Quadrants", "“impactful pauses”"],
+      ["Request for Quadrants", "“doom nature”, here with F1 up as well"],
       ["Request for Quadrants 0.7", "“number 8, bouncing with stops is great, but until I move into another harbor totally, I want my sliders to effect it and its world”"],
-      ["Request for Living LFO v8", "“they pause and wait, have pregnant pauses”. That was about Glag's noir and city pop."]],
+      ["Request for Living LFO v8", "“they pause and wait, have pregnant pauses”. That was about Glag's noir and city pop."],
+      ["Glag", "The same progression as Doom: “a few minor chords turning over like pages, each moving to a distant minor”"]],
     from: [
+      ["Quadrants 0.19", "Two harbors until then: Bouncing, with stops, at 1001, and Doom strums at 1011."],
       ["Living LFO", "The bouncing ball was one of its ways of spacing notes, each gap 0.8 of the last."],
-      ["Quadrants stage 2", "Bouncing, one of the four arps offered for this instrument and then built."],
-      ["Glag", "The Koto: “the harp's tuned plucked strings with a one-sided bridge that buzzes while they ring”."],
-      ["Proposed", "E harmonic minor at 88 BPM, the stops, and both visitors."],
-      ["Here before, left behind", "Fog."]] },
+      ["Quadrants stage 2", "Bouncing and Slow strums, two of the four arps offered for this instrument and then built."],
+      ["Glag", "The Harp voice, and the Koto: “the harp's tuned plucked strings with a one-sided bridge that buzzes while they ring”."],
+      ["Quadrants 0.8", "The bows. Glag's Strings played here until then, as they do in Lush arps."],
+      ["Likeness", "The bar that slows down: City Pop II has “the band slowing down” between its sections."],
+      ["Proposed", "What plays at 1/2, x1 and x2: which notes, which chords from which, and that the harp turns to a koto. Before that, both keys and tempos, the stops and the bows."],
+      ["Here before, left behind", "Fog, at 1001. Off-world, at 1011, on B too, but in Lydian."]] },
   { sum: "Two marimbas drifting apart and together over strings that breathe.",
     does: [
       ["Notes", "Two marimbas play the same twelve steps. The second pulls ahead until it is one step on, locks, waits, and moves again; twelve moves bring it home, and only there may the pattern change. Where both land on the same note, a third line sounds it an octave up."],
@@ -211,22 +220,7 @@ const NOTES = [
       ["Quadrants stage 2", "Two players, the second arp."],
       ["Likeness", "Tide, at this corner, was also chords under a moving filter. The first brief: “pad with LP->BP->HP sweep over minutes”."],
       ["Proposed", "D Ionian, 76 BPM, the breathing strings, and both visitors."]] },
-  { sum: "Doom's chords on a harp, strummed slowly, with low bows rising into each one.",
-    does: [
-      ["Notes", "A harp rolls the chord over five to eight strings every half bar, and a second hand answers higher up, the other way. Over them, a loop of five high notes in dotted eighths."],
-      ["Pads", "Low bows: cellos, more or less, down to their lowest C. They start two beats before each chord and rise into it, then darken over three seconds."],
-      ["Echo", "A dotted half long. The last note of each strum goes into it."],
-      ["Rests", "Two times in three, every second bar is split: harp for the first half, bows for the second."]],
-    why: [
-      ["Request for Quadrants", "“doom nature”, here with F1 up as well"],
-      ["Glag", "The same progression as Doom: “a few minor chords turning over like pages, each moving to a distant minor”"]],
-    from: [
-      ["Quadrants stage 2", "Slow strums, the fourth arp. It was offered as slow harp or koto strums."],
-      ["Glag", "The Harp voice."],
-      ["Quadrants 0.8", "The bows are new. Glag's Strings played here until then, as they do in Lush arps."],
-      ["Likeness", "The bar that slows down: City Pop II has “the band slowing down” between its sections."],
-      ["Likeness", "Off-world, at this corner, was on B too, but in Lydian."],
-      ["Proposed", "The bows, B Aeolian at 54 BPM, and both visitors. No request asks for this pairing of harp and doom."]] },
+  null,   /* (1011: one harbor with 1001, below) */
   { sum: "Thumb pianos and tuned skins sharing one bar of twelve, never on the same step.",
     does: [
       ["Notes", "Two hands on a kalimba, one low and one high, share seven steps of twelve, turn about. Every second bar the tune runs backwards. Every eight bars one of the seven moves, and after ninety-six they are all back."],
@@ -311,6 +305,7 @@ const NOTES = [
       ["Proposed", "The figure that adds up, the overtones, the cells, C Ionian at 100 BPM, and the gate."],
       ["Here before, left behind", "The two marimbas, on 14 steps, and a soft pad, until Quadrants 0.8."]] },
 ];
+NOTES[11] = NOTES[9];
 /* Side B's harbors, by their number. sum; does, what plays; move, what the rocker does: slower, faster; F, what each
  * slider does; who, the four voices and what each plays. The descents
  * also have dark, the four voices they land with; to, the key, scale and tempo they land in; glag, where they come from */
@@ -373,12 +368,12 @@ const SIDE_B = {
     dark: [["Trumpet", "Short phrases and long rests."], ["Brushes", "A circle, a tap, a soft kick."], ["Upright bass", "Slow, on the roots."], ["Prophet", "Held chords: the floor of the room."]],
     to: [9, "Dorian", 62], glag: "Glag's own piece Canvas Room, and the way down from Glag's City to Noir. It began as a sketch Claude made in Glag, and here a second Glag plays it. With the sliders at home and the rocker at x1 it plays the sketch's part, but the change of tempo on the way in can make its dice fall another way. Nobody has listened to it here yet." },
   10: { sum: "Glass lines that chase each other in D major. Let go, they go dark, and one lamp is left: vibes in B minor.",
-    does: [["Bright", "Two of Glag's Glows, its sequencer and slow strings, in D major at 112 BPM. It stays bright until you let it go."], ["Letting go, at 1/4", "Four bars of two pivot chords with the echo open, then twelve bars of drift, one line at a time, as the tempo sinks."], ["The dark room", "Vibes, upright, a Rhodes and a pad, in B minor at 69 BPM."]],
-    move: ["At 1/2 the lines go dark one by one: a Glow, then the other, then the sequencer thins out, two bars at a time. At 1/4 it lets go. At 1/8 only the vibes and the pad are left, slower still.", "The lines slip a step apart and weave: each Glow repeats some of the sequencer's notes, a step or two late. At x4 the sequencer also runs twice as fast."],
+    does: [["Bright", "Two of Glag's Glows, its harp and slow strings, in D major at 112 BPM. It stays bright until you let it go."], ["Letting go, at 1/4", "Four bars of two pivot chords with the echo open, then twelve bars of drift, one line at a time, as the tempo sinks."], ["The dark room", "Vibes, upright, a Rhodes and a pad, in B minor at 69 BPM."]],
+    move: ["At 1/2 the lines go dark one by one: a Glow, then the other, then the harp thins out, two bars at a time. At 1/4 it lets go. At 1/8 only the vibes and the pad are left, slower still.", "The lines slip a step apart and weave: each Glow repeats some of the harp's notes, a step or two late. At x4 the harp also runs twice as fast."],
     F: ["Up here. Down, the lines are quieter.", "A far brush, going round in circles.", "Up here. Down, the strings are quieter.", "More echo and room."],
-    who: [["Two Glows and the sequencer", "The lines."], ["Brush", "Far circles. With F2 up."], ["Nobody", ""], ["Strings", "Slow chords."]],
+    who: [["Two Glows and a harp", "The lines."], ["Brush", "Far circles. With F2 up."], ["Nobody", ""], ["Strings", "Slow chords."]],
     dark: [["Vibes", "The lamp."], ["Brush", "Far circles. With F2 up."], ["Upright bass", "Slow, on the roots."], ["Rhodes and pad", "Held chords."]],
-    to: [11, "minor", 69], glag: "Glag's own piece Glass Tower, and the way down from Glag's City to Noir. It began as a sketch Claude made in Glag, and here a second Glag plays it. With the sliders at home and the rocker at x1 it plays the sketch's part, but the change of tempo on the way in can make its dice fall another way. Nobody has listened to it here yet." },
+    to: [11, "minor", 69], glag: "Glag's own piece Glass Tower, and the way down from Glag's City to Noir. From 0.19 its low arp is on Glag's harp, note for note what the sequencer had. It began as a sketch Claude made in Glag, and here a second Glag plays it. With the sliders at home and the rocker at x1 it plays the sketch's part, but the change of tempo on the way in can make its dice fall another way. Nobody has listened to it here yet." },
   11: { sum: "A Berlin-school pattern that never stops, until you let it fall asleep.",
     does: [["Bright", "Glag's sequencer over a wide saw, strings and a drone, in E Phrygian at 104 BPM. It stays bright until you let it go."], ["Letting go, at 1/4", "Four bars of two pivot chords with the echo open, then twelve bars of drift as the tempo sinks."], ["The dark room", "Vibes, a pad, a cello and a low bass, in A minor at 73 BPM."]],
     move: ["At 1/2 the pattern loses steps: 12 are left, two bars later 7, then 3. At 1/4 it falls asleep. At 1/8 only the pad and a soft cello are left, slower still.", "The accents move round, a different place each bar. At x4 the pattern also runs twice as fast."],
@@ -412,7 +407,7 @@ const SIDE_B = {
  * they were in 0.12 */
 const OVER_A = {
   6: { like: 10, was: "Dub",
-    F: ["The two Glows are louder. In the dark room the vibes are louder, and play fuller phrases.", "Up here. Down, the sequencer is quieter, and so is the Rhodes later.", "Up here. Down, the strings are quieter, and so is the pad later.", "More echo and room."],
+    F: ["The two Glows are louder. In the dark room the vibes are louder, and play fuller phrases.", "Up here. Down, the harp is quieter, and so is the Rhodes later.", "Up here. Down, the strings are quieter, and so is the pad later.", "More echo and room."],
     who: { 1: ["Nobody", ""] } },
   7: { like: 15, was: "Heavy dub",
     F: ["The trumpet is louder. In the dark room it also plays fuller phrases.", "Up here. Down, the drums are quieter.", "Up here. Down, the saxophone is quieter, and so is the Prophet later.", "Up here. Down, it is closer and drier."], who: {} },

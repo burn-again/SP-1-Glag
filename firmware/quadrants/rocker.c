@@ -110,7 +110,7 @@ static void arrive(uint32_t k)
 	case SLOW(3): guest.string = 1; break;
 	case SLOW(7): guest.sink = 12; break;
 	case SLOW(8): lens(16, 13, 11, 0, 0, 0); G.own[0] = -1; break;
-	case SLOW(9): case SLOW(11): G.own[0] = 0; break;
+	case SLOW(11): G.own[0] = 0; break;
 	case SLOW(10): G.own[0] = 0; guest.soft = 0.4f; break;
 	case SLOW(12): G.own[0] = REST; break;
 	case SLOW(13): case SLOW(15): G.own[0] = G.own[1] = -1; break;
@@ -120,7 +120,6 @@ static void arrive(uint32_t k)
 	case FAST(6): G.own[1] = 1; break;
 	case FAST(7): case FAST(12): G.own[1] = REST; break;
 	case FAST(8): lens(7, 5, 3, 0, 0, 0); break;
-	case FAST(11): G.own[0] = REST; break;
 	case FAST(13): G.own[0] = G.own[1] = 0; break;
 	case FAST(14): guest.lift = 12; break;
 	case FAST(15): lens(5, 5, 5, 5, 5, 5); break;
@@ -130,12 +129,14 @@ static void arrive(uint32_t k)
 	lens_now();
 	patch_soon();
 }
-/* City pop's day: the same seven notes from another home, while the rocker is at its fast end. (Its slow end is noir.c) */
+/* Another home, for as long as the rocker is where it is. City pop's day: the same seven notes from another home, while the rocker is at its fast end. (Its slow end is noir.c) */
 static void home(void)
 {
 	const int pop = chr.now == 14 && vw.harbor == 14;
 	if (pop && !noir.on && (vw.stop == 2 || guest.on == FAST(14)))
 		sea_home(5, 5);                 /* C Lydian */
+	else if (joined(chr.now) && chr.now == vw.harbor)
+		sea_stop();
 	else
 		sea_home(0, -1);
 }
@@ -149,10 +150,10 @@ void time_step(uint32_t k)
 		patch_soon();
 	}
 	const int stop = stop_at(chr.now), side = stop <= -2 ? 1 : stop >= 1 ? 2 : 0;
-	if (side != G.side || chr.now != G.h || chr.glue || sea.to != QD_NONE) {
+	if (side != G.side || as_one(chr.now) != G.h || chr.glue || sea.to != QD_NONE) {
 		guest_leave();
 		G.side = (uint8_t)side;
-		G.h = chr.now;
+		G.h = as_one(chr.now);
 		G.wait = (uint8_t)(1u + (s >= 8u) + dice(2));
 	}
 	if (s == 0u && G.going) {
@@ -336,14 +337,6 @@ void guest_ms(void)
 			G.ms = --G.n ? G.gap : 0;
 		}
 		break;
-	case FAST(11):                          /* the strum's two top strings, over and over */
-		if (--G.ms <= 0) {
-			const float x = (float)(t % 16) * (1.0f / 16.0f), up = x < 0.5f ? 2.0f * x : 2.0f - 2.0f * x;
-			G.ms = 78;
-			G.at ^= 1;
-			on(0, vw.lane[0].note[G.at ? 5 : 3], (int)(30.0f + 65.0f * up * fs[0]), 200);
-		}
-		break;
 	default:
 		break;
 	}
@@ -366,7 +359,7 @@ void guest_patch(void)
 	if (stop > 0)                           /* many more notes are louder together */
 		for (int q = 0; q < 2; q++)
 			pt.ch[q][CP_LEVEL] *= stop == 1 ? 0.88f : 0.74f;
-	if (guest.on == SLOW(8) || guest.on == SLOW(9))
+	if (guest.on == SLOW(8))
 		c[CP_LENGTH] = 0.95f;
 	if (guest.on == SLOW(8))                /* (long notes on top of each other) */
 		c[CP_LEVEL] *= 0.75f;

@@ -6,15 +6,17 @@
 #include "qd_core.h"
 
 /* the parts' presets, as their files number them */
-enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, TENOR_, DEEP_, EVEN_, RUNS_, ORGAN_, BASS_, RELAY_, GUITAR_, ADDING_ };
+enum { LOOPS_, PAIR_, BALLS_, STRUMS_, THUMBS_, DROPS_, PIANO_, TENOR_, DEEP_, EVEN_, RUNS_, ORGAN_, BASS_, RELAY_, GUITAR_, ADDING_, FALLS_ };
 enum { RATCHETS_, TISSUE_, GONGS_, CLICKS_, TURNING_, SKINS_, RUNGLED_, NOISES_, CELLS_, HANDS_, MACHINE_, DRIPS_, IRON_, BREATHS_, SLOW_, TICKS_, LANDINGS_, BELLS_, RAKES_ };
 enum { GRAINS_, HAZE_, RAIN_, FROZEN_, BOX_ };
 enum { DRONE_, SUPER_, STRINGS_, PADV_, STABS_, COMP_, HUM_, IRONS_, CHOIR_, WIND_, WAVES_, REED_, FLUTES_, BOWS_, GLASS_, TONES_, TURNS_, SAWS_ };
-enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL, RAIN, PINES, ROOM = QD_ROOM };
+enum { AEOLIAN, IONIAN, VAMP, HARMONIC, PHRYGIAN, LYDIAN, DOOM, DUB, DARKDUB, BERLIN, ROYAL, FALL, RAIN, PINES, ROOM = QD_ROOM, HALF_ = 24, ONE_, TWO_ };
 #define NO QD_NONE
 #define POP_ 14                         /* City pop: noir.c */
 
-static const qd_harbor H[QD_HARBORS] = {
+#define BOTH "Doom strums, bouncing"
+#define ROWS (QD_HARBORS + 3)           /* (and that one's at 1/2, x1 and x2: joined()) */
+static const qd_harbor H[ROWS] = {
 	/* name, scale, key, chords, BPM, bars a chord, {arp, kit, texture, pad} */
 	{"Room tone", "Dorian", 2, ROOM, 90, 4, {NO, NO, RAIN_, HUM_}},
 	{"Hammer room", "Phrygian", 4, PHRYGIAN, 52, 2, {NO, NO, NO, IRONS_}},
@@ -25,28 +27,38 @@ static const qd_harbor H[QD_HARBORS] = {
 	{"Dub", "minor pentatonic", 9, DUB, 74, 2, {NO, HANDS_, HAZE_, STABS_}},
 	{"Heavy dub", "Aeolian", 2, DARKDUB, 70, 2, {NO, NOISES_, HAZE_, REED_}},
 	{"Clashing loops", "Dorian", 9, VAMP, 96, 4, {LOOPS_, NO, NO, NO}},
-	{"Bouncing, with stops", "harmonic minor", 4, HARMONIC, 88, 4, {BALLS_, NO, NO, DRONE_}},
+	{BOTH, "harmonic minor", 4, HARMONIC, 88, 4, {BALLS_, NO, NO, DRONE_}},
 	{"Lush arps", "Ionian", 2, IONIAN, 76, 4, {PAIR_, NO, FROZEN_, STRINGS_}},
-	{"Doom strums", "Aeolian", 11, DOOM, 54, 2, {STRUMS_, NO, NO, BOWS_}},
+	{BOTH, "Aeolian", 11, DOOM, 54, 2, {STRUMS_, NO, NO, BOWS_}},
 	{"Bells and skins", "Aeolian", 4, BERLIN, 96, 4, {THUMBS_, SKINS_, NO, NO}},
 	{"Parts taking turns", "Aeolian", 9, AEOLIAN, 104, 4, {RELAY_, RUNGLED_, NO, TURNS_}},
 	{"City pop", "Ionian", 7, ROYAL, 108, 2, {GUITAR_, MACHINE_, NO, COMP_}},
 	{"Everything", "Ionian", 0, FALL, 100, 2, {ADDING_, CELLS_, GRAINS_, TONES_}},
+	{BOTH, "Aeolian", 11, HALF_, 61, 2, {FALLS_, NO, NO, BOWS_}},
+	{BOTH, "Aeolian", 11, ONE_, 69, 2, {FALLS_, NO, NO, BOWS_}},
+	{BOTH, "Aeolian", 11, TWO_, 78, 2, {FALLS_, NO, NO, DRONE_}},
 };
 /* where a harbor leaves a part out, its own version of one: what a slider brings up there. Nothing borrowed from the
  * harbor the slider points to. (Off-world, Doom and the rest have no other pad or texture to bring) */
-static const uint8_t OWN[QD_HARBORS][QD_QUADS] = {
+static const uint8_t OWN[ROWS][QD_QUADS] = {
 	{DROPS_, DRIPS_, NO, NO}, {PIANO_, IRON_, GRAINS_, NO}, {TENOR_, BREATHS_, NO, NO}, {DEEP_, SLOW_, NO, NO},
 	{EVEN_, NO, GRAINS_, WIND_}, {RUNS_, NO, GRAINS_, WAVES_}, {ORGAN_, NO, NO, NO}, {BASS_, NO, NO, NO},
 	{NO, TICKS_, HAZE_, FLUTES_}, {NO, LANDINGS_, NO, NO}, {NO, BELLS_, NO, NO}, {NO, RAKES_, NO, NO},
-	{NO, NO, HAZE_, GLASS_}, {NO, NO, HAZE_, NO}, {NO, NO, NO, NO}, {NO, NO, NO, NO}};
-const qd_harbor *qd_harbor_at(int h) { return &H[h & 15]; }
-static const float LOG_BPM[QD_HARBORS] = {      /* log2 of each tempo */
+	{NO, NO, HAZE_, GLASS_}, {NO, NO, HAZE_, NO}, {NO, NO, NO, NO}, {NO, NO, NO, NO},
+	{NO, RAKES_, NO, NO}, {NO, LANDINGS_, NO, NO}, {NO, LANDINGS_, NO, NO}};
+/* ---- the harbor that is two ---- */
+int joined(int h) { return h == 9 || h == 11; }
+int as_one(int h) { return !joined(h) ? h : vw.stop > 0 ? 9 : 11; }
+int row_at(int h) { return !joined(h) ? h : vw.stop <= -2 ? 11 : vw.stop >= 2 ? 9 : 17 + vw.stop; }
+static const qd_harbor *at_(int h) { return &H[row_at(h)]; }
+const qd_harbor *qd_harbor_at(int h) { return at_(h & 15); }
+static const float LOG_BPM[ROWS] = {      /* log2 of each tempo */
 	6.491853f, 5.700440f, 5.906891f, 5.584963f, 6.523562f, 6.584963f, 6.209453f, 6.129283f,
-	6.584963f, 6.459432f, 6.247928f, 5.754888f, 6.584963f, 6.700440f, 6.754888f, 6.643856f};
+	6.584963f, 6.459432f, 6.247928f, 5.754888f, 6.584963f, 6.700440f, 6.754888f, 6.643856f,
+	5.930737f, 6.108524f, 6.285402f};
 /* the pad's level with F3 down, for the harbors that have one there; how far the texture's own fader
  * goes: past a half its presets leave the original behind, which not every harbor wants */
-static const float FLOOR[QD_HARBORS] = {0.75f, 0.85f, 0, 0, 0, 0, 0, 0, 0, 0.6f, 0, 0, 0, 0.8f, 0, 0};
+static const float FLOOR[ROWS] = {0.75f, 0.85f, 0, 0, 0, 0, 0, 0, 0, 0.6f, 0, 0, 0, 0.8f, 0, 0, 0, 0, 0.6f};
 static const float DEPTH[QD_HARBORS] = {0.35f, 0, 0.75f, 0.60f, 0, 0, 0.80f, 0.95f, 0, 0, 0.75f, 0, 0, 0, 0, 1.0f};
 
 /* how percussive each harbor is, 0 to 1. A slider on its way to a percussive one makes home more so; to one that
@@ -62,7 +74,7 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
 #define SPACE 33.0f
 #define C_GUEST 7.0f                    /* a slow visitor's voice, or room for it; Doom's bass is more */
 #define C_FAST 4.0f                     /* x2 and x4: more notes */
-static const float C_ARP[16] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 5.5f, 9.2f, 9.7f, 3.6f, 5.8f, 5.6f, 8.7f, 12.0f, 6.9f}, C_TEX = 5.0f, C_BOX = 3.5f;
+static const float C_ARP[17] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 5.5f, 9.2f, 9.7f, 3.6f, 5.8f, 5.6f, 8.7f, 12.0f, 6.9f, 12.0f}, C_TEX = 5.0f, C_BOX = 3.5f;
 static const float C_KIT[QD_HEAVY + QD_LIGHT] = {8.7f, 6.5f, 7.0f, 4.4f, 8.6f, 5.0f, 6.8f, 6.0f, 4.3f, 5.7f, 4.4f, 4.2f, 7.6f, 6.8f, 7.1f, 5.0f, 5.0f, 6.7f, 7.7f};
 static const float C_PAD[18] = {5.4f, 15.6f, 10.9f, 7.5f, 6.6f, 5.2f, 9.4f, 6.8f, 8.4f, 6.9f, 7.8f, 8.3f, 8.4f, 8.4f, 8.3f, 8.6f, 8.6f, 12.0f}, C_PAD2[18] = {5.4f, 10.4f, 7.3f, 5.0f, 5.2f, 5.2f, 8.0f, 6.8f, 7.0f, 5.5f, 6.4f, 6.9f, 7.0f, 7.0f, 6.9f, 7.2f, 6.1f, 10.7f};      /* all its notes; two */
 
@@ -77,6 +89,9 @@ static struct {
 	uint8_t shift;                  /* semitones the key goes up at the next bar line */
 	uint8_t visits;                 /* to Off-world, over */
 	struct { uint8_t up, prog; } home, was; /* City pop's other homes: the one wanted, and the one that is on */
+	uint8_t root, base;             /* its key and its chords, as they were when it was entered */
+	/* the harbor that is two: how far the rocker has it from Doom strums, 0, to Bouncing, 1, two bars a stop; and how much F3 is folded for it */
+	float mix, fold;
 	uint32_t spare;                 /* the step since which there has been room to bring something back */
 	uint8_t fresh, up;              /* up: which sliders are past the middle */
 	uint8_t held[QD_QUADS];         /* the page's choice for a part, or NO */
@@ -105,12 +120,12 @@ static float swing(uint32_t p)
 /* ---- which instruments ---- */
 /* the preset a part should play: its harbor's, or where that one leaves the part out, one made for it */
 static int own(int h, int q) { return H[h].inst[q] != NO ? H[h].inst[q] : OWN[h][q]; }
-int qd_own(int h, int q) { const int p = own(h & 15, q & 3); return p == NO ? -1 : p; }
+int qd_own(int h, int q) { const int p = own(row_at(h & 15), q & 3); return p == NO ? -1 : p; }
 int qd_hard(int h) { return (int)(100.0f * HARD[h & 15] + 0.5f); }
 static int wanted(int q)
 {
 	const int stop = stop_at(sea.at[q]);
-	int p = own(sea.at[q], q);
+	int p = own(row_at(sea.at[q]), q);
 	if (S.held[q] != NO)
 		return S.held[q];
 	if (q == 3 && stop <= -2) {          /* slow, something always holds */
@@ -197,6 +212,19 @@ static void budget(void)
 /* ---- where the sliders are ---- */
 #define COMING (vw.due != NO || sea.to != NO)
 static float ahead(float x, float to, float most) { return x < to - most ? x + most : x > to + most ? x - most : to; }
+/* F3 there: Doom strums has it up at home and Bouncing down, and either end is home. So what counts is how far it is from the nearer end */
+static float folded(float v)
+{
+	const float in = v < 0.5f ? v : 1.0f - v;
+	return 1.0f - in + S.mix * (2.0f * in - 1.0f);
+}
+/* where the rocker has it: exactly there once it has arrived */
+static float mix_to(void) { return vw.stop <= -2 ? 0.0f : vw.stop >= 2 ? 1.0f : 0.25f * (float)(vw.stop + 2); }
+float sea_mix(void) { return S.mix; }
+static float log_bpm(int h)
+{
+	return joined(h) && S.mix != mix_to() ? 5.754888f + 0.704544f * S.mix : LOG_BPM[row_at(h)];
+}
 static void where(int at_once)
 {
 	/* a whole throw takes a bar to be heard; on the way into another harbor, the four */
@@ -228,13 +256,18 @@ static void where(int at_once)
 			S.up &= (uint8_t)~bit;
 	}
 	vw.near_ = S.up;
+	const int two = joined(chr.now);
+	S.mix = at_once || !two ? mix_to() : ahead(S.mix, mix_to(), 20.0f * 0.25f / (32.0f * beat_ms()));
+	S.fold = at_once ? (float)two : ahead(S.fold, two && !COMING ? 1.0f : 0.0f, 20.0f / (16.0f * beat_ms()));
+	if (S.fold > 0.0f)
+		vw.x[2] += S.fold * (folded(vw.x[2]) - vw.x[2]);
 	const float a = vw.x[0], b = vw.x[1], c = vw.x[2], d = vw.x[3];
 	const float ab[4] = {(1.0f - a) * (1.0f - b), (1.0f - a) * b, a * (1.0f - b), a * b};
 	const float cd[4] = {(1.0f - c) * (1.0f - d), (1.0f - c) * d, c * (1.0f - d), c * d};
 	float hard = 0.0f, away = 0.0f;
 	for (int h = 0; h < QD_HARBORS; h++) {
 		S.wt[h] = ab[h >> 2] * cd[h & 3];
-		if (h != chr.now) {
+		if (h != chr.now && !(two && joined(h))) {
 			away += S.wt[h];
 			hard += S.wt[h] * HARD[h];
 		}
@@ -260,12 +293,12 @@ static void tempo(int at_once)
 {
 	if (side.busy) {                        /* (over to side B, or back from it) */
 		vw.bpm = side_bpm();
-		S.tempo = LOG_BPM[chr.now];
+		S.tempo = log_bpm(chr.now);
 		return;
 	}
-	float t = LOG_BPM[chr.now];
+	float t = log_bpm(chr.now);
 	if (sea.to != NO)
-		t = S.t0 + (LOG_BPM[sea.to] - S.t0) * clamp01(along() * (1.0f / 64.0f));
+		t = S.t0 + (LOG_BPM[row_at(sea.to)] - S.t0) * clamp01(along() * (1.0f / 64.0f));
 	else if (noir.on)
 		t += log2_(noir_tempo());
 	S.tempo += (t - S.tempo) * (at_once ? 1.0f : 0.04f);
@@ -277,7 +310,7 @@ static void tempo(int at_once)
 #define LEAST 0.18f
 static float level_in(int q, int h, const float *x)
 {
-	const int has = H[h].inst[q] != NO;
+	const int r = row_at(h), has = H[r].inst[q] != NO;
 	switch (q) {
 	case 0: case 1:
 		return has ? LEAST + (1.0f - LEAST) * x[q] : x[q];
@@ -288,7 +321,7 @@ static float level_in(int q, int h, const float *x)
 			return ramp01(x[2], 0.60f, 0.90f);
 		return h == 0 ? DEPTH[0] : has ? DEPTH[h] * (0.35f + 0.65f * ramp01(x[2], 0.30f, 0.90f)) : 0.6f * ramp01(x[2], 0.50f, 0.90f);
 	default: {
-		const float up = ramp01(x[2], 0.04f, 0.30f), least = !has ? 0.0f : FLOOR[h] > 0.0f ? FLOOR[h] : 0.35f;
+		const float up = ramp01(joined(h) && x == vw.v ? folded(x[2]) : x[2], 0.04f, 0.30f), least = !has ? 0.0f : FLOOR[r] > 0.0f ? FLOOR[r] : 0.35f;
 		return !has && stop_at(h) <= -2 && up < 0.8f ? 0.8f : up > least ? up : least;
 	}
 	}
@@ -346,13 +379,28 @@ static int corner(void)
 	return h;
 }
 int sea_corner(void) { return corner(); }
+/* the same, but that the harbor that is two is one: from its one place to its other is no way at all */
+static int there(void)
+{
+	const int h = corner();
+	if (h < 0 || !joined(h))
+		return h;
+	if (sea.to != NO)
+		return joined(sea.to) ? sea.to : joined(S.old) ? S.old : h;
+	if (joined(chr.now) && h != chr.now) {          /* (which of the two it is at says what is on its side B) */
+		for (int q = 0; q < QD_QUADS; q++)
+			sea.at[q] = (uint8_t)h;
+		vw.chr = vw.harbor = chr.now = (uint8_t)h;
+	}
+	return h;
+}
 /* when each part changes hands */
 static void hands_at(void)
 {
 	static const uint8_t AT[QD_QUADS] = {47, 15, 31, 31};
 	S.same = 0;
 	for (int q = 0; q < QD_QUADS; q++) {
-		const int p = S.held[q] != NO ? S.held[q] : H[sea.to].inst[q];
+		const int p = S.held[q] != NO ? S.held[q] : at_(sea.to)->inst[q];
 		S.when[q] = p == NO ? 64 : S.from[q] < 0.02f && q == 0 ? 31 : AT[q];
 		S.same |= (uint8_t)((p == vw.preset[q] && S.from[q] >= 0.02f) << q);
 	}
@@ -362,7 +410,7 @@ static void arrive(uint32_t k)
 	sea.to = vw.to = vw.due;
 	vw.due = NO;
 	S.old = chr.now;
-	S.t0 = noir.on ? S.tempo : LOG_BPM[S.old];
+	S.t0 = noir.on ? S.tempo : log_bpm(S.old);
 	S.k0 = k;
 	S.turned = 0;
 	for (int q = 0; q < QD_QUADS; q++)
@@ -371,7 +419,7 @@ static void arrive(uint32_t k)
 }
 static void entered(void)
 {
-	const int h = corner(), mix = vw.path == QP_MIX;        /* (a harbor a mix has touched counts, though it is off again) */
+	const int h = there(), mix = vw.path == QP_MIX;        /* (a harbor a mix has touched counts, though it is off again) */
 	if (sea.to == NO) {
 		if (h >= 0)
 			vw.due = h == chr.now ? NO : (uint8_t)h;
@@ -413,12 +461,12 @@ void sea_tick(void)
 static uint32_t chord_len(void)
 {
 	const chord_def *c = &PROG(vw.prog)[vw.chord];
-	const int n = c->bars ? c->bars : H[vw.harbor].bars, stop = stop_at(vw.harbor), slow = stop <= -3 ? 2 : stop == -2 ? 1 : 0;
+	const int n = c->bars ? c->bars : at_(vw.harbor)->bars, stop = stop_at(vw.harbor), slow = stop <= -3 ? 2 : stop == -2 ? 1 : 0;
 	sea.mid = vw.prog == ROOM ? (uint32_t)drawn_steps(c, 1) << slow : 0;
 	return (uint32_t)(vw.prog == ROOM ? drawn_steps(c, 0) : n * 16) << slow;
 }
 /* Off-world has two progressions and takes them in turn, one a visit */
-static int prog_of(int h) { return H[h].prog == RAIN && (S.visits & 1) ? PINES : H[h].prog; }
+static int prog_of(int h) { const int p = at_(h)->prog; return p == RAIN && (S.visits & 1) ? PINES : p; }
 static void chord(uint32_t k, int n)
 {
 	vw.chord = (uint8_t)(n % CHORDS_IN(vw.prog));
@@ -429,8 +477,8 @@ static void take_key(int h, uint32_t k)
 {
 	S.visits += H[vw.harbor].prog == RAIN && h != vw.harbor;
 	vw.harbor = (uint8_t)h;
-	vw.key = H[h].key;
-	vw.prog = (uint8_t)prog_of(h);
+	vw.key = S.root = at_(h)->key;
+	vw.prog = S.base = (uint8_t)prog_of(h);
 	S.shift = 0;
 	S.was.up = 0;
 	S.was.prog = NO;
@@ -463,10 +511,19 @@ int sea_home(int up, int prog)
 	S.home.prog = prog < 0 ? NO : (uint8_t)prog;
 	return S.home.prog != S.was.prog;
 }
+/* and for the harbor that is two, those the rocker's stop has */
+void sea_stop(void)
+{
+	const qd_harbor *r = at_(vw.harbor);
+	if (r->prog == S.base)
+		sea_home(0, -1);
+	else
+		sea_home((r->key + 12 - S.root) % 12, r->prog);
+}
 /* the key and the chords from the next bar line on */
 static int next_key(int *prog)
 {
-	*prog = S.home.prog == S.was.prog ? vw.prog : S.home.prog == NO ? prog_of(vw.harbor) : S.home.prog;
+	*prog = S.home.prog == S.was.prog ? vw.prog : S.home.prog == NO ? S.base : S.home.prog;
 	return (vw.key + S.shift + 12 - S.was.up + S.home.up) % 12;
 }
 const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key)
@@ -482,7 +539,7 @@ const chord_def *sea_ahead(uint32_t k, uint32_t *left, int *key)
 	}
 	if (sea.to != NO && !S.turned && S.k0 + 32u - k <= *left) {
 		*left = S.k0 + 32u - k;
-		*key = H[sea.to].key;
+		*key = at_(sea.to)->key;
 		return PROG(prog_of(sea.to));
 	}
 	if (sea.to == NO && noir_ends(key)) {
@@ -549,6 +606,8 @@ void sea_step(uint32_t k)
 			vw.prog = (uint8_t)prog;
 			S.shift = 0;
 			S.was = S.home;
+			if (joined(vw.harbor))
+				sea_long();             /* (a chord of the one lasts longer than the other's) */
 			notes_now();
 		}
 	}
@@ -625,6 +684,8 @@ void sea_init(uint32_t seed)
 		S.still[q] = 100;
 	}
 	S.shift = S.visits = 0;
+	S.root = S.base = 0;
+	S.mix = S.fold = 0.0f;
 	S.home.up = S.was.up = 0;
 	S.home.prog = S.was.prog = NO;
 	S.fresh = 1;
@@ -675,6 +736,8 @@ void sea_land(int h, uint32_t k)
 	for (int q = 0; q < QD_QUADS; q++)
 		sea.at[q] = (uint8_t)h;
 	char_start(h);
+	if (joined(h))
+		where(1);                       /* (again, as at the start) */
 	take_key(h, k);
 	vw.entries++;
 	parts_from(k);

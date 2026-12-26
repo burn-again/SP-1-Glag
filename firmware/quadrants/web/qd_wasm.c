@@ -106,6 +106,8 @@ EXPORT const char *qw_chord(int prog, int chord) { return qd_chord_name(prog, ch
 EXPORT const char *qw_ds_chord(int chord) { return ds_chord(chord); }
 EXPORT int qw_chords(int prog) { return qd_chords(prog); }
 EXPORT int qw_chord_bars(int prog, int chord) { return qd_chord_bars(prog, chord); }
+extern qd_view vw;
+EXPORT void qw_tables(int stop) { vw.stop = (int8_t)stop; }     /* (the page's names: what a harbor's row is at that stop. Only 1001 and 1011 have others) */
 EXPORT const char *qw_harbor(int h, int scale) { return scale ? qd_harbor_at(h)->scale : qd_harbor_at(h)->name; }
 EXPORT int qw_harbor_number(int h, int k)       /* key, chords, tempo, bars a chord, the four instruments; what a slider
                                                  * brings up for each, -1 none; how percussive */

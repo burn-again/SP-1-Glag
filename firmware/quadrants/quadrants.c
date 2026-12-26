@@ -62,8 +62,13 @@ const chord_def CHORDS[] = {
 	{{0, 2, 3, 7, 8}, 0, "Hiraj\xc5\x8dshi" NONE_}, {{0, 1, 5, 7, 8}, 0, "In" NONE_}, {{0, 1, 5, 7, 10}, 0, "Insen" NONE_},
 	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9" NONE_}, {{0, 2, 5, 7, 8}, 7, "V7sus" FLAT "9" NONE_},
 	{{0, 2, 3, 7, 10}, 0, "i9" NONE_}, {{0, 3, 7, 8, 10}, 8, FLAT "VImaj9" NONE_}, {{0, 3, 5, 7, 8}, 5, "iv9" NONE_}, {{0, 2, 5, 7, 10}, 7, "v11" NONE_},
+	/* from Doom strums' four to Bouncing's, in Doom strums' key, a chord exchanged at each stop of the rocker: 1/2, x1, x2. Each lasts as long
+	 * as where it is from (harbor.c) */
+	{{0, 2, 3, 7, 10}, 0, "i9", 2, {0, 2, 3, 3, 7, 7, 10}}, {{3, 6, 8, 10, 11}, 8, FLAT "vi9", 2, {-4, -2, -1, -1, 3, 3, 6}}, {{0, 3, 5, 7, 8}, 5, "iv9", 2, {5, 7, 8, 8, 12, 12, 15}}, {{0, 1, 5, 7, 10}, 0, "I7sus" FLAT "9", 4, {0, 1, 5, 5, 7, 7, 10}},
+	{{0, 2, 3, 7, 10}, 0, "i9", 2, {0, 2, 3, 3, 7, 7, 10}}, {{0, 1, 5, 8, 10}, 10, FLAT "vii9", 4, {-2, 0, 1, 1, 5, 5, 8}}, {{0, 3, 5, 7, 8}, 5, "iv9", 2, {5, 7, 8, 8, 12, 12, 15}}, {{0, 1, 5, 7, 10}, 0, "I7sus" FLAT "9", 4, {0, 1, 5, 5, 7, 7, 10}},
+	{{0, 2, 3, 7, 10}, 0, "i9", 2, {0, 2, 3, 3, 7, 7, 10}}, {{0, 1, 5, 8, 10}, 10, FLAT "vii9", 4, {-2, 0, 1, 1, 5, 5, 8}}, {{0, 1, 5, 7, 8}, 1, FLAT "IImaj7" SHARP "11", 4, {1, 1, 5, 7, 8, 8, 12}}, {{0, 1, 5, 7, 10}, 0, "I7sus" FLAT "9", 4, {0, 1, 5, 5, 7, 7, 10}},
 };
-const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 102, 108, 109, 113, 116, 120, 124};
+const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 59, 64, 66, 76, 78, 102, 108, 109, 113, 116, 120, 124, 128, 132, 136};
 
 loop_t lp[QD_ALL];
 qd_view vw;
@@ -79,7 +84,7 @@ static uint8_t since, jobs;             /* ms since a sixteenth began; due: 1 an
 static uint8_t moved = 1;               /* new lines: how far in each is, worked out again */
 gl_patch pt;
 static const preset_def *const QUAD[QD_QUADS] = {ARP, PERC, TEX, PAD};
-static const uint8_t COUNT[QD_QUADS] = {16, QD_HEAVY + QD_LIGHT, 5, 18};
+static const uint8_t COUNT[QD_QUADS] = {17, QD_HEAVY + QD_LIGHT, 5, 18};
 static const preset_def *ps[QD_QUADS] = {ARP, PERC, TEX, PAD};
 int qd_presets(int q) { return COUNT[q & 3]; }
 const lane_def *ld(int l) { return &ps[l / QD_LANES]->lane[l % QD_LANES]; }

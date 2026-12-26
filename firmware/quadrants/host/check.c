@@ -81,6 +81,8 @@ static void begin(uint32_t seed, int h)
 static int bad;
 #define NEED(ok, ...) do { if (!(ok)) { if (bad++ < 12) { printf("   FAIL "); printf(__VA_ARGS__); printf("\n"); } } } while (0)
 
+/* Bouncing's place and Doom strums' are one harbor, F3 at either end */
+static int one(int a, int b) { return (a | 2) == 11 && (b | 2) == 11; }
 /* 1: all sixteen in turn, thrown there at once from one that is never a neighbour: over four bars from a bar line,
  * the key from the first chord at the middle of them, the tempo gliding all the way, and never a silence */
 static void enter(void)
@@ -176,7 +178,7 @@ static void glide_between(int from, int to, uint32_t seed, long *most)
 		run();
 	}
 	go(4);
-	NEED(q->harbor == to && q->changes == 1, "%s to %s: not entered", qd_harbor_at(from)->name, qd_harbor_at(to)->name);
+	NEED(q->harbor == to && q->changes == !one(from, to), "%s to %s: not entered", qd_harbor_at(from)->name, qd_harbor_at(to)->name);
 	*most = corner;
 	memset(started, 0, sizeof started);
 	go(10);
@@ -238,6 +240,14 @@ static void home(void)
 		hold_to(a[0], a[1], a[2], a[3]);
 		wait_bars(2.0f);
 		harbor_to(from ^ (8 >> i));
+		if (one(from, from ^ (8 >> i))) {
+			wait_bars(6.0f);
+			NEED(q->to == QD_NONE && !q->changes && q->chr == (from ^ 2) && q->key == h->key && q->prog == h->prog, "%s, F%d: it is not one harbor", h->name, i + 1);
+			hold_to(a[0], a[1], a[2], a[3]);
+			qd_skip(100);
+			NEED(q->chr == from, "%s, F%d: not the place it was at", h->name, i + 1);
+			continue;
+		}
 		while (q->to == QD_NONE)
 			qd_skip(2);
 		wait_bars(0.5f);
@@ -288,7 +298,7 @@ static void visitors(void)
 			here += q->guest != 0;
 			visits += q->guest && !was;
 			was = q->guest;
-			NEED(!q->guest || q->guest == (stop < 0 ? 1 : 17) + h, "%s, stop %d: visitor %d", qd_harbor_at(h)->name, stop, q->guest);
+			NEED(!q->guest || q->guest == (stop < 0 ? 1 : 17) + (one(h, h) ? stop < 0 ? 11 : 9 : h), "%s, stop %d: visitor %d", qd_harbor_at(h)->name, stop, q->guest);
 		}
 		if (stop != 1)
 			NEED(visits >= 3, "%s, stop %d: %u more visits in 64 bars", qd_harbor_at(h)->name, stop, visits);
@@ -301,6 +311,43 @@ static void visitors(void)
 		NEED(!q->guest && q->stop == 0, "%s, stop %d: the visitor stayed", qd_harbor_at(h)->name, stop);
 	}
 	printf("   31 visitors at 62 stops; %d never came at x2\n", never);
+}
+/* 16: Doom strums and Bouncing, one harbor: up the rocker from the one to the other and down again, at both of its places. At
+ * each stop the notes, the chords, the instruments and the tempo that belong there, three bars on; nothing stuck, no silence; and
+ * at every stop F3 goes from end to end and it is still the same harbor */
+static void both(void)
+{
+	static const struct { uint8_t key, prog, arp, pad; float bpm; } AT[6] = {
+		{11, 6, 3, 13, 54}, {11, 6, 3, 13, 54}, {11, 24, 16, 13, 61}, {11, 25, 16, 13, 69}, {11, 26, 16, 0, 78}, {4, 3, 2, 0, 88}};
+	long most = 0;
+	for (int n = 0; n < 2; n++) {
+		blocks = 0;
+		begin(5u + (uint32_t)n, n ? 9 : 11);
+		go(8);
+		corner = 0;
+		for (int i = 0; i < 16; i++) {
+			const int to = i < 3 ? -i - 1 : i < 8 ? i - 5 : i < 12 ? 9 - i : 0;       /* down to 1/8, up to x4, back to x1 */
+			rock_to(to);
+			longest = quiet = 0;
+			const uint32_t s0 = q->step, bars = to <= -2 ? 9u : 5u;
+			while (q->step - s0 < 16u * bars) {
+				const float x = (float)((q->step - s0) % 64u) / 64.0f, v = i & 1 ? x < 0.5f ? 2.0f * x : 2.0f - 2.0f * x : 0.0f;
+				hold_to(1, 0, at[2] > 0.5f && !(i & 1) ? 1.0f : i & 1 ? v : 0.0f, 1);
+				run();
+			}
+			const int r = to + 3;
+			NEED(q->to == QD_NONE && !q->changes && one(q->chr, q->harbor), "stop %d: it left, for %d", to, q->to);
+			NEED(q->key == AT[r].key && q->prog == AT[r].prog, "stop %d: key %d, chords %d", to, q->key, q->prog);
+			NEED(q->preset[0] == AT[r].arp && q->preset[3] == AT[r].pad, "stop %d: arp %d, pad %d", to, q->preset[0], q->preset[3]);
+			NEED(q->glue || fabsf(q->bpm - AT[r].bpm) < 0.6f, "stop %d: %.2f BPM", to, (double)q->bpm);
+			NEED((float)longest * 0.002f < 0.5f * 240.0f / q->bpm, "stop %d: silent for %.2f s", to, (double)((float)longest * 0.002f));
+			if (to > -2 && i > 5)           /* (at 1/8 two chords that share a note hold it for over a minute) */
+				NEED(!stuck, "stop %d: a stuck note on line %d", to, stuck - 1);
+			stuck = 0;
+		}
+		most = corner > most ? corner : most;
+	}
+	printf("   32 stops at two places: sharpest corner %ld\n", most);
 }
 /* 13: City pop's way down at each slow stop, bar by bar, back up from every part of it, and out of it */
 static uint32_t in_part(int part)          /* until noir's part is another one: its sixteenths */
@@ -828,7 +875,7 @@ static const struct { const char *name, *what; void (*run)(void); } T[] = {
 	{"levels", "4 loudness, 5 silences", levels},
 	{"hands", "the panel, row by row", hands}, {"mixes", "mixes, row by row", mixes}, {"drama", "breaks, the arc, the drop", drama_}, {"drift", "6 a mix keeps to the beat", drift_},
 	{"same", "7 the same again", same}, {"skins", "8 thumb pianos and skins take turns", skins},
-	{"home", "9 home is home until another harbor is entered", home}, {"visitors", "12 the visitors come and go", visitors},
+	{"home", "9 home is home until another harbor is entered", home}, {"visitors", "12 the visitors come and go", visitors}, {"both", "16 Doom strums and Bouncing are one harbor", both},
 	{"noir", "13 City pop goes down to noir", noir_},
 	{"ends0", "11 the drone in every harbor", ends0}, {"ends1", "11 the same", ends1}, {"ends2", "11 the rush in every harbor", ends2}, {"ends3", "11 the same", ends3},
 };

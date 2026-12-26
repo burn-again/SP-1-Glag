@@ -311,6 +311,10 @@ void gl_gong_hit(int ch, int slot, int note, float vel);
  * are 4 % of a 2 ms block */
 void gl_kit_map(float x, float y, int part);
 #endif
+#ifdef GL_HOST_NAIL
+/* the harp's strings plucked harder, 0 as they are to 1 as the koto's */
+void gl_harp_nail(float u);
+#endif
 #ifdef GL_HOST_CROSS
 /* City to Noir (City Pop II's D+, its first shift preset) for a host that keeps the clock: the crossing down from
  * the host's own city pop in a major key, the noir world in its relative minor, and the pivot back up. The host

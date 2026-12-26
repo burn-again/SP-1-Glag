@@ -207,7 +207,7 @@ static void bounce(int l)
 	vw.lane[l].pos = (uint8_t)i;
 	vw.lane[l].note[i] = (uint8_t)note;
 	vw.lane[l].on[i] = 1;
-	on(l, note, velocity(l, ball[l].v), (int)(ball[l].gap * (guest.on == SLOW(9) ? 1.0f : 0.6f)));
+	on(l, note, velocity(l, ball[l].v), (int)(ball[l].gap * 0.6f));
 	ball[l].wait += ball[l].gap;
 	ball[l].gap *= ball[l].r;
 	ball[l].v *= ball[l].back ? 1.12f : 0.87f;
@@ -221,9 +221,8 @@ static void bounce(int l)
 static void balls_step(uint32_t k)
 {
 	for (int l = 0; l < QD_LANES; l++) {
-		const int far = guest.on == SLOW(9);    /* (each bounce rings until the next, from a bar apart) */
-		const uint32_t every = far ? 64u : EVERY[l] * (f1s < 0.35f ? 2u : 1u);
-		if (k % every || (far && l) || vw.lane[l].level < 0.02f)
+		const uint32_t every = EVERY[l] * (f1s < 0.35f ? 2u : 1u);
+		if (k % every || vw.lane[l].level < 0.02f)
 			continue;
 		const int d = ball[l].drops++ % 14;
 		const float odd = lp[l].odd[d], r = 0.72f + 0.13f * lp[l].when[d];
@@ -231,9 +230,9 @@ static void balls_step(uint32_t k)
 			drift(l);
 		ball[l].t = l == 0 && d % 4 == 0 ? ROOT : lp[l].tone[d];
 		ball[l].dir = ball[l].t == ROOT || odd < 0.45f ? 0 : odd < 0.75f ? 1 : -1;
-		ball[l].back = !far && (guest.on == FAST(9) || (f1s > 0.55f && lp[l].odd[(d + 5) % 14] < 0.9f * (f1s - 0.45f)));
+		ball[l].back = guest.on == FAST(9) || (f1s > 0.55f && lp[l].odd[(d + 5) % 14] < 0.9f * (f1s - 0.45f));
 		ball[l].r = ball[l].back ? 1.0f / r : r;
-		ball[l].gap = ball[l].back ? 42.0f : step_ms() * (far ? 16.0f : (float)(2 + (int)(2.5f * vw.lane[l].lfo)));
+		ball[l].gap = ball[l].back ? 42.0f : step_ms() * (float)(2 + (int)(2.5f * vw.lane[l].lfo));
 		ball[l].v = ball[l].back ? 0.35f : 1.0f;
 		ball[l].wait = 0.0f;
 		ball[l].n = 0;
@@ -339,6 +338,7 @@ static void hands_patch(float *c)
 	c[CP_TONE] = clamp01(0.28f + 0.30f * f1s + 0.24f * (vw.lane[1].lfo - 0.5f));
 	c[CP_LENGTH] = clamp01(0.45f - 0.25f * f1s);
 	c[CP_PAN] = 0.5f + 0.22f * (vw.lane[0].lfo - 0.5f);
+	gl_harp_nail(0.0f);
 }
 
 /* ================================================================ 5: thumb pianos, between the skins
@@ -616,6 +616,151 @@ static void adding_patch(float *c)
 	c[CP_PAN] = 0.5f + 0.20f * (vw.lane[0].lfo - vw.lane[1].lfo);
 }
 
+/* ================================================================ 17: strums that fall
+ * Between slow strums and bouncing, for the harbor that is both: a chord that is let fall like a ball. 1/2: Doom's strum and its
+ * answer, and the last string of each goes on, struck again and again, each gap shorter. x1: the whole strum falls: each time it
+ * lands it is two strings shorter, until one is left. x2: bouncing's three balls, each landing first as a strum of three.
+ * F1 does what it does to the one that is nearer; Doom's high loop is there up to x1. Harp, plucked harder at each stop: at x4 it is a koto. */
+static const lane_def FALLS[QD_LANES] = {
+	{14, 1, 50, 8, 7, 8, 0.00f, 0.00f, 0.78f, 0, 0},
+	{14, 1, 62, 8, 8, 8, 0.22f, 0.52f, 0.66f, 0, 0},
+	{14, 1, 79, 5, 10, 8, 0.50f, 0.83f, 0.54f, 0.50f, 0.95f},
+};
+static struct {
+	uint8_t live, how, all, n, i, landed, down, back;       /* how: at which stop it began, 1 to 3; the strings of its first strum, of this one, and the next */
+	int8_t t, dir;
+	int drops;
+	float gap, roll, spent, wait, r, v;
+} fall[QD_LANES];
+static int between(void) { return vw.stop < 0 ? 1 : vw.stop == 0 ? 2 : 3; }
+static void falls_rolled(void)
+{
+	for (int l = 0; l < QD_LANES; l++)
+		fall[l].live = 0, fall[l].drops = 0;
+}
+static void let_fall(int l, int how)
+{
+	const int d = fall[l].drops++ % 14;
+	const float w = vw.lane[l].lfo, odd = lp[l].odd[d], r = 0.72f + 0.13f * lp[l].when[d];
+	if (d == 13)
+		drift(l);
+	fall[l].how = (uint8_t)how;
+	fall[l].back = 0;
+	fall[l].r = r;
+	fall[l].v = 1.0f;
+	if (how < 3) {
+		const int most = l ? 5 : 8, strings = (l ? 3 : 5) + (int)(3.4f * w);
+		fall[l].all = (uint8_t)(strings > most ? most : strings);
+		fall[l].down = lp[l].odd[d % 8] < 0.33f ? !l : l;
+		fall[l].gap = step_ms() * (float)(how == 1 ? 1 + (int)(1.5f * w) : 2 + (int)(2.5f * w));
+		fall[l].roll = how == 1 ? step_ms() * (1.6f + 3.2f * w + 1.6f * (1.0f - f1s)) / (float)fall[l].all : 0.7f * fall[l].gap / (float)fall[l].all;
+	} else {
+		fall[l].t = l == 0 && d % 4 == 0 ? ROOT : lp[l].tone[d];
+		fall[l].dir = fall[l].t == ROOT || odd < 0.45f ? 0 : odd < 0.75f ? 1 : -1;
+		fall[l].back = guest.on == FAST(9) || (f1s > 0.55f && lp[l].odd[(d + 5) % 14] < 0.9f * (f1s - 0.45f));
+		fall[l].all = fall[l].back ? 1 : 3;
+		fall[l].down = 0;
+		fall[l].r = fall[l].back ? 1.0f / r : r;
+		fall[l].gap = fall[l].back ? 42.0f : step_ms() * (float)(2 + (int)(2.5f * w));
+		fall[l].v = fall[l].back ? 0.35f : 1.0f;
+		fall[l].roll = 0.18f * fall[l].gap;
+	}
+	fall[l].n = fall[l].all;
+	fall[l].i = fall[l].landed = 0;
+	fall[l].spent = fall[l].wait = 0.0f;
+	fall[l].live = 1;
+	vw.lane[l].starts++;
+	for (int s = 0; s < 14; s++)
+		vw.lane[l].on[s] = 2;
+}
+static void one_string(int l)
+{
+	const int how = fall[l].how, n = fall[l].n, i = fall[l].i, all = fall[l].all, last = i + 1 == n;
+	const float x = n > 1 ? (float)i / (float)(n - 1) : 1.0f, up = fall[l].down ? 1.0f - x : x;
+	int t, base, at;
+	if (how < 3) {
+		at = fall[l].down ? n - 1 - i : all - n + i;
+		t = l ? at : at - 1;            /* (the root, then the chord from there up) */
+		base = FALLS[l].base;
+	} else {
+		const int up_ = fall[l].dir * (fall[l].landed / 2);
+		t = fall[l].t + up_;
+		t = (t < 0 ? -t : t) - (n - 1 - i);
+		t = t < 0 ? ROOT : t;
+		base = BALLS[l].base;
+		at = fall[l].landed ? fall[l].landed + 2 : i;
+	}
+	const int note = tone_note(base, t);
+	vw.lane[l].pos = (uint8_t)at;
+	vw.lane[l].note[at] = (uint8_t)note;
+	vw.lane[l].on[at] = 1;
+	on(l, note, velocity(l, fall[l].v * (n > 1 ? 0.68f + 0.32f * up : 1.0f)), (int)(last ? 0.6f * fall[l].gap : 4.0f * fall[l].roll));
+	if (!last) {
+		const float g = fall[l].roll * (how > 1 ? 1.0f : fall[l].down ? 0.75f + 0.5f * x : 1.30f - 0.60f * x);
+		fall[l].wait += g;
+		fall[l].spent += g;
+		fall[l].i++;
+		return;
+	}
+	/* it has landed. (1/2: the strum takes its own time, and its last string falls from there) */
+	if (how == 1 && !fall[l].landed)
+		cast(as_one(chr.now), 0, 300);
+	fall[l].wait += fall[l].gap - (how == 1 ? 0.0f : fall[l].spent);
+	fall[l].gap *= fall[l].r;
+	fall[l].roll *= fall[l].r;
+	fall[l].v *= fall[l].back ? 1.12f : 0.87f;
+	fall[l].v = fall[l].v > 1.0f ? 1.0f : fall[l].v;
+	fall[l].n = (uint8_t)(how == 2 && n > 3 ? n - 2 : 1);
+	fall[l].i = 0;
+	fall[l].spent = 0.0f;
+	fall[l].landed++;
+	if (fall[l].landed >= 11 || fall[l].gap < 34.0f || (fall[l].back && fall[l].gap > 4.0f * step_ms())) {
+		fall[l].live = 0;
+		cast(as_one(chr.now), 0, 200);
+	}
+}
+static void falls_step(uint32_t k)
+{
+	const int how = between();
+	for (int l = 0; l < QD_LANES; l++) {
+		if (l == 2 && how < 3)
+			break;
+		const uint32_t every = how == 1 ? f1s < 0.25f ? 32u : f1s < 0.72f ? 16u : 8u : EVERY[l] * (f1s < 0.35f ? 2u : 1u);
+		if (k % every == (how == 1 && l ? every / 2u : 0u) && vw.lane[l].level >= 0.02f)
+			let_fall(l, how);
+	}
+	if (how == 3 || k % 3u)
+		return;
+	const int s = (int)(k / 3u % 5u);
+	vw.lane[2].pos = (uint8_t)s;
+	vw.lane[2].starts += s == 0;
+	if (s == 0 && k)
+		drift(2);
+	for (int i = 0; i < 14; i++)
+		vw.lane[2].on[i] = i > 4 ? 0 : lp[2].when[i] <= dens(2) && vw.lane[2].level >= 0.02f ? 1 : 2;
+	if (vw.lane[2].on[s] == 1)
+		on(2, tone_note(79, lp[2].tone[s]), velocity(2, 0.75f + 0.25f * lp[2].odd[s]), (int)(step_ms() * 1.5f));
+}
+static void falls_tick(uint32_t inc)
+{
+	(void)inc;
+	for (int l = 0; l < QD_LANES; l++) {
+		if (!fall[l].live)
+			continue;
+		if (fall[l].wait <= 0.0f)
+			one_string(l);
+		fall[l].wait -= 1.0f;
+	}
+}
+static void falls_patch(float *c)
+{
+	const float u = 0.25f * (float)between();
+	c[CP_TONE] = clamp01(0.28f + 0.02f * u + (0.30f + 0.05f * u) * f1s + 0.24f * (vw.lane[1].lfo - 0.5f));
+	c[CP_LENGTH] = clamp01(0.45f - 0.05f * u - (0.25f - 0.03f * u) * f1s + 0.20f * u * (vw.lane[2].lfo - 0.5f));
+	c[CP_PAN] = 0.5f + 0.23f * (vw.lane[0].lfo - 0.5f);
+	gl_harp_nail(u);
+}
+
 #define OWN_OF(n, voice, level, chr, echo, verb) {voice, level, chr, echo, verb, OWN_LINES[n], own_rolled, own_step, own_tick, own_patch}
 const preset_def ARP[QD_PRESETS] = {
 	{GV_SEQ, 0.80f, 0.5f, 0.48f, 0.42f, LOOPS, loops_rolled, loops_step, 0, loops_patch},
@@ -630,4 +775,5 @@ const preset_def ARP[QD_PRESETS] = {
 	{GV_EP, 0.62f, 0.6f, 0.40f, 0.35f, RELAY, relay_rolled, relay_step, 0, relay_patch},
 	OWN_OF(7, GV_GUITAR, 0.88f, 0.4f, 0.25f, 0.25f),
 	{GV_PIANO, 0.70f, 0.4f, 0.35f, 0.40f, ADDING, adding_rolled, adding_step, 0, adding_patch},
+	{GV_HARP, 0.74f, 0.5f, 0.41f, 0.50f, FALLS, falls_rolled, falls_step, falls_tick, falls_patch},
 };
