@@ -36,6 +36,21 @@ What a part can say, all of it optional:
 
 Kits: Glag's Kit in its 15 tunings (Glag, Cumbia Bell, Brush Boom, Brush Comb, Brush Comb Wet, Drill Shimmer, Soggy, Chip Vespers, String Drum Mass, Rungler Rain, Bead Machine, 1-bit Funeral, Rule of Three, Lich Canvas, Brush Ring), Lite Kit, Brushes, Pulse, the 14 light kits of `kits.c`, and eight tiny ones that are new here (`TINY[]` in `kits.c`), made from sounds `kits.c` already has.
 
+## Tiny hits with a pitch, and players made of what just played
+
+`firmware/quadrants/tune_hits.h` (in side A's `tuner.patch`) gives Glag sixteen more voices, on both tuning pages only (`TN_HITS`, set in `qd_glag.c`). They go through its channels like any other voice.
+
+| Voice | Points for one note at a time | |
+| --- | --- | --- |
+| Tiny skin, bar, low drum, triangle, chip, 1-bit | 1.5 to 2.2 | `kits.c`'s tiny sounds and TINY's ideas (the drum kits by Lich), played on a pitch |
+| Tiny drop, iron, beads, rungler | 0.9 to 3.1 | The same, with a loose pitch |
+| Tiny bell, string, breath, gendy | 3.6 to 5.0 | Breath and gendy are held as long as the note |
+| Caught notes | 6.9 | A wave of the last 0.34 s heard, once per period of the note. 8 KB |
+| Caught kit | 5.2 | Kick, snare and hats made of the same |
+| Grains | 4.2 | Glag's own, reading the last 4 s. On the SP-1 it reads Glag's echo tape; the page has a tape of its own for it |
+
+The points are the page's averages over the 44 parts of side C that all of them can play; Glag's Marimba takes 1.9 there and its Kalimba 1.5. The catchers never hear themselves (`hits_own()`), keep the last sound while nothing plays, and start with a breath of noise. None of it has run on an SP-1.
+
 ## What the firmware needs for a line
 
 - A name, `lv`, `oct`, `tone`, `len`, `echo`, `room`, `chr`: numbers in the harbor's and presets' tables. If two harbors share a preset, the harbor needs its own row.

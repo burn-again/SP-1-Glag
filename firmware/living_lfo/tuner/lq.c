@@ -13,6 +13,7 @@ void gl_tune_wipe(void);
 float gl_tune_seen(int c);
 int gl_tune_units(int ch);
 int lq_ready(int c, int v);
+extern float gl_heard_in[12];            /* (tune_hits.h: what plays outside this Glag) */
 void drum_bus(int l, float left, float right, float echo, float verb);
 void drums_mix(float *hl, float *hr, float *e, float *v);
 void drums_init(uint32_t seed);
@@ -94,8 +95,8 @@ static int owner(int g)                 /* who plays for part g: itself, or the 
 	const int i = T[g].inst;
 	return i >= I_WITH && i < I_WITH + LG_N && T[i - I_WITH].inst < I_WITH ? i - I_WITH : g;
 }
-static int is_kit(int v) { return v == GV_KIT || v == GV_LITEKIT || v == GV_BRUSH || v == GV_PULSE; }
-static int kit_voice(int k) { return k < 20 ? GV_KIT : k == 20 ? GV_LITEKIT : k == 21 ? GV_BRUSH : k == 22 ? GV_PULSE : -1; }
+static int is_kit(int v) { return v == GV_KIT || v == GV_LITEKIT || v == GV_BRUSH || v == GV_PULSE || v == GV_CAUGHTKIT; }
+static int kit_voice(int k) { return k < 20 ? GV_KIT : k == 20 ? GV_LITEKIT : k == 21 ? GV_BRUSH : k == 22 ? GV_PULSE : k == 23 ? GV_CAUGHTKIT : -1; }
 static int voice_of(const part *p) { return p->inst < 0 ? -1 : p->inst < I_AIR ? p->inst : p->inst >= I_KIT && p->inst < I_WITH ? kit_voice(p->inst - I_KIT) : -1; }
 /* it and whoever is with it are all to be silent: then what still rings goes too */
 static int hushed(int o)
@@ -209,7 +210,7 @@ static void begin_(held_t *h)
 /* what has to be held to be heard at all */
 static int slow_(int v)
 {
-	static const uint8_t S[] = {GV_PAD, GV_DRONE, GV_FLUTE, GV_SWELL, GV_SHIMMER, GV_TAILS, GV_STRINGS, GV_SUPER, GV_RIBBON, GV_BREATH, GV_CHOIR, GV_TRUMPET, GV_SAX, GV_CELLO, GV_PROPHET};
+	static const uint8_t S[] = {GV_PAD, GV_DRONE, GV_FLUTE, GV_SWELL, GV_SHIMMER, GV_TAILS, GV_STRINGS, GV_SUPER, GV_RIBBON, GV_BREATH, GV_CHOIR, GV_TRUMPET, GV_SAX, GV_CELLO, GV_PROPHET, GV_TINY_BREATH, GV_TINY_GENDY, GV_CAUGHT};
 	for (unsigned i = 0; i < sizeof S; i++)
 		if (S[i] == v)
 			return 1;
@@ -280,7 +281,7 @@ static void struck(int g, int role, int soft, float vel, float ring)
 		h.vel = h.vel > 0.98f ? 0.98f : h.vel;
 		gl_kit_hit(p->ch, &h);
 	} else {
-		static const uint8_t N[3][4][2] = {{{36, 36}, {38, 37}, {42, 42}, {46, 46}}, {{36, 36}, {38, 40}, {42, 42}, {46, 46}}, {{36, 36}, {38, 38}, {42, 42}, {46, 46}}};
+		static const uint8_t N[4][4][2] = {{{36, 36}, {38, 37}, {42, 42}, {46, 46}}, {{36, 36}, {38, 40}, {42, 42}, {46, 46}}, {{36, 36}, {38, 38}, {42, 42}, {46, 46}}, {{36, 36}, {38, 37}, {42, 42}, {46, 46}}};
 		const int n = N[kit - 20][role == 2 && ring > 1.2f ? 3 : role][soft], v = (int)(118.0f * vel * (soft ? 0.7f : 1.0f));
 		gl_midi_note(p->ch, n, v < 1 ? 1 : v);
 		gl_midi_note(p->ch, n, 0);
@@ -701,7 +702,8 @@ static void shares_ms(void)
 
 /* ---- the page's side ---- */
 
-static float out[960];
+static float out[960], heard[960];      /* (heard: v23's own sound, for the players that catch what they hear) */
+EXPORT float *lq_heard(void) { return heard; }
 EXPORT float *lq_ev(void) { return lt_ev; }
 EXPORT float *lq_ctl(void) { return lt_ctl; }
 EXPORT float *lq_space(void) { return lt_space; }
@@ -930,6 +932,10 @@ EXPORT float *lq_tick(int evn)
 					h->on = 0;
 			} else if (--h->left <= 0)
 				end_(h);
+		}
+		for (int i = 0; i < 12; i++) {
+			const float *x = &heard[96 * ms + 8 * i];
+			gl_heard_in[i] = 0.25f * (x[0] + x[1] + x[2] + x[3] + x[4] + x[5] + x[6] + x[7]);
 		}
 		gl_render(pcm, GL_SUB, 1.0f);
 		if (ms & 1)

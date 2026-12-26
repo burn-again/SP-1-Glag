@@ -20,6 +20,8 @@ When the last part of v23's own goes, its chorus, delay, reverb and tape stop, a
 
 v23 has a governor that drops layers by its own estimate of the load. With parts let go it would count too few and bring layers back, so it then follows what it did in that harbor with everything there (`lt_shed.h`).
 
+The tiny hits with a pitch, Caught notes, the Caught kit and Grains are Glag voices added for the pages: see `firmware/quadrants/tuner/README.md`. The catchers hear v23's sound as well (`lq_heard()`, filled by `core.js`). `-DNEW` makes `t/dials.c` and `t/reach.c` measure only those, and `-DNEW='33, 59'` makes `t/match.c` measure those numbers and the Caught kit.
+
 ## Slim copies
 
 Everything here runs at half v23's rate (24 kHz), in `slim/ls24.h` and `lt_slim.h`. The notes, envelopes, sweeps and levels are v23's.

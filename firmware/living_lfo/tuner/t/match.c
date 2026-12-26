@@ -1,7 +1,18 @@
 /* match SECONDS H: harbor H at x1: each part of v23's alone, and every instrument on the same notes: loudness */
 #include "duo.h"
 #include <time.h>
+#ifdef NEW                              /* (only those added last) */
+static const int VO[] = {NEW, -1};
+#else
 static const int VO[] = {3, 10, 42, 27, 23, 4, 40, 6, 28, 1, 11, 22, 32, 12, 43, 7, 34, 36, 29, 16, 37, 31, 8, 18, 30, 17, 13, 14, 9, 19, 0, 44, 2, 38, 5, 20, 21, 35, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, -1};
+#endif
+#ifdef NEW
+#define KITS 1
+#define KIT(i) 223
+#else
+#define KITS 41
+#define KIT(i) (200 + ((i) < 15 ? (i) : (i) < 19 ? 5 + (i) : 11 + (i)))
+#endif
 int main(int c, char **v)
 {
 	const int s = atoi(v[1]), h = atoi(v[2]), only = c > 3 ? atoi(v[3]) : -1;
@@ -25,6 +36,7 @@ int main(int c, char **v)
 		at(h);
 		const float *p = lc_tick();
 		keep(&K[t]);
+		memcpy(K[t].out, p, sizeof K[t].out);
 		if (t >= w0) loud1(&l, p, 480);
 		for (int i = 0; i < lt_evn; i++) { const float *e = &lt_ev[LT_EVW * i]; const int g = (int)e[2], k = (int)e[1]; if (k != LE_OFF && k != LE_GOFF && k != LE_CHORD) { have[g]++; if (na[g] < 20000) amp[g][na[g]++] = e[4]; } }
 		if (t >= w0) { pad += lt_ctl[LC_PAD]; npad++; }
@@ -51,7 +63,7 @@ int main(int c, char **v)
 		for (int i = 0; ; i++) {
 			int in;
 			if (cp) { if (i) break; in = 400; }
-			else if (kit) { if (i >= 40) break; in = 200 + (i < 15 ? i : i < 18 ? 5 + i : 12 + i); }
+			else if (kit) { if (i >= KITS) break; in = KIT(i); }
 			else { if (VO[i] < 0) break; in = VO[i]; }
 			for (int k = 0; k < LG_N; k++) q_set(k, 0, -1.0f);
 			q_init(5u);

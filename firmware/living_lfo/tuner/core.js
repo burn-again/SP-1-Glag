@@ -5,7 +5,7 @@ class TCore {
     this.lm = (p, n) => new F(l.memory.buffer, p, n); this.qm = (p, n) => new F(q.memory.buffer, p, n);
     q.lq_init(7); l.lc_look(1);
     this.lev = this.lm(l.lc_ev(), 256 * 9); this.lctl = this.lm(l.lc_ctl(), 160); this.lsp = this.lm(l.lc_space(), 6);
-    this.qev = this.qm(q.lq_ev(), 256 * 9); this.qctl = this.qm(q.lq_ctl(), 160); this.qsp = this.qm(q.lq_space(), 6); this.qles = this.qm(q.lq_les(), 48);
+    this.qev = this.qm(q.lq_ev(), 256 * 9); this.qctl = this.qm(q.lq_ctl(), 160); this.qsp = this.qm(q.lq_space(), 6); this.qles = this.qm(q.lq_les(), 48); this.qheard = this.qm(q.lq_heard(), 960);
     this.ratio = 48000 / o.rate; this.f = new F(16384); this.r = this.n = this.pos = this.since = this.tail = this.time = this.lk = 0; this.g = 0; this.vol = o.vol; this.on = 0; this.h = 0; this.ev = [];
     this.in = Array(17).fill(-1); this.held = []; this.last = {}; this.chord = null; this.add = []; this.nid = 0;
     for (const m of o.first) this.cmd(m);
@@ -79,7 +79,7 @@ class TCore {
   tick(out, at, mask) {
     const l = this.l, q = this.q, c = [8, 4, 2, 1].map((b) => this.h & b ? 1 : 0);
     l.lw_faders(...c);
-    const a = this.lm(l.lc_tick(), 960), n = l.lc_evn();
+    const a = this.lm(l.lc_tick(), 960), n = l.lc_evn(); this.qheard.set(a);
     for (let i = 0; i < 9 * n; i++) this.ev.push(this.lev[i]);
     for (let i = 0; i < n; i++) this.ev[this.ev.length - 9 * (n - i)] = this.time + this.lev[9 * i] / 48000;
     for (let i = 0; i < n; i++) this.know(Array.from(this.lev.subarray(9 * i, 9 * i + 9)), this.time);

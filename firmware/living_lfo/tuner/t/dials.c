@@ -1,7 +1,11 @@
 /* dials A OF: which dials change what each instrument plays: every A-th of OF. A line (1110's), a slow line (1001's), a pad's chords (1010's), a kit (1110's); 12 s */
 #include "duo.h"
+#ifdef NEW                              /* (only those added last) */
+static const int VO[] = {33, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 223, -1};
+#else
 static const int VO[] = {3, 10, 42, 27, 23, 4, 40, 6, 28, 1, 11, 22, 32, 12, 43, 7, 34, 36, 29, 16, 37, 31, 8, 18, 30, 17, 13, 14, 9, 19, 0, 44, 2, 38, 5, 20, 21, 35, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111,
 	200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 220, 221, 222, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, -1};
+#endif
 /* bit, field, value */
 static const float D[][3] = {{1, 5, -0.6f}, {1, 5, 0.6f}, {2, 6, -0.6f}, {2, 6, 0.6f}, {4, 7, 0.6f}, {8, 8, 0.6f}, {16, 9, 0.0f}, {16, 9, 1.0f}, {32, 4, -1}, {64, 11, 1}, {128, 10, 1}, {256, 2, 500}, {256, 3, 800}};
 int main(int c, char **v)
@@ -13,8 +17,11 @@ int main(int c, char **v)
 	static const float REF[4] = {0.133f, 0.25f, 0.86f, 0.75f};
 	for (int k = 0; k < 4; k++) {
 		K[k] = malloc(sizeof(tick_t) * (size_t)nt);
-		lw_time_set(1.0f); lc_init(7u + (unsigned)HG[k][0]); lc_quiet(1);
-		for (int t = -1500; t < nt; t++) { at(HG[k][0]); lc_tick(); if (t >= 0) keep(&K[k][t]); }
+		lw_time_set(1.0f); lc_init(7u + (unsigned)HG[k][0]);
+#ifndef NEW
+		lc_quiet(1);
+#endif
+		for (int t = -1500; t < nt; t++) { at(HG[k][0]); const float *w = lc_tick(); if (t >= 0) { keep(&K[k][t]); memcpy(K[k][t].out, w, sizeof K[k][t].out); } }
 		if (!A) { int n = 0; for (int t = 0; t < nt; t++) for (int i = 0; i < K[k][t].n; i++) n += (int)K[k][t].ev[9 * i + 2] == HG[k][1] && K[k][t].ev[9 * i + 1] != LE_OFF; fprintf(stderr, "%d: %d events\n", HG[k][0], n); }
 	}
 	static float a[1200 * 960];

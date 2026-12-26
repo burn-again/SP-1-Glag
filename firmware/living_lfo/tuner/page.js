@@ -3,14 +3,14 @@ const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
 const KEYS = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"], STOPS = [[-3, "1/8"], [-2, "1/4"], [-1, "1/2"], [0, "x1"], [1, "x2"], [2, "x4"], [3, "x8"]];
 
 /* ---- who can play (as in side A's tuner) ---- */
-const VOICE = ["Pad", "Bells", "Bass", "Piano", "Marimba", "Drone", "Kalimba", "Flute", "Arp", "Swell", "EP", "Gong", "Pizz", "Shimmer", "Tails", "Pulse", "Strings", "Glow", "Seq", "Super", "Ribbon", "Funk", "Harp", "Harpsichord", "Kit", "Lite Kit", "Perc", "Organ", "Music Box", "Breath", "Chip", "Choir", "Koto", "Grains", "Trumpet", "Timpani", "Sax", "Cello", "Upright", "Haze", "Vibes", "Brushes", "Rhodes", "Guitar", "Prophet"];
-const LONG = { 2: "Bass, one note at a time", 8: "Arp synth", 10: "EP, electric piano", 12: "Pizz, plucked strings", 18: "Seq, sequencer", 19: "Super, wide saws", 20: "Ribbon, one note at a time", 21: "Funk, one note at a time", 38: "Upright bass" };
+const VOICE = ["Pad", "Bells", "Bass", "Piano", "Marimba", "Drone", "Kalimba", "Flute", "Arp", "Swell", "EP", "Gong", "Pizz", "Shimmer", "Tails", "Pulse", "Strings", "Glow", "Seq", "Super", "Ribbon", "Funk", "Harp", "Harpsichord", "Kit", "Lite Kit", "Perc", "Organ", "Music Box", "Breath", "Chip", "Choir", "Koto", "Grains", "Trumpet", "Timpani", "Sax", "Cello", "Upright", "Haze", "Vibes", "Brushes", "Rhodes", "Guitar", "Prophet", "Tiny skin", "Tiny bar", "Tiny bell", "Tiny iron", "Tiny string", "Tiny low drum", "Tiny triangle", "Tiny drop", "Tiny breath", "Tiny beads", "Tiny 1-bit", "Tiny chip", "Tiny rungler", "Tiny gendy", "Caught notes"];
+const LONG = { 2: "Bass, one note at a time", 8: "Arp synth", 10: "EP, electric piano", 12: "Pizz, plucked strings", 18: "Seq, sequencer", 19: "Super, wide saws", 20: "Ribbon, one note at a time", 21: "Funk, one note at a time", 38: "Upright bass", 33: "Grains, bits of the last seconds", 51: "Tiny triangle, NES", 55: "Tiny 1-bit, a clank", 57: "Tiny rungler, rough", 58: "Tiny gendy, held", 53: "Tiny breath, held", 59: "Caught notes, the sound just heard" };
 const AIR = ["", "Hum", "Bowed iron", "Light choir", "Turning wind", "Wandering wave", "Dub chords", "Melodica", "Tape flutes", "Low bows", "Rubbed glass", "Overtones"];
-const GROUPS = [["Keys and mallets", [3, 10, 42, 27, 23, 4, 40, 6, 28, 1, 11]], ["Plucked", [22, 32, 12, 43]], ["Wind and brass", [7, 34, 36, 29]], ["Bows and voices", [16, 37, 31]], ["Synths", [8, 18, 30, 17, 13, 14, 9, 19, 0, 44]], ["Low", [2, 38, 5, 20, 21, 35]]];
-const KIT = { 0: "Glag", 1: "Cumbia Bell", 2: "Brush Boom", 3: "Brush Comb", 4: "Brush Comb Wet", 5: "Drill Shimmer", 6: "Soggy", 7: "Chip Vespers", 8: "String Drum Mass", 9: "Rungler Rain", 10: "Bead Machine", 11: "1-bit Funeral", 12: "Rule of Three", 13: "Lich Canvas", 14: "Brush Ring", 20: "Lite Kit", 21: "Brushes", 22: "Pulse",
+const GROUPS = [["Keys and mallets", [3, 10, 42, 27, 23, 4, 40, 6, 28, 1, 11]], ["Plucked", [22, 32, 12, 43]], ["Wind and brass", [7, 34, 36, 29]], ["Bows and voices", [16, 37, 31]], ["Synths", [8, 18, 30, 17, 13, 14, 9, 19, 0, 44]], ["Low", [2, 38, 5, 20, 21, 35]], ["Tiny hits, with a pitch", [45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58]], ["Made of what just played", [59, 33]]];
+const KIT = { 0: "Glag", 1: "Cumbia Bell", 2: "Brush Boom", 3: "Brush Comb", 4: "Brush Comb Wet", 5: "Drill Shimmer", 6: "Soggy", 7: "Chip Vespers", 8: "String Drum Mass", 9: "Rungler Rain", 10: "Bead Machine", 11: "1-bit Funeral", 12: "Rule of Three", 13: "Lich Canvas", 14: "Brush Ring", 20: "Lite Kit", 21: "Brushes", 22: "Pulse", 23: "Caught kit",
   30: "Skins between bells", 31: "Rungler", 32: "Shaped noise", 33: "Cells", 34: "Hands on skins", 35: "Clean machine", 36: "Drops of water", 37: "Iron", 38: "Breath kit", 39: "One low drum", 40: "Ticks", 41: "Landings", 42: "Bells and tambourine", 43: "Raked strings",
   44: "Tiny canvas", 45: "Tiny string drums", 46: "Tiny 1-bit", 47: "Tiny beads", 48: "Tiny brushes", 49: "Tiny drill", 50: "Tiny felt", 51: "Tiny gendy" };
-const KITS = [["Quadrants’ light drums", up(14).map((i) => 30 + i)], ["Tiny versions of Glag’s kits", up(8).map((i) => 44 + i)], ["Glag’s Kit, 15 tunings", up(15)], ["Glag’s other drums", [20, 21, 22]]];
+const KITS = [["Quadrants’ light drums", up(14).map((i) => 30 + i)], ["Tiny versions of Glag’s kits", up(8).map((i) => 44 + i)], ["Glag’s Kit, 15 tunings", up(15)], ["Glag’s other drums", [20, 21, 22]], ["Made of what just played", [23]]];
 const ROT = ["As written", "One place on: the kick’s rhythm on the snare", "Two places on: the kick’s rhythm on the hats"];
 const OWN = -1, AIR0 = 100, KIT0 = 200, WITH = 300, COPY = 400, SLIM = 500;      /* COPY: a noise's slim copy, SLIM: any other part's */
 
@@ -402,8 +402,10 @@ function points() { for (const t of cardsOf(set)) { const o = withOf(heard(set, 
 const any = (l) => l[Math.floor(Math.random() * l.length)], free = (t) => !locks[set + "." + t.g];
 /* Glag's own version of the instrument first; then by how far it is from v23's sound (measured), what it costs and how much it would have to be lifted. No bells or
  * cowbells for drums unasked */
-const DEEP = [2, 38, 5, 21, 17, 3, 37, 16, 27, 18, 44, 14, 42, 10, 9];
-const score = (t, i) => 0.6 * (t.far[i] === undefined ? 40 : t.far[i]) + 1.1 * price(t, i) + (fixOf(t, i) >= 13.9 ? 8 : 0) - (t.like.includes(i) ? 14 - 3 * t.like.indexOf(i) : 0) - (t.g === 0 && isAir(i) ? 12 : 0) + ([1, 30, 42].includes(i - KIT0) ? 20 : 0) + (isKit(i) && !isLight(i) ? 8 : 0) + (t.t === "bass" && !DEEP.includes(i) ? 15 : 0);
+const DEEP = [2, 38, 5, 21, 17, 3, 37, 16, 27, 18, 44, 14, 42, 10, 9, 49, 50, 51, 58];
+/* (not given unasked: those whose pitch is loose, and what is made of the others' sound) */
+const ODD = [33, 48, 52, 54, 57, 59, KIT0 + 23];
+const score = (t, i) => 0.6 * (t.far[i] === undefined ? 40 : t.far[i]) + 1.1 * price(t, i) + (fixOf(t, i) >= 13.9 ? 8 : 0) - (t.like.includes(i) ? 14 - 3 * t.like.indexOf(i) : 0) - (t.g === 0 && isAir(i) ? 12 : 0) + ([1, 30, 42].includes(i - KIT0) ? 20 : 0) + (isKit(i) && !isLight(i) ? 8 : 0) + (t.t === "bass" && !DEEP.includes(i) ? 15 : 0) + (ODD.includes(i) ? 12 : 0);
 const wants = (h, t, get) => Object.keys(t.fix).map(Number).filter((i) => !cant(h, t.g, i, get)).sort((a, b) => score(t, a) - score(t, b));
 function standins(h, roll, keep) {
   const L = {}; for (const t of H[h].parts) L[t.g] = keep(t) ? part(h, t.g) : { ...ZERO };

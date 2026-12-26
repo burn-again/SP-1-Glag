@@ -7,7 +7,7 @@
 #include <dlfcn.h>
 #include "../lt.h"
 float *lc_tick(void); void lc_init(uint32_t); void lw_faders(float, float, float, float); void lw_time_set(float); float *lc_seen(void); float *lc_les(void); void lc_part(int, int, float); void lc_quiet(int); void lc_wipe(void); void lw_play(int); void lc_look(int);
-static float *(*q_ev)(void), *(*q_ctl)(void), *(*q_space)(void), *(*q_les)(void), *(*q_tick)(int), *(*q_seen)(void), (*q_cost)(int);
+static float *(*q_ev)(void), *(*q_ctl)(void), *(*q_space)(void), *(*q_les)(void), *(*q_tick)(int), *(*q_seen)(void), *(*q_heard)(void), (*q_cost)(int);
 static void (*q_init)(uint32_t), (*q_world)(int, float), (*q_wipe)(void), (*q_cost0)(void);
 static int (*q_set)(int, int, float), (*q_busy)(void), (*q_ch)(int);
 #define G(p, n) (*(void **)&p = dlsym(so, n))
@@ -15,11 +15,11 @@ static void duo(void)
 {
 	void *so = dlopen("./build/lq.so", RTLD_NOW | RTLD_LOCAL);
 	if (!so) { puts(dlerror()); exit(1); }
-	G(q_ev, "lq_ev"); G(q_ctl, "lq_ctl"); G(q_space, "lq_space"); G(q_les, "lq_les"); G(q_tick, "lq_tick"); G(q_seen, "lq_seen"); G(q_cost, "lq_cost"); G(q_init, "lq_init"); G(q_world, "lq_world"); G(q_wipe, "lq_wipe"); G(q_cost0, "lq_cost_begin"); G(q_set, "lq_set"); G(q_busy, "lq_busy"); G(q_ch, "lq_channel");
+	G(q_ev, "lq_ev"); G(q_ctl, "lq_ctl"); G(q_space, "lq_space"); G(q_les, "lq_les"); G(q_tick, "lq_tick"); G(q_seen, "lq_seen"); G(q_heard, "lq_heard"); G(q_cost, "lq_cost"); G(q_init, "lq_init"); G(q_world, "lq_world"); G(q_wipe, "lq_wipe"); G(q_cost0, "lq_cost_begin"); G(q_set, "lq_set"); G(q_busy, "lq_busy"); G(q_ch, "lq_channel");
 }
 static void at(int h) { lw_faders((float)(h >> 3 & 1), (float)(h >> 2 & 1), (float)(h >> 1 & 1), (float)(h & 1)); }
 /* a tick of v23's, kept */
-typedef struct { int n; float ev[96 * LT_EVW], ctl[10 * LC_N], space[6]; } tick_t;
+typedef struct { int n; float ev[96 * LT_EVW], ctl[10 * LC_N], space[6], out[960]; } tick_t;   /* (out: v23's sound, for the players that catch what they hear) */
 static void keep(tick_t *t)
 {
 	t->n = lt_evn > 96 ? 96 : lt_evn;
@@ -32,6 +32,7 @@ static float *give(const tick_t *t)
 	memcpy(q_ev(), t->ev, sizeof(float) * (size_t)(t->n * LT_EVW));
 	memcpy(q_ctl(), t->ctl, sizeof t->ctl);
 	memcpy(q_space(), t->space, sizeof t->space);
+	memcpy(q_heard(), t->out, sizeof t->out);
 	return q_tick(t->n);
 }
 /* BS.1770's weighting, blocks of 0.4 s every 0.1, gated at -70 and 20 under */

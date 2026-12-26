@@ -1,8 +1,12 @@
 /* reach A OF: how high each instrument reaches as it is heard (A-weighted): over that frequency is a fiftieth of it, with notes at 36, 52 and 68, or the kit's three. For the high cut's slider -> build/reach.txt.
  * reach notes: each harbor's parts, the middle of their notes and near the highest -> build/notes.txt */
 #include "duo.h"
+#ifdef NEW                              /* (only those added last) */
+static const int VO[] = {33, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 223, -1};
+#else
 static const int VO[] = {3, 10, 42, 27, 23, 4, 40, 6, 28, 1, 11, 22, 32, 12, 43, 7, 34, 36, 29, 16, 37, 31, 8, 18, 30, 17, 13, 14, 9, 19, 0, 44, 2, 38, 5, 20, 21, 35, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111,
 	200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 220, 221, 222, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, -1};
+#endif
 static double aw(double f) { const double q = f * f, r = 1.4884e8 * q * q / ((q + 424.36) * sqrt((q + 11599.29) * (q + 544496.41)) * (q + 1.4884e8)); return r * r; }
 int main(int c, char **v)
 {
@@ -20,6 +24,7 @@ int main(int c, char **v)
 	duo();
 	static tick_t K; K.space[0] = 0.3f; K.space[1] = 0.4f; K.space[2] = 3; K.space[3] = 0.1f; K.space[4] = 0.5f; K.space[5] = 90;
 	for (int i = 0; i < 10; i++) for (int k = 0; k < LC_N; k++) K.ctl[LC_N * i + k] = k == LC_OPEN || k == LC_STIR ? 0 : k == LC_PAD_OPEN ? 3.5f : 1;
+	for (int i = 0; i < 480; i++) K.out[2 * i] = K.out[2 * i + 1] = 0.2f * (float)((i % 160) - 80) / 80.0f;      /* (something to catch: a saw at 300 Hz) */
 	for (int i = atoi(v[1]); i < (int)(sizeof VO / sizeof VO[0]) - 1; i += atoi(v[2])) {
 		const int kit = VO[i] >= 200, g = kit ? LG_DRUMS : LG_BASS; printf("%d", VO[i]);
 		for (int p = 0; p < (kit ? 1 : 3); p++) {
