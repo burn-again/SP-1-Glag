@@ -22,6 +22,7 @@
 .why{font-size:14px;color:var(--sand);margin-top:6px}
 .tk h3{font-size:19px;margin:0}
 .nw{white-space:nowrap}
+.tk.out .th h2,.tk.out select{opacity:.6}.act .note{align-self:center;margin:0}
 .sm{display:none}
 @media(max-width:430px){.sm{display:inline}.lg{display:none}.bar .wrap{gap:5px}.bar .btn,.bar .pb{padding-inline:8px;font-size:14px}#mini{font-size:14px}}
 </style>
@@ -65,6 +66,7 @@
     <div class="meter" id="meter" aria-hidden="true"></div>
     <ul class="bill" id="bill"></ul>
     <p class="note" id="costs" style="margin-top:10px"></p>
+    <div class="act" id="fitrow" hidden><button class="pb" id="fit" type="button">Make it fit</button><span class="note">Leaves out what you hear the least</span></div>
   </div>
   <div class="has"><h2 id="has"></h2><p id="live" role="status"></p></div>
   <div class="quads" id="quads"></div>
@@ -97,11 +99,14 @@
     <div><dt>Untouched, it is v23</dt><dd>Until you change something, a harbor is v23’s own sound, sample for sample. The v23 button takes you back to it to compare.</dd>
     <dt>Slim copies</dt><dd>Made from v23’s own notes: the same part, swells and level, drawn a cheaper way. Most come within 1 dB of v23’s across the range you hear. They differ at the very top (above 6 kHz they are 2 to 20 dB softer), in the breath of the sax and the cello’s bow noise, which are left out, and in crackles, hats and wind, which land at other moments.</dd>
     <dt>Which are not that close</dt><dd>Off-world’s low line and melody, up to 5 dB off on some notes. Umbrella’s melody is louder now and then. Geiger’s ticks are up to 3 dB off at the slow and fast stops.</dd>
+    <dt>Which dials you see</dt><dd>Only those that do something here. Each was turned in the harbor’s full mix at x1, and one that changed nothing you could hear (under 0.7 dB) stays away. Solo a part or turn it up, and it has all of its dials. A part that doesn’t play at this tempo says where it starts.</dd>
+    <dt>When a part rests</dt><dd>Change it while it is silent and it plays its last note once more, so you hear the change now.</dd>
     <dt>Echo, room and effects</dt><dd>v23’s own six take about 165 points and run while any of v23’s own parts plays. Each can be a slim copy, one of Glag’s, or gone. Only those a harbor uses are shown. The new players always go through Glag’s echo and room; pick Glag’s for v23’s side as well and they run once for both. The slim echo and room are for listening: they need more memory than the SP-1 has left, so Glag’s are the ones to build with.</dd>
     <dt>Who can play</dt><dd>As on the SP-1: four of Glag’s instruments at once (a Glag kit is one of them), one light pad and one light kit. With more parts than that, let two share an instrument: “Together with…” in the list. Slim copies don’t count: all of them can play at once.</dd>
     <dt>Closest</dt><dd>First Glag’s own version of the instrument, where it has one. Then those that came nearest when every player played the part’s own notes and was compared with v23 for colour and for how it swells and fades. That is a measurement, so trust your ears over the order.</dd></div>
     <div><dt>Volume</dt><dd>A new player starts as loud as the part it replaces, measured on the same notes. Where that would need a great lift, it is kept quieter. Glag’s effects are set as loud as v23’s too.</dd>
     <dt>Processor load</dt><dd>v23’s own parts, the slim copies and the effects were weighed by running them on a model of the SP-1’s processor. The new players use the same model’s figures. Your SP-1 reads about 1.45 times these. The slim copies haven’t run on a real SP-1 yet.</dd>
+    <dt>Make it fit</dt><dd>Shown while a harbor is over the limit. It leaves out what you hear the least, one thing at a time, and stops as soon as it fits: an echo nobody hears, the faint parts, then the others. Locked parts stay. If leaving out can’t do it, the main parts stay and it says so. It goes by x1; faster tempos cost more.</dd>
     <dt>The note engine</dt><dd>What writes v23’s notes and moves its swells takes about 13 to 17 points by itself, and stays in every total here. Building a harbor into Quadrants may make it lighter; that isn’t counted on.</dd>
     <dt>What changes with the players</dt><dd>v23’s shading of each note: its vibrato, the stutter at fast stops, the tape’s wobble. The new players do without it; the slim copies keep it. The notes, their lengths, the pauses and the swells stay either way. With nothing of v23’s own left, a few notes left to chance fall at other moments.</dd>
     <dt>Not here</dt><dd>The faders stay at the harbor’s corner. The water between harbors isn’t covered.</dd></div>

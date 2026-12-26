@@ -18,7 +18,7 @@ let bad = 0; const ok = (n, v, x = "") => { if (!v) bad++; console.log(v ? "ok  
   ok("all fifteen read back", true);
   const back = async (c) => { await p.fill("#paste", c); await p.click("#load"); await p.waitForTimeout(400); return code(); };
   const strip = (t) => t.replace(/\|cpu=.*/, "");
-  for (const c of ["QC1|1001C|mel=slim,-3dB,lp900,oct+1,echo+0.2|bass=slim,lp80,hp30|fx=echo:glag,room:chamber,drive:fuzz*3,time:1/8.", "QC1|1001C|fx=room:none,chorus:juno,tape:none", "QC1|1001C|fx=room:bloom,drive:xor", "QC1|1001C|wind=slim,tone+0.2|mel=flute"]) { const x = strip(await back(c)); ok("same back: " + c, x === c, x); }
+  for (const c of ["QC1|1001C|mel=slim,-3dB,lp900,oct+1,echo+0.2|bass=slim,lp80,hp30|fx=echo:glag,room:chamber,drive:fuzz*3,time:1/8.", "QC1|1001C|fx=room:none,chorus:juno,tape:none", "QC1|1001C|fx=room:bloom,drive:xor", "QC1|1001C|mel=Flute,match+4.9|wind=slim,tone+0.2"]) { const x = strip(await back(c)); ok("same back: " + c, x === c, x); }
   console.log("  old:", strip(await back("QC1|1001C|wind=light copy|world=echo+0.2,room-0.1")), await p.textContent("#lmsg"));
   await b.close(); console.log(bad ? bad + " bad" : "all good");
 })();

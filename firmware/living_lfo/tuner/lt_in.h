@@ -55,12 +55,19 @@ void lt_event(int kind, int g, float a, float b, float c, float d, float e, floa
 	r[7] = e;
 	r[8] = f;
 }
+static slot lt_ln[LG_N];                /* each part's last note as it began (lt_hear) */
+static float lt_hmf, lt_hmv;            /* and the hammer's last */
+static int lt_dn1, lt_cn1;              /* a drum (its lane + 1), a crackle, that began in this millisecond */
 /* a note's level is set after note_on() returns: so it is handed on once the next thing happens */
 static void lt_flush(void)
 {
 	if (!lt_p.on)
 		return;
 	lt_p.on = 0;
+	if (sl[lt_p.i].age == lt_p.age && !lt_mute) {
+		lt_ln[lt_p.g] = sl[lt_p.i];
+		lt_ln[lt_p.g].on = 1;
+	}
 	const int now = lt_now;
 	lt_now = lt_p.at;
 	lt_event(LE_ON, lt_p.g, lt_p.midi, sl[lt_p.i].age == lt_p.age ? sl[lt_p.i].amp : lt_p.vel, lt_p.len, (float)(lt_p.age & 0xFFFFFFu), lt_p.vel, (float)lt_p.wait);
@@ -89,16 +96,20 @@ static void lt_damp(uint32_t a)
 static int lt_drum(int d, float vel)
 {
 	lt_event(LE_DRUM, LG_DRUMS, (float)d, vel, 0.0f, 0.0f, 0.0f, 0.0f);
+	lt_dn1 = lt_out[LG_DRUMS] || lt_mute || LT_NOT(d) ? 0 : d + 1;
 	return lt_out[LG_DRUMS] || lt_mute || LT_NOT(d);
 }
 static int lt_hat(int wait, float amp, int hat, int ghost)
 {
 	lt_event(LE_HAT, LG_HATS, hat ? 0.0f : ghost ? 1.0f : 2.0f, amp, 0.0f, 0.0f, 0.0f, (float)wait);
+	lt_cn1 = !(lt_out[LG_HATS] || lt_mute);
 	return lt_out[LG_HATS] || lt_mute;
 }
 static int lt_knock(float hz, float vel)
 {
 	lt_event(LE_HAMMER, LG_HAMMER, hz, vel, 0.0f, 0.0f, 0.0f, 0.0f);
+	lt_hmf = hz;
+	lt_hmv = vel;
 	return lt_out[LG_HAMMER] || lt_mute;
 }
 static inline float lt_level(int g) { return lt_any ? lt_g[g] : 1.0f; }
@@ -205,6 +216,10 @@ static void lt_start(void)
 	lt_tail0();
 	lt_begin();
 	lt_p.on = 0;
+	for (int g = 0; g < LG_N; g++)
+		lt_ln[g].on = 0;
+	lt_hmf = 0.0f;
+	lt_dn1 = lt_cn1 = 0;
 	for (int t = 0; t < PADT; t++)
 		lt_chord[t] = 0.0f;
 	lt_tick();

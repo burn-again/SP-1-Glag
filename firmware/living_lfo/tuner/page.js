@@ -95,6 +95,9 @@ let ctx = null, sink = null;
 const pre = new TCore({ l: wasmL, q: wasmQ, first: [go()], rate: 48000, vol });
 const send = (m) => { if (sink) sink(m); else pre.cmd(m); };
 
+/* a part that rests plays its last note once more (core.js), so that what was just changed is heard now, not at its next one */
+const hear = (g) => { const t = P(set, g); if (t && heardAt(t, stop) && !heard(set, g).m) send({ t: "hear", g, n: t.nt ? t.nt[0] : 0, drum: drumsy(t) ? 1 : 0, ref: t.ref || 0 }); };
+
 /* ---- the harbors ---- */
 const GRAY = [0, 1, 3, 2], bits = (h) => h.toString(2).padStart(4, "0");
 const cardsOf = (h) => H[h].parts.filter(isCard), faintOf = (h) => H[h].parts.filter((t) => !isCard(t) && !t.z);
@@ -102,10 +105,10 @@ $("map").innerHTML = GRAY.flatMap((r) => GRAY.map((c) => c * 4 + r)).map((h) => 
 $("key").innerHTML = DOT.map(([n, c]) => `<span><b style="background:${c}"></b>${n}</span>`).join("");
 for (const h of up(16)) $("h" + h).addEventListener("click", () => sail(h));
 $("stops").innerHTML = STOPS.map(([n, a]) => `<button class="pb" type="button" id="s${n + 3}">${a}</button>`).join("");
-for (const [n] of STOPS) $("s" + (n + 3)).addEventListener("click", () => { stop = n; send({ t: "rock", v: n }); show(); weigh(); });
+for (const [n] of STOPS) $("s" + (n + 3)).addEventListener("click", () => rock(n));
 $("vol").addEventListener("input", (e) => { vol = e.target.value / 100; send({ t: "vol", v: vol }); show(); remember(); });
 function sail(h) {
-  set = h; solo = -1; original = false; stop = 0; notes = []; marks = []; seen = 0; quiet = {}; put("live", ""); put("smsg", "");
+  set = h; est.job = 0; est.id++; solo = -1; original = false; stop = 0; notes = []; marks = []; seen = 0; quiet = {}; put("live", ""); put("smsg", "");
   send(go()); cards(); show(); weigh(); remember();
 }
 
@@ -122,7 +125,7 @@ function change(g, d, key) {
   commit(key); original = false; const was = part(set, g); write(set, g, { ...was, ...d });
   const l = orphans(set), sw = d.i !== undefined || l.length > 0, now = part(set, g), side = (p) => p.i === OWN || isSlim(p);
   send(all(sw && (l.length > 0 || !side(was) || !side(now)))); if (sw) put("smsg", l.length ? `${l.join(" and ")} shared that player, and ${l.length > 1 ? "are" : "is"} back to v23’s own.` : "");
-  after();
+  hear(g); after();
 }
 function after() { show(); weigh(); remember(); }
 /* a slider: the sound first, at once, and its own number; all the rest of the page once the hand rests */
@@ -130,7 +133,7 @@ let resting = 0;
 function turn(t, s, x) {
   const k = s[0], g = t.g, was = part(set, g), v = from(s, t, x); if (v === was[k]) return;
   commit(k + g); original = false; write(set, g, { ...was, [k]: v }); send(all(false)); put("o" + k + g, s[7](v));
-  est.id++; clearTimeout(due); clearTimeout(resting); resting = setTimeout(() => { resting = 0; show(); if (owed || k === "len" || (isCut(k) && !was[k] !== !v)) weigh(); }, 180); clearTimeout(kept); kept = setTimeout(remember, 250);
+  est.id++; clearTimeout(due); clearTimeout(resting); resting = setTimeout(() => { resting = 0; hear(g); show(); if (owed || k === "len" || (isCut(k) && !was[k] !== !v)) weigh(); }, 180); clearTimeout(kept); kept = setTimeout(remember, 250);
 }
 let kept = 0;
 function back(from, to) {
@@ -164,8 +167,8 @@ const from = ([k, , , , , , un], t, x) => isCut(k) ? toCut(k, t, part(set, t.g),
 const drumsy = (t) => t.t === "drums", noisy = (t) => t.t === "noise";
 const nameI = (h, i) => i === OWN ? "" : i === COPY || i === SLIM ? "Its slim copy" : i >= WITH ? `Together with ${low(P(h, i - WITH))}` : i >= KIT0 ? KIT[i - KIT0] : i >= AIR0 ? AIR[i - AIR0] : VOICE[i], label = (i) => i === COPY || i === SLIM ? "Slim copy" : i >= KIT0 && i < WITH ? KIT[i - KIT0] : i >= AIR0 && i < KIT0 ? AIR[i - AIR0] : LONG[i] || VOICE[i];
 const low = (t) => (/^(the|its) /i.test(t.n) ? "" : "the ") + t.n[0].toLowerCase() + t.n.slice(1), nameOf = (t, p) => p.i === OWN ? t.own : nameI(set, p.i);
-/* does this dial do anything to this player? */
-const dialOf = (t, p, k) => k === "g" || (p.i !== OWN && (isSlim(p) ? t.dial.includes(k) : withOf(p) >= 0 ? k === "oct" && !drumsy(t) : p.i === COPY ? ["tone", "echo", "verb"].includes(k) && (k !== "tone" || t.k === "wind") : !!((DIAL[p.i] || 0) & BIT[k]) && (k !== "n" || t.poly > 1) && (k !== "rot" || drumsy(t))));
+/* does this dial do anything to this player? And is it heard in the harbor at all (t.mute, slim copies and new players: measured, t/ctx.js)? A part turned up well above its place, or soloed, has them all; so has one that stands out more at this stop than at x1, where that was measured */
+const dialOf = (t, p, k) => k === "g" || (!(t.mute && !p[k] && p.g < 6 && solo !== t.g && t.rel[stop + 3] < t.rel[3] + 4 && t.mute[isSlim(p) || (p.i === COPY && slims(set, (g) => part(set, g))) ? 0 : 1].includes(k)) && p.i !== OWN && (isSlim(p) ? t.dial.includes(k) : withOf(p) >= 0 ? k === "oct" && !drumsy(t) : p.i === COPY ? ["tone", "echo", "verb"].includes(k) && (k !== "tone" || t.k === "wind") : !!((DIAL[p.i] || 0) & BIT[k]) && (k !== "n" || t.poly > 1) && (k !== "rot" || drumsy(t))));
 /* can this part have that player now? "" or why not: as on the SP-1, four of Glag's, a light pad and a light kit at once */
 function cant(h, g, i, get = (x) => part(h, x)) {
   const o = H[h].parts.filter((t) => t.g !== g).map((t) => get(t.g).i);
@@ -186,6 +189,9 @@ function choicesNew(t) {
   const rest = drumsy(t) ? KITS.map(([n, l]) => [n, l.map((i) => KIT0 + i)]) : t.t === "chords" ? [["Quadrants’ light pads", up(11).map((i) => 101 + i)], ...GROUPS] : [...GROUPS, ["Quadrants’ light pads", up(11).map((i) => 101 + i)]];
   return [...(w.length ? [["Share a player", w]] : []), ...near, ...rest.map(([n, l]) => [n, l.filter((i) => offered(t, i))])].filter(([, l]) => l.length);
 }
+/* where the rocker has to be for a part that does not play here */
+const nearest = (t) => STOPS.map(([n]) => n).filter((n) => heardAt(t, n)).sort((a, b) => Math.abs(a - stop) - Math.abs(b - stop))[0], nameS = (n) => STOPS[n + 3][1];
+const rock = (n) => { stop = n; send({ t: "rock", v: n }); show(); weigh(); };
 const slide = (g, [k, n, a, b, st]) => `<label for="${k}${g}" id="l${k}${g}">${n} <output id="o${k}${g}"></output><input type="range" id="${k}${g}" min="${a}" max="${b}" step="${st}"></label>`;
 const NOTES = ["As written, up to four", "One", "Two", "Three"];
 const price = (t, i) => i === COPY ? t.copy : i === SLIM ? costAt(t.slim) : i >= WITH ? 0 : (t.est[i] || 0);
@@ -196,9 +202,9 @@ function options(t) {
 function cards() {
   cards.key = set;
   $("quads").innerHTML = cardsOf(set).map((t) => { const g = t.g; return `<section class="tk" style="--c:${COL[t.k]}" aria-labelledby="n${g}"><div class="lvl" aria-hidden="true"><i id="v${g}"></i></div><div class="th"><h2 id="n${g}">${t.n}</h2><span id="p${g}"></span></div><p class="was" id="w${g}"></p>
-  <label for="i${g}">Played by<select id="i${g}"></select></label><p class="why" id="y${g}"></p>
+  <label for="i${g}">Played by<select id="i${g}"></select></label><p class="why" id="y${g}"></p><div id="off${g}" hidden><p class="why">${t.n} doesn’t play at this tempo.</p><div class="act"><button class="pb" type="button" id="go${g}"></button></div></div><div id="dl${g}">
   ${noisy(t) ? "" : `<div class="pick"><button class="pb" type="button" id="b${g}" aria-label="${t.n}: the one before">Prev</button><button class="pb" type="button" id="a${g}" aria-label="${t.n}: the next one">Next</button><button class="pb" type="button" id="d${g}" aria-label="Shuffle ${t.n} only">Shuffle</button><button class="pb" type="button" id="l${g}" aria-label="Lock ${t.n}: Shuffle and Cheap stand-ins leave it alone">Lock</button></div>`}
-  ${slide(g, VOL)}${CUT.map((x) => slide(g, x)).join("")}
+  ${slide(g, VOL)}${CUT.map((x) => slide(g, x)).join("")}</div>
   <div class="pick" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button class="pb" type="button" id="m${g}" aria-label="Leave ${t.n} out">Leave out</button><button class="pb" type="button" id="so${g}" aria-label="Hear only ${t.n}">Solo</button><button class="pb" type="button" id="r${g}" aria-label="Put ${t.n} back to v23’s own">Reset</button></div>
   <details id="more${g}"><summary>More</summary><label for="n_${g}" id="ln${g}">Notes at once<select id="n_${g}">${NOTES.map((n, i) => `<option value="${i}">${n}</option>`).join("")}</select></label><label for="rot${g}" id="lrot${g}">Drums trade places<select id="rot${g}">${ROT.map((r, i) => `<option value="${i}">${r}</option>`).join("")}</select></label><label for="oct${g}" id="loct${g}">Octave<select id="oct${g}">${[-2, -1, 0, 1, 2].map((v) => `<option value="${v}">${v ? `${Math.abs(v) > 1 ? "Two" : "One"} ${v < 0 ? "down" : "up"}` : "As written"}</option>`).join("")}</select></label>${MORE.map((x) => slide(g, x)).join("")}</details></section>`; }).join("");
   for (const t of cardsOf(set)) {
@@ -207,7 +213,7 @@ function cards() {
     $("i" + g).addEventListener("change", (e) => to(+e.target.value));
     if (!noisy(t)) { $("b" + g).addEventListener("click", () => step(-1)); $("a" + g).addEventListener("click", () => step(1)); $("d" + g).addEventListener("click", () => shuffle([t], true)); $("l" + g).addEventListener("click", () => { const n = set + "." + g; if (locks[n]) delete locks[n]; else locks[n] = 1; show(); remember(); }); }
     for (const s of SL) $(s[0] + g).addEventListener("input", (e) => turn(t, s, +e.target.value));
-    $("m" + g).addEventListener("click", () => { commit(""); original = false; write(set, g, { ...part(set, g), m: part(set, g).m ? 0 : 1 }); send(all(false)); after(); }); $("so" + g).addEventListener("click", () => { solo = solo === g ? -1 : g; send(all(false)); show(); });
+    $("m" + g).addEventListener("click", () => { commit(""); original = false; write(set, g, { ...part(set, g), m: part(set, g).m ? 0 : 1 }); if (solo === g) solo = -1; send(all(false)); hear(g); if (part(set, g).m && weight && weight.h === set && weight.p[g]) { weight.avg -= weight.p[g]; weight.top -= weight.p[g]; weight.p[g] = 0; bill(); } after(); }); $("so" + g).addEventListener("click", () => { solo = solo === g ? -1 : g; send(all(false)); if (solo === g) hear(g); show(); }); $("go" + g).addEventListener("click", () => rock(nearest(t)));
     $("r" + g).addEventListener("click", () => change(g, ZERO));
     $("n_" + g).addEventListener("change", (e) => change(g, { n: +e.target.value })); for (const n of ["rot", "oct"]) $(n + g).addEventListener("change", (e) => change(g, { [n]: +e.target.value }));
   }
@@ -244,6 +250,7 @@ function showFx() {
   put("sroom", set === 1 ? "Glag’s echo and room of the new players." : !L ? "The new players go through Glag’s echo and room." : nw ? "For v23’s own parts and their slim copies. The new players always go through Glag’s echo and room; pick those here too, and they run only once." : own ? "v23’s own until you change them. A slim copy sounds nearly the same for much less; Glag’s have their own sound." : "Nothing here is v23’s own sound now, so its effects can go too: slim copies, or Glag’s.");
   const big = L ? [1, 2].filter((k) => kind(set, get, w, k) === 1).map((k) => k === 1 ? "echo" : "room") : [];
   $("mroom").hidden = !big.length; put("mroom", `The slim ${big.join(" and ")} sound${big.length > 1 ? "" : "s"} closest to v23, but need${big.length > 1 ? "" : "s"} about ${big.length > 1 ? 100 : big[0] === "echo" ? 65 : 35} KB of memory, and the SP-1 has about 12 KB left. To build this harbor in, pick Glag’s: they are in there already, for about the same load.`);
+  const lost = (k) => !stop && !w[k] && !!H[set].mute && H[set].mute[own || L ? 0 : 1].includes(k);
   for (const f of FX) {
     const e = $("f" + f.k), z = $("z" + f.k);
     if (z) { z.hidden = !own; const off = w["f" + f.k] === 9; z.setAttribute("aria-pressed", !off); put("z" + f.k, `${f.n}, ${pts(fxCost(set, f.k, 0))} points${off ? ": left out" : ", nothing goes through it"}`); }
@@ -253,8 +260,8 @@ function showFx() {
     if (e.dataset.h !== html) e.innerHTML = e.dataset.h = html;
     const v = w["f" + f.k] || 0, sh = !L && !isG(f.k, v) && v !== 9 ? dflt(f.k) : v; e.value = sh; e.classList.toggle("ch", v !== 0);
     put("pf" + f.k, sh === 9 ? "none" : `${pts(fxCost(set, f.k, sh))} points`);
-    if (f.k === 1) { $("lwecho").hidden = sh === 9 && !nw; $("lwdiv").hidden = sh !== 2 || set === 1; $("wdiv").value = w.div || 0; }
-    if (f.k === 2) $("lwverb").hidden = sh === 9;
+    if (f.k === 1) { $("lwecho").hidden = (sh === 9 && !nw) || lost("echo"); $("lwdiv").hidden = sh !== 2 || set === 1; $("wdiv").value = w.div || 0; }
+    if (f.k === 2) $("lwverb").hidden = sh === 9 || lost("verb");
     if (f.k === 4) { $("lwamt").hidden = !isG(4, sh); $("wamt").value = w.amt || 2; }
   }
   $("idle").hidden = !own || !$("idle").children.length;
@@ -275,14 +282,16 @@ function show() {
     const html = options(t); if ($("i" + g).dataset.h !== html && document.activeElement !== $("i" + g)) { $("i" + g).innerHTML = $("i" + g).dataset.h = html; } else if ($("i" + g).dataset.h !== html) { const v = document.activeElement; $("i" + g).innerHTML = $("i" + g).dataset.h = html; v.focus(); }
     $("i" + g).value = p.i; $("i" + g).classList.toggle("ch", p.i !== OWN);
     const only = up(7).filter((k) => heardAt(t, k - 3)), some = only.length < 7 ? only.length && only[0] === 0 && only.every((k, i) => k === i) ? `Heard at ${STOPS[only[only.length - 1]][1]} and slower` : only[only.length - 1] === 6 && only.every((k, i) => k === only[0] + i) ? `Heard from ${STOPS[only[0]][1]} up` : `Heard at ${list(only.map((k) => STOPS[k][1]))}` : "";
-    put("w" + g, [p.i !== OWN ? `Was ${t.own}` : "", some, at.length ? `${list(at.map((x) => x.n))} share${at.length > 1 ? "" : "s"} it` : ""].filter(Boolean).join(". "));
+    const plays = heardAt(t, stop), off = !plays || !!p.m, under = Math.round(-t.rel[stop + 3] - p.g);
+    put("w" + g, [p.i !== OWN ? `Was ${t.own}` : "", some, plays && !p.m && under >= 20 ? `Faint here, about ${under} dB under the loudest part${p.i !== OWN && t.mute && p.g < 6 && solo !== g && t.mute[0].concat(t.mute[1]).length && t.rel[stop + 3] < t.rel[3] + 4 ? ". Solo it or turn it up for more dials" : ""}` : "", at.length ? `${list(at.map((x) => x.n))} share${at.length > 1 ? "" : "s"} it` : ""].filter(Boolean).join(". "));
     const full = !noisy(t) && !onGlag(p.i) && !drumsy(t) && l.filter((x) => x.g !== g && onGlag(part(set, x.g).i)).length >= 4;
     put("y" + g, full ? "All four of Glag’s instruments are taken. Share one, or use the light pad." : o >= 0 ? `One player for both: ${low(P(set, o))}’s high cut and low cut are on this part too.` : ""); $("y" + g).hidden = !full && o < 0;
+    $("dl" + g).hidden = off; $("off" + g).hidden = plays; if (!plays) put("go" + g, `Go to ${nameS(nearest(t))}`); $("so" + g).hidden = off; put("m" + g, p.m ? "Put back" : "Leave out"); $("m" + g).setAttribute("aria-label", `${p.m ? "Put" : "Leave"} ${low(t)} ${p.m ? "back" : "out"}`); $("n" + g).closest("section").classList.toggle("out", !!p.m);
     for (const s of SL) { const k = s[0], e = $(k + g); $("l" + k + g).hidden = !dialOf(t, p, k); if (from(s, t, +e.value) !== p[k]) e.value = onto(s, t, p); put("o" + k + g, s[7](p[k])); }
     for (const k of ["n", "rot", "oct"]) $("l" + k + g).hidden = !dialOf(t, p, k);
     $("n_" + g).value = p.n; $("rot" + g).value = p.rot; $("oct" + g).value = p.oct;
-    $("more" + g).hidden = !["n", "rot", "oct", ...MORE.map((x) => x[0])].some((k) => dialOf(t, p, k));
-    $("m" + g).setAttribute("aria-pressed", !!p.m); $("so" + g).setAttribute("aria-pressed", solo === g); if ($("l" + g)) $("l" + g).setAttribute("aria-pressed", !!locks[set + "." + g]);
+    $("more" + g).hidden = off || !["n", "rot", "oct", ...MORE.map((x) => x[0])].some((k) => dialOf(t, p, k));
+    $("so" + g).setAttribute("aria-pressed", solo === g); if ($("l" + g)) $("l" + g).setAttribute("aria-pressed", !!locks[set + "." + g]);
   }
   const f = faintOf(set);
   for (const t of f) { const p = part(set, t.g); $("q" + t.g).setAttribute("aria-pressed", !p.m); put("q" + t.g, `${t.n}, ${costAt(t.cost).toFixed(0)} points`); }
@@ -294,12 +303,13 @@ function show() {
   codes();
 }
 
+const ZERO1 = { ...ZERO, m: 1 };
 /* ---- what it costs ----
  * v23's own: weighed on the cycle model at x1/8, x1 and x8 (cpu/), between them drawn straight. The new players: a second, silent copy of the engine plays the
  * harbor's own notes to them, ahead of time */
-const est = { l: null, q: null, tape: {}, id: 0, at: 0 }, wait = () => new Promise((r) => setTimeout(r)), MOST = [57.5, 67];
+const est = { l: null, q: null, tape: {}, id: 0, at: 0, job: 0, jobs: 0 }, wait = () => new Promise((r) => setTimeout(r)), MOST = [57.5, 67];
 /* never longer than a few ms at a time: the sliders and the picture go first. false: something newer is asked for */
-const breath = async (id) => { if (performance.now() - est.at < 7) return true; await wait(); est.at = performance.now(); return id === est.id; };
+const breath = async (id) => { if (performance.now() - est.at < 7) return true; await wait(); est.at = performance.now(); return id === est.id || id === est.job; };
 const costAt = (c, k = stop) => k <= 0 ? c[1] + (c[0] - c[1]) * (-k / 3) : c[1] + (c[2] - c[1]) * (k / 3);
 /* the harbor's notes and swells at this stop, some seconds of them */
 async function tape(h, k, id) {
@@ -320,6 +330,8 @@ async function costNew(h, k, get, id, w) {
   const q = est.q, M = (p, x) => new Float32Array(q.memory.buffer, p, x), ev = M(q.lq_ev(), 2304), ct = M(q.lq_ctl(), 160), sp = M(q.lq_space(), 6), s = told(h, get, null, w);
   /* (0001: what is still Lesnoto's own is Glag's too, and weighed the same way) */
   if (h === 1) for (const t of H[1].parts) if (t.glag !== undefined && get(t.g).i === OWN && !get(t.g).m) s.a[t.g].f = [t.glag, 1, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0];
+  /* (who is left out isn't built at all: it costs nothing, unless a part that plays shares its player) */
+  for (const t of H[h].parts) if (get(t.g).m && isNew(get(t.g)) && !H[h].parts.some((x) => !get(x.g).m && withOf(get(x.g)) === t.g)) s.a[t.g].f = [-2, 1, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0];
   for (const g of up(17)) q.lq_set(g, 0, -1);
   s.a.forEach((p, g) => { p.f.forEach((v, i) => { if (i) q.lq_set(g, i, v); }); }); s.a.forEach((p, g) => q.lq_set(g, 0, p.f[0]));
   q.lq_world(0, s.w[0]); q.lq_world(1, s.w[1]); q.lq_world(3, s.x.room); q.lq_world(4, s.x.echo); if (T.les) M(q.lq_les(), 48).set(T.les); q.lq_world(2, h === 1 ? 1 : 0); q.lq_init(SEED + h);
@@ -342,7 +354,7 @@ async function cost(h, k, get, id, w = wOf(h)) {
   for (const e of up(6)) r.fx += r.e[e] = kinds[e] === 1 && !uses(h, e) ? 0 : fxCost(h, e, kinds[e], k);
   const all = own.length || ownFx;                         /* (v23's note engine leaves something out once nothing at all is v23's own sound) */
   r.brain = costAt(all ? H[h].brain : slim.length ? H[h].thin : H[h].bare, k);
-  if (own.length) { r.mix = costAt(H[h].st, k); r.top = costAt(H[h].top, k); } else r.top = slim.length ? H[h].stop : H[h].btop;
+  if (own.length) { r.mix = costAt(H[h].st, k); r.top = costAt(H[h].top, k); } else { const all = l.reduce((a, t) => a + (t.z || !t.slim ? 0 : costAt(t.slim, 1)), 0), now = slim.reduce((a, t) => a + (t.slim ? costAt(t.slim, 1) : 0), 0); r.top = H[h].btop + Math.max(0, H[h].stop - H[h].btop) * (all ? Math.min(1, now / all) : 0); }      /* (measured with every slim copy playing, and with none: in between by how much of them plays) */
   if (nw) {
     const n = await costNew(h, k, get, id, w); if (!n) return null;
     l.forEach((t) => { if (!own.includes(t) && !slim.includes(t)) r.p[t.g] = n.p[t.g]; }); r.top += n.top - n.avg;
@@ -356,7 +368,13 @@ async function cost(h, k, get, id, w = wOf(h)) {
 }
 let weight = null, due = 0, owed = false; const cost_ = {}, was_ = {};
 function weigh() { owed = true; clearTimeout(due); due = setTimeout(weighNow, 160); }
+/* what a button asks for (Shuffle, a stand-in, a fit) is weighed by itself, and nothing that weighs the page breaks it off; another button does, or another harbor */
+async function job(f) {
+  clearTimeout(due); est.id++; const id = est.job = "j" + ++est.jobs; owed = true;
+  try { return await f(id); } finally { if (est.job === id) { est.job = 0; if (owed) weigh(); } }
+}
 async function weighNow() {
+  if (est.job) { owed = true; return; }
   const id = ++est.id, h = set, k = stop, c = {}; for (const t of H[h].parts) c[t.g] = heard(h, t.g);
   if (!was_[h + "|" + k]) { const w = await cost(h, k, () => ZERO, id, {}); if (!w) return; was_[h + "|" + k] = w; }
   const r = await cost(h, k, (g) => c[g], id); if (!r || h !== set || k !== stop) return;
@@ -368,7 +386,7 @@ async function weighNow() {
 }
 function bill() {
   const r = weight; if (!r || r.h !== set) return;
-  const over = r.avg > MOST[0] || r.top > MOST[1], a = r.avg.toFixed(0), b = r.top.toFixed(0), w = was_[r.h + "|" + r.k], at = STOPS[r.k + 3][1], scale = 100 / Math.max(80, r.avg);
+  const over = r.avg > MOST[0] || r.top > MOST[1], a = say(r.avg), b = r.top.toFixed(0), w = was_[r.h + "|" + r.k], at = STOPS[r.k + 3][1], scale = 100 / Math.max(80, r.avg);
   put("cost", over ? r.avg > MOST[0] ? `About ${a} points of processor. The SP-1 has room for 57` : `About ${a} points of processor, but ${b} at its busiest: a little too much for the SP-1` : `About ${a} points of processor, ${b} at its busiest: it fits the SP-1`); $("cost").classList.toggle("over", over);
   const l = H[set].parts.filter((t) => r.p[t.g] >= 0.05), seg = [["Mixing and output", "#5f7f7c", r.mix], ["Echo, room and effects", "#4a686b", r.fx], ["v23’s note engine", "#7d9a96", r.brain], ...l.map((t) => [t.n, COL[t.k], r.p[t.g]])].filter((x) => x[2] >= 0.05);
   const m = seg.map(([, c, v]) => `<i style="width:${v * scale}%;background:${c}"></i>`).join("") + `<span class="lim" style="left:${MOST[0] * scale}%"></span>`; $("meter").innerHTML = m;
@@ -376,9 +394,9 @@ function bill() {
   const own = H[set].parts.filter((t) => !t.z && t.glag === undefined && heard(set, t.g).i === OWN && !heard(set, t.g).m);
   put("costs", `At ${at}. The white line is the limit: 57.5 on average, and 67 in the busiest moment. ${touched(set) && !original ? `v23 takes about ${w.avg.toFixed(0)} here. ` : ""}${own.length && touched(set) && !original ? `v23’s own mixing, ${costAt(H[set].st).toFixed(0)} points, stays as long as ${own.length > 2 ? "any part is" : list(own.map(low)) + (own.length > 1 ? " are" : " is")} v23’s own. ` : ""}${r.avg > 100 ? `That is about ${(r.avg / MOST[0]).toFixed(0)} times what fits.` : `On your SP-1 it would read about ${(r.avg * 1.45).toFixed(0)}%.`}`);
   put("mini", `CPU ${a}`); $("mini").classList.toggle("over", over);
-  points(); showFx();
+  $("fitrow").hidden = !over || original; points(); showFx();
 }
-function points() { for (const t of cardsOf(set)) { const o = withOf(heard(set, t.g)), w = o >= 0 ? "shared" : weight && weight.h === set && weight.p[t.g] !== undefined ? `${weight.p[t.g].toFixed(weight.p[t.g] < 9.95 ? 1 : 0)} points` : ""; put("p" + t.g, heard(set, t.g).m ? "left out" : quiet[t.g] ? "silent just now" : w); } }
+function points() { for (const t of cardsOf(set)) { const o = withOf(heard(set, t.g)), w = o >= 0 ? "shared" : weight && weight.h === set && weight.p[t.g] !== undefined ? `${weight.p[t.g].toFixed(weight.p[t.g] < 9.95 ? 1 : 0)} points` : ""; put("p" + t.g, heard(set, t.g).m ? "left out" : !heardAt(t, stop) ? "silent at " + nameS(stop) : quiet[t.g] ? "resting" : w); } }
 
 /* ---- a cheap player for whatever is still v23's own ---- */
 const any = (l) => l[Math.floor(Math.random() * l.length)], free = (t) => !locks[set + "." + t.g];
@@ -404,6 +422,8 @@ function standins(h, roll, keep) {
   for (const t of faintOf(h)) if (!keep(t)) L[t.g].m = 1;
   return L;
 }
+/* (57.5 still fits: said as 57) */
+const say = (v) => v <= MOST[0] ? Math.min(57, Math.round(v)) : Math.max(58, Math.round(v));
 const fitsIt = (r) => r.avg <= MOST[0] && r.top <= MOST[1];
 /* until it fits: whoever takes the most gets fewer notes at once (a chord keeps two), then a cheaper player as close to v23's sound. Glag's own version of the instrument stays */
 async function trim(h, L, id, keep) {
@@ -432,26 +452,55 @@ $("slim").addEventListener("click", async () => {
   for (const t of s) write(h, t.g, isCard(t) ? { ...part(h, t.g), i: noisy(t) ? COPY : SLIM } : { ...ZERO, m: 1 });
   thinFx(h); if (JSON.stringify(E[h] || {}) === was) { past.pop(); return put("smsg", H[h].parts.some((t) => !free(t) && part(h, t.g).i === OWN) ? "What is still v23’s own here is locked." : "Nothing here is v23’s own any more."); }
   send(all(false)); after();
-  const r = await cost(h, 0, (g) => part(h, g), ++est.id); if (!r || h !== set) return; weigh();
+  const r = await job((id) => cost(h, 0, (g) => part(h, g), id)); if (!r || h !== set) return;
   const big = H[h].parts.filter((t) => r.p[t.g]).sort((a, b) => r.p[b.g] - r.p[a.g]).slice(0, 2).filter((t, i) => !i || r.p[t.g] > 5);
   put("smsg", `Slim copies, about ${r.avg.toFixed(0)} points at x1 in all. ${fitsIt(r) ? "It fits the SP-1." : `That is still over 57. ${list(big.map(low)).replace(/^./, (c) => c.toUpperCase())} take${big.length > 1 ? "" : "s"} the most: hand ${big.length > 1 ? "those" : "that"} to one of Glag’s, or leave something out.`}`);
 });
 $("stand").addEventListener("click", async () => {
   const h = set, keep = (t) => !free(t) || t.glag !== undefined || part(h, t.g).i !== OWN || part(h, t.g).m; if (!H[h].parts.some((t) => !keep(t))) return put("smsg", "Every part here has a stand-in or a slim copy already, or is locked.");
-  clearTimeout(due); put("smsg", "Finding players…"); const id = ++est.id, L = standins(h, 0, keep), r = await trim(h, L, id, keep); if (!r || h !== set) return;
+  put("smsg", "Finding players…"); const L = standins(h, 0, keep), r = await job((id) => trim(h, L, id, keep)); if (!r || h !== set) return;
   const n = cardsOf(h).filter((t) => !keep(t)); take(h, L, true);
   put("smsg", `${n.length ? "" : "Lesnoto is Glag’s own already, so only what nobody hears went. "}${n.map((t) => `${t.n}: ${L[t.g].m ? "left out" : nameI(h, L[t.g].i)}`).join(", ")}${n.length ? ". " : ""}${fitsIt(r) ? "A start that fits the SP-1: now go by ear." : h === 1 ? `About ${r.avg.toFixed(0)} points now, close to what Glag takes to play it.` : `Still ${r.avg.toFixed(0)} points, ${r.brain.toFixed(0)} of them v23’s note engine. Leaving a part out or letting two share brings it lower.`}`);
 });
+/* leaves things out, what is heard the least first, until the harbor fits: an echo nobody hears; the faint parts; v23's smaller effects; then the other parts, the pad, the bass and the
+ * drums last, and never the last two */
+const KEEPS = { chords: 6, bass: 4, drums: 4, line: 0, noise: -12 };
+$("fit").addEventListener("click", async () => {
+  let bare = null; const h = set, L = {}, gone = [], fewer = [], w = { ...((E[h] || {}).w || {}) }, get = (g) => L[g]; for (const t of H[h].parts) L[t.g] = part(h, t.g);
+  const own = (t) => !t.z && t.glag === undefined && L[t.g].i === OWN && !L[t.g].m, still = h === 1 ? [] : cardsOf(h).filter((t) => own(t) && !noisy(t));
+  if (still.length) return put("smsg", `${list(still.map(low)).replace(/^./, (c) => c.toUpperCase())} ${still.length > 1 ? "are" : "is"} still v23’s own, and that keeps v23’s own mixing, ${costAt(H[h].st, 0).toFixed(0)} points. Slim copies or Cheap stand-ins first, then this.`);
+  if (h !== 1) for (const t of H[h].parts) if (own(t)) L[t.g] = noisy(t) && isCard(t) ? { ...L[t.g], i: COPY } : { ...L[t.g], m: 1 };
+  const nw = H[h].parts.some((t) => isNew(L[t.g]) && !L[t.g].m && !noisy(t)), sl = h !== 1 && slims(h, get), loud = (t) => t.rel[3] + L[t.g].g, no = (k, n) => () => { w["f" + k] = 9; if (k === 1) delete w.div; if (k === 4) delete w.amt; gone.push(n); };
+  if (sl) for (const f of FX) if (uses(h, f.k) && !w["f" + f.k]) w["f" + f.k] = nw && f.k === 1 ? 2 : nw && f.k === 2 ? 3 : 1;
+  put("smsg", "Finding what to leave out…"); const r = await job(async (id) => {
+    let r = await cost(h, 0, get, id, w); const out = [], drop = (t) => () => { L[t.g] = { ...L[t.g], m: 1 }; out.push(t); };
+    const l = cardsOf(h).filter((t) => !L[t.g].m && free(t)).sort((a, b) => loud(a) + KEEPS[a.t] - loud(b) - KEEPS[b.t]), faint = l.filter((t) => loud(t) < -18), rest = l.filter((t) => loud(t) >= -18), can = (t) => r.p[t.g] >= 0.4 && !H[h].parts.some((x) => !L[x.g].m && withOf(L[x.g]) === t.g) && cardsOf(h).filter((x) => !L[x.g].m).length > 2;
+    const echo = w.f1 !== 9 && H[h].mute && H[h].mute[nw ? 1 : 0].includes("echo"), least = (t) => t.t === "chords" ? 2 : 1, many = rest.filter((t) => isNew(L[t.g]) && withOf(L[t.g]) < 0 && !drumsy(t) && !noisy(t) && Math.min(L[t.g].n || 4, t.poly) > least(t));
+    const walk = async (l) => { for (const [t, f] of l) { if (!r || fitsIt(r)) break; if (t && !can(t)) continue; f(); r = await cost(h, 0, get, id, w); } return r; };
+    await walk([...(echo ? [[0, no(1, "the echo (hardly heard at x1)")]] : []), ...(nw && [2, 4, 5].includes(w.f2) ? [[0, () => { w.f2 = 3; }]] : []), ...faint.map((t) => [t, drop(t)]), ...many.map((t) => [0, () => { L[t.g] = { ...L[t.g], n: least(t) }; fewer.push(t); }]),
+      ...(sl ? [[3, "the tape wobble"], [0, "the chorus"], [5, "the glue"], [4, "the drive"]].filter(([k]) => uses(h, k) && w["f" + k] !== 9).map(([k, n]) => [0, no(k, n)]) : [])]);
+    if (!r) return null; const was = { L: { ...L }, r, n: out.length }; await walk(rest.map((t) => [t, drop(t)])); if (!r) return null;
+    /* (not even then: the parts stay, and it says so. Otherwise whoever turns out not to have been in the way comes back) */
+    if (!fitsIt(r)) { bare = { r, l: cardsOf(h).filter((t) => !L[t.g].m).map(low) }; Object.assign(L, was.L); out.length = was.n; r = was.r; }
+    else for (const t of out.slice(0, -1).reverse()) { L[t.g] = { ...L[t.g], m: 0 }; const x = await cost(h, 0, get, id, w); if (!x) return null; if (fitsIt(x)) { r = x; out.splice(out.indexOf(t), 1); } else L[t.g] = { ...L[t.g], m: 1 }; }
+    gone.push(...out.map(low)); return r;
+  }); if (!r || h !== set) return;
+  commit(""); original = false; for (const t of H[h].parts) write(h, t.g, L[t.g]); if (Object.keys(w).length) (E[h] = E[h] || {}).w = w; send(all(false)); after();
+  const few = fewer.filter((t) => !L[t.g].m).map(low), pts = (r) => `about ${say(r.avg)} points${r.avg <= MOST[0] && r.top > MOST[1] ? ` and ${r.top.toFixed(0)} at its busiest` : ""}`;
+  put("smsg", `${gone.length ? `Left out: ${list(gone)}. ` : ""}${few.length ? `Fewer notes at once for ${list(few)}. ` : ""}${pts(r).replace("a", "A")}. ${!bare ? `It fits the SP-1${sl && uses(h, 2) && w.f2 === 1 ? "’s processor, but the slim room needs more memory than it has: Glag’s Chamber is the one to build with" : ""}. Undo brings everything back.` : `Leaving out more won’t do it: with only ${list(bare.l)} left it is still ${pts(bare.r)}, so the other parts stay. ${sl ? "Hand the dearest to Glag’s players instead." : "Try a lighter player for the dearest part."}`}`);
+});
 async function shuffle(l, one) {
   const h = set, s = l.filter((t) => !noisy(t) && (one || free(t))), keep = (t) => !s.includes(t); if (!s.length) return put("smsg", "Every part that plays here is locked.");
-  clearTimeout(due); const id = ++est.id, from = performance.now(); let best = null;
-  for (let n = 0; n < (one ? 1 : 12) && (!n || performance.now() - from < 700); n++) {      /* (the lightest of what it can weigh in 0.7 s) */
+  const best = await job(async (id) => { const from = performance.now(); let best = null;
+  for (let n = 0; n < (one ? 1 : 12) && (!n || performance.now() - from < 300); n++) {      /* (the lightest of what it can weigh in 0.3 s) */
     let L, same = 0; do L = standins(h, 1, keep); while (s.every((t) => L[t.g].i === part(h, t.g).i) && same++ < 20);      /* (not what is there already) */
     if (one) for (const t of faintOf(h)) L[t.g] = part(h, t.g);
-    const r = await cost(h, 0, (g) => L[g], id); if (!r || h !== set) return;
+    const r = await cost(h, 0, (g) => L[g], id); if (!r || h !== set) return null;
     if (!best || r.avg < best.r.avg) best = { L, r }; if (fitsIt(r)) { best = { L, r }; break; }
   }
-  take(h, best.L); put("smsg", s.map((t) => `${t.n}: ${nameI(h, part(h, t.g).i)}`).join(", ") + ".");
+  return best; }); if (!best || h !== set) return;
+  if (!one) for (const t of H[h].parts) if (noisy(t) && !t.z && free(t) && best.L[t.g].i === OWN && !best.L[t.g].m && !awake(h, (g) => g === t.g || noisy(P(h, g)) ? ZERO1 : best.L[g])) best.L[t.g] = isCard(t) ? { ...best.L[t.g], i: COPY } : { ...best.L[t.g], m: 1 };      /* (nothing else is v23's own: its wind and hammer would keep all of its mixing) */
+  take(h, best.L); if (one) hear(s[0].g); put("smsg", s.map((t) => `${t.n}: ${nameI(h, part(h, t.g).i)}`).join(", ") + ".");
 }
 $("shuffle").addEventListener("click", () => shuffle(cardsOf(set)));
 
@@ -615,4 +664,4 @@ if (hot && hot.snapshot) hot.snapshot(state);
 cards(); show(); takesNow(); weigh(); draw();
 const again = (d) => { if (!d || !d.E) return; recall(d); takesNow(); sail(set); };
 if (hot && hot.ready) hot.ready(again); else if (hot) again(hot.data);
-window.sc = () => ({ toCut, told, tape, wasmQ, part, H, E, set, weight, was_, notes, past, line, parse, cost, est, ZERO, fitsIt, standins, trim });
+window.sc = () => ({ dialOf, toCut, told, tape, wasmQ, part, H, E, set, weight, was_, notes, past, line, parse, cost, est, ZERO, fitsIt, standins, trim });

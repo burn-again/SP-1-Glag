@@ -77,6 +77,7 @@ EXPORT void lc_wipe(void)
 	lt_wipe();
 	gl_tune_wipe();
 }
+EXPORT int lc_hear(int g) { return lt_hear(g); }
 EXPORT void lc_quiet(int on) { lt_quiet(on); }
 EXPORT void lc_look(int on) { lt_look = on; }
 EXPORT float *lc_seen(void)

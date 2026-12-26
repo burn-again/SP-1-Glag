@@ -32,6 +32,14 @@ for g in range(13):
     x = sorted(per("z", h, g) / per("x", h, g) for h in LFO if per("z", h, g) and (per("x", h, g) or 0) > 0.3)
     RATIO[g] = x[len(x) // 2] if x else None
 RATIO = {g: v if v else sorted(x for x in RATIO.values() if x)[len([x for x in RATIO.values() if x]) // 2] for g, v in RATIO.items()}
+# which dials nobody would hear in the harbor (t/ctx.js): under 0.7 dB in every band, for its slim copies and for new players. A part that never came up while that was measured keeps all of its
+def deaf(h, g, rel):
+    o = []
+    for k in ("slim", "new"):
+        p = HEARD(h)[k].get(str(g), {})
+        o.append([x for x, v in p.items() if v < 0.7] if p and (max(p.values()) >= 0.05 or rel <= -27) else [])
+    return o
+HEARD = lambda h: rd(f"heard{h}.json") if os.path.exists(f"build/heard{h}.json") else {"slim": {}, "new": {}}
 SDIAL = rd("sdial.json") if os.path.exists("build/sdial.json") else {}
 FXG = [24, 25, 26, 27, 29, 30]              # chorus, echo, room, tape, drive and lo-fi, glue (lt.h's order); 31 the last stage
 USE = {0: [1, 2, 3, 4, 5], 1: [], 2: [0, 2, 3, 5], 3: [1, 2, 4, 5], 4: [0, 1, 2, 3, 5], 5: [1, 2, 3, 5], 6: [1, 2, 3, 5], 7: [0, 1, 2, 5], 8: [0, 1, 2, 3, 4, 5], 9: [0, 1, 2, 3, 4, 5], 10: [0, 2, 5], 11: [0, 1, 2, 3, 5], 12: [1, 2, 3, 4, 5], 13: [0, 1, 2, 3, 4, 5], 14: [0, 1, 2, 4, 5], 15: [0, 1, 2, 3, 4, 5]}   # (t/uses.c)
@@ -114,6 +122,7 @@ for h in range(16):
             t["slim"] = [r1(max(0.2 if max(cost) >= 0.5 else 0, (fl("z", g) if g > 7 else 0) + c * (a / b if a and b and b > 0.3 else RATIO[g]))) for c in cost]
             t["dial"] = SDIAL.get(f"{h},{g}", ["lp", "hp", "oct", "echo", "verb"])
         if ch: t["glag"] = 200 if g == 13 else GLAG[g]
+        elif any(deaf(h, g, rel[3])): t["mute"] = deaf(h, g, rel[3])
         parts.append(t)
     fxg = [22, 23, 24, 25, 26, 27] + ([28] if h != 1 else [])
     run = [g for g in range(13)]
@@ -135,6 +144,7 @@ for h in range(16):
     e = {"n": NAME[h], "key": KEY[h], "big": "Lesnoto" if h == 1 else "", "chords": h != 1, "use": USE[h], "fxo": fxo, "fxs": [r1(by(f"z{h}", 40 + e)) for e in range(6)] if h != 1 else [0] * 6, "st": st,
          "thin": [r1(by(f"z{h}", 20) + by(f"z{h}", 21) + by(n, 20) - by(at[1], 20)) for n in at] if h != 1 else [0, 0, 0], "stop": r1(cyc[f"z{h}"]["worst"] - cyc[f"z{h}"]["avg"]) if h != 1 else 0, "brain": brain, "bare": bares, "top": top,
          "btop": r1(cyc[f"nn{h}"]["worst"] - cyc[f"nn{h}"]["avg"]) if h != 1 else 0, "parts": parts}
+    if any(deaf(h, -1, 0)): e["mute"] = deaf(h, -1, 0)
     H.append(e)
     tot = fx[1] + brain[1] + sum(t["cost"][1] for t in parts)
     if h != 1: print("     all slim: parts " + " ".join(f"{t['n']} {t['slim'][1]:.1f}" + (f"({by(f'z{h}', t['g']):.1f})" if t["g"] < 13 else "") for t in parts if not t.get("z")) + f" | effects {[e['fxs'][k] for k in USE[h]]} own {[fxo[k][1] for k in range(6)]} stage {st[1]} thin {e['thin'][1]} total {12 + e['thin'][1] + sum(e['fxs'][k] for k in USE[h]) + sum(t['slim'][1] for t in parts if max(t['rel']) > -36):.0f} worst +{e['stop']}")

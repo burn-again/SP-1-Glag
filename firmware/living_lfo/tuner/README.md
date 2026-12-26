@@ -8,7 +8,7 @@ It is built on top of Quadrants 0.19 (`f2431af`) with side A's `firmware/quadran
     cp -r firmware/living_lfo/tuner/measured firmware/living_lfo/tuner/build
     sh firmware/living_lfo/tuner/build_c.sh       # -> firmware/living_lfo/tuner/build/side-c.html
 
-The page is put together from the measurements in `measured/`. What takes them again: `t/reach.c`, `t/survey.c`, `t/poly.js`, `t/shed.c`, `t/dials.c`, `t/match.sh`, `cpu/all.sh`, `cpu/after.sh`, `cpu/extra.sh`, `cpu/slim.sh`, `t/sdial.js`. The checks: `t/same.c` and `t/wsame.js` (untouched it is v23), `t/swap.js`, `t/click.js` and `t/slick.js` (no clicks), `t/slims.js` (every harbor slimmed and undone, codes there and back), `t/hang.js` (nothing keeps sounding), `t/stand.js`, `t/use.js` and `t/look.js` (the page itself).
+The page is put together from the measurements in `measured/`. What takes them again: `t/reach.c`, `t/survey.c`, `t/poly.js`, `t/shed.c`, `t/dials.c`, `t/match.sh`, `cpu/all.sh`, `cpu/after.sh`, `cpu/extra.sh`, `cpu/slim.sh`, `t/sdial.js`, and `t/ctx_grab.js` then `t/ctx.js` (which dials are heard in a harbor's full mix). The checks: `t/same.c` and `t/wsame.js` (untouched it is v23), `t/swap.js`, `t/click.js` and `t/slick.js` (no clicks), `t/slims.js` (every harbor slimmed and undone, codes there and back), `t/hang.js` (nothing keeps sounding), `t/stand.js`, `t/use.js` and `t/look.js` (the page itself), `t/live.js` (the page with its sound on: what each press does to the sound, and how soon), `t/fit.js` (Make it fit in every harbor), `t/vis.js` (which dials each card shows).
 
 ## Two engines in one page
 
@@ -56,7 +56,18 @@ A volume is there in 20 to 30 ms, and the echo and the room of the part with it 
 - Parts that share a player each keep their own volume. The cuts are the player's, for all of them.
 - The high cut and the low cut reach only as far as the instrument does with that part's notes (`t/reach.c`).
 
+- A player that takes a part over in the middle of a note goes on with what that part holds: the pad's chord, a long note (`goOn` in `core.js`). Room tone's pad gets one chord at the start and never another, so without this a new pad there stayed silent.
+- A part that rests plays its last note once more when it is changed (`hear` in `core.js`, `lt_hear()` in `lt_ms.h`).
+- The page shows only dials that are heard. `t/ctx.js` turns each one in the harbor's full mix at x1, for slim copies and for new players (`measured/heard*.json`). Under 0.7 dB in every band it is left out, unless it is set already, or the part is soloed, turned up by 6 dB, or stands out more at another tempo.
+- Shuffle, the stand-ins and Make it fit are weighed as a job of their own (`job()` in `page.js`), so a slider moved just before no longer cancels them.
+
 Built in, none of this is needed: the levels are then simply the harbor's.
+
+## Make it fit
+
+It leaves out what is heard the least, one thing at a time, until the harbor is under 57.5 points on average and 67 at its busiest, at x1: an echo that is not heard, parts 18 dB or more under the loudest, notes beyond the first (two for a chord), v23's smaller effects, then the other parts. Whatever turns out not to have been in the way comes back. If the last two parts are still too much, the main parts stay and the page says so. After Cheap stand-ins, 13 of the 16 harbors fit this way. Fog, lamplight and submerged don't, and want lighter players first.
+
+A part that is left out costs nothing in the estimate, unless another part shares its player. The busiest moment of the slim copies is drawn straight between the two that were measured, with all of them playing and with none.
 
 ## The code: one line per harbor
 

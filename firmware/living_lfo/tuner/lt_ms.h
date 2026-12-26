@@ -124,8 +124,22 @@ static void lt_tail(void)
 	}
 }
 /* after control(): what a part that is let go had sounding ends once it is silent; and what moves it, for who plays it instead */
+static drum lt_ld;                      /* the last drum as it began, and its lane + 1; the last crackle */
+static crackle lt_lc;
+static int lt_ldn;
 static void lt_ms(void)
 {
+	if (lt_dn1) {
+		lt_ld = dr[lt_dn1 - 1];
+		lt_ldn = lt_dn1;
+		lt_dn1 = 0;
+	}
+	if (lt_cn1) {
+		for (int k = 0; k < NCRK; k++)
+			if (ck[k].on && ck[k].ramp == 16 && ck[k].env == 1.0f)
+				lt_lc = ck[k];
+		lt_cn1 = 0;
+	}
 	if (lt_any)
 		for (int k = 0; k < NSLOT; k++)
 			if (sl[k].on && lt_silent(LT_OF[sl[k].part]))
@@ -260,4 +274,49 @@ static inline void lt_lesnoto(float *l, float *r)
 		*r = gb * gg;
 	} else
 		lg_away++;
+}
+/* a part that rests plays its last note again, at most a second and a half of it: so that a dial is heard then too (the page asks) */
+int lt_hear(int g)
+{
+	if (g < 0 || g >= LG_CH0 || lt_out[g] || lt_mute)
+		return 0;
+	if (g == LG_HAMMER) {
+		const float v = snd[S_HAMMER] * play_s;
+		if (lt_hmf <= 0.0f || v < 0.02f || hm_env > 1e-3f)
+			return 0;
+		hm_env = 1.0f;
+		hm_ph = hm_n = 0.0f;
+		hm_f = lt_hmf;
+		hm_vel = lt_hmv / v;
+		return 1;
+	}
+	if (g == LG_DRUMS) {
+		if (!lt_ldn || dr[lt_ldn - 1].on)
+			return 0;
+		dr[lt_ldn - 1] = lt_ld;
+		dr_any = 1;
+		return 1;
+	}
+	if (g == LG_HATS) {
+		for (int i = 0; lt_lc.on && i < NCRK; i++)
+			if (!ck[i].on) {
+				ck[i] = lt_lc;
+				ck[i].wait = 0;
+				ck_any = 1;
+				return 1;
+			}
+		return 0;
+	}
+	if (!lt_ln[g].on)
+		return 0;
+	for (int i = 0; i < NSLOT; i++)
+		if (!sl[i].on) {
+			sl[i] = lt_ln[g];
+			sl[i].wait = 0;
+			sl[i].age = age++;
+			sl[i].gate = sl[i].gate > 72000 ? 72000 : sl[i].gate;
+			sl_any = 1;
+			return 1;
+		}
+	return 0;
 }

@@ -40,6 +40,7 @@ extern int lt_shed_own;
 #endif
 void lt_tick(void);                     /* a tick begins */
 void lt_part(int g, int on, float gain);
+int lt_hear(int g);                     /* a part that rests plays its last note again; 0: it cannot */
 void lt_wipe(void);                     /* the chorus, the echo and the room let go of what they hold, over 50 ms, and come back */
 void lt_quiet(int on);                  /* no sound at all, only what would be played: to work the cost out */
 int lt_asleep(void);
