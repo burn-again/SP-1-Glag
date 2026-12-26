@@ -14,7 +14,10 @@ Every harbor has an arp and a pad that no other has, on a voice that no other ha
 Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**New, on the page only: 0.20.** The page [keeps what was just heard](#keep-that-and-clips), as two minutes or as loops with stems; the rocker has
+**New, on the page and in the source: 0.20.1.** When PLAY stops it, [the pads fade](#controls), where they used to stay until the next start: a held
+note's end is counted in the beat's time, which stands still then. The firmware file, 0.12, still has them stay.
+
+**0.20, on the page only.** The page [keeps what was just heard](#keep-that-and-clips), as two minutes or as loops with stems; the rocker has
 a seventh stop, [x8](#x8), which is not faster but has no drums; and there is [a ducking to try](#a-ducking-to-try). None of it is in the
 firmware, and at every other stop, with that ducking off, the page sounds as 0.19 did, sample for sample.
 
@@ -274,7 +277,7 @@ rests, and under the frozen reverb the chords too: that pays for it. A fifth up 
 | T1-T4 held 1.5 s | saves where the sound is. At power-on: Off-world, Dub, Doom, City pop |
 | PLAY held, T's pressed | records a mix, a move for each T; let go of PLAY and it loops |
 | a slider moved during a mix or at a place | takes over that slider only |
-| PLAY tapped | start / stop |
+| PLAY tapped | start / stop. After a stop the pads and held basses fade in two seconds, and the echo and the reverb ring out. The next tap brings the same chord back, in 0.4 s |
 | PLAY held 0.6 s | the last mix off or on |
 | •• tapped twice | the other [side](SIDE_B.md) of the harbor. Page only so far |
 | RWD / FFWD tapped | time a stop slower or faster; for a second the side lights show it, one for the drone, all four for the rush |

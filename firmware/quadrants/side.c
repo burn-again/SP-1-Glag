@@ -225,7 +225,6 @@ static int lean_(void)
 
 /* ---- sounding ---- */
 /* whose a channel of Glag's is, 0 to 3, by what plays there: the arp's, the drums', the texture's and bass's, or the pad's */
-#ifdef QD_DESCENTS
 static int part_of(int c)
 {
 	const int voice = pt.voice[c];         /* (a glue's kit may be on any of them) */
@@ -236,7 +235,6 @@ static int part_of(int c)
 			return B.r->line[i].row / QD_LANES;
 	return 3;
 }
-#endif
 static void ended(int j)
 {
 	const int l = B.s[j].l, at = B.s[j].at, note = B.s[j].note;
@@ -1110,8 +1108,9 @@ void side_step(uint32_t k)
 void side_held(void)                    /* the notes run out (on side A too, on the way: the pivots) */
 {
 	int any = 0;
+	const int wait = !vw.playing && stay < 1.0f;    /* (after a stop the pads and basses wait, unheard, for PLAY) */
 	for (int j = 0; j < SOUND && held_; j++)
-		if (B.s[j].left && (any = 1, --B.s[j].left == 0))
+		if (B.s[j].left && (any = 1, !(wait && (B.s[j].l >= LINES || B.r->line[B.s[j].l].row >= 2 * QD_LANES))) && --B.s[j].left == 0)
 			ended(j);
 	held_ = (uint8_t)any;
 	if (B.piv_n && B.piv_n++ % 5u == 1u) {
@@ -1171,6 +1170,8 @@ void side_ms(void)
 		}
 		if (c >= 2 && !piv)
 			g *= B.chop;
+		if (stay < 1.0f && part_of(c) >= 2)     /* (basses are held too) */
+			g *= stay;
 #ifdef QD_DESCENTS
 		g *= bey.part[part_of(c)];
 #endif

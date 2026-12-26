@@ -501,7 +501,7 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 		return;
 	const air_def *d = &K[S.kind];
 	const float *c = pt.ch[3];
-	const float level = c[CP_LEVEL] * drama.dry * gain[3];
+	const float level = c[CP_LEVEL] * drama.dry * gain[3] * stay;
 	const float tone = 0.25f + 1.35f * c[CP_TONE];
 	const float slide = sea.soft > 0.06f ? 1.0f - 0.004f / (sea.soft < 1.0f ? sea.soft : 1.0f) : 0.97f;
 	const float bar = ((float)((vw.step - 1u) & 15u) + (float)(clock_ph >> 8) * (1.0f / 16777216.0f)) * (1.0f / 16.0f);

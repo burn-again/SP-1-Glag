@@ -220,7 +220,7 @@ void saws_mix(float *hl, float *hr, float *e, float *v)
 		W.f = 2.0f * h * (1.0f - h * h * (1.0f / 6.0f));
 	}
 	const float lo = W.lo, ba = W.ba, hi = W.hi, f = W.f, q = 1.48f;
-	const float level = 0.39f * c[CP_LEVEL] * drama.dry * gain[3];
+	const float level = 0.39f * c[CP_LEVEL] * drama.dry * gain[3] * stay;
 	const float a = level * W.env * W.swell * W.loud;
 
 	/* the tones: their steps, and their weights over their steps (a parabola's slope is as steep as its saw is high) */

@@ -19,7 +19,7 @@ static struct {
 	uint32_t from, land;            /* the sixteenths (tick's) of the build's start and of the landing */
 	uint32_t rng;
 	uint8_t head;                   /* the punch-in in Glag now */
-	float dry, pad;                 /* the dry channels under it; the pad's own level when last told */
+	float dry, pad, night;          /* the dry channels under it; the pad's own level when last told; and a stop's */
 } D;
 static uint32_t dice(void) { return (D.rng = D.rng * 1664525u + 1013904223u) >> 8; }
 
@@ -189,11 +189,13 @@ void drama_ms(void)
 		sea.hold_pad = p == 4;          /* (the reverb held costs what the pad does) */
 	}
 	const float to = !p ? 1.0f : sea.punch || chr.head ? 0.15f : 0.4f;
-	if (D.dry != to || gain[3] != D.pad || PARTS_MOVED) {
+	const float pad = gain[3] * stay, night = noir.on ? stay : 1.0f;  /* (Glag's players of the night hold what they play) */
+	if (D.dry != to || pad != D.pad || night != D.night || PARTS_MOVED) {
 		D.dry += D.dry < to - 0.0425f ? 0.0425f : D.dry > to + 0.0425f ? -0.0425f : to - D.dry;
-		D.pad = gain[3];
+		D.pad = pad;
+		D.night = night;
 		for (int c = 0; c < GL_NCH; c++)
-			gl_ch_gain(c, (c == 3 ? D.dry * gain[3] : D.dry) * PART_AT(c) * DIP_AT(c));
+			gl_ch_gain(c, (c == 3 ? D.dry * pad : D.dry * night) * PART_AT(c) * DIP_AT(c));
 		drama.dry = D.dry;
 	}
 }
@@ -206,6 +208,7 @@ void drama_init(uint32_t seed)
 	D.rng = seed ^ 0x3C6EF372u;
 	D.dry = drama.dry = 1.0f;
 	D.pad = -1.0f;
+	D.night = 1.0f;
 	if (D.head) {
 		gl_perform(GF_HOLD_VERB, 0.0f);
 		gl_perform(GF_HEAD, 0.0f);

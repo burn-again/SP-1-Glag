@@ -70,6 +70,7 @@ extern qd_view vw;
 extern float fader[QD_QUADS];           /* each part's fader: in the sea, worked out from all four sliders */
 extern float fs[QD_QUADS];              /* the same, smoothed */
 extern float gain[QD_QUADS];            /* a part's level under dropouts, moved once a ms: 1 all of it */
+extern float stay;                      /* what is held: 1, and once PLAY is off down to 0 in two seconds */
 extern uint32_t clock_ph;               /* into the sixteenth, 2^32 one */
 extern uint32_t tick;                   /* sixteenths played since power-on: the step after this one */
 extern gl_patch pt;

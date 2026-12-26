@@ -4,6 +4,7 @@
 #ifndef BEYOND_H
 #define BEYOND_H
 #include <stdint.h>
+extern float stay;                      /* (quadrants.c: what is held, after a stop) */
 #ifdef QD_DESCENTS
 extern struct beyond_ {
 	uint8_t busy;                   /* x8 is on, or on its way in or out: the mix goes through it */

@@ -72,9 +72,11 @@ const uint8_t PROG_AT[QD_PROGS + 1] = {0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 
 
 loop_t lp[QD_ALL];
 qd_view vw;
-float fader[QD_QUADS], fs[QD_QUADS], gain[QD_QUADS];
+float fader[QD_QUADS], fs[QD_QUADS], gain[QD_QUADS], stay;
 uint32_t clock_ph, tick;
 static uint32_t rng[QD_QUADS], now_ms, last_hit;
+static float stays;
+static uint8_t stopped;                 /* PLAY is off */
 static uint8_t qn;                      /* the quadrant at work: whose dice */
 static uint8_t start_now, wait_ms;
 static uint8_t hush[QD_QUADS];          /* ms until a part may start notes: its new voice is still coming in */
@@ -689,6 +691,12 @@ static void ms_b(void)
 static void ms(void)
 {
 	panel_ms();
+	/* a held note's end is counted in the beat's time, which stands still after a stop: so its level goes, in two seconds,
+	 * and PLAY brings it back in 0.4 */
+	if (stays != (stopped ? 0.0f : 1.0f)) {
+		stays = clamp01(stays + (stopped ? -1.0f / 2000.0f : 1.0f / 400.0f));
+		stay = stays * stays;
+	}
 	if (side.on) {
 		ms_b();
 		return;
@@ -832,6 +840,8 @@ void qd_init(uint32_t seed)
 	now_ms = 0;
 	vw.bpm = 96.0f;
 	vw.playing = 1;
+	stays = stay = 1.0f;
+	stopped = 0;
 	vw.open = 15;
 	fader[0] = fs[0] = 0.45f;
 	for (int q = 0; q < QD_QUADS; q++) {
@@ -952,6 +962,7 @@ void qd_fader(int f, float v)
 void qd_play(int on_)
 {
 	vw.playing = (uint8_t)(on_ != 0);
+	stopped = !vw.playing;
 	if (noir.on)
 		gl_play(vw.playing);            /* (its players hold their own notes) */
 	for (int l = 0; l < QD_ALL && !on_; l++)
@@ -962,6 +973,7 @@ void qd_play(int on_)
 void qd_hush(void)
 {
 	qd_play(0);
+	stopped = stays < 1.0f;                 /* (their own ends, not the stop's; but what a stop has let fade stays down) */
 	if (side.on)
 		side_hush();
 	else

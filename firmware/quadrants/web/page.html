@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.20: keep that, clips, x8</title>
-<meta name="claude:search" content="Quadrants 0.20: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Keeps the last two minutes, cuts loops with stems, and has the rocker's stops from 1/8 to x8, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.20.1: pads fade on stop</title>
+<meta name="claude:search" content="Quadrants 0.20.1: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Keeps the last two minutes, cuts loops with stems, and has the rocker's stops from 1/8 to x8, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -141,7 +141,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.20</small></h1>
+  <div><h1>Quadrants <small>0.20.1</small></h1>
   <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. Side A runs the same C files as the SP-1 firmware, but for Last Ferry Home and Glass Tower, which play on a second Glag.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
@@ -666,7 +666,7 @@ for (const v of [1, 2, 3]) $("j" + v).addEventListener("click", () => {
 });
 const list = (v) => BS.filter((h) => (judged[h] || 0) === v).map((h) => HB[h].n).join("; "), sorted = () => [1, 2, 3, 0].filter((v) => list(v)).map((v) => `${v ? MARKS[v] : "Not marked yet"}: ${list(v)}.`);
 $("jc").addEventListener("click", async () => {
-  const t = "Side B, first drafts (0.20)\n" + sorted().join("\n");
+  const t = "Side B, first drafts (0.20.1)\n" + sorted().join("\n");
   try { await navigator.clipboard.writeText(t); $("jm").textContent = "Copied. Paste it into the chat."; }
   catch (e) { $("jm").textContent = "Copying isn't allowed here. The line above says it all: select it and copy it by hand."; }
 });
@@ -880,7 +880,7 @@ $("keys").innerHTML = [
   ["T1 to T4, tapped", "The sound glides to a saved place over two bars. Tap again and it glides back to the sliders."],
   ["T1 to T4, held 1.5 s", "Saves where the sound is now. They begin as Off-world, Glass Tower, Doom and City pop."],
   ["PLAY held, then T's", "Records a mix: each T is a move. Let go of PLAY and it loops. Move a slider and only that one is yours."],
-  ["PLAY tapped", "Start and stop."], ["PLAY held 0.6 s", "The last mix off or on."],
+  ["PLAY tapped", "Start and stop. After a stop the pads and held basses fade in two seconds; the next tap brings the same chord back."], ["PLAY held 0.6 s", "The last mix off or on."],
   ["RWD, FFWD tapped", "One stop slower or faster: 1/8, 1/4, 1/2, x1, x2, x4, x8. It takes hold on the next beat and stays there from harbor to harbor. The side lights show the stop for a second, and for x8 all four blink. At 1/4, 1/8 and x4 every harbor has a visitor of its own. x8 isn't faster: the drums go, and the rest is heard through one of four effects."], ["RWD held", "The record drags, pitch and all."], ["FFWD held, let go", "A build, then a beat of silence, then everything lands."],
   ["•• and T, held", "T1 repeats the echo, T2 stops the tape, T3 runs it backwards, T4 freezes the reverb."],
   ["•• and RWD, FFWD", "The key a fifth down or up, from the next bar."], ["•• and PLAY", "New lines. The key, the places and the mix stay."], ["•• tapped twice", "The other side of the harbor you are in, from the next bar line. T1 and T2 light for side A, T3 and T4 for side B. A place saved on T1 to T4 keeps its side."],

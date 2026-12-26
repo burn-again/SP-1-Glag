@@ -279,7 +279,7 @@ static float ds_hand_gain(int c)
 {
 	const ds_home *h = E.home;
 	const int f = h->f[dark()][c];
-	float g = E.g[c] * E.duck[c] * E.loud * E.gate * bey.part[h->row[dark()][c]] * (c == D.d->ba || !E.far ? 1.0f : 1.0f - 0.72f * E.far);
+	float g = E.g[c] * E.duck[c] * E.loud * E.gate * bey.part[h->row[dark()][c]] * (h->row[dark()][c] >= 2 ? stay : 1.0f) * (c == D.d->ba || !E.far ? 1.0f : 1.0f - 0.72f * E.far);
 	if (f < 4) {
 		const float x = E.sl[f];
 		g *= h->at >> (3 - f) & 1 ? 0.3f + 0.7f * clampf(2.5f * x, 0.0f, 1.0f) : 1.0f + 0.6f * x;

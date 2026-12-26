@@ -1,6 +1,6 @@
 # Side B
 
-A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a) and, since 0.19, [Doom strums and Bouncing](README.md#doom-strums-bouncing), which are one. **On trial, page only: 0.20.** All of it is a
+A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a) and, since 0.19, [Doom strums and Bouncing](README.md#doom-strums-bouncing), which are one. **On trial, page only: 0.20.1.** All of it is a
 first draft; nobody has listened to it, and none of it has run on an SP-1. The released firmware is still 0.12, without side B.
 
 "••" tapped twice turns the harbor over (the page has a button too); one tap still shows the battery. It takes four bars from
