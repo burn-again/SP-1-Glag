@@ -68,7 +68,7 @@ typedef struct {
 	/* what stays with the sound, and the rocker */
 	uint8_t chr, glue;              /* home: the last harbor entered; the glue playing, 1..11 (HARBORS.md, 3b), or 0 */
 	uint8_t changes;                /* counts up as the four bars into a harbor end */
-	int8_t stop, stop_to;           /* the rocker's stop, -3 the drone (1/8) .. 2 the rush (x4); and the one tapped to, from the next beat */
+	int8_t stop, stop_to;           /* the rocker's stop, -3 the drone (1/8) .. 2 the rush (x4); and the one tapped to, from the next beat: 3 is x8 */
 	uint8_t guest;                  /* what has come in at its end: 1 + the harbor's code, 17 + on the fast side, or 0 */
 	uint8_t evolve, lift;           /* Room tone's chords on the move (qd_evolve): bit 0, they are; bit 1, swapped now; from bit 2, how many steps of the scale the
 	                                 * first voice is up. And of the second voice's, the chord that is lifted this time round, 1..6 or 0, and from bit 3 how many steps */
@@ -77,6 +77,7 @@ typedef struct {
 	uint8_t side, side_to;          /* 1: side B plays; the side on its way in (to: the harbor), or QD_NONE */
 	uint8_t flipped;                /* the side the panel wants: 1 B */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
+	uint8_t x8;                     /* the stop is x8, which only the page has (beyond.c): stop is 0 then, and the pace x1's */
 } qd_view;
 
 void qd_init(uint32_t seed);
@@ -112,7 +113,14 @@ void qd_flip(void);                     /* the other side of the harbor, as "•
 int qd_side_has(int h);                 /* does harbor h have a side B yet; h + 16: does side.c play its side A (and so for the next two) */
 const char *qd_side_name(int h, int scale);       /* that side's name, or its scale's */
 int qd_side_number(int h, int k);       /* k 0 its key, 1 its chords, 2 its tempo, 3 how many lines */
-void qd_rock(int stop);                 /* the page's buttons: the rocker straight to a stop, -3 (1/8) to 2 (x4) */
+void qd_rock(int stop);                 /* the page's buttons: the rocker straight to a stop, -3 (1/8) to 2 (x4); on the page to 3 (x8) */
+void qd_hush(void);                     /* stop, with every note let go: what rings, rings out */
+#ifdef QD_DESCENTS                      /* (beyond.c) */
+void qd_beyond(int h, int kind);        /* what x8 is in harbor h: 1 the room, 2 the last echo frozen, 3 a grain delay, 4 clicks */
+int qd_beyond_at(int h);
+void qd_duck(int on);                   /* the ducking to try */
+void qd_solo(int parts);                /* only these parts (bits: arp 1, drums 2, texture 4, pad 8), or 0: all */
+#endif
 /* every note as it plays: the lane, the MIDI note, velocity 1..127 (0: the note ends) and the
  * time in ms. For the page's picture and the checks; the firmware leaves it unset. */
 extern void (*qd_note_hook)(int lane, int note, int vel, uint32_t ms);

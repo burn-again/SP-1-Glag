@@ -32,7 +32,7 @@ int memcmp(const void *a, const void *b, size_t n)
 #define LOGN 256
 static int16_t pcm[2 * FRAMES];
 /* what the page looks at, HEAD numbers and then LANEW a line: web/page.html's names for them */
-#define HEAD 88
+#define HEAD 90
 static float st[HEAD + QD_ALL * LANEW], lg[LOGN * 4];
 static int ln;
 static uint32_t ms;                     /* since qw_init: the clock the notes are timed by */
@@ -63,7 +63,27 @@ EXPORT int qw_side_number(int h, int k) { return qd_side_number(h, k); }
 EXPORT int qw_character(int h, int k) { return qd_character(h, k); }
 EXPORT void qw_hands(void) { qd_hands(); }
 EXPORT void qw_skip(int n) { ms += (uint32_t)n; qd_skip((uint32_t)n); }
-EXPORT int16_t *qw_render(void) { ms += FRAMES / 48; qd_render(pcm, FRAMES, 1.0f); return pcm; }
+EXPORT void qw_beyond(int h, int kind) { qd_beyond(h, kind); }
+EXPORT int qw_beyond_at(int h) { return qd_beyond_at(h); }
+EXPORT void qw_duck(int on) { qd_duck(on); }
+EXPORT void qw_solo(int parts) { qd_solo(parts); }
+EXPORT void qw_hush(void) { qd_hush(); }
+/* so many ms, ten at most. bar_: the ms among them that a bar begins in, or -1 */
+static int bar_;
+EXPORT int16_t *qw_piece(int n)
+{
+	bar_ = -1;
+	for (int i = 0; i < n && i < FRAMES / 48; i++) {
+		const uint32_t was = qd_look()->step;
+		ms++;
+		qd_render(pcm + 96 * i, 48, 1.0f);
+		if (qd_look()->step != was && (qd_look()->step - 1u) % 16u == 0u)
+			bar_ = i;
+	}
+	return pcm;
+}
+EXPORT int qw_bar(void) { return bar_; }
+EXPORT int16_t *qw_render(void) { return qw_piece(FRAMES / 48); }
 EXPORT float *qw_state(void)
 {
 	const qd_view *v = qd_look();
@@ -79,9 +99,9 @@ EXPORT float *qw_state(void)
 		st[i] = h[i];
 	for (int i = 0; i < 16; i++)
 		st[48 + i] = qd_place(i / 4, i % 4);
-	const float more[24] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest, v->to, v->turn, v->hard, v->soft, v->remix, v->noir, v->noir_bar, v->evolve, v->evolve_s, v->lift,
-		v->side, v->side_to, v->flipped, ds.on, ds.st, ds.bar, ds.of, ds.chord};
-	for (int i = 0; i < 24; i++)
+	const float more[26] = {v->chr, v->glue, v->changes, v->stop, v->stop_to, v->guest, v->to, v->turn, v->hard, v->soft, v->remix, v->noir, v->noir_bar, v->evolve, v->evolve_s, v->lift,
+		v->side, v->side_to, v->flipped, ds.on, ds.st, ds.bar, ds.of, ds.chord, v->x8, (float)qd_beyond_at(v->harbor)};
+	for (int i = 0; i < 26; i++)
 		st[64 + i] = more[i];
 	for (int l = 0; l < QD_ALL; l++) {
 		const qd_lane_view *p = &v->lane[l];
@@ -107,7 +127,7 @@ EXPORT const char *qw_ds_chord(int chord) { return ds_chord(chord); }
 EXPORT int qw_chords(int prog) { return qd_chords(prog); }
 EXPORT int qw_chord_bars(int prog, int chord) { return qd_chord_bars(prog, chord); }
 extern qd_view vw;
-EXPORT void qw_tables(int stop) { vw.stop = (int8_t)stop; }     /* (the page's names: what a harbor's row is at that stop. Only 1001 and 1011 have others) */
+EXPORT void qw_tables(int stop) { vw.x8 = stop == 3; vw.stop = (int8_t)(vw.x8 ? 0 : stop); }     /* (the page's names: what a harbor's row is at that stop. Only 1001 and 1011 have others) */
 EXPORT const char *qw_harbor(int h, int scale) { return scale ? qd_harbor_at(h)->scale : qd_harbor_at(h)->name; }
 EXPORT int qw_harbor_number(int h, int k)       /* key, chords, tempo, bars a chord, the four instruments; what a slider
                                                  * brings up for each, -1 none; how percussive */

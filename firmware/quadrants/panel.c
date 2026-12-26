@@ -436,7 +436,7 @@ static void lights(void)
 		if (P.recording)
 			y = 1.0f - 0.9f * in;
 		if (P.tapped && P.now - P.tapped < 1000u)       /* the stop: one light the drone, all four the rush */
-			y = 1.0f + 0.6f * (float)(vw.stop_to + 3) - (float)i;
+			y = vw.stop_to == 3 ? (float)(P.now / 125u & 1u) : 1.0f + 0.6f * (float)(vw.stop_to + 3) - (float)i;    /* (x8: all four, blinking) */
 		vw.led[4 + i] = (uint8_t)(255.0f * clamp01(y));
 	}
 	if (!vw.playing)

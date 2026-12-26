@@ -37,7 +37,18 @@ static void paces(void)
 	guest.thin = a == -2 && !(guest.on && G.own[0] != KEEP) ? 0.5f : 1.0f;
 }
 void paces_now(void) { paces(); }
-void qd_rock(int n) { vw.stop_to = (int8_t)(n < -3 ? -3 : n > 2 ? 2 : n); }
+#ifdef QD_DESCENTS
+#define FASTEST 3                       /* x8: x1's pace, heard through something else (beyond.c) */
+#else
+#define FASTEST 2
+#endif
+void qd_rock(int n) { vw.stop_to = (int8_t)(n < -3 ? -3 : n > FASTEST ? FASTEST : n); }
+int time_due(void) { return vw.stop_to != (X8 ? 3 : vw.stop); }
+void time_take(void)
+{
+	vw.x8 = vw.stop_to == 3;
+	vw.stop = vw.x8 ? 0 : vw.stop_to;
+}
 void time_tap(int by) { qd_rock(vw.stop_to + by); }
 
 /* ---- the visitors ---- */
@@ -143,8 +154,8 @@ static void home(void)
 void time_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
-	if (s % 4u == 0u && vw.stop != vw.stop_to) {
-		vw.stop = vw.stop_to;
+	if (s % 4u == 0u && time_due()) {
+		time_take();
 		paces();
 		sea_long();
 		patch_soon();
@@ -391,6 +402,7 @@ void time_init(uint32_t seed)
 		gl_perform(GF_HOLD_ECHO, 0.0f);
 	G.hold = 0;
 	vw.stop = vw.stop_to = 0;
+	vw.x8 = 0;
 	vw.guest = 0;
 	G.side = 0;
 	G.h = QD_NONE;

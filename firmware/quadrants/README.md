@@ -14,7 +14,11 @@ Every harbor has an arp and a pad that no other has, on a voice that no other ha
 Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**New in the source and on the page: 0.19, one harbor of two.** Bouncing (1001) and Doom strums (1011) are [one harbor](#doom-strums-bouncing), and the rocker goes from the one to the other. The firmware file is still 0.12, where they are two.
+**New, on the page only: 0.20.** The page [keeps what was just heard](#keep-that-and-clips), as two minutes or as loops with stems; the rocker has
+a seventh stop, [x8](#x8), which is not faster but has no drums; and there is [a ducking to try](#a-ducking-to-try). None of it is in the
+firmware, and at every other stop, with that ducking off, the page sounds as 0.19 did, sample for sample.
+
+**0.19, one harbor of two, in the source and on the page.** Bouncing (1001) and Doom strums (1011) are [one harbor](#doom-strums-bouncing), and the rocker goes from the one to the other. The firmware file is still 0.12, where they are two.
 
 **On trial, page only: [side B](SIDE_B.md).** "••" tapped twice turns each of the sixteen harbors over to another one, a first draft each. Six of them are played by a second Glag, which only the page has. Two of those six also play on side A there: Last Ferry Home at 0111 in place of Heavy dub, and Glass Tower, Lamp Lit at 0110 in place of Dub, each in two versions: in full, and [one light enough for the SP-1](SIDE_B.md#the-sp-1-versions). The other twelve on side A are 0.12, sample for sample, and the firmware file is 0.12, with Heavy dub and Dub.
 
@@ -32,6 +36,26 @@ and drops and wash are at 60 % of the volume they had.
 
 **New in 0.11,** all in Room tone (0000): the hum plays [thirty chords](#room-tones-chords) given as two piano rolls, note for note, and the rain is
 heard from inside the house. The other fifteen harbors play the same samples as in 0.10.
+
+## Keep that, and clips
+
+On the page only. Every 20 seconds it copies the whole instrument, and it writes down every move. The same instrument given the same moves makes
+the same sound, so the last two minutes can be played again, faster than they were, in a worker: `QDAgain` in web/page.html. What comes out
+is what was heard, sample for sample, before the volume.
+
+- **Keep the last 2 minutes** gives one take.
+- **1, 2, 4 or 8 bars** gives a loop, from bar line to bar line. A drop cuts a bar short; then it is the bars before it. What still rings at the
+  end is added to the start, and what rang over from before the first bar is taken away, so it goes round with no gap.
+- **Stems** are the arp, the drums, the texture with the bass, and the pads: the clip played four times more, each time with one part. The way out
+  bends loud sounds a little, so the difference is shared out among those that sound. They add up to the clip exactly.
+
+They are 16-bit WAVs at 48 kHz in a zip, named after the harbor, the key, the tempo and the bars. Until one is saved it is only in the open page.
+
+### A ducking to try
+
+Off, everything is as it was: Glag's dip, on Glag's clock, with F2 and F4 up, on Glag's own channels. On, the arp and all the pads dip with
+Quadrants' own kick, or with the beat where there is none: 3 dB, and up to 5 with F2 and F4 up. Side A only, and not in Last Ferry Home, Glass
+Tower or noir. `duck()` in `beyond.c`.
 
 ## The harbors
 
@@ -193,6 +217,22 @@ six bars, then again after one to six. At x2 it is only hinted at. It goes when 
 | 1101 | two-bar solos | turns of a sixteenth |
 | 1110 | none: [down to noir](#down-to-noir) | day: home moves to C Lydian, the arp an octave up |
 | 1111 | the parts leave one at a time, and return | every part on the same five steps |
+
+### x8
+
+On the page only (`beyond.c`). It is not faster: the parts step as at x1. The drums go, over a beat, and the rest is heard through one of four
+things. Each harbor has its own, the same on both sides; the page can change it.
+
+| | What is heard | Harbors |
+|---|---|---|
+| Ambience | what the echo and the reverb give back, and the textures | 0000, 0001, 0011, 0111 |
+| Frozen echo | four to sixteen sixteenths of the parts and their echo, caught at each chord, round and round with no seam | 0010, 1100, 1101, 1110 |
+| Grain delay | pieces of the last 2.7 s on the sixteenths: at pitch, an octave down or up, or backwards | 0101, 0110, 1010, 1111 |
+| Note clicks | no instruments: one dark pulse a note, 1.2 to 5.5 ms, longer the lower, most of it into the echo | 0100, 1000, 1001, 1011 |
+
+Rotating kit and Cut-up kit have only drums at home, so there their own arp and pad come in, as their sliders bring them; on side B, Brush Hands'
+and Geiger's other lines do. At 1001 and 1011 it is Bouncing that is heard. There are no visitors. Each is made a little softer than x1 is
+there (`TRIM`): about 4 dB, the clicks about 7.
 
 ## Down to noir
 
@@ -592,6 +632,7 @@ Firmware: 497 KB of flash (56%), 249,580 of 262,144 B of RAM (95%).
 | `offworld.c` | Off-world: its saws, bass and chorus, its music box, its tenor |
 | `noir.c` | City pop's way down to noir: Glag's City to Noir on this clock |
 | `qd_core.h` | what the files give each other |
+| `beyond.c`, `.h` | the page's own: x8, the ducking to try, one part alone. Nothing in the firmware |
 | `qd_glag.c` | Glag, with this instrument's options. The page, the cycle count and the firmware all compile this file |
 | `web/` | the page: `sh web/build.sh` |
 | `web/notes.js` | what the page says about each harbor: what it does, what inspired it, where its parts came from |

@@ -1,6 +1,6 @@
 # Side B
 
-A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a) and, since 0.19, [Doom strums and Bouncing](README.md#doom-strums-bouncing), which are one. **On trial, page only: 0.19.** All of it is a
+A second harbor at each slider position. Side A is 0.12, sample for sample, but for [two harbors](#two-of-them-on-side-a) and, since 0.19, [Doom strums and Bouncing](README.md#doom-strums-bouncing), which are one. **On trial, page only: 0.20.** All of it is a
 first draft; nobody has listened to it, and none of it has run on an SP-1. The released firmware is still 0.12, without side B.
 
 "••" tapped twice turns the harbor over (the page has a button too); one tap still shows the battery. It takes four bars from
@@ -97,7 +97,7 @@ which key and how fast, on the curves of Glag's City to Noir. `descents_names.h`
   dark room goes on. Back above 1/4 it crosses, over four bars, to a fresh bright start.
 - **The rocker.** 1/2 loosens it: sticks turn to brushes, lines go dark, steps go, notes scatter, a filter closes, the brass
   gets farther away. 1/4 lets it go. 1/8 is the dark room with its last voices, slower. x2 and x4 are a move of each one's own
-  (web/notes.js has them all). The sketches had none of this but the letting go.
+  (web/notes.js has them all). The sketches had none of this but the letting go. [x8](README.md#x8) is the same four things as on side A.
 - **The sliders** change how loud the parts are, F4 the echo and the room. Down does not silence a part: it goes to 0.3. A slider
   that is down at home can bring one thing the sketch lacks: F1 a far trumpet at 0110, F2 a far brush at 1010 and the hammer at 1011.
 

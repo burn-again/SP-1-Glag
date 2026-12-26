@@ -722,23 +722,21 @@ static float lim = 1.0f, peak;          /* the ceiling's gain; the last ms's lou
 /* what else is made here, 24 kHz (on its own, so that the rest of mix() keeps its registers) */
 static __attribute__((noinline)) void others(float *hl, float *hr, float *e, float *v)
 {
-	room_mix(hl, hr, e, v);
+	beyond_via(room_mix, 1, hl, hr, e, v);
 	if (drums_busy())
-		drums_mix(hl, hr, e, v);
+		beyond_via(drums_mix, 1, hl, hr, e, v);
 	if (airs_busy())
-		airs_mix(hl, hr, e, v);
+		beyond_via(airs_mix, 3, hl, hr, e, v);
 	if (saws_on)
-		saws_mix(hl, hr, e, v);
+		beyond_via(saws_mix, 3, hl, hr, e, v);
 	if (bells_on)
-		bells_mix(hl, hr, e, v);
+		beyond_via(bells_mix, 2, hl, hr, e, v);
 	if (side.dirt > 0.001f)
 		side_mix(hl, hr);
 }
-static void mix(float *hl, float *hr, float *e, float *v, int n)
+static void textures(float *hl, float *hr, float *e, float *v)
 {
-	(void)n;                                /* (24: a ms) */
 	const int kind = KIND;
-	others(hl, hr, e, v);
 	if (F <= 0.004f && !ng && !busy) {      /* nothing on, nothing ringing */
 		had = 0;
 		return;
@@ -781,7 +779,7 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 	const float top = 0.36f * 262144.0f, k = tone_k;
 	static float was = 1.0f;                /* (the dropouts' gain, a ms ago) */
 	float g = lim * was * (0.6f / 262144.0f);
-	was = gain[2] * drama.dry;
+	was = gain[2] * drama.dry * PART_AT(2);
 	const float back = lim + (1.0f - lim) * 0.02f, need = peak > top ? top / peak : 1.0f;
 	lim = need < back ? need : back;
 	const float dg = (lim * was * (0.6f / 262144.0f) - g) * (1.0f / 12.0f);
@@ -815,6 +813,24 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 	if (es > 0.0f)
 		for (int i = 0; i < 12; i++)
 			e[2 * i] += es * mid[i];
+}
+static void mix(float *hl, float *hr, float *e, float *v, int n)
+{
+	(void)n;                                /* (24: a ms) */
+	others(hl, hr, e, v);
+#ifdef QD_DESCENTS
+	if (bey.busy) {
+		float d[4][24];
+		const float *from[4] = {hl, hr, e, v};
+		for (int c = 0; c < 4; c++)
+			for (int i = 0; i < 24; i++)
+				d[c][i] = from[c][i];
+		textures(hl, hr, e, v);
+		beyond_mix(0, (const float (*)[24])d, hl, hr, e, v);
+		return;
+	}
+#endif
+	textures(hl, hr, e, v);
 }
 void tex_init(void)
 {

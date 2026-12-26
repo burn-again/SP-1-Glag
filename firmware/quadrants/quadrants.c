@@ -386,6 +386,8 @@ void second(int i, int note)
 		if (note)
 			qd_note_hook(QD_ALL + i, note, i ? 84 : 92, now_ms);
 	}
+	if (note)
+		beyond_note(3, note, i ? 84 : 92);
 	was[i] = (uint8_t)note;
 }
 void patch_soon(void) { jobs |= 4; }
@@ -444,8 +446,12 @@ void shown(int l, int note, int vel, int ms)
 	lp[l].off_ms = ms < 20 ? 20 : ms;
 	lp[l].off_note = note;
 	vw.lane[l].glow = 1.0f;
-	if (qd_note_hook)
+	if (qd_note_hook && !UNHEARD(l / QD_LANES))         /* (its drums play on unheard) */
 		qd_note_hook(l, note, vel, now_ms);
+	if (l == QD_LANES)
+		beyond_kick(vel);
+	if (l / QD_LANES != 2 || vw.preset[2] == OFF_BOX)       /* (the other textures' are not notes) */
+		beyond_note(l / QD_LANES, note, vel);
 }
 /* (more of them towards something percussive, fewer towards anything else) */
 float dens(int l) { return (l < QD_LANES ? guest.thin : 1.0f) * clamp01(ld(l)->dens0 + (ld(l)->dens1 - ld(l)->dens0) * fs[l / QD_LANES] + 0.35f * (vw.lane[l].lfo - 0.5f) + 0.25f * sea.hard - 0.20f * sea.soft); }
@@ -836,6 +842,7 @@ void qd_init(uint32_t seed)
 	}
 	qd_light(1);
 	tex_init();
+	beyond_init();
 	room_init(seed);
 	drums_init(seed);
 	airs_init(seed);
@@ -952,10 +959,21 @@ void qd_play(int on_)
 	if (!on_)
 		guest_leave();                  /* (a held echo rings out) */
 }
+void qd_hush(void)
+{
+	qd_play(0);
+	if (side.on)
+		side_hush();
+	else
+		parts_off();
+	saws_end(1.0f);
+	vw.open &= (uint8_t)~4u;                /* (the textures go, in 20 ms) */
+}
 void qd_render(int16_t *lr, uint32_t n, float gain)
 {
 	for (; n >= GL_SUB; n -= GL_SUB, lr += 2u * GL_SUB) {
 		ms();
+		beyond_ms(1);
 		ds_ms(vw.playing, vw.bpm, clock_ph);
 		gl_render(lr, GL_SUB, gain);
 		if (ds.on)
@@ -967,6 +985,7 @@ void qd_skip(uint32_t n)
 	noir.mute = 1;                          /* (Glag's clock would stand still) */
 	while (n--) {
 		ms();
+		beyond_ms(0);
 		ds_ms(vw.playing, vw.bpm, clock_ph);
 	}
 	noir.mute = 0;

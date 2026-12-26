@@ -11,6 +11,7 @@
 #include "qd_glag.c"
 #include "descents.h"
 #include "descent.h"
+#include "beyond.h"
 enum { FERRY, SEQUENCER, DUB, TOWER, CANVAS, RAIN };
 #ifndef DS_VOL
 #define DS_VOL 1.0f
@@ -278,7 +279,7 @@ static float ds_hand_gain(int c)
 {
 	const ds_home *h = E.home;
 	const int f = h->f[dark()][c];
-	float g = E.g[c] * E.duck[c] * E.loud * E.gate * (c == D.d->ba || !E.far ? 1.0f : 1.0f - 0.72f * E.far);
+	float g = E.g[c] * E.duck[c] * E.loud * E.gate * bey.part[h->row[dark()][c]] * (c == D.d->ba || !E.far ? 1.0f : 1.0f - 0.72f * E.far);
 	if (f < 4) {
 		const float x = E.sl[f];
 		g *= h->at >> (3 - f) & 1 ? 0.3f + 0.7f * clampf(2.5f * x, 0.0f, 1.0f) : 1.0f + 0.6f * x;
@@ -336,6 +337,17 @@ const char *ds_chord(int chord)
 static uint8_t lean_to;
 static int lean_here(void) { return lean_to && E.home >= DS_HOME + 6; }     /* (side A's two alone) */
 void ds_lean(int on) { lean_to = (uint8_t)(on != 0); }
+static void through(float *hl, float *hr, float *e, float *v, int n)       /* (at x8: beyond.c) */
+{
+	float d[4][24];
+	const float *from[4] = {hl, hr, e, v};
+	if (!bey.busy || n != 24)
+		return;
+	for (int c = 0; c < 4; c++)
+		for (int i = 0; i < 24; i++)
+			d[c][i] = from[c][i];
+	beyond_mix(1, (const float (*)[24])d, hl, hr, e, v);
+}
 void ds_enter(int place, float bpm)
 {
 	const ds_home *home = &DS_HOME[place];
@@ -347,6 +359,7 @@ void ds_enter(int place, float bpm)
 		gl_init(1234);
 		gl_rv_fixed(1);
 		gl_out_fixed(1);
+		gl_ext_pre = through;
 		memcpy(lead, C_LEAD, sizeof lead);
 		memcpy(resp, C_RESP, sizeof resp);
 	}

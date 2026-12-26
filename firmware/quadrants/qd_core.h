@@ -6,6 +6,7 @@
 #ifndef QD_CORE_H
 #define QD_CORE_H
 #include "quadrants.h"
+#include "beyond.h"
 #define GL_HOST_HITS                     /* (as qd_glag.c: the percussion's calls, the textures') */
 #define GL_HOST_TEX
 #define GL_HOST_PADS
@@ -179,6 +180,7 @@ void side_take(void);
 void side_play(uint32_t u);             /* each ms while playing: units of a loop, in 1/65536 */
 void side_ms(void);
 void side_held(void);
+void side_hush(void);                   /* every note let go */
 void side_room(void);
 void side_tick(void);                   /* 50 times a second */
 void side_patch(void);
@@ -233,6 +235,8 @@ extern struct guest_ {
 } guest;
 void time_init(uint32_t seed);
 void time_tap(int by);                  /* the rocker tapped: a stop slower (-1), faster (1) */
+int time_due(void);                     /* it is not yet where it is wanted */
+void time_take(void);                   /* and now it is */
 void time_step(uint32_t k);             /* a sixteenth begins */
 void guest_beat(int q, uint32_t k);     /* and each part's turn to play in it */
 void guest_ms(void);

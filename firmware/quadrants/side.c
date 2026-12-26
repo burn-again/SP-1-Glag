@@ -224,6 +224,19 @@ static int lean_(void)
 }
 
 /* ---- sounding ---- */
+/* whose a channel of Glag's is, 0 to 3, by what plays there: the arp's, the drums', the texture's and bass's, or the pad's */
+#ifdef QD_DESCENTS
+static int part_of(int c)
+{
+	const int voice = pt.voice[c];         /* (a glue's kit may be on any of them) */
+	if (voice == GV_KIT || voice == GV_BRUSH)
+		return 1;
+	for (int i = 0; i < B.r->n && (c != PIV || B.own); i++)
+		if (B.r->line[i].at == c)
+			return B.r->line[i].row / QD_LANES;
+	return 3;
+}
+#endif
 static void ended(int j)
 {
 	const int l = B.s[j].l, at = B.s[j].at, note = B.s[j].note;
@@ -279,8 +292,11 @@ static void start(int l, int at, int note, float vel, float ms)
 		air_note(j, note, v);
 	const int row = l < LINES ? B.r->line[l].row : 6 + j % QD_LANES;
 	vw.lane[row].glow = 1.0f;
-	if (qd_note_hook)
+	if (qd_note_hook && !UNHEARD(row / QD_LANES))
 		qd_note_hook(row, note, v, qd_now());
+#ifdef QD_DESCENTS
+	beyond_note(at <= K3 ? part_of(at) : 3, note, v);
+#endif
 }
 /* a chord's shape: between struck and swelling, whichever it is this time; a long one swells for longer */
 static void shape(int at, float secs)
@@ -583,7 +599,7 @@ static void play(int i, const ev *e)
 		for (int k = e->note; k; k = DR[k].with)
 			drum_hit(d->row % QD_LANES, &DR[k], 0.0f, vel * B.l[i].level, 0.25f * (float)m->ring, 1.0f);
 		vw.lane[d->row].glow = 1.0f;
-		if (qd_note_hook) {
+		if (qd_note_hook && !UNHEARD(1)) {
 			qd_note_hook(d->row, 35 + e->note, (int)(127.0f * clamp01(vel)), qd_now());
 			qd_note_hook(d->row, 35 + e->note, 0, qd_now() + 60u);
 		}
@@ -993,8 +1009,8 @@ void side_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
 	const side_row *r = B.r;
-	if (s % 4u == 0u && vw.stop != vw.stop_to) {
-		vw.stop = vw.stop_to;
+	if (s % 4u == 0u && time_due()) {
+		time_take();
 		to_stop();
 	}
 	if (side.busy) {
@@ -1112,6 +1128,11 @@ void side_held(void)                    /* the notes run out (on side A too, on 
 				break;
 			}
 }
+void side_hush(void)
+{
+	B.piv_n = 0;
+	all_off(1);
+}
 void side_ms(void)
 {
 	side_held();
@@ -1150,6 +1171,9 @@ void side_ms(void)
 		}
 		if (c >= 2 && !piv)
 			g *= B.chop;
+#ifdef QD_DESCENTS
+		g *= bey.part[part_of(c)];
+#endif
 		if (g != B.gain[c]) {
 			B.gain[c] = g;
 			gl_ch_gain(c, g);
@@ -1197,6 +1221,9 @@ void side_tick(void)
 	vw.bpm = vw.bpm < (float)QD_BPM_LO ? (float)QD_BPM_LO : vw.bpm > (float)QD_BPM_HI ? (float)QD_BPM_HI : vw.bpm;
 	side.out = !side.busy ? 1.0f : t < 32.0f ? 1.0f - ramp01(t, 0.0f, 28.0f) : B.to_side ? 0.5f + 0.5f * ramp01(t, 48.0f, 64.0f) : 0.0f;
 	sea.hard = sea.soft = sea.remix = vw.hard = vw.soft = vw.remix = 0.0f;
+	int drums = X8;                         /* (at x8, a harbor with nothing but drums at home: its other lines come in) */
+	for (int i = 0; i < r->n; i++)
+		drums &= r->line[i].row / QD_LANES == 1 || (r->line[i].f != ALWAYS && !(B.h >> (3 - r->line[i].f) & 1));
 	/* a slider the harbor has up thins its lines as it comes down; one it has down brings them in */
 	for (int i = 0; i < r->n; i++) {
 		const line_def *d = &r->line[i];
@@ -1204,6 +1231,8 @@ void side_tick(void)
 		float x = d->f == ALWAYS ? 1.0f : ramp01(B.sl[d->f], e, e + 0.4f);
 		if (d->f != ALWAYS && (B.h >> (3 - d->f) & 1))
 			x = 0.3f + 0.7f * x;
+		if (drums && d->row / QD_LANES != 1 && x < 0.7f)
+			x = 0.7f;
 		if (DESCENT(r) && d->at == K0 && ds.st > DS_BRIGHT)     /* (in the dark its own band has that voice) */
 			x = 0.0f;
 		B.l[i].level = x;
@@ -1273,8 +1302,9 @@ static void ds_heard(int ch, int note, int vel, int kind)
 			}
 	if (vel && row >= 0) {
 		vw.lane[row].glow = 1.0f;
-		if (qd_note_hook)
+		if (qd_note_hook && !UNHEARD(row / QD_LANES))
 			qd_note_hook(row, note, vel, qd_now());
+		beyond_note(row / QD_LANES, note, vel);
 	}
 }
 #endif

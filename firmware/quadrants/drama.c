@@ -80,6 +80,8 @@ static uint32_t pause(void) { const float d = vw.x[3]; return d < 0.3f ? 0u : d 
 
 void drama_restart(void) { vw.arc = 0; }
 int drama_glue(void) { return vw.arc == 6u && pause() && !D.building && !D.landing; }
+/* (at x8 there are no drums: nobody's turn is theirs alone) */
+static uint8_t heard(int open) { return (uint8_t)(X8 && open == KT ? ALL : open); }
 /* a sixteenth begins */
 void drama_step(uint32_t k)
 {
@@ -120,7 +122,7 @@ void drama_step(uint32_t k)
 		quick = 1;
 	}
 	if (chr.glue && !D.building && !D.landing) {
-		vw.open = (uint8_t)char_glue(s, up_now());
+		vw.open = heard(char_glue(s, up_now()));
 		return;
 	}
 	/* a part whose turn begins is heard to begin */
@@ -135,7 +137,7 @@ void drama_step(uint32_t k)
 		if (gone & KT)
 			cast(13, 1, 230);
 	}
-	vw.open = (uint8_t)open;
+	vw.open = heard(open);
 }
 /* the arc's growth, 0 to 1 over six bars; what it leaves of a part's fader */
 float drama_grow(void)
@@ -187,11 +189,11 @@ void drama_ms(void)
 		sea.hold_pad = p == 4;          /* (the reverb held costs what the pad does) */
 	}
 	const float to = !p ? 1.0f : sea.punch || chr.head ? 0.15f : 0.4f;
-	if (D.dry != to || gain[3] != D.pad) {
+	if (D.dry != to || gain[3] != D.pad || PARTS_MOVED) {
 		D.dry += D.dry < to - 0.0425f ? 0.0425f : D.dry > to + 0.0425f ? -0.0425f : to - D.dry;
 		D.pad = gain[3];
 		for (int c = 0; c < GL_NCH; c++)
-			gl_ch_gain(c, c == 3 ? D.dry * gain[3] : D.dry);
+			gl_ch_gain(c, (c == 3 ? D.dry * gain[3] : D.dry) * PART_AT(c) * DIP_AT(c));
 		drama.dry = D.dry;
 	}
 }

@@ -48,8 +48,8 @@ static const uint8_t OWN[ROWS][QD_QUADS] = {
 	{NO, RAKES_, NO, NO}, {NO, LANDINGS_, NO, NO}, {NO, LANDINGS_, NO, NO}};
 /* ---- the harbor that is two ---- */
 int joined(int h) { return h == 9 || h == 11; }
-int as_one(int h) { return !joined(h) ? h : vw.stop > 0 ? 9 : 11; }
-int row_at(int h) { return !joined(h) ? h : vw.stop <= -2 ? 11 : vw.stop >= 2 ? 9 : 17 + vw.stop; }
+int as_one(int h) { return !joined(h) ? h : vw.stop > 0 || X8 ? 9 : 11; }
+int row_at(int h) { return !joined(h) ? h : vw.stop <= -2 ? 11 : vw.stop >= 2 || X8 ? 9 : 17 + vw.stop; }
 static const qd_harbor *at_(int h) { return &H[row_at(h)]; }
 const qd_harbor *qd_harbor_at(int h) { return at_(h & 15); }
 static const float LOG_BPM[ROWS] = {      /* log2 of each tempo */
@@ -219,7 +219,7 @@ static float folded(float v)
 	return 1.0f - in + S.mix * (2.0f * in - 1.0f);
 }
 /* where the rocker has it: exactly there once it has arrived */
-static float mix_to(void) { return vw.stop <= -2 ? 0.0f : vw.stop >= 2 ? 1.0f : 0.25f * (float)(vw.stop + 2); }
+static float mix_to(void) { return vw.stop <= -2 ? 0.0f : vw.stop >= 2 || X8 ? 1.0f : 0.25f * (float)(vw.stop + 2); }
 float sea_mix(void) { return S.mix; }
 static float log_bpm(int h)
 {
@@ -311,8 +311,11 @@ static void tempo(int at_once)
 static float level_in(int q, int h, const float *x)
 {
 	const int r = row_at(h), has = H[r].inst[q] != NO;
+	const int bare = X8 && H[r].inst[0] == NO && H[r].inst[3] == NO;        /* (nothing there but drums, and x8 has none: its own arp and pad) */
 	switch (q) {
 	case 0: case 1:
+		if (bare && q == 0)
+			return x[0] > 0.6f ? x[0] : 0.6f;
 		return has ? LEAST + (1.0f - LEAST) * x[q] : x[q];
 	case 2:
 		if (wanted(2) == NO)
@@ -322,7 +325,7 @@ static float level_in(int q, int h, const float *x)
 		return h == 0 ? DEPTH[0] : has ? DEPTH[h] * (0.35f + 0.65f * ramp01(x[2], 0.30f, 0.90f)) : 0.6f * ramp01(x[2], 0.50f, 0.90f);
 	default: {
 		const float up = ramp01(joined(h) && x == vw.v ? folded(x[2]) : x[2], 0.04f, 0.30f), least = !has ? 0.0f : FLOOR[r] > 0.0f ? FLOOR[r] : 0.35f;
-		return !has && stop_at(h) <= -2 && up < 0.8f ? 0.8f : up > least ? up : least;
+		return !has && (stop_at(h) <= -2 || bare) && up < 0.8f ? 0.8f : up > least ? up : least;
 	}
 	}
 }
@@ -655,7 +658,7 @@ void sea_patch(void)
 	pt.g[GP_DELAY] = 0.35f + 0.15f * b + 0.25f * d;
 	sea.hammer = chr.now > 3 || chr.now == 2 ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d) * side.a;        /* (three harbors have one) */
 	const float p = 0.6f * b * d;
-	gl_world(GW_PUMP, p > 0.02f ? p : 0.0f);
+	gl_world(GW_PUMP, p > 0.02f && !beyond_ducks() ? p : 0.0f);
 	char_patch();
 	guest_patch();
 	noir_patch();
