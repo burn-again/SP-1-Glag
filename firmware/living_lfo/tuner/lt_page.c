@@ -71,6 +71,9 @@ EXPORT void lc_part(int g, int on, float gain)
 /* a part played by its slim copy, and that one's dials; an effect's kind; the harbor's echo and room, the length of Glag's echo and how much of its distortion (lt.h) */
 EXPORT void lc_slim(int g, int on, float lp, float hp, float oct, float echo, float room) { lt_slims(g, on, lp, hp, oct, echo, room); }
 EXPORT void lc_fx(int e, int k) { lt_effects(e, k); }
+float gs_gl_rooms_rt(void);
+EXPORT float lc_rt(void) { return gs_gl_rooms_rt(); }
+EXPORT void lc_rooms(float size, float tail) { lt_rooms_(size, tail); }
 EXPORT void lc_amount(float echo, float room, int div, int amt) { lt_amounts(echo, room, div, amt); }
 EXPORT void lc_wipe(void)
 {

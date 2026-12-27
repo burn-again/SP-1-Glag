@@ -17,6 +17,8 @@
 .meter{overflow:visible}.meter i:first-child{border-radius:6px 0 0 6px}
 .lim{top:-5px;bottom:-5px;transition:left .25s}
 .bill{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:2px 20px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}.bill b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.sort{display:flex;align-items:center;gap:4px;font-weight:600}.sort span{margin-right:6px;color:var(--mute)}
+.load{margin:0 0 28px}.load #ldsay{color:var(--mute);margin:4px 0 8px}.load canvas{height:170px;touch-action:pan-y;cursor:crosshair}.load .key{margin:8px 0 2px}.load #ldat{max-width:80ch}@media(max-width:620px){.load #ldat{min-height:4.7em}}#peaks .pb{font-variant-numeric:tabular-nums}#peaks span{color:var(--mute);margin-left:4px}#peaks.hot span{color:#ffb3a6}
 @media(prefers-reduced-motion:reduce){.lim{transition:none}}
 .faint{margin-top:28px;padding-top:16px;border-top:1px solid var(--sea3)}.faint p{color:var(--mute);max-width:70ch;margin:6px 0 10px}
 .why{font-size:14px;color:var(--sand);margin-top:6px}
@@ -31,7 +33,7 @@
 <header class="band"><div class="wrap top">
   <div><h1>Side C tuner</h1>
   <p>All sixteen harbors of the Living LFO v23, in their full sound. Swap any part or effect for its slim copy, or for something cheap of Glag’s, and watch the processor load fall. The notes, the chords and the tempo stay v23’s. Side A has <a href="https://claude.ai/artifact/WGWAunurLGurmiaPdzw8AN">its own tuner</a>.</p></div>
-  <button id="start" type="button">Start sound</button>
+  <div class="act" style="margin:0"><div class="sort" role="group" aria-label="Sort the parts and their players"><span>Sort</span><button class="pb" id="sn" type="button">Normal</button><button class="pb" id="sc" type="button">By cost</button></div><button id="start" type="button">Start sound</button></div>
 </div></header>
 
 <main class="band" style="padding-top:0"><div class="wrap main">
@@ -68,6 +70,15 @@
     <p class="note" id="costs" style="margin-top:10px"></p>
     <div class="act" id="fitrow" hidden><button class="pb" id="fit" type="button">Make it fit</button><span class="note">Leaves out what you hear the least</span></div>
   </div>
+  <section class="load" aria-labelledby="nload">
+    <h2 id="nload">Load over the whole piece</h2>
+    <p id="ldsay" role="status"></p>
+    <canvas id="ld" role="img" aria-label="Processor load over the first three minutes: average, busiest moment, and what is over the limit"></canvas>
+    <p class="key"><span><b style="background:#8fd3c7"></b>Average</span><span><b style="background:#3f7f7c"></b>Busiest moment</span><span><b style="background:#ff6f59"></b>Over the limit</span></p>
+    <div id="ldrow"><input type="range" id="lx" min="0" max="359" step="1" aria-label="Where in the piece">
+      <p id="ldat"></p><div class="act"><button class="btn" id="ldgo" type="button"></button></div></div>
+    <p class="note" id="peaksay" style="margin-top:14px"></p><div class="act" id="peaks" role="group" aria-label="The busiest moments"></div>
+  </section>
   <div class="has"><h2 id="has"></h2><p id="live" role="status"></p></div>
   <div class="quads" id="quads"></div>
   <section class="faint" id="room" aria-labelledby="nroom" hidden></section>
@@ -102,13 +113,16 @@
     <dt>Which dials you see</dt><dd>Only those that do something here. Each was turned in the harbor’s full mix at x1, and one that changed nothing you could hear (under 0.7 dB) stays away. Solo a part or turn it up, and it has all of its dials. A part that doesn’t play at this tempo says where it starts.</dd>
     <dt>When a part rests</dt><dd>Change it while it is silent and it plays its last note once more, so you hear the change now.</dd>
     <dt>Echo, room and effects</dt><dd>v23’s own six take about 165 points and run while any of v23’s own parts plays. Each can be a slim copy, one of Glag’s, or gone. Only those a harbor uses are shown. The new players always go through Glag’s echo and room; pick Glag’s for v23’s side as well and they run once for both. The slim echo and room are for listening: they need more memory than the SP-1 has left, so Glag’s are the ones to build with.</dd>
-    <dt>Who can play</dt><dd>As on the SP-1: four of Glag’s instruments at once (a Glag kit is one of them), one light pad and one light kit. With more parts than that, let two share an instrument: “Together with…” in the list. Slim copies don’t count: all of them can play at once.</dd>
+    <dt>Small room, size and tail</dt><dd>The small room takes about half of what Glag’s Chamber does (6 to 7 points, not 13) and no new memory. It rings for about a second, where the Chamber rings for four or more. Size and Tail change the sound of any of Glag’s rooms and cost nothing either way: the saving is in the small room’s simpler make, not in how small you set it.</dd>
+    <dt>Who can play</dt><dd>Anyone, on any part. The tiny hits, Caught notes, Caught kit and slim copies always have room. Of Glag’s bigger instruments the SP-1 plays four at once (a Glag kit is one of them), with one light pad and one light kit. Pick one more, and the part that was using the place moves to the nearest player there is room for, and the page tells you. Undo brings it back. Or let two parts share: “Together with…” in the list.</dd>
     <dt>Tiny hits, with a pitch</dt><dd>Fourteen small instruments after TINY, the drum kits by Lich: a skin, a bar, a bell, a string, 1-bit, NES chip, rungler and others, played on the part’s notes. Most take 1 to 4 points for one note at a time, about what Glag’s Kalimba and Marimba take. Iron, drop, beads and rungler have a loose pitch.</dd>
     <dt>Made of what just played</dt><dd>“Caught notes” takes the last third of a second you heard, itself left out, and plays it on the part’s notes. “Caught kit” makes its kick, snare and hats out of it. “Grains” is Glag’s own: bits of the last four seconds, held to the key. While nothing else sounds they keep the last thing they caught. They change with everything around them, so they never sound quite the same twice.</dd>
     <dt>Closest</dt><dd>First Glag’s own version of the instrument, where it has one. Then those that came nearest when every player played the part’s own notes and was compared with v23 for colour and for how it swells and fades. That is a measurement, so trust your ears over the order.</dd></div>
     <div><dt>Volume</dt><dd>A new player starts as loud as the part it replaces, measured on the same notes. Where that would need a great lift, it is kept quieter. Glag’s effects are set as loud as v23’s too.</dd>
+    <dt>Load over the whole piece</dt><dd>The first three minutes, counted every 2 ms, with the tempo where you have it. Drag along the graph, or tap one of the busiest moments, to read what makes it, then press “Hear it from” to go there. For the new players it goes note by note. For v23’s own parts and the slim copies it spreads what each was measured to take over the notes it plays, so there it is an estimate. Next to a jump, a long swell can take a few seconds to be back in full.</dd>
+    <dt>Sort: normal or by cost</dt><dd>By cost puts the parts that take the most first, and lists the players and kits from the cheapest up. The cards don’t move under your hand: they are put in order when you press it and when you go to another harbor.</dd>
     <dt>Processor load</dt><dd>v23’s own parts, the slim copies and the effects were weighed by running them on a model of the SP-1’s processor. The new players use the same model’s figures. Your SP-1 reads about 1.45 times these. The slim copies haven’t run on a real SP-1 yet.</dd>
-    <dt>Make it fit</dt><dd>Shown while a harbor is over the limit. It leaves out what you hear the least, one thing at a time, and stops as soon as it fits: an echo nobody hears, the faint parts, then the others. Locked parts stay. If leaving out can’t do it, the main parts stay and it says so. It goes by x1; faster tempos cost more.</dd>
+    <dt>Make it fit</dt><dd>Shown while a harbor is over the limit. It leaves out what you hear the least, one thing at a time, and stops as soon as it fits: an echo nobody hears, the faint parts, then the others. Locked parts stay. If leaving out can’t do it, the main parts stay and it says so. It goes by the busiest moment of the whole piece at x1; faster tempos cost more. It tries the small room before it touches a main part.</dd>
     <dt>The note engine</dt><dd>What writes v23’s notes and moves its swells takes about 13 to 17 points by itself, and stays in every total here. Building a harbor into Quadrants may make it lighter; that isn’t counted on.</dd>
     <dt>What changes with the players</dt><dd>v23’s shading of each note: its vibrato, the stutter at fast stops, the tape’s wobble. The new players do without it; the slim copies keep it. The notes, their lengths, the pauses and the swells stay either way. With nothing of v23’s own left, a few notes left to chance fall at other moments.</dd>
     <dt>Not here</dt><dd>The faders stay at the harbor’s corner. The water between harbors isn’t covered.</dd></div>

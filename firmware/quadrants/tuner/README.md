@@ -16,6 +16,7 @@ Everything is behind `QD_TUNE` and `GL_HOST_TUNE`. Without them the firmware and
 - `QT1`, then the harbor's sliders and side. `1001A+1011A` is Doom strums, bouncing: one harbor in two places. `0110A-dark` and `0111A-dark` are the second halves of Glass Tower and Last Ferry Home.
 - Then the parts that differ from 0.19: `arp`, `drums`, `pad`, `texture`. In the two descents they are Glag's channels, with their role for the reader: `ch2(Line)`.
 - `hammer=-6dB` or `hammer=off`: the blows far away in Room tone, Hammer room and Doom (`room.c`), against the original's.
+- `room=small,size70,tail1.74,more+0.2`: the harbor's one room, all of it optional. Which (`small`, `hall`, `shimmer`, `bloom`, `none`; by itself Glag's Chamber), its size in %, how many times as long it rings, and more or less of it.
 - A part that never sounds in that harbor, and a dial that does nothing for the chosen instrument, are left out of the line.
 - `cpu` is the page's estimate at x1 (a dark half: at 1/4), with the sliders where the reader has them: the average and the worst 2 ms block, in points of the cycle model. The limits are 57.5 and 67.
 
@@ -51,8 +52,17 @@ Kits: Glag's Kit in its 15 tunings (Glag, Cumbia Bell, Brush Boom, Brush Comb, B
 
 The points are the page's averages over the 44 parts of side C that all of them can play; Glag's Marimba takes 1.9 there and its Kalimba 1.5. The catchers never hear themselves (`hits_own()`), keep the last sound while nothing plays, and start with a breath of noise. None of it has run on an SP-1.
 
+## The room, the graph and the sort switch
+
+They are the same as on side C's page: see `firmware/living_lfo/tuner/README.md`.
+
+- **Small room, Size, Tail**: `gl_rooms()` and `gl_rooms_kind()` in `glag_space.h`, behind `GL_ROOMS`. `rooms()` in `tune.c` sets them for both Glags. The small room takes about 6.4 points less than the Chamber; Size and Tail save nothing.
+- **Load over the whole piece**: three minutes at the present stop, with the sliders where they are, by a third copy of the engine that makes no sound (`est_col()` in `tune_est.c`, `sweep()` in the page). "Hear it from" starts a fresh copy and plays it silently to that spot, so the notes fall where the graph shows them.
+- **Sort: by cost**: the parts that take the most first, the players from the cheapest up.
+
 ## What the firmware needs for a line
 
+- `room`: the small room is `sm_block()` in `glag_space.h`; build with `GL_ROOMS` and set `space[GL_SP_REVERB]` to 4. It needs no memory beyond the reverb's own.
 - A name, `lv`, `oct`, `tone`, `len`, `echo`, `room`, `chr`: numbers in the harbor's and presets' tables. If two harbors share a preset, the harbor needs its own row.
 - `rot` and `turn`: `tune_hit()`, `tune_strike()` and `tune_turn()` in `tune.c` show where.
 - `lp` and `hp`: Glag has no such filter on a channel. `tune_filter.h` is one. It costs about 1.5 points for a high cut and 1.1 for a low cut, and twice that on a stereo voice. Turning `tone` down instead is free, but not the same.

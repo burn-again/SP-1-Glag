@@ -51,5 +51,6 @@ void lt_slims(int g, int on, float lp, float hp, float oct, float se, float sv);
 void lt_effects(int e, int k);
 /* the harbor's echo and room more or less (-0.6 to 0.6); the length of Glag's echo (glag_engine.h's, -1 as v23's); how much of Glag's distortion (1 to 4) */
 void lt_amounts(float echo, float room, int div, int amt);
+void lt_rooms_(float size, float tail);
 void lt_event(int kind, int g, float a, float b, float c, float d, float e, float f);
 #endif

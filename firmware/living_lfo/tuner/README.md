@@ -13,7 +13,7 @@ The page is put together from the measurements in `measured/`. What takes them a
 ## Two engines in one page
 
 - **L** is v23, all of it, with hooks (`hook.py` puts them into a copy of `ll_synth.c`; `lt_*.h`, `lt_page.c`, `lt_glag.c`). Untouched it is v23 sample for sample. A part that is let go is no longer worked out, and its notes and swells come out as events instead.
-- **Q** plays them: Quadrants' Glag with four channels, one light pad and one light kit (`lq.c`). It sits idle until something is swapped.
+- **Q** plays them: Quadrants' Glag with four channels, one light pad and one light kit (`lq.c`). It sits idle until something is swapped. The tiny hits, Caught notes and the Caught kit each have a place of their own beside the four channels, so they can go on any part however many are in use.
 - `core.js` runs both in an AudioWorklet and adds them.
 
 When the last part of v23's own goes, its chorus, delay, reverb and tape stop, and so does the work that only served them.
@@ -21,6 +21,24 @@ When the last part of v23's own goes, its chorus, delay, reverb and tape stop, a
 v23 has a governor that drops layers by its own estimate of the load. With parts let go it would count too few and bring layers back, so it then follows what it did in that harbor with everything there (`lt_shed.h`).
 
 The tiny hits with a pitch, Caught notes, the Caught kit and Grains are Glag voices added for the pages: see `firmware/quadrants/tuner/README.md`. The catchers hear v23's sound as well (`lq_heard()`, filled by `core.js`). `-DNEW` makes `t/dials.c` and `t/reach.c` measure only those, and `-DNEW='33, 59'` makes `t/match.c` measure those numbers and the Caught kit.
+
+## Who has room
+
+Nothing in the lists is greyed out. A fifth of Glag's bigger instruments, a second light pad or a second light kit takes the place of the part that had it, and that part goes to the closest player there is room for (`makeRoom()` in `page.js`). The page says so, and Undo brings it back.
+
+On the SP-1 a tiny player's own place needs about 1 KB of RAM, and Quadrants 0.19 leaves about 12 KB. Tiny string is the exception: it needs the string memory of one of Glag's four channels, so it counts as one of them.
+
+## The small room, and Size and Tail
+
+`GL_ROOMS` (tuning pages only) adds a fifth room to `glag_space.h`: four short delay lines and two diffusers in one pass, inside the memory the others already have. In the whole engine it takes 6.6 points less than the Chamber (279.4 against 286.0 in the same harbor), so about 6 to 7 where the Chamber takes 13. By itself it is 3.6 against 10.1. It rings for 0.8 s at 40 % and up to 1.6 s at 100 %, at Tail in the middle.
+
+Size (15 to 100 %) and Tail (a quarter to four times) work on every one of Glag's rooms. **They save no processor time and no memory**: the same delay lines are read however long they are. The saving is in the small room doing fewer steps. It has not run on an SP-1.
+
+## The load over the whole piece
+
+`sweep()` in `page.js` runs the first three minutes silently in a second copy of the player engine, at the present tempo, and draws half a second a column: the average, and the busiest 2 ms. New players are counted note by note. v23's own parts and the slim copies are spread over the notes they play from what `cpu/` measured for them, so there it is an estimate. "Hear it from" plays both engines silently up to that spot (`go` with `at` in `core.js`); fog's long swell is short of its full level for about 3 s after a jump.
+
+"By cost" puts the parts that take the most first and lists the players from the cheapest up.
 
 ## Slim copies
 
@@ -67,7 +85,7 @@ Built in, none of this is needed: the levels are then simply the harbor's.
 
 ## Make it fit
 
-It leaves out what is heard the least, one thing at a time, until the harbor is under 57.5 points on average and 67 at its busiest, at x1: an echo that is not heard, parts 18 dB or more under the loudest, notes beyond the first (two for a chord), v23's smaller effects, then the other parts. Whatever turns out not to have been in the way comes back. If the last two parts are still too much, the main parts stay and the page says so. After Cheap stand-ins, 13 of the 16 harbors fit this way. Fog, lamplight and submerged don't, and want lighter players first.
+It leaves out what is heard the least, one thing at a time, until the harbor is under 57.5 points on average and 67 at its busiest over the whole piece, at x1. It tries the small room before it drops a main part. The order: an echo that is not heard, parts 18 dB or more under the loudest, notes beyond the first (two for a chord), v23's smaller effects, then the other parts. Whatever turns out not to have been in the way comes back. If the last two parts are still too much, the main parts stay and the page says so. After Cheap stand-ins, 13 of the 16 harbors fit this way. Fog, lamplight and submerged don't, and want lighter players first.
 
 A part that is left out costs nothing in the estimate, unless another part shares its player. The busiest moment of the slim copies is drawn straight between the two that were measured, with all of them playing and with none.
 
@@ -101,7 +119,8 @@ A part that is left out costs nothing in the estimate, unless another part share
 | Effect | Choices besides v23's |
 | --- | --- |
 | `echo` | `slim`, `glag` (its tape echo), `none` |
-| `room` | `slim`, `none`, and Glag's rooms `chamber`, `hall`, `shimmer`, `bloom` |
+| `room` | `slim`, `none`, Glag's rooms `chamber`, `hall`, `shimmer`, `bloom`, and `small` |
+| `size`, `tail` | Of Glag's room or the small one: `size:80` in %, `tail:1.74` times as long. Left out where they are as made |
 | `chorus` | `slim`, `juno`, `none` |
 | `tape`, `glue` | `slim`, `none` |
 | `drive` | `slim`, `chebyshev`, `overdrive`, `fuzz`, `xor`, `none`; `*1` to `*4` is how much, 2 when it is not said |

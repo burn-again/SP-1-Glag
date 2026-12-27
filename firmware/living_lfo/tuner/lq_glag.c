@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * The Glag that plays the parts side C's tuner has given away: Quadrants' own (qd_glag.c), with the tuning page's hands on it. */
 #define GL_HOST_TUNE
+#define HT_X 10                         /* (the tiny players' own places) */
 #define TT_SENDS                        /* (every send here is a dial's) */
 #include "../../quadrants/qd_glag.c"
 int lq_ready(int c, int v);

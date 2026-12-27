@@ -108,7 +108,7 @@ for h in range(16):
             t["ref"], t["lv"] = m["ref"], m["own"]
             for i, (lu, pk, avg, top, ap) in m["by"].items():
                 need = m["own"] - lu
-                if lu < -90 or need > (26 if int(i) in lk else 14): continue
+                if lu < -90 or need > (26 if int(i) in lk else 99 if 45 <= int(i) < 60 else 14): continue      # (a tiny one is offered everywhere, however faint)
                 fix[i], far[i], est[i] = r1(min(14, need)), r1(ap), r1(max(0, avg - 36))
         elif max(rel) > -36: warn.append((h, K[g], "no loudness"))
         if t["t"] == "noise":

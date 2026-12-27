@@ -2,6 +2,7 @@
 #define LT_GSPACE_H
 void gs_init(const float *sin4096);
 void gs_set(float d, float r, float bpm, int echo, int room);
+void gs_rooms(float size, float tail, float level);
 void gs_ms(float bpm);
 void gs_settle(void);
 void gs_empty(int echo, int room);

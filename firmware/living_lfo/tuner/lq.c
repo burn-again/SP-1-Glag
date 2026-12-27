@@ -13,6 +13,18 @@ void gl_tune_wipe(void);
 float gl_tune_seen(int c);
 int gl_tune_units(int ch);
 int lq_ready(int c, int v);
+/* the tiny players' own places, beside Glag's four channels (tune_hits.h) */
+#define PLACES 10
+int hx_can(int v);
+void hx_wear(int x, int v);
+void hx_set(int x, const float *ch, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
+void hx_held(int x, float a, float d, float s, float r);
+void hx_gain(int x, float g);
+void hx_who(int x, int s);
+void hx_note(int x, int note, int v);
+int hx_units(int x);
+float hx_seen(int x);
+void hx_mix(float *hl, float *hr, float *e, float *v);
 extern float gl_heard_in[12];            /* (tune_hits.h: what plays outside this Glag) */
 void drum_bus(int l, float left, float right, float echo, float verb);
 void drums_mix(float *hl, float *hr, float *e, float *v);
@@ -58,7 +70,7 @@ enum { I_OWN = -1, I_OFF = -2, I_AIR = 100, I_KIT = 200, I_WITH = 300, I_COPY = 
 enum { F_INST, F_GAIN, F_LP, F_HP, F_OCT, F_TONE, F_LEN, F_ECHO, F_VERB, F_CHR, F_ROT, F_POLY, F_REF, F_MUTE, F_N };
 typedef struct {
 	int16_t inst;
-	int8_t ch;                      /* its channel of Glag's, or -1 */
+	int8_t ch;                      /* its channel of Glag's; 4 and up: a place of its own; or -1 */
 	uint8_t fresh;                  /* it has just been given: a pad's chord is to be played again */
 	float f[F_N];
 	float dyn, seen, cost, tdyn;
@@ -72,7 +84,9 @@ static const float BASE[LG_N][4] = {
 	{0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}};
 static const uint8_t CTL[LG_N] = {LC_PAD, LC_BASS, LC_LEAD, LC_LEAD, LC_LEAD, LC_BASS, LC_COMP, LC_LEAD, LC_DRUMS, LC_HATS, LC_WIND, LC_SIREN, LC_N, LC_N, LC_N, LC_N, LC_N};
 float lt_ev[LT_EVN * LT_EVW], lt_ctl[10 * LC_N], lt_space[6];     /* (as the other engine left them, a tick at a time) */
-static int room_kind = -1, echo_kind = -1;    /* one of Glag's four rooms, one of its nine echoes; -1 as it was, 9 none */
+static int room_kind = -1, echo_kind = -1;    /* one of Glag's four rooms or the small one (4), one of its nine echoes; -1 as it was, 9 none */
+static float room_size = 1.0f, room_tail = 1.0f;
+void gl_rooms(float size, float tail, float level);
 void lq_roomless(int off);
 static float les[48], user_echo, user_verb;     /* Lesnoto's own settings; the harbor's echo and room, more or less of them */
 static gl_patch now_, was_;
@@ -97,6 +111,14 @@ static int owner(int g)                 /* who plays for part g: itself, or the 
 }
 static int is_kit(int v) { return v == GV_KIT || v == GV_LITEKIT || v == GV_BRUSH || v == GV_PULSE || v == GV_CAUGHTKIT; }
 static int kit_voice(int k) { return k < 20 ? GV_KIT : k == 20 ? GV_LITEKIT : k == 21 ? GV_BRUSH : k == 22 ? GV_PULSE : k == 23 ? GV_CAUGHTKIT : -1; }
+static int tiny(int inst) { return inst >= 0 && inst < I_AIR ? hx_can(inst) : inst == I_KIT + 23; }
+static void key(int ch, int note, int v)
+{
+	if (ch < 4)
+		gl_midi_note(ch, note, v);
+	else
+		hx_note(ch - 4, note, v);
+}
 static int voice_of(const part *p) { return p->inst < 0 ? -1 : p->inst < I_AIR ? p->inst : p->inst >= I_KIT && p->inst < I_WITH ? kit_voice(p->inst - I_KIT) : -1; }
 /* it and whoever is with it are all to be silent: then what still rings goes too */
 static int hushed(int o)
@@ -156,7 +178,7 @@ static void end_(held_t *h)
 		got_[h->g] += h->vel * h->vel;
 		if (p->ch >= 0) {
 			if (!same(h))
-				gl_midi_note(p->ch, h->note, 0);
+				key(p->ch, h->note, 0);
 		} else if (h->line < 3 && line_[h->line] == (uint8_t)(h - H) + 1) {
 			air_end(h->line);
 			line_[h->line] = 0;
@@ -187,8 +209,8 @@ static void begin_(held_t *h)
 	h->vel = v;
 	if (p->ch >= 0) {
 		if (same(h))
-			gl_midi_note(p->ch, h->note, 0);
-		gl_midi_note(p->ch, h->note, (int)(127.0f * v));
+			key(p->ch, h->note, 0);
+		key(p->ch, h->note, (int)(127.0f * v));
 		h->line = 9;
 	} else {
 		int l = -1;
@@ -272,7 +294,7 @@ static void struck(int g, int role, int soft, float vel, float ring)
 		tune_light(kit - 30, role, soft, role == 0 ? 36 : role == 1 ? 50 : 74, vel, ring, 1.0f);
 		return;
 	}
-	if (p->ch < 0 || !lq_ready(p->ch, kit_voice(kit)))
+	if (p->ch < 0 || (p->ch < 4 && !lq_ready(p->ch, kit_voice(kit))))
 		return;
 	if (kit < 20) {
 		static const float KG[11] = {0.60f, 1.10f, 1.0f, 2.0f, 1.6f, 1.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.9f};       /* (percs.c) */
@@ -283,8 +305,8 @@ static void struck(int g, int role, int soft, float vel, float ring)
 	} else {
 		static const uint8_t N[4][4][2] = {{{36, 36}, {38, 37}, {42, 42}, {46, 46}}, {{36, 36}, {38, 40}, {42, 42}, {46, 46}}, {{36, 36}, {38, 38}, {42, 42}, {46, 46}}, {{36, 36}, {38, 37}, {42, 42}, {46, 46}}};
 		const int n = N[kit - 20][role == 2 && ring > 1.2f ? 3 : role][soft], v = (int)(118.0f * vel * (soft ? 0.7f : 1.0f));
-		gl_midi_note(p->ch, n, v < 1 ? 1 : v);
-		gl_midi_note(p->ch, n, 0);
+		key(p->ch, n, v < 1 ? 1 : v);
+		key(p->ch, n, 0);
 	}
 }
 /* v23's kick, snare, clap, hat, open hat, ride, rim, tom, brush */
@@ -498,6 +520,7 @@ static void pre(float *hl, float *hr, float *e, float *v, int n)
 		through(1, light_kit(0), light_kit(0) >= 0 && T[light_kit(0)].dyn > 0.01f ? eq[1].g / (T[light_kit(0)].dyn * mix_[light_kit(0)]) : 0.0f, drums_mix, hl, hr, e, v, &drum_seen);
 	else
 		te_there(&eq[1]);
+	hx_mix(hl, hr, e, v);
 	if (ctl_now)
 		copies_mix(ctl_now, hl, hr, e, v);
 }
@@ -543,8 +566,10 @@ static void patch(void)
 	}
 	p->g[GP_TEMPO] = clamp01((bpm - 20.0f) * 0.01f);
 	p->g[GP_DELAY] = echo_kind == 9 ? 0.0f : clamp01(d + user_echo);
-	p->g[GP_REVERB] = clamp01(r + user_verb);
-	p->space[GL_SP_REVERB] = (uint8_t)(room_kind >= 0 && room_kind < GR_COUNT ? room_kind : GR_CHAMBER);
+	const int small = room_kind == GR_COUNT;      /* (there the dial is its level: how long it rings has its own) */
+	gl_rooms(room_size, room_tail, small ? 1.0f + user_verb * (1.0f / 0.6f) : 1.0f);
+	p->g[GP_REVERB] = clamp01(small ? r : r + user_verb);
+	p->space[GL_SP_REVERB] = (uint8_t)(room_kind >= 0 && room_kind <= GR_COUNT ? room_kind : GR_CHAMBER);
 	p->space[GL_SP_ECHO] = (uint8_t)(echo_kind >= 0 && echo_kind < 9 ? echo_kind : echo);
 	p->space[GL_SP_FLAGS] = GL_FLAG_PINGPONG;
 	for (int c = 0; c < 4; c++)
@@ -554,8 +579,9 @@ static void patch(void)
 		const int v = voice_of(t);
 		if (v < 0 || t->ch < 0)
 			continue;
-		float *c = p->ch[t->ch];
-		p->voice[t->ch] = (uint8_t)v;
+		float own_[GL_NCP], *c = t->ch < 4 ? p->ch[t->ch] : own_;
+		if (t->ch < 4)
+			p->voice[t->ch] = (uint8_t)v;
 		c[CP_ACTIVITY] = c[CP_REGISTER] = 0.5f;
 		c[CP_TONE] = is_kit(v) ? 0.5f : base_(g, 4);
 		c[CP_LENGTH] = is_kit(v) ? 0.5f : clamp01(base_(g, 3) + t->f[F_LEN]);
@@ -566,6 +592,17 @@ static void patch(void)
 		c[CP_LEVEL] = 0.7f;
 		if (v == GV_KIT)
 			p->space[GL_SP_KIT] = (uint8_t)(t->inst - I_KIT);
+		if (t->ch >= 4) {
+			const int x = t->ch - 4;
+			const float l = t->f[F_LEN];
+			hx_wear(x, v);
+			hx_set(x, c, t->f[F_GAIN], t->f[F_LP], t->f[F_HP], t->f[F_TONE] + t->tdyn, t->f[F_ECHO], t->f[F_VERB], hushed(g));
+			if (g == LG_PAD)
+				hx_held(x, 0.35f, 2.0f, 0.85f, 1.4f);
+			else
+				hx_held(x, 0.02f + 0.2f * l * (l > 0.0f), 0.6f, 0.75f, 0.35f + 0.8f * clamp01(0.5f + l));
+			continue;
+		}
 		gl_tune(t->ch, t->f[F_GAIN], t->f[F_LP], t->f[F_HP], t->f[F_TONE] + t->tdyn, t->f[F_ECHO], t->f[F_VERB], hushed(g));
 		if (g == LG_PAD)
 			gl_held(t->ch, 0.35f, 2.0f, 0.85f, 1.4f, 4);
@@ -605,7 +642,7 @@ static void patch(void)
 #define C_SIREN 0.7f
 #define C_HAMMER 0.7f
 static const float C_AIR_[16] = {0, 9.4f, 6.8f, 8.4f, 6.9f, 7.8f, 6.6f, 8.3f, 8.4f, 8.4f, 8.3f, 8.6f};
-static struct { float sum, top, hit[3][2]; uint32_t n; uint16_t ring[4][4]; float part[LG_N]; } C;
+static struct { float sum, top, hit[3][2]; uint32_t n; uint16_t ring[4][4]; float part[LG_N], now[LG_N + 1]; } C;
 static void cost_hit(int kit, int role, float vel)
 {
 	const float top = K_TOP[kit][role] * (0.55f + 0.45f * vel), ms = (float)K_SUM[kit][role] / (K_TOP[kit][role] > 0.0f ? K_TOP[kit][role] : 1.0f);
@@ -635,7 +672,7 @@ static void cost(void)
 			x = airs_busy() ? C_AIR_[(t->inst - I_AIR) & 15] + 2.9f * (float)hc + 2.0f * (float)lc : 0.3f;
 		else if (t->inst >= 0 && t->inst < I_AIR && t->ch >= 0) {
 			const int v = t->inst;
-			int n = gl_tune_units(t->ch);
+			int n = t->ch < 4 ? gl_tune_units(t->ch) : hx_units(t->ch - 4);
 			if (v == GV_GUITAR || v == GV_PROPHET) {
 				int k = 0;
 				for (int i = 0; i < 4; i++)
@@ -646,11 +683,13 @@ static void cost(void)
 		} else if (t->inst == I_COPY)
 			x = g == LG_WIND ? (X.g > 1e-5f ? C_WIND : 0.0f) : g == LG_SIREN ? (X.sg > 1e-6f ? C_SIREN : 0.0f) : X.henv > 1e-4f ? C_HAMMER : 0.0f;
 		C.part[g] += x;
+		C.now[g] = x;
 		all += x;
 	}
 	C.sum += all;
 	const float peak = all - 0.45f * drums;
 	C.top = C.top > peak ? C.top : peak;
+	C.now[LG_N] = peak;
 	C.n++;
 }
 
@@ -665,7 +704,9 @@ static void shares_ms(void)
 		const part *t = &T[o];
 		if (t->inst < 0 || t->inst >= I_WITH)
 			continue;
-		if (t->ch >= 0)
+		if (t->ch >= 4)
+			hx_who(t->ch - 4, o);
+		else if (t->ch >= 0)
 			gl_tail_who(t->ch, o);
 		if (!shared_(o)) {
 			mix_[o] = 1.0f;
@@ -778,7 +819,7 @@ EXPORT void lq_init(uint32_t seed)
 		T[k].fresh = 1;
 }
 static int uses(int inst) { return (inst >= 0 && inst < I_AIR) || (inst >= I_KIT && inst < I_KIT + 30); }
-/* 1: done; 0: all four of Glag's channels are taken */
+/* 1: done; 0: all four of Glag's channels are taken (or all the places, if it is a tiny one) */
 EXPORT int lq_set(int g, int f, float v)
 {
 	if ((unsigned)g >= LG_N || (unsigned)f >= F_N)
@@ -788,26 +829,25 @@ EXPORT int lq_set(int g, int f, float v)
 		const int to = (int)v;
 		if (to == p->inst)
 			return 1;
-		if (uses(to) && p->ch < 0) {
+		int c = uses(to) ? p->ch : -1;
+		if (uses(to) && (c < 0 || (c >= 4) != tiny(to))) {
 			int used = 0;
 			for (int k = 0; k < LG_N; k++)
 				used |= T[k].ch >= 0 ? 1 << T[k].ch : 0;
-			if (used == 15)
+			const int end = tiny(to) ? 4 + PLACES : 4;
+			for (c = tiny(to) ? 4 : 0; c < end && used >> c & 1; c++)
+				;
+			if (c == end)
 				return 0;
-			int c = 0;
-			while (used >> c & 1)
-				c++;
-			for (int k = 0; k < LG_N; k++)
-				if (owner(k) == g)
-					quiet(k);
-			p->ch = (int8_t)c;
-		} else {
-			for (int k = 0; k < LG_N; k++)
-				if (owner(k) == g)
-					quiet(k);
-			if (!uses(to))
-				p->ch = -1;
 		}
+		for (int k = 0; k < LG_N; k++)
+			if (owner(k) == g)
+				quiet(k);
+		if (p->ch >= 4 && c != p->ch)
+			hx_wear(p->ch - 4, 0);
+		p->ch = (int8_t)c;
+		if (c >= 4)
+			hx_wear(c - 4, voice_of(&(part){.inst = (int16_t)to}));
 		if (to >= I_AIR && to < I_KIT) {
 			air_wear(to - I_AIR);
 			air_hold = 24;
@@ -832,7 +872,7 @@ EXPORT int lq_set(int g, int f, float v)
 	p->f[f] = v;
 	return 1;
 }
-EXPORT void lq_world(int k, float v) { turned = 1; if (k == 0) user_echo = v; else if (k == 1) user_verb = v; else if (k == 3) room_kind = (int)v; else if (k == 4) echo_kind = (int)v; else here0 = v != 0.0f; }
+EXPORT void lq_world(int k, float v) { turned = 1; posted = 0; if (k == 0) user_echo = v; else if (k == 1) user_verb = v; else if (k == 3) room_kind = (int)v; else if (k == 4) echo_kind = (int)v; else if (k == 5) room_size = v; else if (k == 6) room_tail = v; else here0 = v != 0.0f; }
 EXPORT void lq_wipe(void) { gl_tune_wipe(); }
 EXPORT int lq_channel(int g) { return T[g % LG_N].ch; }
 EXPORT int lq_busy(void)
@@ -887,7 +927,9 @@ EXPORT float *lq_tick(int evn)
 		}
 		shares_ms();
 		for (int g = 0; g < LG_N; g++)
-			if (T[g].ch >= 0)
+			if (T[g].ch >= 4)
+				hx_gain(T[g].ch - 4, T[g].dyn * mix_[g]);
+			else if (T[g].ch >= 0)
 				gl_ch_gain(T[g].ch, T[g].dyn * mix_[g]);
 		if (T[LG_PAD].inst >= 0 && T[LG_PAD].fresh && T[owner(LG_PAD)].inst < I_KIT) {
 			T[LG_PAD].fresh = 0;
@@ -919,7 +961,7 @@ EXPORT float *lq_tick(int evn)
 			if (h->on == 1) {
 				if (h->wait > 0)
 					h->wait--;
-				else if (t->ch < 0 ? air_hold <= 0 : lq_ready(t->ch, t->inst)) {
+				else if (t->ch < 0 ? air_hold <= 0 : t->ch >= 4 || lq_ready(t->ch, t->inst)) {
 					begin_(h);
 					if (t->ch >= 0 && (t->inst == GV_GUITAR || t->inst == GV_PROPHET)) {
 						uint16_t *r = C.ring[t->ch];
@@ -949,9 +991,9 @@ EXPORT float *lq_tick(int evn)
 EXPORT float *lq_seen(void)
 {
 	static float s[LG_N];
-	float c[4];
-	for (int i = 0; i < 4; i++)
-		c[i] = gl_tune_seen(i);
+	float c[4 + PLACES];
+	for (int i = 0; i < 4 + PLACES; i++)
+		c[i] = i < 4 ? gl_tune_seen(i) : hx_seen(i - 4);
 	for (int g = 0; g < LG_N; g++) {
 		const part *t = &T[owner(g)];
 		s[g] = T[g].inst < 0 ? 0.0f : t->ch >= 0 ? c[t->ch] * t->dyn : T[g].inst == I_COPY ? X.seen[g == LG_WIND ? 0 : g == LG_SIREN ? 1 : 2] : t->inst < I_KIT ? air_seen : drum_seen;
@@ -969,4 +1011,7 @@ EXPORT void lq_cost_begin(void)
 	(void)none;
 }
 /* 0 its average, 1 its dearest block, 2 what is there without any part; then from 3 each part's average */
+float gl_rooms_rt(void);
+EXPORT float lq_rt(void) { return gl_rooms_rt(); }
+EXPORT float *lq_now(void) { return C.now; }      /* this tick's, each part's and then all of it, as lq_cost()'s */
 EXPORT float lq_cost(int i) { const float n = C.n ? (float)C.n : 1.0f; return i == 0 ? C.sum / n : i == 1 ? C.top : i == 2 ? EST_SPACE : C.part[(i - 3) % LG_N] / n; }

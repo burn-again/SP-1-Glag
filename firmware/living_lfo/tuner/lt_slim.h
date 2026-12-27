@@ -1110,7 +1110,7 @@ static s24_grit lt_grit;
 static s24_dist lt_dist;
 static s24_tape lt_tape;
 static s24_lev lt_lev;
-static float lt_genv, lt_gg = 1.0f, lt_gl[2][B24], lt_us[2];
+static float lt_genv, lt_gg = 1.0f, lt_gl[2][B24], lt_us[2], lt_rsz[2] = {1.0f, 1.0f};
 static int lt_gsin, lt_gsfirst, lt_damt = 2, lt_div = -1;
 static int lt_isg(int e) { return lt_fk[e] >= 2 && lt_fk[e] < 9; }
 static void lt_fxzero(int e, int k)
@@ -1329,7 +1329,7 @@ static void lt_kinds(int e, float (*in)[B24], float (*out)[B24], float (*late)[B
 				s24_room(&lt_fdn, in[0], y[0], y[1], pre_d * 0.25f, g, s24_a2(s24_a2(fdn_damp)), LT_LAT);
 			} else if (k < 9) {
 				LT_MK(60);
-				const float g = 0.5f * LT_KV[(k - 2) & 3][h] * (0.2f + 0.5f * clampf(snd[S_VERB_SIZE], 0.0f, 1.0f));
+				const float g = 0.5f * LT_KV[k == 6 ? 1 : (k - 2) & 3][h] * (0.2f + 0.5f * clampf(snd[S_VERB_SIZE], 0.0f, 1.0f));
 				const int both = lt_fw[FX_DLY][2] > 0.0f;
 				float v[B24];
 				for (int i = 0; i < B24; i++)
@@ -1533,7 +1533,8 @@ static void lt_space_ms(void)
 		bpm *= 2.0f;
 	const float m = clampf(snd[S_DLY_MIX] + arr_dly, 0.0f, 1.0f), fb = clampf(snd[S_DLY_FB] + 0.15f * env_slow + arr_fb + dub_fb, 0.0f, 0.85f);
 	LT_MK(47);
-	gs_set(clampf(clampf(0.15f + 0.9f * m + 0.4f * (fb - 0.5f), 0.0f, 1.0f) + lt_us[0], 0.0f, 1.0f), clampf(clampf(0.15f + 0.8f * wet_g, 0.0f, 1.0f) + lt_us[1], 0.0f, 1.0f), bpm,
+	gs_rooms(lt_rsz[0], lt_rsz[1], lt_fk[FX_ROOM] == 6 ? 1.0f + lt_us[1] * (1.0f / 0.6f) : 1.0f);      /* (the small one's dial is its level: how long it rings has its own) */
+	gs_set(clampf(clampf(0.15f + 0.9f * m + 0.4f * (fb - 0.5f), 0.0f, 1.0f) + lt_us[0], 0.0f, 1.0f), clampf(clampf(0.15f + 0.8f * wet_g, 0.0f, 1.0f) + (lt_fk[FX_ROOM] == 6 ? 0.0f : lt_us[1]), 0.0f, 1.0f), bpm,
 		lt_div >= 0 ? lt_div : st < 2.5f ? 5 : st < 3.5f ? 6 : st < 5.0f ? 7 : st < 7.0f ? 0 : 1, lt_isg(FX_ROOM) ? lt_fk[FX_ROOM] - 2 : 1);
 	gs_ms(bpm);
 	if (lt_gsfirst) {
@@ -1649,6 +1650,12 @@ void lt_slims(int g, int on, float lp, float hp, float oct, float se, float sv)
 	}
 }
 void lt_effects(int e, int k) { lt_effect(e, k); }
+/* Glag's rooms: their size, 1 as made, and how long they ring, times what they would */
+void lt_rooms_(float size, float tail)
+{
+	lt_rsz[0] = size;
+	lt_rsz[1] = tail;
+}
 void lt_amounts(float echo, float room, int div, int amt)
 {
 	lt_us[0] = echo;

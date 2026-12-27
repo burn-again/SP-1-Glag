@@ -13,6 +13,10 @@
 #define gl_rv_fx gs_gl_rv_fx
 #define gl_rv_is_fixed gs_gl_rv_is_fixed
 #define gl_rv_shim_ratio gs_gl_rv_shim_ratio
+#define gl_rooms gs_gl_rooms
+#define gl_rooms_rt gs_gl_rooms_rt
+#define gl_rooms_kind gs_gl_rooms_kind
+#define GL_ROOMS                        /* (a small room of its own, and size and tail for all of them) */
 #include "../glag/glag_engine.h"
 #include <string.h>
 #define GL_RV_FIXED                     /* (the Chamber in integers, as in Quadrants) */
@@ -97,6 +101,7 @@ void gs_set(float d, float r, float bpm, int echo, int room)
 	P.space[GL_SP_ECHO] = (uint8_t)echo;
 	P.space[GL_SP_REVERB] = (uint8_t)room;
 }
+void gs_rooms(float size, float tail, float level) { gl_rooms(size, tail, level); }
 void gs_ms(float bpm)
 {
 	space_derive(bpm);
@@ -111,7 +116,7 @@ void gs_empty(int echo, int room)
 		tp.acc = tp.lp = tp.hp = tp.l0 = tp.r0 = tp.l1 = tp.r1 = 0.0f;
 	}
 	if (room) {
-		rv_layout(P.space[GL_SP_REVERB] % GR_COUNT);
+		rv_layout(P.space[GL_SP_REVERB] % GR_ALL);
 		rv_derive(P.g[GP_REVERB]);
 		rv.fade = 1.0f;
 	}
@@ -144,6 +149,5 @@ void gs_tail(float *t)
 	t[1] = (w_pingpong ? 0.5f : 0.75f) * t[0];
 	t[2] = tp.fb;
 	t[3] = tp.mix;
-	const float dec = clampf(0.75f + 0.22f * rv.last_rv, 0.0f, 0.975f);
-	t[4] = 3.0f * 0.725f / (-4.0f * flog2(dec) * 0.30103f) * (rv.d ? rv.d->rt_k : 1.0f);
+	t[4] = rv.rt;
 }
