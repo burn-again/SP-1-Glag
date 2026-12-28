@@ -1,0 +1,661 @@
+diff -ruN a/firmware/living_lfo/glag/glag_engine.c b/firmware/living_lfo/glag/glag_engine.c
+--- a/firmware/living_lfo/glag/glag_engine.c	2026-12-28 03:44:50.475306642 +0000
++++ b/firmware/living_lfo/glag/glag_engine.c	2026-12-28 03:44:50.476842258 +0000
+@@ -6193,7 +6193,7 @@
+ 	return yes;
+ }
+ /* l (1.5 - l^2 / 2), 32000 at full scale */
+-static inline int16_t outf_clip(int32_t l) { return (int16_t)((l * (48000 - rvf_hi(l * l, 64000))) >> 15); }
++static inline int16_t outf_clip(int32_t l) { return (int16_t)l; }
+ static __attribute__((noinline)) void outf_block(const float *HL, const float *HR, float gain, int16_t *o, float *peak)
+ {
+ 	int16_t w[2][11 + VSUB];
+@@ -6569,6 +6569,8 @@
+ 				es = clampf(P.ch[c][CP_ECHO] + te_echo[c], 0.0f, 1.0f) * g;
+ 			if (te_verb[c] != 0.0f)
+ 				vs = clampf(P.ch[c][CP_VERB] + te_verb[c], 0.0f, 1.0f) * g;
++			es *= te_we[c];
++			vs *= te_wv[c];
+ #endif
+ 			float *VV = V;
+ 			if (!PLUCK[vo]) {
+diff -ruN a/firmware/living_lfo/tuner/lq.c b/firmware/living_lfo/tuner/lq.c
+--- a/firmware/living_lfo/tuner/lq.c	2026-12-28 03:44:50.483058668 +0000
++++ b/firmware/living_lfo/tuner/lq.c	2026-12-28 03:44:50.484677182 +0000
+@@ -6,6 +6,10 @@
+ #include "../../quadrants/tune_filter.h"
+ #include "../../quadrants/tune_cost.h"
+ #include "lt.h"
++#ifndef BLOCK_IN
++#define BLOCK_IN(m)
++#define BLOCK_OUT(m)
++#endif
+ void tune_light(int kit, int role, int soft, int note, float vel, float ring, float bright);
+ void tune_light_levels(int kit, const float *c, float g);
+ void gl_tune(int c, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
+@@ -14,7 +18,7 @@
+ int gl_tune_units(int ch);
+ int lq_ready(int c, int v);
+ /* the tiny players' own places, beside Glag's four channels (tune_hits.h) */
+-#define PLACES 10
++#define PLACES 4
+ int hx_can(int v);
+ void hx_wear(int x, int v);
+ void hx_set(int x, const float *ch, float gain, float lp, float hp, float tone, float echo, float verb, int mute);
+@@ -24,6 +28,8 @@
+ void hx_note(int x, int note, int v);
+ int hx_units(int x);
+ float hx_seen(int x);
++void hx_wet(int x, float e, float v);
++void gl_tune_wet(int c, float e, float v);
+ void hx_mix(float *hl, float *hr, float *e, float *v);
+ extern float gl_heard_in[12];            /* (tune_hits.h: what plays outside this Glag) */
+ void drum_bus(int l, float left, float right, float echo, float verb);
+@@ -97,8 +103,15 @@
+ #define NHELD 64
+ typedef struct { uint8_t on, g, note, line; int16_t from; int wait, left; uint32_t id, at; float vel, raw; } held_t;      /* on: 1 waiting, 2 sounding */
+ static held_t H[NHELD];
++#ifndef OUT_GAIN
++#define OUT_GAIN 1.0f
++#endif
++#ifndef SPREAD
++#define SPREAD 2
++#endif
+ static uint32_t clock_;
+ static float chord_[5];
++static float air_e, air_v;
+ static tune_eq eq[2], eqs[2][2];
+ static float air_ch[GL_NCP], air_seen, drum_seen;
+ static uint8_t line_[3];
+@@ -205,7 +218,7 @@
+ 		}
+ 	if (n >= poly_(p) && old >= 0)
+ 		end_(&H[old]);
+-	const float v = shared_(o) ? play_(h->g, h->raw, 1.0f) : h->raw < 0.04f ? 0.04f : h->raw > 1.0f ? 1.0f : h->raw;
++	const float v = shared_(o) ? (h->raw * own_g(h->g) < 0.03f ? 0.03f : h->raw * own_g(h->g) > 1.0f ? 1.0f : h->raw * own_g(h->g)) : h->raw < 0.04f ? 0.04f : h->raw > 1.0f ? 1.0f : h->raw;
+ 	h->vel = v;
+ 	if (p->ch >= 0) {
+ 		if (same(h))
+@@ -285,7 +298,7 @@
+ 	role = (role + (int)p->f[F_ROT]) % 3;
+ 	if (shared_(o)) {
+ 		const float raw = vel;
+-		vel = play_(g, raw, 1.0f);
++		vel = raw * own_g(g) < 0.03f ? 0.03f : raw * own_g(g) > 1.0f ? 1.0f : raw * own_g(g);
+ 		raw_[g] += raw * raw;
+ 		got_[g] += vel * vel;
+ 	} else
+@@ -469,41 +482,15 @@
+ static const float *ctl_now;
+ static void through(int q, int src, float dial, void (*mix)(float *, float *, float *, float *), float *hl, float *hr, float *e, float *v, float *seen)
+ {
+-	tune_eq *t = &eq[q];
+-	float was[4][24], *to[4] = {hl, hr, e, v};
+-	const int on = te_tick(t);
+-	for (int j = 0; j < 4; j++)
+-		for (int i = 0; i < 24; i++)
+-			was[j][i] = to[j][i];
+-	mix(hl, hr, e, v);
+-	for (int j = 0; j < 4; j++) {
+-		tune_eq *u = j < 2 ? t : &eqs[q][j - 2];
+-		if (j > 1) {
+-			const float s1 = u->s1[0], s2 = u->s2[0], l = u->l[0];
+-			const unsigned char w = u->warm[0];
+-			*u = *t;
+-			u->warm[0] = t->lp_on ? w : 0;
+-			u->s1[0] = s1;
+-			u->s2[0] = s2;
+-			u->l[0] = l;
+-		}
+-		float d[24];
+-		for (int i = 0; i < 24; i++)
+-			d[i] = to[j][i] - was[j][i];
+-		if (on)
+-			te_run(u, j & 1 && j < 2, d, 24);
+-		if (j > 1 && src >= 0)
+-			gl_tail_in(src, j - 2, d, 24, j == 2 ? 1.0f : 0.0f, j == 3 ? 1.0f : 0.0f, dial, 1.0f, 1.0f, u);
+-		for (int i = 0; i < 24; i++) {
+-			to[j][i] = was[j][i] + d[i];
+-			if (j < 2) {
+-				const float a = d[i] < 0.0f ? -d[i] : d[i];
+-				*seen = a > *seen ? a : *seen;
+-			}
+-		}
+-	}
+-	if (on)
+-		te_done(t);
++	const float g = eq[q].gt;
++	if (!eq[q].lpt || eq[q].lpt > 8000.0f) {
++		float t[4][24] = {{0}}, *to[4] = {hl, hr, e, v};
++		mix(t[0], t[1], t[2], t[3]);
++		for (int j = 0; j < 4; j++)
++			for (int i = 0; i < 24; i++)
++				to[j][i] += (q ? g : j == 2 ? g * air_e : j == 3 ? g * air_v : g) * t[j][i];
++	} else
++		mix(hl, hr, e, v);
+ }
+ static int light_pad(void);
+ static int light_kit(int from);
+@@ -538,6 +525,9 @@
+ 	}
+ 	return what < 4 ? BASE[g][what] : 0.5f;
+ }
++static int idle_(int c) { for (int g = 0; g < LG_N; g++) if (T[g].ch == c) return 0; return 1; }
++static float heard_(int g, float own) { const float w = 0.5f / (own > 1e-4f ? own : 1e-4f); return g < 4 && idle_(g) ? (w > 2.9f ? 2.9f : w) : 1.0f; }
++static float air_e = 1.0f, air_v = 1.0f;
+ static void patch(void)
+ {
+ 	gl_patch *p = &now_;
+@@ -597,6 +587,7 @@
+ 			const float l = t->f[F_LEN];
+ 			hx_wear(x, v);
+ 			hx_set(x, c, t->f[F_GAIN], t->f[F_LP], t->f[F_HP], t->f[F_TONE] + t->tdyn, t->f[F_ECHO], t->f[F_VERB], hushed(g));
++			hx_wet(x, heard_(g, t->f[F_GAIN] * clamp01(c[CP_ECHO] + t->f[F_ECHO])), heard_(g, t->f[F_GAIN] * clamp01(c[CP_VERB] + t->f[F_VERB])));
+ 			if (g == LG_PAD)
+ 				hx_held(x, 0.35f, 2.0f, 0.85f, 1.4f);
+ 			else
+@@ -604,6 +595,8 @@
+ 			continue;
+ 		}
+ 		gl_tune(t->ch, t->f[F_GAIN], t->f[F_LP], t->f[F_HP], t->f[F_TONE] + t->tdyn, t->f[F_ECHO], t->f[F_VERB], hushed(g));
++		const int took = t->ch < g;
++		gl_tune_wet(t->ch, took ? heard_(g, t->f[F_GAIN] * clamp01(c[CP_ECHO] + t->f[F_ECHO])) : 1.0f, took ? heard_(g, t->f[F_GAIN] * clamp01(c[CP_VERB] + t->f[F_VERB])) : 1.0f);
+ 		if (g == LG_PAD)
+ 			gl_held(t->ch, 0.35f, 2.0f, 0.85f, 1.4f, 4);
+ 		else
+@@ -617,6 +610,8 @@
+ 		air_ch[CP_ECHO] = clamp01(base_(g, 0) + t->f[F_ECHO]);
+ 		air_ch[CP_VERB] = clamp01(base_(g, 1) + t->f[F_VERB]);
+ 		air_ch[CP_PAN] = 0.5f;
++		air_e = heard_(g, t->f[F_GAIN]);
++		air_v = heard_(g, t->f[F_GAIN]);
+ 		const float l = t->f[F_LEN];
+ 		air_shape(g == LG_PAD ? 0.5f : 0.06f, (g == LG_PAD ? 1.6f : 0.7f) * exp2_(2.0f * l));
+ 	}
+@@ -695,55 +690,14 @@
+ 
+ /* each ms: who is how much of what a shared player sounds, and where the dials are, for what still rings (tune_glag2.h) */
+ static void shares_ms(void)
+-{
+-	for (int g = 0; g < LG_N; g++) {
+-		raw_[g] *= T[owner(g)].inst >= I_KIT ? 0.993f : 0.997f;
+-		got_[g] *= T[owner(g)].inst >= I_KIT ? 0.993f : 0.997f;
+-	}
+-	for (int o = 0; o < LG_N; o++) {
+-		const part *t = &T[o];
+-		if (t->inst < 0 || t->inst >= I_WITH)
+-			continue;
+-		if (t->ch >= 4)
+-			hx_who(t->ch - 4, o);
+-		else if (t->ch >= 0)
+-			gl_tail_who(t->ch, o);
+-		if (!shared_(o)) {
+-			mix_[o] = 1.0f;
+-			gl_tail_split(o, 0, 0, 0, 0);
+-		} else {
+-			int who[LG_N], n = 0;
+-			float at[LG_N], is[LG_N], sum = 0.0f, was = 0.0f;
+-			for (int g = 0; g < LG_N; g++) {
+-				if (owner(g) != o)
+-					continue;
+-				float r = raw_[g], v = got_[g];
+-				for (int i = 0; i < NHELD; i++)
+-					if (H[i].on == 2 && H[i].g == g) {
+-						r += H[i].raw * H[i].raw;
+-						v += H[i].vel * H[i].vel;
+-					}
+-				at[n] = own_g(g);
+-				is[n] = r * at[n] * at[n];
+-				sum += is[n];
+-				was += v;
+-				who[n++] = g;
+-			}
+-			float to = was > 1e-7f ? __builtin_sqrtf(sum / was) : 1.0f;
+-			to = to > 4.0f ? 4.0f : to;
+-			mix_[o] += (to - mix_[o]) * 0.12f;
+-			for (int k = 0; k < n; k++)
+-				is[k] = sum > 1e-9f ? is[k] / sum : 0.0f;
+-			gl_tail_split(o, n, who, is, at);
+-		}
+-		if (t->ch < 0)
+-			gl_tail_dial(o, level_(o), 1.0f, 1.0f, t->f[F_LP], t->f[F_HP]);
+-	}
++{       /* (built in: each note has its part's own level when it is struck) */
++	for (int o = 0; o < LG_N; o++)
++		mix_[o] = 1.0f;
+ }
+ 
+ /* ---- the page's side ---- */
+ 
+-static float out[960], heard[960];      /* (heard: v23's own sound, for the players that catch what they hear) */
++static float out[960], heard[2];      /* (heard: v23's own sound, for the players that catch what they hear) */
+ EXPORT float *lq_heard(void) { return heard; }
+ EXPORT float *lq_ev(void) { return lt_ev; }
+ EXPORT float *lq_ctl(void) { return lt_ctl; }
+@@ -887,6 +841,7 @@
+ {
+ 	int e = 0;
+ 	for (int ms = 0; ms < 10; ms++) {
++		BLOCK_IN(ms);
+ 		const float *c = ctl_now = &lt_ctl[LC_N * ms];
+ 		for (; e < evn && lt_ev[LT_EVW * e] < 48.0f * (float)(ms + 1); e++) {
+ 			const float *v = &lt_ev[LT_EVW * e];
+@@ -930,7 +885,7 @@
+ 			if (T[g].ch >= 4)
+ 				hx_gain(T[g].ch - 4, T[g].dyn * mix_[g]);
+ 			else if (T[g].ch >= 0)
+-				gl_ch_gain(T[g].ch, T[g].dyn * mix_[g]);
++				gl_ch_gain(T[g].ch, T[g].dyn * mix_[g] * (T[g].f[F_LP] > 0.0f || T[g].f[F_HP] > 0.0f ? 1.0f : level_(g)));   /* (te_ch has it only with a cut) */
+ 		if (T[LG_PAD].inst >= 0 && T[LG_PAD].fresh && T[owner(LG_PAD)].inst < I_KIT) {
+ 			T[LG_PAD].fresh = 0;
+ 			chord_on(LG_PAD);
+@@ -949,6 +904,8 @@
+ 			tune_light_levels(T[g].inst - I_KIT - 30, ch, 1.0f);
+ 			te_set(&eq[1], level_(g) * T[g].dyn * mix_[g], T[g].f[F_LP], T[g].f[F_HP]);
+ 		}
++		static int spread_;
++		spread_ -= spread_ > 0;
+ 		for (int i = 0; i < NHELD; i++) {
+ 			held_t *h = &H[i];
+ 			if (!h->on)
+@@ -961,7 +918,8 @@
+ 			if (h->on == 1) {
+ 				if (h->wait > 0)
+ 					h->wait--;
+-				else if (t->ch < 0 ? air_hold <= 0 : t->ch >= 4 || lq_ready(t->ch, t->inst)) {
++				else if (!spread_ && (t->ch < 0 ? air_hold <= 0 : t->ch >= 4 || lq_ready(t->ch, t->inst))) {
++					spread_ = SPREAD;
+ 					begin_(h);
+ 					if (t->ch >= 0 && (t->inst == GV_GUITAR || t->inst == GV_PROPHET)) {
+ 						uint16_t *r = C.ring[t->ch];
+@@ -975,13 +933,8 @@
+ 			} else if (--h->left <= 0)
+ 				end_(h);
+ 		}
+-		for (int i = 0; i < 12; i++) {
+-			const float *x = &heard[96 * ms + 8 * i];
+-			gl_heard_in[i] = 0.25f * (x[0] + x[1] + x[2] + x[3] + x[4] + x[5] + x[6] + x[7]);
+-		}
+-		gl_render(pcm, GL_SUB, 1.0f);
+-		if (ms & 1)
+-			cost();
++		gl_render(pcm, GL_SUB, OUT_GAIN);
++		BLOCK_OUT(ms);
+ 		for (int i = 0; i < 96; i++)
+ 			out[96 * ms + i] = (float)pcm[i] * (1.0f / 32768.0f);
+ 	}
+diff -ruN a/firmware/living_lfo/tuner/lq_glag.c b/firmware/living_lfo/tuner/lq_glag.c
+--- a/firmware/living_lfo/tuner/lq_glag.c	2026-12-28 03:44:50.490863059 +0000
++++ b/firmware/living_lfo/tuner/lq_glag.c	2026-12-28 03:44:50.492227620 +0000
+@@ -1,7 +1,7 @@
+ /* SPDX-License-Identifier: MIT
+  * The Glag that plays the parts side C's tuner has given away: Quadrants' own (qd_glag.c), with the tuning page's hands on it. */
+ #define GL_HOST_TUNE
+-#define HT_X 10                         /* (the tiny players' own places) */
++#define HT_X 4                         /* (the tiny players' own places) */
+ #define TT_SENDS                        /* (every send here is a dial's) */
+ #include "../../quadrants/qd_glag.c"
+ int lq_ready(int c, int v);
+diff -ruN a/firmware/quadrants/tune_glag.h b/firmware/quadrants/tune_glag.h
+--- a/firmware/quadrants/tune_glag.h	2026-12-28 03:44:50.451280403 +0000
++++ b/firmware/quadrants/tune_glag.h	2026-12-28 03:44:50.453118292 +0000
+@@ -1,9 +1,13 @@
+ /* The tuning page's hands on a Glag, in glag_engine.c: each channel's gain and cuts after its instrument and before its
+  * pan and sends, a little more or less of its tone and sends, and what it is doing. Never in the firmware. */
++#define TE_BARE
+ #include "tune_filter.h"
+ static tune_eq te_ch[GL_NCH];
+ static float te_echo[GL_NCH], te_verb[GL_NCH], te_tone[GL_NCH], te_g[GL_NCH];
+ static float te_seen[GL_NCH];
++static float te_we[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f}, te_wv[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};
++void gl_tune_wet(int c, float e, float v);
++void gl_tune_wet(int c, float e, float v) { te_we[c & 3] = e; te_wv[c & 3] = v; }
+ static int te_krot;                     /* the Kit's drums trade places, 0..2 */
+ static const int te_wipe = 1;           /* (te_wiped() has the echo and the reverb to itself, every ms) */
+ static int te_wc;                       /* ms: 50 to 11 they go, at 10 they are emptied, and to 0 they come back */
+diff -ruN a/firmware/quadrants/tune_glag2.h b/firmware/quadrants/tune_glag2.h
+--- a/firmware/quadrants/tune_glag2.h	2026-12-28 03:44:50.459048802 +0000
++++ b/firmware/quadrants/tune_glag2.h	2026-12-28 03:44:50.460624549 +0000
+@@ -32,198 +32,8 @@
+ /* ---- the tail follows the dials ---- */
+ #define TT_MS 4                         /* a step */
+ #define TT_N 1024                       /* steps of the echo's tape: 4 s */
+-static struct {
+-	float lp[TT_SRC][2][TT_B - 1];
+-	float in[TT_SRC][2][TT_B], a[2][TT_B];                          /* this step's, into the echo and the reverb: as if every dial were at 1, and as it went in */
+-	float dial[TT_SRC][2][TT_B];                                    /* the dials now */
+-	float y[TT_SRC][TT_B][TT_N], ya[TT_B][TT_N];                    /* on the tape */
+-	float re[TT_SRC][TT_B], rv[TT_SRC][TT_B], ra[TT_B];             /* in the reverb, by the echo and straight */
+-	float g[TT_B], gt[TT_B], s[2][TT_B - 1];
+-	struct { int n, who[TT_SRC]; float share[TT_SRC], dial[TT_SRC]; } split[TT_SRC];
+-	int at, ms, begun;
+-	uint8_t on[TT_SRC];
+-} tt;
+-static const float TT_K[TT_B - 1] = {0.0510f, 0.1453f, 0.3593f, 0.6921f};      /* one pole at 200, 600, 1700, 4500 Hz, of 24000 */
+-static const float TT_HZ[TT_B] = {90.0f, 350.0f, 1000.0f, 2800.0f, 6500.0f};
+-/* by band: what a ms of the reverb gives back of what it holds, and how much shorter than it says it rings, as it is and by the second (t/tailcal.c) */
+-static const float TT_RV[TT_B][3] = {{0.0015f, 1.1f, 0.0f}, {0.0011f, 1.17f, 0.013f}, {0.00055f, 1.2f, 0.034f}, {0.00016f, 1.15f, 0.062f}, {0.00003f, 1.05f, 0.083f}};
+-static float tt_cut(int b, float lp, float hp)          /* 0: no such cut */
+-{
+-	float h = 1.0f;
+-	if (lp > 0.0f) {
+-		const float r = TT_HZ[b] / lp;
+-		h /= 1.0f + r * r * r * r;
+-	}
+-	return hp > 0.0f ? h * TT_HZ[b] * TT_HZ[b] / (TT_HZ[b] * TT_HZ[b] + hp * hp) : h;
+-}
+-void gl_tail_in(int s, int side, const float *x, int n, float ke, float kv, float gain, float se, float sv, const tune_eq *q)
+-{
+-	float e[TT_B] = {0}, *lp = tt.lp[s][side];
+-	for (int i = 0; i < n; i++) {
+-		float was = 0.0f;
+-		for (int b = 0; b < TT_B - 1; b++) {
+-			lp[b] += TT_K[b] * (x[i] - lp[b]);
+-			const float y = lp[b] - was;
+-			e[b] += y * y;
+-			was = lp[b];
+-		}
+-		e[TT_B - 1] += (x[i] - was) * (x[i] - was);
+-	}
+-	const float cl = q && q->on && q->lp_on ? q->lp : 0.0f, ch = q && q->on && q->hp_on ? q->hp : 0.0f, k[2] = {ke * ke, kv * kv}, d[2] = {gain * gain * se * se, gain * gain * sv * sv};
+-	const int m = tt.split[s].n;
+-	for (int b = 0; b < TT_B; b++) {
+-		const float h = tt_cut(b, cl, ch);
+-		for (int j = 0; j < 2; j++) {
+-			const float in = e[b] * k[j], at = d[j] * h;
+-			if (at < 1e-7f)
+-				continue;
+-			tt.a[j][b] += in;
+-			if (!m)
+-				tt.in[s][j][b] += in / at;
+-			for (int i = 0; i < m; i++) {
+-				const float w = tt.split[s].dial[i];
+-				if (w > 1e-4f)
+-					tt.in[tt.split[s].who[i]][j][b] += in * tt.split[s].share[i] / (at * w * w);
+-			}
+-		}
+-	}
+-	tt.on[s] = 1;
+-	for (int i = 0; i < m; i++)
+-		tt.on[tt.split[s].who[i]] = 1;
+-}
+-void gl_tail_dial(int s, float gain, float se, float sv, float lp, float hp)
+-{
+-	const float a = gain * gain * se * se, v = gain * gain * sv * sv;
+-	const int m = tt.split[s].n;
+-	for (int b = 0; b < TT_B; b++) {
+-		const float h = tt_cut(b, lp, hp);
+-		if (!m) {
+-			tt.dial[s][0][b] = a * h;
+-			tt.dial[s][1][b] = v * h;
+-		}
+-		for (int i = 0; i < m; i++) {
+-			const float w = tt.split[s].dial[i] * tt.split[s].dial[i];
+-			tt.dial[tt.split[s].who[i]][0][b] = a * h * w;
+-			tt.dial[tt.split[s].who[i]][1][b] = v * h * w;
+-		}
+-	}
+-}
+-void gl_tail_who(int c, int s) { tt_who[c & 3] = s; }
+-void gl_tail_split(int s, int n, const int *who, const float *share, const float *dial)
+-{
+-	tt.split[s].n = n;
+-	for (int i = 0; i < n; i++) {
+-		tt.split[s].who[i] = who[i];
+-		tt.split[s].share[i] = share[i];
+-		tt.split[s].dial[i] = dial[i];
+-	}
+-}
+-static void tt_step(void)
+-{
+-	const int long_ = (int)(tp.len * (1.0f / (8.0f * TT_MS)) + 0.5f), one = w_pingpong || tp.string;
+-	const int l = long_ < 1 ? 1 : long_ > TT_N - 1 ? TT_N - 1 : long_, h_ = (int)((w_pingpong ? 0.5f : 0.75f) * (float)l), h = h_ < 1 ? 1 : h_;
+-	const float f1 = one ? tp.fb * tp.fb : 0.36f * tp.fb * tp.fb, f2 = one ? 0.0f : 0.16f * tp.fb * tp.fb;
+-#ifdef GL_ROOMS
+-	const float rt = rv.rt;
+-#else
+-	const float dec = clampf(0.75f + 0.22f * rv.last_rv, 0.0f, 0.975f), rt = 3.0f * 0.725f / (-4.0f * flog2(dec) * 0.30103f) * (rv.d ? rv.d->rt_k : 1.0f);
+-#endif
+-	const float em = tp.mix * tp.mix;
+-	float keep[TT_B], back[TT_B];
+-	for (int b = 0; b < TT_B; b++) {
+-		keep[b] = fexp2(-19.93f * 0.001f * (float)TT_MS * (TT_RV[b][1] + TT_RV[b][2] * rt) / (rt > 0.1f ? rt : 0.1f));
+-		back[b] = TT_RV[b][0] * (float)TT_MS;
+-	}
+-	const int at = tt.at = (tt.at + 1) % TT_N, il = (at + TT_N - l) % TT_N, ih = (at + TT_N - h) % TT_N;
+-	for (int c = 0; c < GL_NCH; c++) {
+-		const tune_eq *q = &te_ch[c];
+-		gl_tail_dial(tt_who[c], q->on ? q->gt : 1.0f, te_send(P.ch[c][CP_ECHO], te_echo[c]), te_send(P.ch[c][CP_VERB], te_verb[c]),
+-			q->on && q->lpt < 8800.0f ? q->lpt : 0.0f, q->on && q->hpt >= 10.0f ? q->hpt : 0.0f);
+-	}
+-	float num[TT_B] = {0};
+-	for (int s = 0; s < TT_SRC; s++) {
+-		if (!tt.on[s])
+-			continue;
+-		for (int b = 0; b < TT_B; b++) {
+-			float *y = tt.y[s][b];
+-			const float o = y[il] + y[ih];
+-			y[at] = tt.in[s][0][b] + f1 * y[il] + f2 * y[ih];
+-			tt.re[s][b] = tt.re[s][b] * keep[b] + 0.0625f * o;
+-			tt.rv[s][b] = tt.rv[s][b] * keep[b] + 0.25f * tt.in[s][1][b];
+-			num[b] += tt.dial[s][0][b] * (em * o + back[b] * tt.re[s][b]) + tt.dial[s][1][b] * back[b] * tt.rv[s][b];
+-			tt.in[s][0][b] = tt.in[s][1][b] = 0.0f;
+-		}
+-	}
+-	for (int b = 0; b < TT_B; b++) {
+-		float *y = tt.ya[b];
+-		const float o = y[il] + y[ih];
+-		y[at] = tt.a[0][b] + f1 * y[il] + f2 * y[ih];
+-		tt.ra[b] = tt.ra[b] * keep[b] + 0.0625f * o + 0.25f * tt.a[1][b];
+-		tt.a[0][b] = tt.a[1][b] = 0.0f;
+-		const float den = em * o + back[b] * tt.ra[b], r = den > 1e-12f ? num[b] / den : 1.0f;
+-		tt.gt[b] = r > 0.985f && r < 1.015f ? 1.0f : __builtin_sqrtf(r > 9.0f ? 9.0f : r < 0.0f ? 0.0f : r);
+-	}
+-}
+-static void te_wiped(const float *dl, const float *dr, float *l, float *r)
+-{
+-	if (!tt.begun) {
+-		tt.begun = 1;
+-		for (int b = 0; b < TT_B; b++)
+-			tt.g[b] = tt.gt[b] = 1.0f;
+-	}
+-	if (++tt.ms >= TT_MS) {
+-		tt.ms = 0;
+-		tt_step();
+-	}
+-	int still = 1;
+-	float dg[TT_B], g[TT_B];
+-	for (int b = 0; b < TT_B; b++) {
+-		const float d = tt.gt[b] - (g[b] = tt.g[b]);
+-		tt.g[b] = d < 0.002f && d > -0.002f ? tt.gt[b] : g[b] + 0.12f * d;
+-		dg[b] = (tt.g[b] - g[b]) * (1.0f / (float)VSUB);
+-		still &= g[b] == 1.0f && tt.g[b] == 1.0f;
+-	}
+-	for (int j = 0; j < 2; j++) {
+-		const float *d = j ? dr : dl;
+-		float *x = j ? r : l, *s = tt.s[j], k[TT_B];
+-		for (int b = 0; b < TT_B; b++)
+-			k[b] = g[b];
+-		for (int i = 0; i < (int)VSUB; i++) {
+-			const float w = x[i] - d[i];
+-			float was = 0.0f, y = 0.0f;
+-			for (int b = 0; b < TT_B - 1; b++) {
+-				s[b] += TT_K[b] * (w - s[b]);
+-				k[b] += dg[b];
+-				y += k[b] * (s[b] - was);
+-				was = s[b];
+-			}
+-			k[TT_B - 1] += dg[TT_B - 1];
+-			y += k[TT_B - 1] * (w - was);
+-			if (!still)
+-				x[i] = d[i] + y;
+-		}
+-	}
+-	if (!te_wc)
+-		return;
+-	const int t = te_wc--;
+-	const float a = t > 10 ? (float)(t - 10) * (1.0f / 40.0f) : (float)(10 - t) * 0.1f, b = t > 10 ? (float)(t - 11) * (1.0f / 40.0f) : (float)(11 - t) * 0.1f;
+-	for (int i = 0; i < (int)VSUB; i++) {
+-		const float w = a + (b - a) * (float)i * (1.0f / (float)VSUB);
+-		l[i] = dl[i] + (l[i] - dl[i]) * w;
+-		r[i] = dr[i] + (r[i] - dr[i]) * w;
+-	}
+-	if (t == 11) {
+-		memset(tape, 0, sizeof tape);
+-		memset(rring, 0, sizeof rring);
+-		memset(sp_up, 0, sizeof sp_up);
+-		memset(sp_lp, 0, sizeof sp_lp);
+-		memset(rv.ul, 0, sizeof rv.ul);
+-		memset(rv.ur, 0, sizeof rv.ur);
+-		tp.acc = tp.lp = tp.hp = tp.l0 = tp.r0 = tp.l1 = tp.r1 = 0.0f;
+-		memset(tt.y, 0, sizeof tt.y);
+-		memset(tt.ya, 0, sizeof tt.ya);
+-		memset(tt.re, 0, sizeof tt.re);
+-		memset(tt.rv, 0, sizeof tt.rv);
+-		memset(tt.ra, 0, sizeof tt.ra);
+-	}
+-}
++void gl_tail_in(int s, int side, const float *x, int n, float ke, float kv, float gain, float se, float sv, const tune_eq *q) {}
++void gl_tail_dial(int s, float gain, float se, float sv, float lp, float hp) {}
++void gl_tail_who(int c, int s) {}
++void gl_tail_split(int s, int n, const int *who, const float *share, const float *dial) {}
++static void te_wiped(const float *dl, const float *dr, float *l, float *r) {}
+diff -ruN a/firmware/quadrants/tune_hits.h b/firmware/quadrants/tune_hits.h
+--- a/firmware/quadrants/tune_hits.h	2026-12-28 03:44:50.466754083 +0000
++++ b/firmware/quadrants/tune_hits.h	2026-12-28 03:44:50.468269215 +0000
+@@ -62,70 +62,18 @@
+ extern
+ #endif
+ float gl_heard_in[12];                  /* and what plays outside this Glag: 12 kHz, this ms's (added to, then taken) */
+-static int16_t ear[EAR_N];
++static int16_t ear[4];
+ static float ear_own[VSUB], ear_lv, ear_hot, ear_top, own_lv, far_lv, far_ph;
+ static uint32_t ear_w, ear_end, ear_at;          /* ear_end: where sound ended last, ear_at: its loudest moment of late */
+-static int16_t far_[32768];             /* the echo's tape, as Grains have it: 4 s at 8 kHz */
++static int16_t far_[2];             /* the echo's tape, as Grains have it: 4 s at 8 kHz */
+ static uint32_t far_w;
+ static float far_acc;
+ static void hits_own(const float *a, float g)
+-{
+-	for (uint32_t i = 0; i < VSUB; i++)
+-		ear_own[i] += a[i] * g;
+-}
++{}
+ static void hits_hear(const float *l, const float *r)
+-{
+-#ifdef GL_HOST_DESCENTS                 /* (the second Glag has no such players: what it plays is heard by the first) */
+-	for (int i = 0; i < 12; i++)
+-		gl_heard_in[i] += 0.25f * (l[2 * i] + r[2 * i] + l[2 * i + 1] + r[2 * i + 1]);
+-	return;
+-#endif
+-	float x[12], e = 0.0f, o = 0.0f;
+-	for (int i = 0; i < 12; i++) {
+-		const float w = 0.25f * (ear_own[2 * i] + ear_own[2 * i + 1]);
+-		o += w * w;
+-		x[i] = 0.25f * (l[2 * i] + r[2 * i] + l[2 * i + 1] + r[2 * i + 1]) - w + gl_heard_in[i];
+-		gl_heard_in[i] = 0.0f;
+-		ear_own[2 * i] = ear_own[2 * i + 1] = 0.0f;
+-		e += x[i] * x[i];
+-	}
+-	/* (while nothing plays it keeps what it has: a sound's last 20 dB down are not taken, or it would fill up with silence) */
+-	ear_lv = e > ear_lv ? ear_lv + 0.3f * (e - ear_lv) : ear_lv * 0.95f;
+-	ear_top = ear_lv > ear_top ? ear_lv : ear_top * 0.9998f;
+-	own_lv = o > own_lv ? own_lv + 0.1f * (o - own_lv) : own_lv * 0.9995f;      /* (its own echo and room come back in the mix: not to be caught again) */
+-	ear_hot *= 0.988f;
+-	if (ear_lv > 12.0f * 4e-7f && ear_lv > 0.01f * ear_top && ear_lv > 0.05f * own_lv) {
+-		if (e > ear_hot) {
+-			ear_hot = e;
+-			ear_at = ear_w;
+-		}
+-		for (int i = 0; i < 12; i++) {
+-			const float y = 24000.0f * x[i];
+-			ear[ear_w++ & (EAR_N - 1u)] = (int16_t)(y > 32767.0f ? 32767.0f : y < -32767.0f ? -32767.0f : y);
+-		}
+-		if (e > 0.01f * ear_top)
+-			ear_end = ear_w;
+-	} else
+-		ear_w = ear_end;
+-	if (ear_lv < 12.0f * 4e-7f || ear_lv < 0.001f * ear_top || ear_lv < 0.05f * own_lv)
+-		return;                         /* (nor does the longer tape take silence) */
+-	far_lv += 0.002f * (e - far_lv);
+-	for (int i = 0; i < 12; i++) {          /* (three samples into two) */
+-		far_acc += 0.5f * (x[i] - far_acc);
+-		far_ph += 2.0f / 3.0f;
+-		if (far_ph >= 1.0f) {
+-			far_ph -= 1.0f;
+-			const float y = 24000.0f * far_acc;
+-			far_[far_w++ & 32767u] = (int16_t)(y > 32767.0f ? 32767.0f : y < -32767.0f ? -32767.0f : y);
+-		}
+-	}
+-}
++{}
+ static uint32_t far_now(void) { return far_w; }
+-static float far_read(uint32_t i, float f)
+-{
+-	const float a = (float)far_[i & 32767u], b = (float)far_[(i + 1u) & 32767u];
+-	return (a + (b - a) * f) * (1.0f / 24000.0f);
+-}
++static float far_read(uint32_t i, float f) { return 0.0f; }
+ /* a grain's level: what it reads brought to about as loud whatever it is */
+ static float far_gain(void) { const float x = far_lv * (1.0f / 12.0f); return 0.035f * fexp2(-0.5f * flog2(x + 2e-6f)); }
+ /* a key's grains: the nearest of the pitches Glag's own have */
+@@ -137,7 +85,7 @@
+ static inline float ear_read(float at)
+ {
+ 	const uint32_t i = (uint32_t)at;
+-	const float f = at - (float)i, a = (float)ear[i & (EAR_N - 1u)], b = (float)ear[(i + 1u) & (EAR_N - 1u)];
++	const float f = at - (float)i, a = (float)ear[i & (EAR_N - 1u)], b = (float)ear[3u & (i + 1u) & (EAR_N - 1u)];
+ 	return a + (b - a) * f;
+ }
+ /* the wave a caught note reads from now on: n samples of the ear, r a sample's step */
+@@ -148,7 +96,7 @@
+ 	float mu = 0.0f, e = 0.0f, k = 0.0f;
+ 	const int step = n > 256.0f ? 6 : 2;
+ 	for (int i = 0; i < (int)n; i += step) {
+-		const float w = (float)i / n, h = w * (1.0f - w), y = 0.25f * (float)(ear[(s + (uint32_t)i) & (EAR_N - 1u)] + ear[(s + (uint32_t)i + 1u) & (EAR_N - 1u)] + ear[(s + (uint32_t)i + 2u) & (EAR_N - 1u)] + ear[(s + (uint32_t)i + 3u) & (EAR_N - 1u)]);      /* (as loud as it is under 2 kHz: the note's own filter takes the rest) */
++		const float w = (float)i / n, h = w * (1.0f - w), y = 0.25f * (float)(ear[3u & (s + (uint32_t)i) & (EAR_N - 1u)] + ear[3u & (s + (uint32_t)i + 1u) & (EAR_N - 1u)] + ear[3u & (s + (uint32_t)i + 2u) & (EAR_N - 1u)] + ear[3u & (s + (uint32_t)i + 3u) & (EAR_N - 1u)]);      /* (as loud as it is under 2 kHz: the note's own filter takes the rest) */
+ 		mu += h * y;
+ 		e += h * y * y;
+ 		k += h;
+@@ -363,7 +311,7 @@
+ 		} else {
+ 			float e = 0.0f;
+ 			for (int i = 0; i < 960; i += 8) {
+-				const float y = (float)ear[(s + (uint32_t)i) & (EAR_N - 1u)];
++				const float y = (float)ear[3u & (s + (uint32_t)i) & (EAR_N - 1u)];
+ 				e += y * y;
+ 			}
+ 			v->sg = fexp2(-0.5f * flog2(e * (1.0f / 120.0f) + 60.0f));
+@@ -794,12 +742,12 @@
+ 	float l = 0.0f;
+ 	for (uint32_t i = 0; i < EAR_N; i++) {
+ 		l += 0.15f * (ht_white() - l);
+-		ear[i] = (int16_t)(1500.0f * l);
++		ear[3u & i] = (int16_t)(1500.0f * l);
+ 	}
+ 	float e = 0.0f;
+ 	for (int i = 0; i < 32768; i++) {
+ 		l += 0.15f * (ht_white() - l);
+-		far_[i] = (int16_t)(1500.0f * l);
++		far_[1u & i] = (int16_t)(1500.0f * l);
+ 		e += l * l;
+ 	}
+ 	ear_w = ear_end = EAR_N, ear_at = EAR_N - 2400u;
+@@ -852,6 +800,8 @@
+ 	return s;
+ }
+ /* a ms of all of them into the mix and the two sends (gl_ext_pre), as render() does it for a channel */
++static float hx_we[HT_X], hx_wv[HT_X];
++void hx_wet(int x, float e, float v) { hx_we[x] = e; hx_wv[x] = v; }
+ void hx_mix(float *hl, float *hr, float *e, float *v)
+ {
+ 	static float d1, d2;
+@@ -890,7 +840,7 @@
+ 			hits_own(a, 1.0f);
+ 		const int bright = !p->voice || PLUCK[p->voice];
+ 		const int hn = p->voice ? HOME[p->voice] : 60;
+-		const float es = 4.0f * p->echo, vs = 4.0f * p->verb * (!bright && hn > 60 ? fexp2(-(float)(hn - 60) * (1.0f / 24.0f)) : 1.0f);
++		const float es = 4.0f * p->echo * hx_we[x], vs = 4.0f * p->verb * hx_wv[x] * (!bright && hn > 60 ? fexp2(-(float)(hn - 60) * (1.0f / 24.0f)) : 1.0f);
+ 		if (!bright && !any) {
+ 			any = 1;
+ 			for (uint32_t i = 0; i < VSUB; i++)
