@@ -355,6 +355,22 @@ extern void (*gl_cross_hook)(int ch, float note, float vel);   /* each note of i
 void gl_held(int ch, float attack, float decay, float sustain, float release, int notes);
 void gl_held_tone(int ch, float start, float end, float secs);
 void gl_ch_gain(int ch, float g);
+#ifdef GL_HOST_SIDEC
+/* Quadrants' side C (../../quadrants/sidec.c): what is heard of a channel past its sends; its cuts, and more or less of its tone and sends; is voice v on it
+ * and in; a size, a tail and a level for the room, GR_SMALL a fifth one; what goes into the echo, what comes out of it and of the room, and
+ * either begun anew; the last stage without its soft clip; a silent channel's notes gone
+ * at once */
+#define GR_SMALL GR_COUNT
+void gl_ch_dry(int ch, float g);
+void gl_dials(int ch, float gain, float lp, float hp, float tone, float echo, float verb, float we, float wv);
+int gl_ready(int ch, int voice);
+void gl_rooms(float size, float tail, float level);
+void gl_space_turn(float in, float echo, float room);
+void gl_space_new(int echo, int room);
+void gl_room_begin(void);
+void gl_out_side(int plain);
+void gl_ch_anew(int ch);
+#endif
 #endif
 void gl_kit_tune(int id, float v);    /* the Kit tuning page: one of its numbers (glag_kit.h, KT_*) */
 int gl_kit_tunes(void);               /* how many there are */

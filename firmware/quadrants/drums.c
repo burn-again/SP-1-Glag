@@ -47,7 +47,11 @@ static float unit(void) { rn = rn * 1664525u + 1013904223u; return (float)(rn >>
 /* sin x up to 1.1 */
 static float sin_(float x) { const float y = x * x; return x * (1.0f - y * (1.0f / 6.0f) * (1.0f - y * (1.0f / 20.0f) * (1.0f - y * (1.0f / 42.0f)))); }
 /* the factor a sample that falls 60 dB in t seconds */
-static float fall(float t) { return exp2_(-9.96578f / (SR * (t < 0.002f ? 0.002f : t))); }
+static float fall(float t)
+{
+	const float x = -9.96578f / (SR * (t < 0.002f ? 0.002f : t));
+	return sidec.on ? sidec_fall(x) : exp2_(x);
+}
 static float hz(float note) { return 440.0f * exp2_((note - 69.0f) * (1.0f / 12.0f)); }
 
 /* partials over the first, their loudness, and how long they ring against it */
@@ -457,6 +461,14 @@ __attribute__((always_inline)) static inline void lanes(const uint8_t *w, const 
 	}
 }
 int drums_busy(void) { return used || waiting; }
+#ifdef QD_SIDEC
+void drums_cut(void)
+{
+	for (int i = 0; i < VOICES; i++)
+		V[i].kind = 0;
+	used = waiting = 0;
+}
+#endif
 /* into Glag's mix, a ms at 24 kHz */
 void drums_mix(float *hl, float *hr, float *e, float *v)
 {

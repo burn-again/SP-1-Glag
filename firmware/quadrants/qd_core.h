@@ -12,6 +12,9 @@
 #define GL_HOST_PADS
 #define GL_HOST_CROSS
 #define GL_HOST_NAIL
+#ifdef QD_SIDEC                          /* (side C: sidec.c, in the firmware only) */
+#define GL_HOST_SIDEC
+#endif
 #include "../living_lfo/glag/glag_engine.h"
 
 /* a line's ranges. A preset's step() may read len and div its own way: see arps.c */
@@ -213,6 +216,35 @@ static const struct side_ side = {.a = 1.0f};
 #define side_fifth(u) ((void)(u))
 #endif
 
+/* ---- sidec.c: side C, twelve pieces of The Living LFO's whose notes are stored, past the rocker's x4 ---- */
+#ifdef QD_SIDEC
+extern struct sidec_ {
+	uint8_t on;                     /* it has the players, and not the sequencer */
+	uint8_t at;                     /* whose piece */
+	uint8_t moved;                  /* a has: Glag's channels are to know */
+	float a;                        /* how loud the sequencer is, 1 but on the way over */
+	float out;                      /* Glag's output, times this: a piece's level */
+} sidec;
+void sidec_init(void);
+int sidec_has(int h);                   /* has harbor h one */
+int sidec_ms(void);                     /* each ms, with it on or not. 1: the sequencer is to begin */
+void sidec_patch(void);                 /* the sequencer's patch is made */
+void sidec_mix(float *hl, float *hr, float *e, float *v);
+void sidec_hush(void);                  /* every note let go */
+float sidec_cost(void);                 /* what it takes, in the table's points */
+float sidec_fall(float x);              /* 2^x for an x under 0, as the tuner had it: under 0.9993, so what rings long rings shorter. Its drums and pads were tuned by that */
+#else                                   /* (without: nothing of it) */
+static const struct { uint8_t on, at, moved; float a, out; } sidec = {.a = 1.0f, .out = 1.0f};
+#define sidec_init() ((void)0)
+#define sidec_has(h) 0
+#define sidec_ms() 0
+#define sidec_patch() ((void)0)
+#define sidec_mix(hl, hr, e, v) ((void)0)
+#define sidec_hush() ((void)0)
+#define sidec_cost() 0.0f
+#define sidec_fall(x) exp2_(x)
+#endif
+
 /* ---- char.c: what stays with the sound until another harbor is entered ---- */
 enum { G_WASH = 1, G_STOP, G_FILTER, G_SLOWING, G_KIT, G_STUTTER, G_THROW, G_ROOT, G_HITS, G_VAMP, G_FILL };
 extern struct chr_ {
@@ -324,6 +356,7 @@ void drums_init(uint32_t seed);
 void drum_hit(int l, const drum_def *d, float note, float vel, float ring, float bright);
 void drum_bus(int l, float left, float right, float echo, float verb);
 void drums_mix(float *hl, float *hr, float *e, float *v);
+void drums_cut(void);                   /* silent, at once */
 int drums_busy(void);                   /* voices sounding */
 #define QD_HEAVY 5                      /* the percussion's presets on Glag's voices; after them the light ones */
 #define QD_LIGHT 14
@@ -333,6 +366,8 @@ void light_step(uint32_t k);
 void light_tick(uint32_t inc);
 void light_patch(float *c);
 void light_drum(int lane, int note, float vel);
+void side_drum(int kit, int role, int soft, float vel, float ring);     /* side C's: a kick, a snare or a hat of one of these kits, or of Glag's Lich ones (from QD_LIGHT) */
+void side_drums(int kit, float level, float echo, float verb);          /* and how loud, and how far into the echo and the reverb */
 void perc_tap(int l, float vel);        /* the arps' line l has a note */
 uint32_t weave(void);                   /* the twelve steps of Bells and skins: a bit for each the bars play */
 int twelfth(int q);                     /* and the one part q is on */
@@ -347,6 +382,8 @@ void air_own(int i, float a, float d, float s);         /* the hum's next one, i
 void second(int i, int note);           /* a note of the hum's second voice, 0..2; 0 lets it go */
 void air_note(int i, int note, int vel);
 void air_end(int i);
+void air_cut(void);                     /* silent, at once */
+extern const float *air_dials;          /* a channel's numbers in place of the pads' (side C), or 0 */
 int airs_busy(void);
 void airs_mix(float *hl, float *hr, float *e, float *v);
 

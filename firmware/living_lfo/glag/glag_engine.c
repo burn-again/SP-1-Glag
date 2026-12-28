@@ -594,9 +594,17 @@ static float pump_prev[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};   /* each channel's d
 #ifdef GL_HOST_PADS
 static float host_gain[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};
 void gl_ch_gain(int ch, float g) { host_gain[(unsigned)ch % GL_NCH] = g; }
+#ifdef GL_HOST_SIDEC
+static float host_dry[GL_NCH] = {1.0f, 1.0f, 1.0f, 1.0f};       /* and what is heard of it past its sends to the echo and the reverb */
+void gl_ch_dry(int ch, float g) { host_dry[(unsigned)ch % GL_NCH] = g; }
+#define HOST_DRY(c) * host_dry[c]
+#endif
 #define OFF_ONE(x) ((x) != 1.0f)         /* (a host may turn a channel up as well) */
 #else
 #define OFF_ONE(x) ((x) < 1.0f)
+#endif
+#ifndef HOST_DRY
+#define HOST_DRY(c)
 #endif
 static float str_up_prev[GL_NCH][2][3];      /* (Strings' light path: its upsampler's memory, each channel) */
 static int w_pingpong, key_off, mode_swap, form_fill;
@@ -960,9 +968,15 @@ static struct {
 	uint8_t hold_echo, hold_verb, head;
 } pf;
 static uint32_t pf_rng = 0x6C8E9CF5u;
+#ifdef GL_HOST_SIDEC
+#include "../../quadrants/sidec_glag.h"
+#endif
 static float eff_tone(int ch)
 {
 	float t = P.ch[ch][CP_TONE] * WM_TONE(ch) + 0.15f * arc;   /* (World II: darker or brighter by section) */
+#ifdef GL_HOST_SIDEC
+	t += sc_ch[ch].tone;
+#endif
 	if (pf.regc > 0.0f)                   /* register as a coordinate: darker low, brighter high */
 		t += pf.regc * 0.12f * (float)(stepped(P.ch[ch][CP_REGISTER], 5) - 2);
 	return clampf(t, 0.0f, 1.0f);
@@ -6171,10 +6185,44 @@ static int outf_takes(int dc24, int pulse, float gain)
 }
 /* l (1.5 - l^2 / 2), 32000 at full scale */
 static inline int16_t outf_clip(int32_t l) { return (int16_t)((l * (48000 - rvf_hi(l * l, 64000))) >> 15); }
+#ifdef GL_HOST_SIDEC
+/* without it, where the host has its levels right beforehand: only as much louder as the clip makes what is quiet, and clamped */
+#define OUTF_LOUD (48000.0f / 32768.0f)
+static uint8_t outf_plain;
+void gl_out_side(int plain)
+{
+	const float k = outf_plain == (plain != 0) ? 1.0f : plain ? OUTF_LOUD : 1.0f / OUTF_LOUD;
+	outf_plain = (uint8_t)(plain != 0);
+	for (int i = 0; i < 22; i++)
+		outf_h[i / 11][i % 11] = (int16_t)rvf_sat((int32_t)((float)outf_h[i / 11][i % 11] * k), 0);
+}
+static __attribute__((noinline)) void outf_bare(const int16_t *q, int16_t *p)
+{
+	int32_t h0 = RVF_TAPS(-11, 159), h1 = RVF_TAPS(-689, 2062), h2 = RVF_TAPS(-5440, 20304);
+	RVF_REG(h0);
+	RVF_REG(h1);
+	RVF_REG(h2);
+	GL_UNROLL4
+	for (uint32_t i = 0; i < VSUB; i++, q++, p += 4) {
+		int32_t s = rvf_mad(16384, q, h0, 0);
+		s = rvf_mad(s, q + 2, h1, 0);
+		s = rvf_mad(s, q + 4, h2, 0);
+		s = rvf_mad(s, q + 6, h2, 1);
+		s = rvf_mad(s, q + 8, h1, 1);
+		s = rvf_mad(s, q + 10, h0, 1);
+		p[0] = (int16_t)rvf_sat(s, 15);
+		p[2] = q[6];
+	}
+}
+#endif
 static __attribute__((noinline)) void outf_block(const float *HL, const float *HR, float gain, int16_t *o, float *peak)
 {
 	int16_t w[2][11 + VSUB];
+#ifdef GL_HOST_SIDEC
+	const float g = gain * (outf_plain ? OUTF_LOUD * 32768.0f : 32768.0f);
+#else
 	const float g = gain * 32768.0f;
+#endif
 	int32_t top = 0;
 	int32_t h0 = RVF_TAPS(-11, 159), h1 = RVF_TAPS(-689, 2062), h2 = RVF_TAPS(-5440, 20304);   /* HB, in 32768ths */
 	RVF_REG(h0);
@@ -6195,6 +6243,11 @@ static __attribute__((noinline)) void outf_block(const float *HL, const float *H
 		}
 		dc24_s[2 * c] = x;
 		dc24_s[2 * c + 1] = y;
+#ifdef GL_HOST_SIDEC
+		if (outf_plain)
+			outf_bare(q, p);
+		else
+#endif
 		GL_UNROLL4
 		for (uint32_t i = 0; i < VSUB; i++, q++, p += 4) {
 			int32_t s = rvf_mad(16384, q, h0, 0);
@@ -6501,9 +6554,20 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 #else
 			if (!chan_render(&CH[c], ca, cb)) {
 #endif
+#ifdef GL_HOST_SIDEC
+				cut_there(&sc_ch[c].q);
+#endif
 				pump_prev[c] = pc;
 				continue;
 			}
+#ifdef GL_HOST_SIDEC
+			if (cut_tick(&sc_ch[c].q)) {
+				cut_run(&sc_ch[c].q, 0, ca, (int)VSUB);
+				if (st)
+					cut_run(&sc_ch[c].q, 1, cb, (int)VSUB);
+				cut_done(&sc_ch[c].q);
+			}
+#endif
 			if (OFF_ONE(pc) || OFF_ONE(pump_prev[c])) {
 				/* the pump's duck, gliding sample by sample from the last block's: a duck in
 				 * steps of a millisecond would click once the drums no longer cover it */
@@ -6526,6 +6590,14 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				dist_block(cb, VSUB, 7);
 			}
 			float pan = P.ch[c][CP_PAN], es = P.ch[c][CP_ECHO] * g, vs = P.ch[c][CP_VERB] * g;
+#ifdef GL_HOST_SIDEC
+			if (sc_ch[c].echo != 0.0f)
+				es = clampf(P.ch[c][CP_ECHO] + sc_ch[c].echo, 0.0f, 1.0f) * g;
+			if (sc_ch[c].verb != 0.0f)
+				vs = clampf(P.ch[c][CP_VERB] + sc_ch[c].verb, 0.0f, 1.0f) * g;
+			es *= sc_ch[c].we;
+			vs *= sc_ch[c].wv;
+#endif
 			float *VV = V;
 			if (!PLUCK[vo]) {
 				int hn = HOME[vo] + 12 * (stepped(P.ch[c][CP_REGISTER], 5) - 2);
@@ -6534,7 +6606,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 				VV = VD;
 			}
 			if (!st) {
-				const float gd = g * tide_d[c] * arc_d[c];   /* (the dry level; the sends go on at g) */
+				const float gd = g * tide_d[c] * arc_d[c] HOST_DRY(c);   /* (the dry level; the sends go on at g) */
 				float al = (1.0f - pan) * gd, ar = pan * gd;
 #ifdef GL_HOST_CROSS
 				if (es == 0.0f) {                /* (nothing for the echo: the same sums without it) */
@@ -6570,7 +6642,7 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			if (vo == GV_KIT)
 				es *= 2.0f, vs *= 2.0f;                  /* (its sides at half: its sends as a mono voice's) */
 			float pa = clampf(pan - sp, 0.0f, 1.0f), pb = clampf(pan + sp, 0.0f, 1.0f);
-			const float gd = g * tide_d[c] * arc_d[c];
+			const float gd = g * tide_d[c] * arc_d[c] HOST_DRY(c);
 			float al = (1.0f - pa) * gd, ar = pa * gd, bl = (1.0f - pb) * gd, br = pb * gd;
 #ifdef GL_HOST_DESCENTS
 			if (gl_lean && !cho_share) {

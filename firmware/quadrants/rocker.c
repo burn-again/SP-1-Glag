@@ -39,9 +39,21 @@ static void paces(void)
 void paces_now(void) { paces(); }
 #ifdef QD_DESCENTS
 #define FASTEST 3                       /* x8: x1's pace, heard through something else (beyond.c) */
+#elif defined QD_SIDEC
+#define FASTEST (sidec.on || sidec_has(chr.now) ? 3 : 2)        /* the other side, from its next bar line */
 #else
 #define FASTEST 2
 #endif
+#ifdef QD_SIDEC
+#define SLOWEST (-4)                    /* no drums, and the echo held; otherwise 1/8 */
+void qd_rock(int n) { vw.stop_to = (int8_t)(n < SLOWEST ? SLOWEST : n > FASTEST ? FASTEST : n); }
+int time_due(void) { return vw.stop_to != 3 && vw.stop_to != (vw.frozen ? SLOWEST : vw.stop); }
+void time_take(void)
+{
+	vw.frozen = vw.stop_to == SLOWEST;
+	vw.stop = vw.frozen ? -3 : vw.stop_to;
+}
+#else
 void qd_rock(int n) { vw.stop_to = (int8_t)(n < -3 ? -3 : n > FASTEST ? FASTEST : n); }
 int time_due(void) { return vw.stop_to != (X8 ? 3 : vw.stop); }
 void time_take(void)
@@ -49,6 +61,7 @@ void time_take(void)
 	vw.x8 = vw.stop_to == 3;
 	vw.stop = vw.x8 ? 0 : vw.stop_to;
 }
+#endif
 void time_tap(int by) { qd_rock(vw.stop_to + by); }
 
 /* ---- the visitors ---- */
@@ -151,8 +164,13 @@ static void home(void)
 	else
 		sea_home(0, -1);
 }
+static int long_(float sixteenths);
+static void hold(int on_);
 void time_step(uint32_t k)
 {
+#ifdef QD_SIDEC
+	static uint8_t was_;                    /* frozen */
+#endif
 	const uint32_t s = k % 16u;
 	if (s % 4u == 0u && time_due()) {
 		time_take();
@@ -160,7 +178,7 @@ void time_step(uint32_t k)
 		sea_long();
 		patch_soon();
 	}
-	const int stop = stop_at(chr.now), side = stop <= -2 ? 1 : stop >= 1 ? 2 : 0;
+	const int stop = stop_at(chr.now), side = vw.frozen ? 0 : stop <= -2 ? 1 : stop >= 1 ? 2 : 0;
 	if (side != G.side || as_one(chr.now) != G.h || chr.glue || sea.to != QD_NONE) {
 		guest_leave();
 		G.side = (uint8_t)side;
@@ -173,6 +191,22 @@ void time_step(uint32_t k)
 	}
 	if (s == 8u)
 		home();
+#ifdef QD_SIDEC
+	if (vw.frozen) {                        /* the pad and the texture go into the echo for two bars, and it is held till the next chord */
+		if (!was_ || vw.chord != G.chord) {
+			G.chord = vw.chord;
+			G.fed = k;
+			hold(0);
+		}
+		if (s == 0u) {
+			hold(k - G.fed >= 32u);
+			chr.cast[3] = (uint16_t)long_(12.0f);
+			patch_soon();
+		}
+	} else if (was_)
+		hold(0);
+	was_ = vw.frozen;
+#endif
 	if (guest.on) {                         /* what it does to all of them at once */
 		const int t = (int)(k - G.t0), b = t / 16;
 		static const uint8_t LEAVE[6] = {ALL, D | P, P, P, A | P, ALL}, TURN[4] = {A, D, P, D};
@@ -402,7 +436,7 @@ void time_init(uint32_t seed)
 		gl_perform(GF_HOLD_ECHO, 0.0f);
 	G.hold = 0;
 	vw.stop = vw.stop_to = 0;
-	vw.x8 = 0;
+	vw.x8 = vw.frozen = 0;
 	vw.guest = 0;
 	G.side = 0;
 	G.h = QD_NONE;

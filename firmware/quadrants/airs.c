@@ -106,7 +106,7 @@ static float root(float x)              /* its square root */
 }
 
 /* the share of what is left after a ms, when 60 dB go in t seconds */
-static float fall(float t) { return exp2_(-0.00996578f / t); }
+static float fall(float t) { return sidec.on ? sidec_fall(-0.00996578f / t) : exp2_(-0.00996578f / t); }
 
 /* ---- the table ---- */
 /* overtones made as loud as each other pad's: a table's level is its RMS */
@@ -257,6 +257,17 @@ void air_end(int i)
 	if (V[i].stage)
 		V[i].stage = 3;
 }
+#ifdef QD_SIDEC
+const float *air_dials;
+void air_cut(void)
+{
+	for (int i = 0; i < SIX; i++) {
+		V[i].stage = 0;
+		V[i].now = V[i].env = V[i].note = 0.0f;
+		V[i].ga = V[i].gb = 0;
+	}
+}
+#endif
 static int sounds(void) { return V[0].stage || V[1].stage || V[2].stage || V[3].stage || V[4].stage || V[5].stage; }
 int airs_busy(void) { return sounds() || S.wait || (S.at < WAVE && (S.fresh || !MOVES(S.kind))); }
 /* a ms of one voice: its shape, its pitch, where its oscillators are */
@@ -500,8 +511,13 @@ void airs_mix(float *hl, float *hr, float *e, float *v)
 	if (!S.kind || !sounds())
 		return;
 	const air_def *d = &K[S.kind];
+#ifdef QD_SIDEC
+	const float *c = air_dials ? air_dials : pt.ch[3];
+	const float level = air_dials ? c[CP_LEVEL] : c[CP_LEVEL] * drama.dry * gain[3] * stay;
+#else
 	const float *c = pt.ch[3];
 	const float level = c[CP_LEVEL] * drama.dry * gain[3] * stay;
+#endif
 	const float tone = 0.25f + 1.35f * c[CP_TONE];
 	const float slide = sea.soft > 0.06f ? 1.0f - 0.004f / (sea.soft < 1.0f ? sea.soft : 1.0f) : 0.97f;
 	const float bar = ((float)((vw.step - 1u) & 15u) + (float)(clock_ph >> 8) * (1.0f / 16777216.0f)) * (1.0f / 16.0f);

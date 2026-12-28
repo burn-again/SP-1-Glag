@@ -238,18 +238,29 @@ static void tape_derive(float bpm, float dl, int echo)
 const char *const GL_REVERB_NAME[GR_COUNT] = {"Hall", "Chamber", "Shimmer", "Bloom"};
 const char *const GL_SHIMMER_NAME[GS_COUNT] = {"Octave", "Fifth", "Seventh"};
 
-enum { ALG_FDN8, ALG_FDN4_24, ALG_FDN4_12 };
+enum { ALG_FDN8, ALG_FDN4_24, ALG_FDN4_12, ALG_SMALL };
 typedef struct {
 	uint8_t alg, bloom, shimmer, twoband, pre_ms, fmod;
 	uint16_t damp, bw;                    /* Hz: the lines' damping, the input's bandwidth */
 	float lfo_hz, gain, rt_k;
 } rvdef;
-static const rvdef RVDEF[GR_COUNT] = {
+#ifdef GL_ROOMS                         /* a host's: a fifth room, the small one, and for each a size and a tail (gl_rooms) */
+#ifndef GR_SMALL
+#define GR_SMALL GR_COUNT
+#endif
+#define GR_ALL (GR_COUNT + 1)
+#else
+#define GR_ALL GR_COUNT
+#endif
+static const rvdef RVDEF[GR_ALL] = {
 	/* (the gains give each the same level across three pieces) */
 	{ALG_FDN8, 0, 0, 1, 40, 2, 4200, 5500, 0.3f, 0.483f, 1.1f},     /* Hall */
 	{ALG_FDN4_12, 0, 0, 0, 8, 3, 2800, 3500, 0.4f, 0.203f, 1.0f},   /* Chamber: its top is under 6 kHz, so 12 kHz loses nothing */
 	{ALG_FDN4_12, 0, 1, 1, 20, 5, 3000, 4000, 0.4f, 0.192f, 1.0f},  /* Shimmer */
 	{ALG_FDN4_12, 1, 0, 1, 30, 12, 1800, 2000, 0.25f, 0.183f, 1.0f},/* Bloom */
+#ifdef GL_ROOMS
+	{ALG_SMALL, 0, 0, 0, 0, 6, 2600, 2400, 0.5f, 0.42f, 1.0f},      /* small: at the bottom of this file's integer part */
+#endif
 };
 /* the shimmer's interval, and how much of each new octave's top its filter lets through */
 static const float SH_RATIO[GS_COUNT] = {2.0f, 1.4983071f, 1.7817974f};
@@ -296,6 +307,10 @@ static struct {
 	float tz[2];                          /* the reverbs' tone: a pole and a zero at 12 kHz */
 	float ul[13], ur[13];                 /* the last 12 kHz outputs, for the half-band up */
 	float last_rv;
+#ifdef GL_ROOMS
+	int32_t sm_c[4];                      /* the small room's: each line's two factors, this sample's below */
+	int16_t sm_d[2];                      /* and where its two drifting lines are */
+#endif
 } rv;
 
 static inline float rap(uint32_t off, int len, float x, float g)      /* allpass on a region */
@@ -364,6 +379,29 @@ static void rv_lean_set(int bits)
 			rv.cur = -1;
 	}
 }
+#ifdef GL_ROOMS
+/* size: the lines' length, 1 as made; the lines are read nearer, so it takes no more and no less. tail: how long it rings, times what it would */
+static float rv_size = 1.0f, rv_size_to = 1.0f, rv_tail = 1.0f, rv_tail_to = 1.0f, rv_level = 1.0f;
+void gl_rooms(float size, float tail, float level)
+{
+	rv_level = level;
+	rv_size_to = size < 0.15f ? 0.15f : size > 1.0f ? 1.0f : size;
+	rv_tail_to = tail < 0.01f ? 0.01f : tail > 8.0f ? 8.0f : tail;
+}
+#define RVF_TAPS(lo, hi) ((int32_t)(((uint32_t)(lo) & 0xFFFFu) | ((uint32_t)(hi) << 16)))
+static uint16_t rv_len0[8];
+static void rv_sized(void)
+{
+	rv_size = rv_size_to;
+	for (int k = 0; k < rv.nl; k++) {
+		const int n = (int)((float)rv_len0[k] * rv_size + 0.5f);
+		rv.len[k] = (uint16_t)(n < 24 ? 24 : n);
+	}
+}
+/* the small room: four lines of at most 41 to 71 ms and two short all-passes, no pre-delay; 3 K samples of the ring, all of it written within reach of one pointer */
+static const uint16_t SM_LEN[4] = {491, 607, 727, 853};
+enum { SM_A0 = 0, SM_A1 = SM_A0 + 53 + 1, SM_L0 = SM_A1 + 139 + 1, SM_L1 = SM_L0 + 491 + FMOD_ROOM, SM_L2 = SM_L1 + 607 + FMOD_ROOM, SM_L3 = SM_L2 + 727 + FMOD_ROOM, SM_END = SM_L3 + 853 + FMOD_ROOM };
+#endif
 /* lay the chosen reverb out in the ring */
 static void rv_layout(int type)
 {
@@ -418,6 +456,11 @@ static void rv_layout(int type)
 	}
 	rv.o_sh = o;
 	o += SH_W + 2u;
+#ifdef GL_ROOMS
+	for (int k = 0; k < rv.nl; k++)
+		rv_len0[k] = d->alg == ALG_SMALL ? SM_LEN[k] : rv.len[k];
+	rv_sized();
+#endif
 	/* (the biggest, Bloom's, takes 14.2 k of the ring's 16 k) */
 	clear32(rring, sizeof rring);
 	for (int k = 0; k < 8; k++)
@@ -445,6 +488,10 @@ static void rv_derive(float rvv)
 	/* the same decay time as a plate whose ~0.725 s loop loses dec^4 */
 	float rt = 3.0f * 0.725f / (-4.0f * flog2(dec) * 0.30103f) * d->rt_k;
 	rt *= room_x;                                   /* (1.0 but on the noir side: audition) */
+#ifdef GL_ROOMS
+	rt = d->alg == ALG_SMALL ? (0.25f + 1.5f * rv_size) * (0.5f + 0.8f * rvv) : rt * rv_size;      /* (a small room rings shorter) */
+	rt *= rv_tail;
+#endif
 	if (rv_hold)
 		rt = 3000.0f;
 	for (int k = 0; k < rv.nl; k++)
@@ -477,6 +524,14 @@ static void rv_derive(float rvv)
 			rv.gh[k] = rv.g[k] * fexp2(-9.9658f * (float)rv.len[k] / (0.7f * rt * fr)) / base;
 		}
 	}
+#ifdef GL_ROOMS
+	if (d->alg == ALG_SMALL)
+		for (int k = 0; k < 4; k++) {        /* (what is over 3 kHz rings 0.45 of the time) */
+			const float g = rv.g[k], y = 8.44f * (float)rv.len[k] / (rt * fr), w = y < 0.45f ? y + 0.4f * y * y : 0.5f;
+			const int32_t c1 = (int32_t)(16380.0f * g * w), c0 = (int32_t)(16380.0f * g) - c1;
+			rv.sm_c[k] = RVF_TAPS(c0, c1);
+		}
+#endif
 	float damp = rv_hold && d->shimmer ? 5500.0f : (float)d->damp;
 	rv.kd = 1.0f - fexp2(-1.4427f * 6.2832f * clampf(damp, 100.0f, 0.45f * fr) / fr);
 	rv.kbw = 1.0f - fexp2(-1.4427f * 6.2832f * clampf((float)d->bw, 100.0f, 0.45f * fr) / fr);
@@ -485,6 +540,13 @@ static void rv_derive(float rvv)
 	rv.pre = (int)((float)d->pre_ms * fr * 0.001f);
 	rv.fmod = (float)d->fmod;
 	rv.mix = d->gain * (d->shimmer ? SH_GAIN[rv.shim] : 1.0f);
+#ifdef GL_ROOMS
+	if (rv_tail != 1.0f || rv_size != 1.0f) {      /* (shorter, it holds less: half of that is made up for; the small one's level is set at a size of 0.4) */
+		const float x = rv_tail * (d->alg == ALG_SMALL ? (0.25f + 1.5f * rv_size) * (1.0f / 0.85f) : rv_size);
+		rv.mix *= fexp2(-0.25f * flog2(x));
+	}
+	rv.mix *= rv_level;
+#endif
 }
 
 /* the freeze servo: tracks the lines' energy; frozen, nudges the loop toward the level it had */
@@ -695,7 +757,9 @@ static inline int32_t rvf_sat(int32_t v, const int sh)
 /* W into the ring, toward zero as a float's cast goes: a tail dies away to nothing */
 static inline int32_t rvf_t(int32_t w) { return rvf_sat(w + ((w >> 31) & 4095), 12); }
 /* two taps at once: x[0] and x[1] by c's low and high halves, or (x) by its high and low */
+#ifndef RVF_TAPS
 #define RVF_TAPS(lo, hi) ((int32_t)(((uint32_t)(lo) & 0xFFFFu) | ((uint32_t)(hi) << 16)))
+#endif
 static inline __attribute__((always_inline)) int32_t rvf_mad(int32_t acc, const int16_t *x, int32_t c, const int cross)
 {
 #if defined(__ARM_ARCH) && defined(__ARM_FEATURE_SIMD32)
@@ -890,6 +954,117 @@ static __attribute__((noinline)) void rvf_block(float *X, float *WL, float *WR)
 	}
 }
 #undef RVF_AT
+#ifdef GL_ROOMS
+/* ---- the small room ----
+ * The Chamber's network with what a small dark room can do without left out: two all-passes for four, no pre-delay, plain averages and a pole for its elliptic low-pass, straight
+ * lines between its 12 kHz samples for the half-band. What is left is laid out for the M4: a line is read, damped and turned down by one multiplication of two samples at once
+ * (this one and the one before it, the damping between them), and all of it is one pass over a ms. A line that drifts, or crosses the ring's end, is read from a copy.
+ * Levels: the ring's int16, and those times 16384 */
+#define SM_Q 268435456.0f               /* 1 in those */
+static inline __attribute__((always_inline)) int32_t sm_two(const int16_t *x, int32_t c)
+{
+#if defined(__ARM_ARCH) && defined(__ARM_FEATURE_SIMD32)
+	uint32_t a;
+	int32_t r;
+	__builtin_memcpy(&a, x, 4);
+	__asm__("smuad %0, %1, %2" : "=r"(r) : "r"(a), "r"(c) : "cc");
+	return r;
+#else
+	return x[0] * (int32_t)(int16_t)(c & 0xFFFF) + x[1] * (c >> 16);
+#endif
+}
+#define SM_AT(off) (*(wrap ? &rring[(r + (uint32_t)(off)) & RMASK] : p + (off)))
+static inline __attribute__((always_inline)) void sm_in(const float *X, int32_t *x, const int wrap)
+{
+	float z = rv.ez[0], y = rv.ez[1];
+	const float kb = rv.kbw, kq = 0.25f * SM_Q;
+	uint32_t r = rw;
+	int16_t *p = &rring[r & RMASK];
+	int32_t g = 10240;                             /* 0.625 */
+	RVF_REG(g);
+	for (int m = 0; m < RVF_M; m++, r--, p--) {
+		const float a = X[2 * m] + X[2 * m + 1];
+		y += kb * (a + z - y);
+		z = a;
+		const int32_t z0 = SM_AT(SM_A0 + 53), z1 = SM_AT(SM_A1 + 139);
+		const int32_t v0 = rvf_sat((int32_t)(y * kq) - g * z0, 14);
+		SM_AT(SM_A0) = (int16_t)v0;
+		const int32_t v1 = rvf_sat(z0 * 16384 + g * v0 - g * z1, 14);
+		SM_AT(SM_A1) = (int16_t)v1;
+		x[m] = z1 * 16384 + g * v1;
+	}
+	rv.ez[0] = z;
+	rv.ez[1] = y;
+}
+static inline __attribute__((always_inline)) void sm_lines(const int32_t *x, const int16_t *const *q, float *WL, float *WR, const int wrap)
+{
+	const int16_t *q0 = q[0], *q1 = q[1], *q2 = q[2], *q3 = q[3];
+	const int32_t c0 = rv.sm_c[0], c1 = rv.sm_c[1], c2 = rv.sm_c[2], c3 = rv.sm_c[3];
+	uint32_t r = rw;
+	int16_t *p = &rring[r & RMASK];
+	float a = rv.ul[0], b = rv.ur[0];              /* (the level glides, a step a ms) */
+	const float k = (rv.sz[0] += 0.1f * (rv.mix - rv.sz[0])) * (0.5f / SM_Q);
+	for (int m = 0; m < RVF_M; m++, r--, p--) {
+		const int32_t v0 = sm_two(q0--, c0), v1 = sm_two(q1--, c1), v2 = sm_two(q2--, c2), v3 = sm_two(q3--, c3), xx = *x++;
+		const int32_t s = ((v0 + v1) >> 1) + ((v2 + v3) >> 1), u = xx - s, w = xx + s;
+		SM_AT(SM_L0) = (int16_t)rvf_sat(u + v0, 14);
+		SM_AT(SM_L1) = (int16_t)rvf_sat(u + v1, 14);
+		SM_AT(SM_L2) = (int16_t)rvf_sat(v2 - w, 14);
+		SM_AT(SM_L3) = (int16_t)rvf_sat(v3 - w, 14);
+		const float l = (float)(v0 - v2) * k, o = (float)(v1 - v3) * k;
+		*WL++ = a + l;
+		*WL++ = l + l;
+		*WR++ = b + o;
+		*WR++ = o + o;
+		a = l;
+		b = o;
+	}
+	rv.ul[0] = a;
+	rv.ur[0] = b;
+}
+static __attribute__((noinline)) void sm_block(const float *X, float *WL, float *WR)
+{
+	static const uint16_t L[4] = {SM_L0, SM_L1, SM_L2, SM_L3};
+	int32_t x[RVF_M];
+	int16_t was[4][RVF_M + 1];
+	const int16_t *q[4];
+	const uint32_t at = rw & RMASK;
+	const int whole = at >= RVF_M && at + SM_END <= RMASK;
+	if (whole)
+		sm_in(X, x, 0);
+	else
+		sm_in(X, x, 1);
+	/* lines 1 and 3 drift by whole samples, so that no pitch stands: a step now and then, drawn over a ms */
+	rv.lfo += (uint32_t)RVF_M * rv.lfo_inc;
+	for (int k = 0; k < 4; k++) {
+		int n = rv.len[k], on = 0;
+		if (k & 1) {
+			const int to = (int)(rv.fmod * (1.0f + sin_u(rv.lfo + (k == 1 ? 0u : 0x40000000u))));
+			on = to > rv.sm_d[k >> 1] ? 1 : to < rv.sm_d[k >> 1] ? -1 : 0;
+			n += rv.sm_d[k >> 1];
+			rv.sm_d[k >> 1] = (int16_t)(rv.sm_d[k >> 1] + on);
+		}
+		const uint32_t i = (rw + L[k] + (uint32_t)n) & RMASK;
+		if (!on && i >= RVF_M && i < RMASK) {
+			q[k] = &rring[i];
+			continue;
+		}
+		for (int m = -1; m < RVF_M; m++) {         /* (m -1: the one before) */
+			const int32_t c = rring[(i - (uint32_t)m) & RMASK], d = rring[(i - (uint32_t)m + (uint32_t)on) & RMASK];
+			was[k][RVF_M - 1 - m] = (int16_t)(c + (d - c) * (m + 1) / RVF_M);
+		}
+		q[k] = &was[k][RVF_M - 1];
+	}
+	if (whole)
+		sm_lines(x, q, WL, WR, 0);
+	else
+		sm_lines(x, q, WL, WR, 1);
+	rw -= RVF_M;
+	rv.agc_env = rv.agc_target = 0.0f;             /* (it never holds enough to need the guard) */
+	rv.ag = 1.0f;
+}
+#undef SM_AT
+#endif
 #endif
 
 /* one sub-block of the reverb: X, the send at 24 kHz (used up), into WL and WR at 24 kHz */
@@ -899,6 +1074,12 @@ static void rv_block(float *X, float *WL, float *WR)
 	/* in at full scale (it used to be half: 6 dB coarser in the 16-bit ring, a grain on quiet
 	 * tails), turned down by the guard only when the ring runs hot */
 	const float g = rv.ig;
+#ifdef GL_ROOMS
+	if (rv.d->alg == ALG_SMALL) {
+		sm_block(X, WL, WR);
+		return;
+	}
+#endif
 	if (rv.d->alg == ALG_FDN4_24) {
 		for (uint32_t j = 0; j < N; j++)
 			fdn4_tick(X[j] * g, &WL[j], &WR[j]);
@@ -1064,7 +1245,7 @@ static void space_init(void)
 	tp.acc = tp.lp = tp.hp = tp.l0 = tp.r0 = tp.l1 = tp.r1 = 0.0f;
 	tp.len = tp.len_want;
 	rv.shim = P.space[GL_SP_SHIMMER] % GS_COUNT;
-	rv_layout(P.space[GL_SP_REVERB] % GR_COUNT);
+	rv_layout(P.space[GL_SP_REVERB] % GR_ALL);
 	rv.fade = 1.0f;
 	rv_derive(P.g[GP_REVERB]);
 	memset(sp_up, 0, sizeof sp_up);
@@ -1076,7 +1257,7 @@ static void space_settle(void) { tp.len = tp.len_want; }
 static void space_derive(float bpm)
 {
 	tape_derive(bpm, P.g[GP_DELAY], P.space[GL_SP_ECHO]);
-	if (rv.cur == (room_lock >= 0 ? room_lock : P.space[GL_SP_REVERB] % GR_COUNT)) {
+	if (rv.cur == (room_lock >= 0 ? room_lock : P.space[GL_SP_REVERB] % GR_ALL)) {
 		rv.shim = P.space[GL_SP_SHIMMER] % GS_COUNT;
 		rv_derive(P.g[GP_REVERB]);
 	}
@@ -1091,7 +1272,17 @@ static void space_control(float dt, int freeze_changed)
 		tp.len_want = TAPE_SR / mtof((float)(48 + chord_pc[0]));
 	/* the heads glide to a new length like a tape slowing or speeding up: no click, a short swoop */
 	tp.len += (tp.len_want - tp.len) * (1.0f - dcoef(1.6f, dt));
-	int want = room_lock >= 0 ? room_lock : P.space[GL_SP_REVERB] % GR_COUNT;   /* (a test album's held room) */
+	int want = room_lock >= 0 ? room_lock : P.space[GL_SP_REVERB] % GR_ALL;   /* (a test album's held room) */
+#ifdef GL_ROOMS
+	if (want == rv.cur && rv_size != rv_size_to) {      /* another size: out in 50 ms, the lines read elsewhere, and back */
+		rv.fade -= dt / 0.05f;
+		if (rv.fade <= 0.0f) {
+			rv.fade = 0.0f;
+			rv_sized();
+			rv_derive(P.g[GP_REVERB]);
+		}
+	} else
+#endif
 	if (want != rv.cur) {
 		rv.fade -= dt / 0.08f;
 		if (rv.fade <= 0.0f) {
@@ -1105,6 +1296,13 @@ static void space_control(float dt, int freeze_changed)
 		if (rv.fade > 1.0f)
 			rv.fade = 1.0f;
 	}
+#ifdef GL_ROOMS
+	if (rv_tail != rv_tail_to) {                        /* (a new tail is gone to in some 50 ms: a jump would click) */
+		const float d = rv_tail_to - rv_tail;
+		rv_tail = d < 0.002f * rv_tail_to && d > -0.002f * rv_tail_to ? rv_tail_to : rv_tail + 0.06f * d;
+		freeze_changed = 1;
+	}
+#endif
 	if (freeze_changed)
 		rv_derive(P.g[GP_REVERB]);
 	/* the guard: the lines' level (rms) held under ~0.35 of the ring's 2.0, which no stock piece
@@ -1120,22 +1318,84 @@ static void space_control(float dt, int freeze_changed)
 /* one sub-block: E and V hold one echo and reverb send per pair of samples (24 kHz); the result
  * is added into L and R: at 24 kHz into the voices' mix (GL_SPACE24: brought up to 48 kHz with
  * it, by its half-band), or interpolated up on its own and added at 48 kHz (as it was) */
+#ifdef GL_HOST_SIDEC
+/* another side's players take over: what goes into the echo and what comes out of it, and out of the room, 0..1. A room nothing comes out of is not worked out */
+static float turn_in = 1.0f, turn_echo = 1.0f, turn_room = 1.0f;
+static uint8_t turn_at;                          /* 1..16: that step of the tape's emptying */
+void gl_space_turn(float in, float echo, float room) { turn_in = in; turn_echo = echo; turn_room = room; }
+/* the tape emptied, 16 ms, and at the new length at once; the room begun anew as the patch has it. While nothing of them is heard */
+void gl_space_new(int echo, int room)
+{
+	if (echo)
+		turn_at = 1;
+	if (room) {
+		rv.cur = -1;
+		rv.fade = 0.0f;
+		rv.ig = 1.0f;
+		rv_tail = rv_tail_to;
+	}
+}
+/* its lines' slow drift to where it is at the start of a recording, in half a second at most. A small room with a long tail is a comb: the same note
+ * rings up to 11 dB louder or softer by where the drift stands */
+static int32_t turn_lfo;
+void gl_room_begin(void) { turn_lfo = (int32_t)(627063120u - rv.lfo); }
+static void turn_drift(void)
+{
+	const int32_t most = (int32_t)(GL_SUB / 2u * rv.lfo_inc), d = turn_lfo > most ? most : turn_lfo < -most ? -most : turn_lfo;
+	rv.lfo += (uint32_t)d;
+	turn_lfo -= d;
+}
+static void turn_tape(void)
+{
+	clear32(tape + (turn_at - 1u) * (TAPE_N / 16u), sizeof tape / 16u);
+	turn_at = (uint8_t)(turn_at < 16u ? turn_at + 1u : 0u);
+	if (!turn_at) {
+		tp.acc = tp.lp = tp.hp = tp.l0 = tp.r0 = tp.l1 = tp.r1 = 0.0f;
+		tp.len = tp.len_want;
+		clear32(sp_lp, sizeof sp_lp);
+	}
+}
+#endif
 static void space_block(const float *E, const float *V, float *L, float *R, int at24)
 {
 	float WL[GL_SUB / 2], WRr[GL_SUB / 2], EL[GL_SUB / 2], ER[GL_SUB / 2];
+#ifdef GL_HOST_SIDEC
+	const float fi = freeze_in, fade = rv.fade * sp_duck * turn_room;
+#else
 	const float fi = freeze_in, fade = rv.fade * sp_duck;
+#endif
 	/* The tape (8 kHz) between two elliptic low-passes (4 poles: flat to 2.4 kHz, -32 dB at 4,
 	 * -55 from 5): before it, so a note's upper harmonics can't fold back as off-pitch tones;
 	 * after it, for the mirror images its interpolation leaves (a 2093 Hz repeat had one at
 	 * 5907). The reverb does its own. */
 	float X[GL_SUB / 2];
+#ifdef GL_HOST_SIDEC
+	if (turn_lfo)
+		turn_drift();
+	if (turn_at) {
+		turn_tape();
+		for (uint32_t j = 0; j < GL_SUB / 2; j++)
+			EL[j] = ER[j] = 0.0f;
+	} else {
+	tb4(X, E, 0.5f * turn_in, sp_lp, GL_SUB / 2);
+#else
 	tb4(X, E, 0.5f, sp_lp, GL_SUB / 2);
+#endif
 	tape_block(X, EL, ER, GL_SUB / 2);
 	tb4(EL, EL, 1.0f, sp_lp + 4, GL_SUB / 2);
 	tb4(ER, ER, 1.0f, sp_lp + 8, GL_SUB / 2);
+#ifdef GL_HOST_SIDEC
+	}
+#endif
 	GL_UNROLL4
 	for (uint32_t j = 0; j < GL_SUB / 2; j++)
 		X[j] = (0.5f * V[j] + (EL[j] + ER[j]) * 0.25f) * fi;
+#ifdef GL_HOST_SIDEC
+	if (turn_room <= 0.0f)
+		for (uint32_t j = 0; j < GL_SUB / 2; j++)
+			WL[j] = WRr[j] = 0.0f;
+	else
+#endif
 	{
 		float X0[GL_SUB / 2];
 		if (rv_fx)
@@ -1155,7 +1415,9 @@ static void space_block(const float *E, const float *V, float *L, float *R, int 
 		dist_block(WL, GL_SUB / 2, 4);
 		dist_block(WRr, GL_SUB / 2, 5);
 	}
-#ifdef GL_HOST_CROSS
+#ifdef GL_HOST_SIDEC
+	const float emix = (rhd.xf > 0.0f && tp.mix < 0.55f ? tp.mix + (0.55f - tp.mix) * rhd.xf : tp.mix) * sp_duck * xc_heads * turn_echo;
+#elif defined GL_HOST_CROSS
 	const float emix = (rhd.xf > 0.0f && tp.mix < 0.55f ? tp.mix + (0.55f - tp.mix) * rhd.xf : tp.mix) * sp_duck * xc_heads;
 #else
 	const float emix = (rhd.xf > 0.0f && tp.mix < 0.55f ? tp.mix + (0.55f - tp.mix) * rhd.xf : tp.mix) * sp_duck;   /* (the read head heard even on a quiet echo) */

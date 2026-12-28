@@ -6,10 +6,12 @@
  * gesture and never a save. It runs with the controls, on the main thread; only tour_load() and tour_audio() are the
  * audio thread's.
  *
- * Sixteen harbors, each one slider from the last. In each: x1, x4 and 1/8 with their visitors, then the slider on its
- * way to the next one rests at 50%. Last, all four at 50%. Then again. A hand on a slider or a button (VOL aside) has
- * the instrument at once, as if there were no tour; that goes on 30 s after the last touch, with the step it was in
- * from the start. With PLAY stopped it waits.
+ * Three parts, and then again. First what is hardest to play: four of side C's pieces and four places on side A. Then
+ * side C's twelve pieces, each at x1, x4, 1/8 and frozen, turned over to and back again. Last side A, at x1 and frozen,
+ * and the two places between harbors where the higher limit lets more play. After each part, its table. T4 marks the
+ * place that is playing, and the tour goes on. A hand on a slider or another button (VOL aside) has the instrument at once, as if there
+ * were no tour; that goes on 30 s after the last touch, with the step it was in from the start. With PLAY stopped it
+ * waits.
  *
  * Include it once, after quadrants.h, with TOUR_PRINTF set to the log's printf (no %f), TOUR_LOCK and TOUR_UNLOCK to
  * what keeps the audio thread out for a moment, and TOUR_VERSION to a string. */
@@ -19,16 +21,28 @@
 #include "quadrants.h"
 
 #define TOUR_QUIET 30000u               /* ms from the last touch until it goes on */
-enum { TK_X1, TK_X4, TK_HALF, TK_EIGHTH, TK_WAY, TOUR_KINDS };
-#define TOUR_ROWS (16 * TOUR_KINDS + 1) /* (the last: all four at 50%) */
-#define TOUR_MIDDLE (TOUR_ROWS - 1)
+enum { TK_X1, TK_X4, TK_EIGHTH, TK_FROZEN, TK_WAY, TK_MIDDLE, TOUR_KINDS };
 static const uint8_t TOUR_AT[16] = {0, 1, 3, 2, 6, 7, 5, 4, 12, 13, 15, 14, 10, 11, 9, 8};
-/* what a step is: the rocker's stop, how long it is measured, how long it must have been as it should first, and the
+/* what a step is: the rocker's stop (-4: frozen), how long it is measured, how long it must have been as it should first, and the
  * longest wait for that (ms) */
-static const struct { const char *name; int8_t stop; uint16_t secs, settle, most; } TOUR_KIND[TOUR_KINDS + 1] = {
-	{"x1", 0, 16, 2000, 60}, {"x4", 2, 10, 500, 40}, {"1/2", -1, 10, 500, 120}, {"1/8", -3, 12, 500, 60}, {"x1", 0, 10, 3000, 60}, {"x1", 0, 20, 4000, 60}};
+static const struct { const char *name; int8_t stop; uint16_t secs, settle, most; } TOUR_KIND[TOUR_KINDS] = {
+	{"x1", 0, 12, 1500, 60}, {"x4", 2, 10, 500, 40}, {"1/8", -3, 8, 500, 60}, {"frozen", -4, 8, 6000, 60}, {"x1", 0, 10, 3000, 60}, {"x1", 0, 20, 4000, 60}};
+#define TOUR_LONG 30u                   /* s: the hard places */
+/* the steps, part by part: where, how (TK_), and side C or not. (1001 and 1011 are one harbor on side A, measured at 1011) */
+#define TA(h, k) {h, TK_##k, 0}
+#define TC(h, k) {h, TK_##k, 1}
+#define TC4(h) TC(h, X1), TC(h, X4), TC(h, EIGHTH), TC(h, FROZEN)
+#define TA2(h) TA(h, X1), TA(h, FROZEN)
+static const struct { uint8_t h, kind, side; } TOUR_STEP[] = {
+	TC(4, X1), TC(4, X4), TC(15, X1), TC(15, X4), TC(9, X1), TC(9, X4), TC(8, X1), TC(8, X4), TA(0, EIGHTH), TA(14, X4), TA(15, X4), TA(10, X4),
+	TC4(0), TC4(3), TC4(2), TC4(6), TC4(7), TC4(5), TC4(4), TC4(12), TC4(15), TC4(11), TC4(9), TC4(8),
+	TA2(0), TA2(1), TA2(3), TA2(2), TA2(6), TA2(7), TA2(5), TA2(4), TA2(12), TA2(13), TA2(15), TA2(14), TA2(10), TA(10, WAY), TA2(11), TA2(8), TA(8, MIDDLE)};
+#define TOUR_ROWS ((int)(sizeof TOUR_STEP / sizeof *TOUR_STEP))
+#define TOUR_PARTS 3
+static const uint8_t TOUR_PART[TOUR_PARTS + 1] = {0, 12, 60, TOUR_ROWS};
+static const char *const TOUR_PIECE[16] = {"room tone", "", "wind", "Geiger", "umbrella", "dripping", "glass", "aurora", "monolith", "fog", "", "off-world", "lamplight", "", "", "full bloom"};
 
-typedef struct { uint16_t plan, avg, worst, late; uint8_t lean, guest, noir, round; } tour_row;     /* tenths; round 0: not measured yet */
+typedef struct { uint16_t plan, avg, worst, late; uint8_t lean, guest, noir, round, marks; } tour_row;      /* tenths; round 0: not measured yet */
 static tour_row tour_rows[TOUR_ROWS];
 static struct { float sum, worst, plan; uint32_t n, late; uint8_t lean, guest; } tour_acc;   /* the audio thread's, taken under the lock */
 static volatile uint8_t tour_ask_hands;
@@ -38,8 +52,9 @@ static struct {
 	uint8_t paused, armed, caught, waiting;
 	uint32_t was, since, good, quiet, tap, said;
 	float f[4];
-	int16_t print;                  /* the table's next line, or -1 */
-	uint8_t gap;
+	int16_t print;                  /* the table's next line, or -1; */
+	int16_t from, to;               /* the lines it has */
+	uint8_t gap, marks, t4;
 	/* a hand */
 	float avg[4], ref[4];
 	uint8_t away[4], warm;
@@ -66,15 +81,10 @@ static void tour_audio(void)                    /* before each block */
 }
 
 /* ---- the steps ---- */
-static int tour_kind(int r) { return r == TOUR_MIDDLE ? TOUR_KINDS : r % TOUR_KINDS; }
-static int tour_harbor(int r) { return TOUR_AT[r == TOUR_MIDDLE ? 15 : r / TOUR_KINDS]; }
-static int tour_has(int r)
-{
-	const int h = tour_harbor(r), k = tour_kind(r);
-	if (k == TK_HALF)
-		return h == 14;                 /* City pop's own way down: 1/2 is as far as the noir band, 1/8 the drift */
-	return h != 9 || k >= TK_WAY;           /* (1001 and 1011 are one harbor, measured at 1011) */
-}
+static int tour_kind(int r) { return TOUR_STEP[r].kind; }
+static int tour_harbor(int r) { return TOUR_STEP[r].h; }
+static int tour_side(int r) { return TOUR_STEP[r].side; }
+static int tour_part(int r) { int p = 0; while (r >= TOUR_PART[p + 1]) p++; return p; }
 static int tour_next(int h)                     /* the harbor after h */
 {
 	for (int i = 0; i < 16; i++)
@@ -85,7 +95,7 @@ static int tour_next(int h)                     /* the harbor after h */
 static float tour_slider(int r, int phase, int i)
 {
 	const int h = tour_harbor(r), k = tour_kind(r), bit = 8 >> i;
-	if (phase && (k == TOUR_KINDS || (k == TK_WAY && ((h ^ tour_next(h)) & bit))))
+	if (phase && (k == TK_MIDDLE || (k == TK_WAY && ((h ^ tour_next(h)) & bit))))
 		return 0.5f;
 	return h & bit ? 1.0f : 0.0f;
 }
@@ -108,11 +118,14 @@ static void tour_line(int r)
 		way[1] = (char)((h ^ to) == 8 ? '1' : (h ^ to) == 4 ? '2' : (h ^ to) == 2 ? '3' : '4');
 		strcpy(way + 2, " 50% to ");
 		strncat(way, n, sizeof way - 12u);
-	} else if (k == TOUR_KINDS)
+	} else if (k == TK_MIDDLE)
 		strcpy(way, "all four at 50%");
-	TOUR_PRINTF("QUAD %s %-21s %-32s %-3s  plan %u.%u  avg %u.%u%%  max %u.%u%%  late %u  lean %u%s%s\n", tour_bits(h), qd_harbor_at(h)->name, way,
+	TOUR_PRINTF("QUAD %s %c %-21s %-32s %-6s  plan %u.%u  avg %u.%u%%  max %u.%u%%  late %u  lean %u%s%s", tour_bits(h), tour_side(r) ? 'C' : 'A', tour_side(r) ? TOUR_PIECE[h] : qd_harbor_at(h)->name, way,
 	            TOUR_KIND[k].name, w->plan / 10u, w->plan % 10u, w->avg / 10u, w->avg % 10u, w->worst / 10u, w->worst % 10u, w->late, w->lean,
 	            w->guest ? "  visitor" : "", w->noir == 0 ? "" : w->noir == 1 ? "  noir: dub" : w->noir == 2 ? "  noir: drift" : w->noir == 3 ? "  noir: band" : "  noir: up");
+	if (w->marks)
+		TOUR_PRINTF("  marked %u", w->marks);
+	TOUR_PRINTF("\n");
 }
 static void tour_go(int r, uint32_t now)
 {
@@ -131,8 +144,10 @@ static void tour_take(int keep)
 	tour_acc.n = tour_acc.late = 0;
 	tour_acc.lean = tour_acc.guest = 0;
 	TOUR_UNLOCK();
-	if (!keep || !n)
+	if (!keep || !n) {
+		TR.marks = 0;
 		return;
+	}
 	tour_row *w = &tour_rows[TR.row];
 	w->plan = tour_tenths(plan / (float)n);
 	w->avg = tour_tenths(100.0f * sum / (float)n);
@@ -142,31 +157,29 @@ static void tour_take(int keep)
 	w->guest = guest;
 	w->noir = qd_look()->noir;
 	w->round = TR.round;
+	w->marks = TR.marks;
 }
 
 /* ---- the table, a line at a time: a burst would be lost on its way out ---- */
-static void tour_table(void) { TR.print = 0; TR.gap = 0; }
+static void tour_table(int from, int to) { TR.print = TR.from = (int16_t)from; TR.to = (int16_t)to; TR.gap = 0; }
 static void tour_print(void)                    /* every tick */
 {
 	if (TR.print < 0 || ++TR.gap < 3u)
 		return;
 	TR.gap = 0;
 	int r = TR.print;
-	if (r == 0) {
-		int have = 0, all = 0, round = TR.round;
-		for (int i = 0; i < TOUR_ROWS; i++) {
-			have += tour_rows[i].round == round;
-			all += tour_has(i);
-		}
-		if (!have && round > 1) {               /* (this round has none yet: the whole of the last one) */
-			round--;
-			have = all;
-		}
-		TOUR_PRINTF("QUAD ==== " TOUR_VERSION ", round %d: %d of %d places%s ====\n", round, have, all, have < all && round > 1 ? ", the others from the round before" : "");
+	if (r == TR.from) {
+		int have = 0;
+		for (int i = TR.from; i < TR.to; i++)
+			have += tour_rows[i].round != 0;
+		TOUR_PRINTF("QUAD ==== " TOUR_VERSION ", round %d, ", TR.round);
+		if (TR.to - TR.from < TOUR_ROWS)
+			TOUR_PRINTF("part %d of %d: ", tour_part(TR.from) + 1, TOUR_PARTS);
+		TOUR_PRINTF("%d of %d places ====\n", have, TR.to - TR.from);
 	}
-	while (r < TOUR_ROWS && !tour_rows[r].round)
+	while (r < TR.to && !tour_rows[r].round)
 		r++;
-	if (r < TOUR_ROWS) {
+	if (r < TR.to) {
 		tour_line(r);
 		TR.print = (int16_t)(r + 1);
 		return;
@@ -174,7 +187,7 @@ static void tour_print(void)                    /* every tick */
 	TR.print = -1;
 	int a = -1, m = -1;
 	uint32_t late = 0;
-	for (int i = 0; i < TOUR_ROWS; i++) {
+	for (int i = TR.from; i < TR.to; i++) {
 		if (!tour_rows[i].round)
 			continue;
 		a = a < 0 || tour_rows[i].avg > tour_rows[a].avg ? i : a;
@@ -182,8 +195,8 @@ static void tour_print(void)                    /* every tick */
 		late += tour_rows[i].late;
 	}
 	if (a >= 0) {
-		TOUR_PRINTF("QUAD worst avg %u.%u%% at %s %s", tour_rows[a].avg / 10u, tour_rows[a].avg % 10u, tour_bits(tour_harbor(a)), TOUR_KIND[tour_kind(a)].name);
-		TOUR_PRINTF(", worst max %u.%u%% at %s %s, late %u in all", tour_rows[m].worst / 10u, tour_rows[m].worst % 10u, tour_bits(tour_harbor(m)), TOUR_KIND[tour_kind(m)].name, late);
+		TOUR_PRINTF("QUAD worst avg %u.%u%% at %s %c %s", tour_rows[a].avg / 10u, tour_rows[a].avg % 10u, tour_bits(tour_harbor(a)), tour_side(a) ? 'C' : 'A', TOUR_KIND[tour_kind(a)].name);
+		TOUR_PRINTF(", worst max %u.%u%% at %s %c %s, late %u in all", tour_rows[m].worst / 10u, tour_rows[m].worst % 10u, tour_bits(tour_harbor(m)), tour_side(m) ? 'C' : 'A', TOUR_KIND[tour_kind(m)].name, late);
 	} else
 		TOUR_PRINTF("QUAD nothing measured yet");
 	tour_end();                             /* (the device's own: the stream, the stack) */
@@ -230,6 +243,14 @@ static uint32_t tour_tick(uint32_t now, const float *hand, uint32_t buttons, flo
 	const qd_view *v = qd_look();
 	const float dt = 0.001f * (float)(now - TR.was < 50u ? now - TR.was : 50u);
 	TR.was = now;
+	const uint32_t t4 = buttons == QB_T4;
+	if (t4 && !TR.t4 && TR.armed && !TR.paused) {   /* a mark; with a hand on it T4 is its own again */
+		TR.marks += TR.marks < 255u;
+		TOUR_PRINTF("QUAD mark: %s %c %s, %u s into it\n", tour_bits(tour_harbor(TR.row)), tour_side(TR.row) ? 'C' : 'A', TOUR_KIND[tour_kind(TR.row)].name, (unsigned)((now - TR.since) / 1000u));
+	}
+	TR.t4 = (uint8_t)t4;
+	if (!TR.paused && t4)
+		buttons = 0;
 	uint32_t touch = tour_touch(hand, buttons);
 	if (!TR.armed) {                        /* (the "••" that turned it on doesn't count) */
 		TR.armed = !buttons;
@@ -267,7 +288,9 @@ static uint32_t tour_tick(uint32_t now, const float *hand, uint32_t buttons, flo
 	}
 
 	/* the sliders and the rocker, to where this step has them: a whole throw takes a second and a half */
-	const int k = tour_kind(TR.row), h = tour_harbor(TR.row), stop = TR.phase ? TOUR_KIND[k].stop : 0;
+	/* (first its harbor, on side A at x1; the hard ones of side C are gone to from each other) */
+	const int k = tour_kind(TR.row), h = tour_harbor(TR.row), side = TR.phase || (v->side && !tour_part(TR.row)) ? tour_side(TR.row) : 0;
+	const int stop = v->side != side ? 3 : TR.phase ? TOUR_KIND[k].stop : 0;
 	int there = 1;
 	for (int i = 0; i < 4; i++) {
 		const float d = tour_slider(TR.row, TR.phase, i) - TR.f[i], most = dt * (1.0f / 1.5f);
@@ -286,30 +309,24 @@ static uint32_t tour_tick(uint32_t now, const float *hand, uint32_t buttons, flo
 		tour_ask_hands = 1;
 
 	/* is it as it should be? */
-	int ok = there && v->path == QP_HANDS && v->stop == stop && v->stop_to == stop && v->harbor == h && v->to == QD_NONE && v->due == QD_NONE;
-	if (TR.phase) {
-		if (k == TK_HALF)
-			ok = ok && v->noir == 3;
-		else if (k == TK_EIGHTH && h == 14)
-			ok = ok && v->noir == 2;
-		else
-			ok = ok && v->noir == 0 && (k == TK_X4 || k == TK_EIGHTH ? v->guest != 0 : v->guest == 0);
-	}
+	int ok = there && v->path == QP_HANDS && v->side == side && v->stop_to == stop && v->stop == (stop < -3 ? -3 : stop) && v->frozen == (stop < -3) && v->harbor == h && v->to == QD_NONE && v->due == QD_NONE;
+	if (TR.phase && !side)
+		ok = ok && (k == TK_FROZEN || (k == TK_EIGHTH && h == 14) || (v->noir == 0 && (k == TK_X4 || k == TK_EIGHTH ? v->guest != 0 : v->guest == 0)));
 	if (TR.phase == 2) {
-		if (now - TR.since < 1000u * TOUR_KIND[k].secs)
+		if (now - TR.since < 1000u * (tour_part(TR.row) ? TOUR_KIND[k].secs : TOUR_LONG))
 			return press;
 		tour_take(1);
 		tour_line(TR.row);
-		int r = TR.row;
-		do
-			r = (r + 1) % TOUR_ROWS;
-		while (!tour_has(r));
-		if (r < TR.row) {
-			tour_table();
+		const int r = (TR.row + 1) % TOUR_ROWS, p = tour_part(TR.row);
+		if (r == TOUR_PART[p + 1] || !r)
+			tour_table(TOUR_PART[p], TOUR_PART[p + 1]);
+		if (!r) {
 			TOUR_PRINTF("QUAD round %u done\n", TR.round);
 			TR.round += TR.round < 255u;
 		}
+		const int on = tour_harbor(r) == h && tour_side(r) == side;     /* (the same piece at another stop: nowhere to go first) */
 		tour_go(r, now);
+		TR.phase = (uint8_t)on;
 		return press;
 	}
 	if (!ok)
@@ -317,8 +334,8 @@ static uint32_t tour_tick(uint32_t now, const float *hand, uint32_t buttons, flo
 	if (now - TR.good < (TR.phase ? TOUR_KIND[k].settle : 16u) || (!TR.phase && !ok)) {
 		if (now - TR.since < 1000u * (TR.phase ? TOUR_KIND[k].most : 120u))
 			return press;
-		TOUR_PRINTF("QUAD %s %s: waited %u s (harbor %u to %u, stop %d, visitor %u, noir %u), measured as it is\n", tour_bits(h), TOUR_KIND[k].name,
-		            (unsigned)((now - TR.since) / 1000u), v->harbor, v->to, v->stop, v->guest, v->noir);
+		TOUR_PRINTF("QUAD %s %c %s: waited %u s (harbor %u to %u, stop %d, side %u, visitor %u, noir %u), measured as it is\n", tour_bits(h), tour_side(TR.row) ? 'C' : 'A', TOUR_KIND[k].name,
+		            (unsigned)((now - TR.since) / 1000u), v->harbor, v->to, v->stop, v->side, v->guest, v->noir);
 	}
 	TR.phase++;
 	TR.since = TR.good = now;

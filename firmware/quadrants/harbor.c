@@ -69,7 +69,11 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
  * about to play stays under LIMIT; it comes from this table and never from the live load, so that
  * the page and the SP-1 choose alike ---- */
 #ifndef LIMIT                             /* (measure.sh finds the table's figures with it out of the way) */
+#ifdef QD_SIDEC
+#define LIMIT 66.0f                     /* (an SP-1 reads 1.10 times the model, 1.16 in the worst places) */
+#else
 #define LIMIT 57.5f
+#endif
 #endif
 #define SPACE 33.0f
 #define C_GUEST 7.0f                    /* a slow visitor's voice, or room for it; Doom's bass is more */
@@ -165,6 +169,11 @@ static void swap_one(int heard)
 
 /* ---- what it costs ---- */
 #define C_PIVOT 8.5f
+#ifdef QD_SIDEC
+#define SLOW_BOUNCING (joined(chr.now) ? 6.0f : 0.0f)   /* (as an SP-1 measured it) */
+#else
+#define SLOW_BOUNCING 0.0f
+#endif
 static float cost(int lean)
 {
 	/* (the dropouts, where they are thick, take a third off the arps and the kit) */
@@ -175,9 +184,13 @@ static float cost(int lean)
 		return c + noir_cost() - (sea.punch == 4 ? 4.0f : 0.0f);       /* (what rests under a punch-in pays for it) */
 	const float arps = C_ARP[vw.preset[0]] * ramp01(S.lv[0], 0.04f, 0.30f) * gaps, kit = C_KIT[vw.preset[1]] * ramp01(S.lv[1], 0.04f, 0.30f) * gaps;
 	if (stop <= -2)                         /* slow: hardly any notes, but room is kept for the visitor */
-		c += (chr.now == 3 ? 10.0f : C_GUEST) + (stop == -2 ? 0.5f * arps + 0.3f * kit : 0.0f);
+		c += (chr.now == 3 ? 10.0f : C_GUEST) + SLOW_BOUNCING + (stop == -2 ? 0.5f * arps + 0.3f * kit : 0.0f);
 	else
 		c += arps + kit + (stop >= 1 ? (vw.preset[0] == LOOPS_ ? 0.5f : 1.0f) * C_FAST * ramp01(arps + kit, 0.0f, 6.0f) : 0.0f);
+#ifdef QD_SIDEC
+	if (chr.now == 13 && stop >= 2)         /* (they do take turns: measured on an SP-1) */
+		c = c > SPACE + 15.0f ? c - 15.0f : SPACE;
+#endif
 	if (S.lv[2] > 0.02f && (lean < 1 || vw.preset[2] == BOX_))
 		c += vw.preset[2] == BOX_ ? C_BOX : C_TEX;       /* (the box is part of the tune: it stays) */
 	if (sea.punch)                          /* (the reverb frozen: the pad has let go for it) */
@@ -656,7 +669,7 @@ void sea_patch(void)
 	pt.ch[1][CP_VERB] = clamp01(PERC[vw.preset[1]].verb + 0.30f * c);
 	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d + (chr.now == 2 ? 0.25f : 0.0f);        /* (Off-world: a longer tail) */
 	pt.g[GP_DELAY] = 0.35f + 0.15f * b + 0.25f * d;
-	sea.hammer = chr.now > 3 || chr.now == 2 ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d) * side.a;        /* (three harbors have one) */
+	sea.hammer = chr.now > 3 || chr.now == 2 || vw.frozen ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d) * side.a;        /* (three harbors have one) */
 	const float p = 0.6f * b * d;
 	gl_world(GW_PUMP, p > 0.02f && !beyond_ducks() ? p : 0.0f);
 	char_patch();

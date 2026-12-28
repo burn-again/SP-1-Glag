@@ -172,7 +172,7 @@ static void levels(void)
 /* ---- one hit ---- */
 static void strike(int l, int snd, int note, float vel)
 {
-	if (!snd || !may(1) || vel < 0.03f || (noir.on && noir.sparse && noir.kit && l != A))
+	if (!snd || vw.frozen || !may(1) || vel < 0.03f || (noir.on && noir.sparse && noir.kit && l != A))
 		return;
 	if (!drums_busy())
 		levels();
@@ -420,3 +420,57 @@ void light_patch(float *c)
 {
 	c[CP_TONE] = c[CP_LENGTH] = c[CP_PAN] = 0.5f;
 }
+
+#ifdef QD_SIDEC
+/* ---- side C's: two of the kits above, and three small ones after Glag's Lich tunings, out of the same kinds of light drum ---- */
+enum { BIT_KICK = 1, BIT_SNARE, BIT_SOFT, BIT_HAT, BRUSH_KICK, BRUSH_SNARE, BRUSH_SOFT, BRUSH_HAT, FELT_KICK, FELT_SNARE, FELT_SOFT, FELT_HAT };
+static const drum_def SND_C[] = {
+	[BIT_KICK] = {RUNGLER_, 0, 0, 0, 1.20f, 0.16f, 0, 0, 0.50f, 3.0f, 0.10f, 0},
+	[BIT_SNARE] = {RUNGLER_, 0, 0, 0, 0.86f, 0.12f, 0, 0, 2.61f, 23.0f, 0.55f, 0},
+	[BIT_SOFT] = {RUNGLER_, 0, 0, 0, 0.62f, 0.06f, 0, 0, 2.61f, 31.0f, 0.50f, 0},
+	[BIT_HAT] = {NOISE_, HIGH, 0, 0, 0.085f, 0.022f, 0, 0.006f, 4600.0f, 0, 1.0f, 0},
+	[BRUSH_KICK] = {BODY_, 0, 0, 44.0f, 0.95f, 0.26f, 0, 0, 0.4f, 0.035f, 0, 0.03f},
+	[BRUSH_SNARE] = {NOISE_, BAND, 0, 0, 0.42f, 0.16f, 0.010f, 0.01f, 1900.0f, 0.5f, 0.6f, 0},
+	[BRUSH_SOFT] = {NOISE_, BAND, 0, 0, 0.22f, 0.22f, 0.12f, 0, 1500.0f, 0.7f, 0.6f, 0},
+	[BRUSH_HAT] = {NOISE_, HIGH, 0, 0, 0.060f, 0.06f, 0.004f, 0, 4200.0f, 0.2f, 0.8f, 0},
+	[FELT_KICK] = {BODY_, 0, 0, 43.0f, 1.10f, 0.45f, 0, 0, 0.30f, 0.045f, 0, 0.02f},
+	[FELT_SNARE] = {NOISE_, LOW, 0, 0, 1.90f, 0.07f, 0.002f, 0.006f, 0.9f, 0.5f, 0.10f, 0},
+	[FELT_SOFT] = {NOISE_, LOW, 0, 0, 1.10f, 0.04f, 0.002f, 0.004f, 0.9f, 0.5f, 0.08f, 0},
+	[FELT_HAT] = {NOISE_, BAND, 0, 0, 0.12f, 0.035f, 0.002f, 0, 2400.0f, 0.3f, 0.6f, 0},
+};
+/* Bit, Brush and Felt: a kick, a snare and a hat, each with its softer sound; where a tuned one sits */
+static const struct { uint8_t snd[3][2], lo[3]; } SMALL[3] = {
+	{{{BIT_KICK, BIT_KICK}, {BIT_SNARE, BIT_SOFT}, {BIT_HAT, BIT_HAT}}, {30, 43, 72}},
+	{{{BRUSH_KICK, BRUSH_KICK}, {BRUSH_SNARE, BRUSH_SOFT}, {BRUSH_HAT, BRUSH_HAT}}, {36, 52, 72}},
+	{{{FELT_KICK, FELT_KICK}, {FELT_SNARE, FELT_SOFT}, {FELT_HAT, FELT_HAT}}, {36, 52, 72}},
+};
+/* the tuner's numbers for them: 16, 18 and 20 */
+#define SMALL_AT(kit) (&SMALL[((kit) - QD_LIGHT) / 2 - 1])
+void side_drum(int kit, int role, int soft, float vel, float ring)
+{
+	static const uint8_t NOTE[3] = {36, 50, 74};
+	const int small = kit >= QD_LIGHT, lo = small ? SMALL_AT(kit)->lo[role] : KIT_LINES[kit][role].base;
+	const float note = (float)(lo + ((NOTE[role] - lo) % 12 + 12) % 12);
+	const drum_def *of = small ? SND_C : SND;
+	int s;
+	if (small)
+		s = SMALL_AT(kit)->snd[role][soft];
+	else {
+		const kit_def *d = &KIT_[kit];
+		s = soft ? d->lane[role].other : d->lane[role].snd;
+		if (!s)
+			s = d->lane[role].other ? d->lane[role].other : TICK_SKIN;
+	}
+	for (; s; s = of[s].with)
+		drum_hit(role, &of[s], note, vel, ring, 1.0f);
+}
+void side_drums(int kit, float level, float echo, float verb)
+{
+	static const float SPOT[3][4] = {{0.55f, 0.55f, 0.03f, 0.08f}, {0.55f, 0.50f, 0.12f, 0.25f}, {0.40f, 0.62f, 0.10f, 0.14f}};
+	const float e = 0.9f * (echo - 0.25f), r = 0.6f * (verb - 0.30f);
+	for (int i = 0; i < QD_LANES; i++) {
+		const float *w = kit >= QD_LIGHT ? SPOT[i] : &KIT_[kit].lane[i].left;
+		drum_bus(i, level * w[0], level * w[1], level * clamp01(w[2] + e), level * clamp01(w[3] + r));
+	}
+}
+#endif

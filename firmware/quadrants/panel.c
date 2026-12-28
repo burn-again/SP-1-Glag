@@ -311,7 +311,7 @@ static void rocker(uint32_t b, uint32_t dn)
 	if ((b & QB_FN) && (dn & (QB_RWD | QB_FFWD))) {
 		if (side.on)
 			side_fifth(dn & QB_FFWD ? 7 : 5);
-		else
+		else if (!sidec.on)             /* (side C's notes stay as they are) */
 			sea_fifth(dn & QB_FFWD ? 7 : 5);
 		P.rock = 8;                     /* (nothing more from this press) */
 		return;
@@ -325,7 +325,7 @@ static void rocker(uint32_t b, uint32_t dn)
 		else if (P.rock == 5) {
 			gl_slow(0);
 			ds_slow(0);
-		} else if (P.rock == 6)
+		} else if (P.rock == 6 && !sidec.on)
 			sea_build(0);
 		P.rock = 0;
 	} else if ((P.rock == 1 || P.rock == 2) && P.now - P.rock0 >= ROCK) {
@@ -333,7 +333,7 @@ static void rocker(uint32_t b, uint32_t dn)
 		if (P.rock == 5) {
 			gl_slow(1);
 			ds_slow(1);
-		} else
+		} else if (!sidec.on)
 			sea_build(1);
 	}
 }
@@ -384,8 +384,9 @@ static void lights(void)
 		y = y * (0.25f + 0.75f * y) * (vw.playing && in < 0.2f ? 0.35f : 1.0f);
 		if (P.recording)
 			y = 1.0f - 0.9f * in;
-		if (P.tapped && P.now - P.tapped < 1000u)       /* the stop: one light the drone, all four the rush */
-			y = vw.stop_to == 3 ? (float)(P.now / 125u & 1u) : 1.0f + 0.6f * (float)(vw.stop_to + 3) - (float)i;    /* (x8: all four, blinking) */
+		const int over = !X8 && vw.stop_to == 3;        /* (the other side: they blink till it is there) */
+		if (over || (P.tapped && P.now - P.tapped < 1000u))     /* the stop: one light the drone, all four the rush */
+			y = vw.stop_to == 3 ? (float)(P.now / 125u & 1u) : vw.stop_to == -4 ? (i ? 0.0f : (float)(P.now / 125u & 1u)) : 1.0f + 0.6f * (float)(vw.stop_to + 3) - (float)i;    /* (x8: all four, blinking) */
 		vw.led[4 + i] = (uint8_t)(255.0f * clamp01(y));
 	}
 	if (!vw.playing)

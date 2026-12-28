@@ -75,6 +75,7 @@ typedef struct {
 	float evolve_s;                 /* seconds to the next swap, or to the end of this one */
 	uint8_t noir, noir_bar;         /* City pop's way down: 0 not on, 1 the dub, 2 the drift, 3 the noir band, 4 the dub back up; and its bar, from 1 */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
+	uint8_t side, frozen;           /* the firmware's: 1 with side C playing (sidec.c); and the stop past 1/8, no drums and the echo held: stop is -3 then */
 	uint8_t x8;                     /* the stop is x8, which only the page has (beyond.c): stop is 0 then, and the pace x1's */
 } qd_view;
 

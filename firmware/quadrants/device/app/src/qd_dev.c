@@ -22,7 +22,11 @@
 #define TOUR_PRINTF printk
 #define TOUR_LOCK k_sched_lock          /* (the audio thread outranks this one; no interrupt touches the counts) */
 #define TOUR_UNLOCK k_sched_unlock
+#ifdef QD_SIDEC
+#define TOUR_VERSION "Quadrants " APP_VERSION_STRING " with side C (" QD_COMMIT ")"
+#else
 #define TOUR_VERSION "Quadrants " APP_VERSION_STRING " (" QD_COMMIT ")"
+#endif
 static void audio_stack(const struct k_thread *t, void *least)
 {
 	const char *n = k_thread_name_get((k_tid_t)t);
@@ -55,7 +59,7 @@ static void tour_port(uint32_t now)
 	if (soon && now - at >= 300u && !sp1_logbuf_replaying()) {
 		soon = 0;
 		if (dtr)
-			tour_table();
+			tour_table(0, TOUR_ROWS);
 	}
 }
 #endif

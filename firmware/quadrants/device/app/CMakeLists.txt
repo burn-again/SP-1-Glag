@@ -46,6 +46,8 @@ if(QD_TOUR)
 	execute_process(COMMAND git -C ${QD} rev-parse --short=7 HEAD OUTPUT_VARIABLE QD_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE)
 	target_compile_definitions(app PRIVATE QD_TOUR QD_COMMIT="${QD_COMMIT}")
 endif()
+# -DQD_SIDEC=1: with side C (../../sidec.c), its notes in flash
+option(QD_SIDEC "Side C, past the rocker's x4" OFF)
 target_include_directories(app PRIVATE ${S} ${QD} ${QD}/../living_lfo/glag)
 
 # the instrument, at -O2 (the rest stays -Os), with the options the cycle count uses
@@ -54,4 +56,9 @@ zephyr_library_sources(${QD}/quadrants.c ${QD}/harbor.c ${QD}/char.c ${QD}/rocke
 	${QD}/arps.c ${QD}/percs.c ${QD}/texs.c ${QD}/pads.c ${QD}/room.c ${QD}/drums.c ${QD}/kits.c ${QD}/airs.c ${QD}/offworld.c ${QD}/noir.c ${QD}/qd_glag.c)
 zephyr_library_compile_options(-O2 -ffp-contract=off -fno-math-errno)
 set_source_files_properties(${QD}/qd_glag.c PROPERTIES COMPILE_OPTIONS -w)
+if(QD_SIDEC)
+	zephyr_library_sources(${QD}/sidec.c)
+	zephyr_library_compile_definitions(QD_SIDEC SIDEC_NOTES="${QD}/sidec/notes.bin")
+	set_source_files_properties(${QD}/sidec.c PROPERTIES OBJECT_DEPENDS ${QD}/sidec/notes.bin)
+endif()
 target_link_libraries(app PRIVATE quadrants)

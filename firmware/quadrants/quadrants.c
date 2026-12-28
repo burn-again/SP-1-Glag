@@ -410,6 +410,8 @@ void lens_now(void)
 int may(int q) { return !hush[q] && ((vw.open >> q) & 1); }
 void on(int l, int note, int vel, int ms)
 {
+	if (vw.frozen && l < 2 * QD_LANES)      /* (past 1/8 nothing is struck) */
+		return;
 	if (!may(l / QD_LANES))
 		return;
 	const int tune = l < QD_LANES && vw.preset[0] != OFF_LINES;     /* (the tenor's phrases stay in its range) */
@@ -631,6 +633,7 @@ static void patch(void)
 	sea_patch();
 	side_patch_a();
 	pt.g[GP_TEMPO] = vw.bpm < 120.0f ? (vw.bpm - 20.0f) * 0.01f : 1.0f;
+	sidec_patch();
 }
 static void post(void)
 {
@@ -686,6 +689,15 @@ static void ms(void)
 	if (stays != (stopped ? 0.0f : 1.0f)) {
 		stays = clamp01(stays + (stopped ? -1.0f / 2000.0f : 1.0f / 400.0f));
 		stay = stays * stays;
+	}
+	if (sidec_ms()) {                       /* side C has let go: the sequencer, from a bar line on */
+		wait_ms = 45;
+		start_now = 1;
+		clock_ph = 0;
+	}
+	if (sidec.on) {
+		now_ms++;
+		return;
 	}
 	if (side.on) {
 		ms_b();
@@ -857,6 +869,7 @@ void qd_init(uint32_t seed)
 		wear(q, 0);
 	tick = 0;
 	side_init();
+	sidec_init();
 	scissors = seed ^ 0x1F83D9ABu;
 	sea_init(seed);
 	recut();
@@ -872,6 +885,10 @@ void qd_init(uint32_t seed)
 }
 void qd_seed(uint32_t seed)
 {
+	if (sidec.on) {                         /* (its notes are stored) */
+		vw.seed = seed;
+		return;
+	}
 	if (side.on) {
 		vw.seed = seed;
 		side_seed(seed);
@@ -885,6 +902,7 @@ void qd_seed(uint32_t seed)
 void qd_wake(uint32_t seed)
 {
 	side_init();
+	sidec_init();
 	qd_seed(seed);
 	gl_slow(0);
 	ds_slow(0);
@@ -964,7 +982,9 @@ void qd_hush(void)
 {
 	qd_play(0);
 	stopped = stays < 1.0f;                 /* (their own ends, not the stop's; but what a stop has let fade stays down) */
-	if (side.on)
+	if (sidec.on)
+		sidec_hush();
+	else if (side.on)
 		side_hush();
 	else
 		parts_off();
@@ -977,7 +997,7 @@ void qd_render(int16_t *lr, uint32_t n, float gain)
 		ms();
 		beyond_ms(1);
 		ds_ms(vw.playing, vw.bpm, clock_ph);
-		gl_render(lr, GL_SUB, gain);
+		gl_render(lr, GL_SUB, gain * sidec.out);
 		if (ds.on)
 			ds_add(lr, gain);
 	}

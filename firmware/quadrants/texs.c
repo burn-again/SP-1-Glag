@@ -815,6 +815,21 @@ static void textures(float *hl, float *hr, float *e, float *v)
 static void mix(float *hl, float *hr, float *e, float *v, int n)
 {
 	(void)n;                                /* (24: a ms) */
+#ifdef QD_SIDEC
+	if (sidec.on) {
+		sidec_mix(hl, hr, e, v);
+		return;
+	}
+	if (sidec.a < 1.0f) {                   /* on the way to side C, or back */
+		float t[4][24] = {{0}}, *const to[4] = {hl, hr, e, v};
+		others(t[0], t[1], t[2], t[3]);
+		textures(t[0], t[1], t[2], t[3]);
+		for (int c = 0; c < 4; c++)
+			for (int i = 0; i < 24; i++)
+				to[c][i] += sidec.a * t[c][i];
+		return;
+	}
+#endif
 	others(hl, hr, e, v);
 #ifdef QD_DESCENTS
 	if (bey.busy) {

@@ -516,7 +516,7 @@ Glag or Wakes back. Never run any eMMC format script.
 
 ### The tour
 
-`device/release/test/quadrants-sp1-tour-<commit>.bin` is the same instrument, and plays itself from the moment it is on: sixteen harbors, each
+`device/release/test/quadrants-sp1-tour-78b021b.bin` is 0.21, and plays itself from the moment it is on: sixteen harbors, each
 one slider from the last. In each it measures x1 (16 s), x4 (10 s) and 1/8 (12 s) with their visitors, and then the next slider resting at 50%
 (10 s); City pop has the noir band at 1/2 too. Last, all four at 50% (20 s). 1001 and 1011 are one harbor, measured at 1011. A round takes about 24
 minutes, and then it goes round again.
@@ -533,10 +533,21 @@ most that sat out. The whole table comes again at the end of a round, and whenev
 
 The code is `device/app/src/qd_tour.h`, built only with `-DQD_TOUR=1`. `host/tour.c` runs it on a computer.
 
+### The tour with side C
+
+`device/release/test/quadrants-sp1-sidec-<commit>.bin` also has [side C](SIDE_C.md). Its tour has three parts, 32 minutes in all, and then goes round again:
+
+1. 7 minutes: what is hardest to play. Umbrella, full bloom, fog and monolith at x1 and x4; Room tone at 1/8, City pop, Everything and Lush arps at x4.
+2. 12 minutes: side C's twelve pieces, each turned over to, at x1, x4, 1/8 and frozen, and back.
+3. 12 minutes: side A's harbors at x1 and frozen, the way from Lush arps to Doom strums, and all four sliders at 50%.
+
+A line has the side after the harbor's number, `A` or `C`. T4 marks the place that is playing, and the tour goes on. Each part's table comes when it is over, and
+the whole one whenever a terminal opens the port.
+
 ## The CPU
 
-A point is 1% of the 64 MHz CPU on the cycle model. An SP-1 has read 1.42 to 1.46 times that. **The limits
-are 57.5 on average and 67 for the worst 2 ms block**: about 83% and 97% on the device.
+A point is 1% of the 64 MHz CPU on the cycle model. An SP-1 takes 1.10 times that on average and 1.16 times in its worst blocks (0.21's tour, 63 places).
+**The limits are 57.5 on average and 67 for the worst 2 ms block**: about 63% and 78% on the device. They were set when it seemed to take 1.42 to 1.46 times.
 
 `harbor.c` adds up what is about to play from a measured table. Over 57.5 the texture sits out (not the music box), then the pad's third
 note (eight of Off-world's twenty saws) and the knocks a percussive remix puts on the arps' notes, then the pad's own voice. It never looks at the live load, so the page and the SP-1 make the same choices.
@@ -659,6 +670,7 @@ Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 
 | `airs.c` | the light pads |
 | `offworld.c` | Off-world: its saws, bass and chorus, its music box, its tenor |
 | `noir.c` | City pop's way down to noir: Glag's City to Noir on this clock |
+| `sidec.c`, `sidec_*.h`, `cuts.h`, `sidec/` | [side C](SIDE_C.md), in test firmware only |
 | `side.c`, `descents.c`, `.h`, `descent.h` | the page's own: [Last Ferry Home and Glass Tower](SECOND_GLAG.md), on a second Glag. Nothing in the firmware |
 | `qd_core.h` | what the files give each other |
 | `beyond.c`, `.h` | the page's own: x8, the ducking to try, one part alone. Nothing in the firmware |
@@ -668,7 +680,7 @@ Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 
 | `web/quotes.py` | finds every quote in `notes.js` in its source, word for word. The requests are not in this repository, so it says how many it could not check unless it is given them |
 | `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, home staying home at 64 slider positions, loudness, every gesture, pauses and drops, mixes at three stops, every visitor coming and going, City pop down to noir and back from every part of it, both ends of the rocker in every harbor, the same moves giving the same samples |
 | `host/measure.sh` | the cycle count against the limits, about twenty minutes on 4 cores; `measure.sh OUT ends` for the rocker's ends alone, `parts` for the table's figures |
-| `host/tour.c` | the test firmware's tour on a computer: `cc -std=gnu99 -O2 -I. -I../living_lfo/glag host/tour.c *.c -lm`, without `beyond.c` and `descents.c` |
+| `host/tour.c` | the test firmware's tour on a computer: `cc -std=gnu99 -O2 -I. -I../living_lfo/glag host/tour.c *.c -lm`, without `beyond.c` and `descents.c`; with side C, `-DQD_SIDEC` too |
 | `host/sail.c` | a voyage as a WAV file, with what it did each second |
 | `device/app/` | the firmware's reading of the controls, and [the tour](#the-tour). The board, power, USB and audio come from `../living_lfo/device`, used in place |
 

@@ -13,6 +13,7 @@
  * GL_HOST_PADS: the pads' attack and release, and each channel's level under the dropouts.
  * GL_HOST_CROSS: City to Noir under this instrument's clock (noir.c).
  * GL_HOST_NAIL: a harp on its way to being a koto (arps.c, the strums that fall).
+ * GL_HOST_SIDEC, GL_ROOMS: what side C needs of it (sidec.c), in the firmware only.
  * GL_NO_REVERSE_RAM: no reverse reverb. It was never on here; the textures have its 32 KB. */
 #define GL_KS_FIXED
 #define KS_N 6
@@ -24,6 +25,10 @@
 #ifndef GL_HOST_DESCENTS                /* (the second one has no need of it, and Glag's own brushes: descents.c) */
 #define GL_HOST_CROSS
 #define GL_HOST_NAIL
+#endif
+#ifdef QD_SIDEC
+#define GL_HOST_SIDEC
+#define GL_ROOMS
 #endif
 #define GL_NO_REVERSE_RAM
 #include "../living_lfo/glag/glag_engine.c"

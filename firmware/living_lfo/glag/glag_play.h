@@ -724,6 +724,11 @@ static void midi_drum(chan *c, int ch, int note, float vel)
 #ifdef GL_HOST_HITS
 /* ---- the host's own hits, from the thread that renders: any of the Kit's sounds at any note, each
  * with its own tone, length and character; Perc's three voices, each hit its own material ---- */
+#ifdef GL_HOST_SIDEC
+/* what is on it goes, at once: to be silent already */
+void gl_ch_anew(int c) { CH[c & 3].fade = 0.0f; CH[c & 3].fading = 1; }
+int gl_ready(int c, int v) { return CH[c & 3].voice == v && !CH[c & 3].fading && P.voice[c & 3] == v; }
+#endif
 void gl_kit_hit(int ch, const gl_hit *h)
 {
 	if (CH[ch].voice != GV_KIT || CH[ch].fading)

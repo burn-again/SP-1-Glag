@@ -15,7 +15,7 @@ static uint8_t waiting, cool;
 enum { KIT, KNOCK, GONGS };
 static void put_off(int l, int what, gl_hit h, int ms)
 {
-	if (h.vel < 0.05f || waiting >= 6 || !may(1))
+	if (h.vel < 0.05f || vw.frozen || waiting >= 6 || !may(1))
 		return;
 	if (!waiting && !cool)
 		cool = 2;
