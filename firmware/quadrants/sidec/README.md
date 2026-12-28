@@ -1,5 +1,7 @@
 # Side C for the SP-1
 
+What to build from this, and in what order: `BUILD.md`. The ways between harbors: `OPEN-WATER.md`.
+
 Twelve tuned harbors of the Living LFO v23 (`codes.txt`, from the side C tuner), for Quadrants beside its own sixteen. A plan with measurements: nothing here has run on an SP-1, and it is not in the firmware yet.
 
 None of the twelve uses a sound of v23's any more: every part is on a voice of Glag's or Quadrants', and wind and hammer on the light copies in `lq.c`. All that is left of v23 is its note engine, 13 to 14 points. The pieces play 0.2 to 25 events a second at x1, so the firmware can keep the notes in flash and needs none of it.
@@ -31,7 +33,7 @@ None of the twelve uses a sound of v23's any more: every part is on a voice of G
 | 1111 full bloom | 55.1 | 82.9 | 77.4 |
 
 - **One note begins a 2 ms block** (`SPREAD` in `lq.c`). When all of a chord began at once, umbrella's worst block was 102 and full bloom's 93.
-- **Memory**, an estimate: no harbor needs more than three tiny players' places at about 1 KB each. With 24 held notes and the parts' settings that is about 7.5 KB of the 12 KB that 0.21 leaves. The code is about 37 KB more, and three minutes of notes a harbor should be 60 to 80 KB.
+- **Memory**, an estimate: no harbor needs more than three tiny players' places at about 1 KB each. With 24 held notes and the parts' settings that is about 7.5 KB of the 12 KB that 0.21 leaves. The code is about 37 KB more, and the notes 178 KB (below): about 720 KB in all, some 81 % of the room.
 
 ## lean.patch
 
@@ -63,6 +65,19 @@ As 0.21's tour, `LIMIT` at 66, about 55 minutes, the risky places first:
 
 A line names the side, the trip and the glue. T4 marks the place in the log and the tour goes on; any other button or slider takes over, as in 0.21.
 
+## The notes
+
+`notes.json.gz` has them for all twelve at the six speeds: `[code][k]`, k from -3 (1/8) to 2 (x4). Each is one loop.
+
+- `ticks`: its length, a tick being 10 ms. `at`: where it began in the recording. `start`: the chord to set when it begins.
+- `ev`: tick, then the nine numbers of an event as in `lt.h` (sample in the tick, kind, part, and what the kind has). Notes of parts that are off are left out.
+- `ctl`, `sp`: v23's sixteen movements and six of its echo and room, as points between which straight lines run.
+- `bytes`: with 7 bytes a note, 3 a hit, 6 a chord and 3 a point. 178 KB in all; the loops are 26 s to almost 3 minutes long.
+
+A loop ends where the four seconds after it are most like the four after its start. The figure of likeness is low in full bloom at every speed but x1, so listen to those seams first. Played back from this form (`back.py`, `host.c`), all twelve are within 0.5 dB of the recording at x1. At x4 nine are within 1 dB, or were not compared (Geiger), and aurora, fog and monolith within 1.6.
+
+`settings.json` has each piece's players and dials as `lq_set()` and `lq_world()` take them.
+
 ## The scripts
 
-They stand as they were used, with `@TUNER@` for the tuner's tree, `@LEAN@` for a copy of it with the patch, and `@HERE@` for a working folder. `grab.js` takes the settings out of the tuner page (a copy of it with `window.__go = go`), `ev.js` the notes, `one.sh` weighs a piece on the model, `host.c` plays it on a computer.
+They stand as they were used, with `@TUNER@` for the tuner's tree, `@LEAN@` for a copy of it with the patch, and `@HERE@` for a working folder. `grab.js` takes the settings out of the tuner page (a copy of it with `window.__go = go`), `ev.js` the notes for a weighing, `nt.js` and `cut.py` the loops, `one.sh` weighs a piece on the model, `host.c` plays it on a computer.
