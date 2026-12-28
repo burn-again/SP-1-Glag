@@ -420,6 +420,12 @@ void on(int l, int note, int vel, int ms)
 	if (tune && note + drama.lift <= 100)
 		note += drama.lift;
 	began |= (uint8_t)(1u << l / QD_LANES);
+	if (l < QD_LANES && open_.on) {
+		if (tune && note + open_.oct[l] >= 36 && note + open_.oct[l] <= 84)
+			note += open_.oct[l];
+		if (open_.accent > 0.0f && !char_beat(open_.beat, vw.step - 1u))
+			vel = (int)((float)vel * (1.0f - 0.5f * open_.accent));
+	}
 	if (l < QD_LANES) {
 		vel = (int)((float)vel * guest.soft);
 		note += note + guest.lift <= 100 ? guest.lift : 0;
@@ -452,7 +458,7 @@ void shown(int l, int note, int vel, int ms)
 		beyond_note(l / QD_LANES, note, vel);
 }
 /* (more of them towards something percussive, fewer towards anything else) */
-float dens(int l) { return (l < QD_LANES ? guest.thin : 1.0f) * clamp01(ld(l)->dens0 + (ld(l)->dens1 - ld(l)->dens0) * fs[l / QD_LANES] + 0.35f * (vw.lane[l].lfo - 0.5f) + 0.25f * sea.hard - 0.20f * sea.soft); }
+float dens(int l) { return (l < QD_LANES ? guest.thin : 1.0f) * clamp01(ld(l)->dens0 + (ld(l)->dens1 - ld(l)->dens0) * fs[l / QD_LANES] + 0.35f * (vw.lane[l].lfo - 0.5f) + 0.25f * sea.hard - 0.20f * sea.soft - (l / QD_LANES == 1 ? open_.thin : 0.0f)); }
 
 float loud(int l, float accent)
 {
@@ -548,7 +554,14 @@ static void recut(void)
 		}
 	}
 }
-static uint32_t remixed(int q, uint32_t k) { return q > 1 ? k : (k & ~15u) | (uint32_t)cut[q][(k >> 1) & 7u] << 1 | (k & 1u); }
+/* (between two harbors the bar may be turned, too) */
+static uint32_t remixed(int q, uint32_t k)
+{
+	if (q > 1)
+		return k;
+	k = (k & ~15u) | ((k + open_.turn[q]) & 15u);
+	return (k & ~15u) | (uint32_t)cut[q][(k >> 1) & 7u] << 1 | (k & 1u);
+}
 
 int remix_beat(int q, int b) { return cut[q & 1][2 * (b & 3)] >> 1; }
 
@@ -612,7 +625,7 @@ static void sixteenth(void)
 	since = 0;
 	sea_step(k);
 	lens_now();
-	if (k % 32u == 0u)
+	if (k % (open_.glue == O_REMIX ? 16u : 32u) == 0u)
 		recut();
 	if (k % 16u == 15u) {
 		uint32_t left;

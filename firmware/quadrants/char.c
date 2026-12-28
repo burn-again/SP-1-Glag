@@ -2,6 +2,7 @@
  * What sticks (HARBORS.md, 3b). A harbor's character is how it moves: how many steps its lines have, its
  * swing, the shape of its notes, its gate, its echo and what is thrown into it, its dropouts, its glue. It stays
  * with the sound until another harbor is entered; the sliders only bend it. */
+#include <string.h>
 #include "qd_core.h"
 
 enum { SWELL, HOLD, STAB, BREATH, BACKWARDS };
@@ -75,6 +76,8 @@ int len_now(int l)
 {
 	if (guest.len[l])
 		return guest.len[l];
+	if (open_.len[l] && row_of(l / QD_LANES))
+		return open_.len[l];
 	const int q = l / QD_LANES;
 	const row *r = row_of(q);
 	const int n = !r ? 0 : q ? r->kit[l - QD_LANES] : r->arp[l];
@@ -176,19 +179,66 @@ int char_glue(uint32_t s, int up)
 
 /* ---- the notes' shape: over two bars to the new one's. 50 times a second ---- */
 static void ease(float *x, float to, float k) { *x += (to - *x) * k; }
+static const float LEN[5] = {0.25f, 0.0f, -0.20f, 0.0f, 0.25f};         /* what the envelope does to the arps' lengths */
+#ifdef QD_OPEN
+/* between two harbors each setting is as much of one's as of the other's as the sliders are at them */
+static struct { float e[4], f[3], len, gate, wave, swing; } N;
+static void leaning(void)
+{
+	float all = 0.0f;
+	for (int h = 0; h < QD_HARBORS; h++)
+		all += sea_weight(h);
+	const float home_ = joined(chr.now) ? sea_weight(9) + sea_weight(11) : sea_weight(chr.now);
+	const int at = all < 0.5f || home_ > 0.999f;    /* (at the start none has any) */
+	memset(&N, 0, sizeof N);
+	for (int h = at ? chr.now : 0; h < (at ? chr.now + 1 : QD_HARBORS); h++) {
+		const float w = at ? 1.0f : sea_weight(h);
+		const row *r = &R[row_at(h)];
+		if (w < 0.002f)
+			continue;
+		for (int i = 0; i < 4; i++)
+			N.e[i] += w * ENV[r->env][i];
+		for (int i = 0; i < 3; i++)
+			N.f[i] += w * FILTER[r->filter][i];
+		N.len += w * LEN[r->env];
+		N.gate += r->gate ? w : 0.0f;
+		N.wave += r->filter == WAVE ? w : 0.0f;
+		N.swing += w * (float)(r->swing - 50);
+	}
+}
+static const uint8_t GUESS[4] = {THREES, OFFBEATS, EIGHTHS, FIVES};
+int char_gate(int h) { const row *r = &R[row_at(h)]; return r->gate ? r->gate : GUESS[as_one(h) % 4]; }
+int char_beat(int g, uint32_t s) { return (GATE[g] >> (s & 15u)) & 1; }
+int char_len(int h, int l)
+{
+	const int q = l / QD_LANES;
+	const row *r = &R[row_at(h)];
+	if (qd_harbor_at(h)->inst[q] == QD_NONE)
+		return 0;
+	const int n = q ? r->kit[l - QD_LANES] : r->arp[l], p = qd_harbor_at(h)->inst[q];
+	return n ? n : (q ? PERC : ARP)[p].lane[l % QD_LANES].len;
+}
+#endif
 static void shape(float k)
 {
 	const row *r = home();
+#ifdef QD_OPEN
+	leaning();
+	const float *e = N.e, *f = N.f, hard = 1.0f, soft = 1.0f, shut = 1.0f, stay_ = 1.0f;
+#else
 	const float *e = ENV[r->env], *f = FILTER[r->filter];
+#endif
 	const int stop = stop_at(chr.now);
 	const float slow = stop < 0 ? 1.5f : 1.0f;
 	/* towards something percussive the chords are struck; towards anything else they come and go slower, their
 	 * filter closing until a saw is nearly a triangle */
-	const float hard = 1.0f - 0.8f * sea.hard, soft = 1.0f + sea.soft, shut = 1.0f - 0.55f * sea.soft;
-	chr.back = r->env == BACKWARDS && stop > -2;
+#ifndef QD_OPEN
+	const float hard = 1.0f - 0.8f * sea.hard, soft = 1.0f + sea.soft, shut = 1.0f - 0.55f * sea.soft, stay_ = 1.0f - 0.4f * sea.hard;
+#endif
+	chr.back = (r->env == BACKWARDS || open_.back) && stop > -2;
 	ease(&chr.a, chr.back ? 0.0068f * beat_ms() : e[0] * slow * hard * soft, k);  /* (rising until the chord is there: 8 sixteenths less a little) */
 	ease(&chr.d, e[1], k);
-	ease(&chr.s, stop <= -2 ? 0.9f : e[2] * (1.0f - 0.4f * sea.hard), k);
+	ease(&chr.s, stop <= -2 ? 0.9f : e[2] * stay_, k);
 	ease(&chr.r, e[3] * hard * soft, k);
 	ease(&chr.f0, f[0] * shut, k);
 	ease(&chr.f1, f[1] * shut, k);
@@ -197,8 +247,13 @@ static void shape(float k)
 void char_tick(void)
 {
 	shape(vw.bpm * (0.02f / 60.0f * 0.5f));
+#ifdef QD_OPEN
+	sea.swing = (uint32_t)(N.swing * 256.0f + 0.5f) * (85899346u / 256u);
+	C.wave = N.wave > 0.0f ? N.wave * sine(((vw.step - 1u) << 27) + (clock_ph >> 5)) : C.wave * 0.95f;
+#else
 	sea.swing = (uint32_t)(R[row_at(sea.at[1])].swing - 50) * 85899346u;    /* 2^32 / 50. (The kit's: it changes hands first) */
 	C.wave = home()->filter == WAVE ? sine(((vw.step - 1u) << 27) + (clock_ph >> 5)) : C.wave * 0.95f;
+#endif
 	vw.chr = chr.now;
 	vw.glue = chr.glue;
 }
@@ -218,11 +273,17 @@ static void level(void)
 		in = out = 1.0f / 12.0f;
 	} else if (pad_holds() && stop > -2 && !chr.glue) {
 		/* gated as home is, or towards something percussive as the harbor's own guess at it; towards anything else, less */
+#ifdef QD_OPEN
+		const float deep = N.gate > open_.groove ? N.gate : open_.groove;
+		const int beat = N.gate > open_.groove && r->gate ? r->gate : open_.on ? open_.beat : char_gate(chr.now);
+#else
 		static const uint8_t OWN[4] = {THREES, OFFBEATS, EIGHTHS, FIVES};
 		const float deep = r->gate ? 1.0f - sea.soft : ramp01(sea.hard, 0.15f, 0.8f);
+		const int beat = r->gate ? r->gate : OWN[as_one(chr.now) % 4];
+#endif
 		if (deep > 0.02f) {
 			const uint32_t s = stop > 0 ? (vw.step - 1u) << stop | clock_ph >> (32 - stop) : stop < 0 ? (vw.step - 1u) >> 1 : vw.step - 1u;
-			to = (GATE[r->gate ? r->gate : OWN[as_one(chr.now) % 4]] >> (s & 15u)) & 1u ? 1.0f : 1.0f - 0.85f * deep;
+			to = (GATE[beat] >> (s & 15u)) & 1u ? 1.0f : 1.0f - 0.85f * deep;
 			in = 1.0f / 40.0f;
 			out = 1.0f / 10.0f;
 		} else if (r->env == BREATH)    /* up on every half bar */
@@ -248,9 +309,13 @@ void char_ms(void)
 static void add(float *x, float y) { *x = clamp01(*x + y); }
 void char_patch(void)
 {
-	static const float LEN[5] = {0.25f, 0.0f, -0.20f, 0.0f, 0.25f};
 	const row *r = home();
-	add(&pt.ch[0][CP_LENGTH], LEN[r->env] - 0.30f * sea.hard + 0.25f * sea.soft);
+#ifdef QD_OPEN
+	const float own = N.len, gate = N.gate;
+#else
+	const float own = LEN[r->env], gate = r->gate ? 1.0f : 0.0f;
+#endif
+	add(&pt.ch[0][CP_LENGTH], own - 0.30f * sea.hard + 0.25f * sea.soft);
 	add(&pt.ch[0][CP_TONE], 0.18f * C.wave + 0.10f * sea.hard - 0.30f * sea.soft);
 	add(&pt.ch[3][CP_TONE], 0.30f * C.wave - 0.20f * sea.soft);
 	sea.kit_tone += 0.10f * sea.hard - 0.25f * sea.soft;
@@ -269,8 +334,8 @@ void char_patch(void)
 			if (q != 2 && sea.at[q] != sea.to && fader[q] < 0.7f * fs[q] + 0.02f)
 				add(&pt.ch[q][CP_VERB], 0.25f);
 	sea.kit_tone -= 0.45f * chr.sink;
-	if (r->gate && stop_at(chr.now) > -2)            /* (as loud as it is ungated) */
-		pt.ch[3][CP_LEVEL] = clamp01(1.3f * pt.ch[3][CP_LEVEL]);
+	if (gate > 0.0f && stop_at(chr.now) > -2)       /* (as loud as it is ungated) */
+		pt.ch[3][CP_LEVEL] = clamp01((gate < 1.0f ? 1.0f + 0.3f * gate : 1.3f) * pt.ch[3][CP_LEVEL]);
 	pt.space[GL_SP_ECHO] = guest.string ? GL_ECHO_STRING : r->echo;
 }
 void char_start(int h)

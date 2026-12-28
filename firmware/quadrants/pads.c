@@ -355,11 +355,11 @@ static void held_tick(uint32_t inc)
 			continue;
 		}
 		int go = P.planned ? P.plan[i] == P.want[i] ? P.want[i] : 0 : P.want[i];
-		if (chr.alone && i)
+		if ((chr.alone || open_.alone) && i)
 			go = 0;                 /* (a glue: the root alone) */
 		go -= go ? guest.sink : 0;
 		if (on_ && (p->off_note != go || P.parked || sea.hold_pad)) {
-			if (!P.planned && go) {         /* a change nobody saw coming: quickly */
+			if (!P.planned && go && !(open_.rest & 8)) {    /* a change nobody saw coming: quickly */
 				P.shape = 2;
 				P.wait[i] = 180;
 			}
@@ -558,7 +558,7 @@ static void saws_beat(uint32_t k)
 	const chord_def *c = &PROG(vw.prog)[vw.chord];
 	const int slow = vw.stop <= -3 ? 2 : vw.stop == -2 ? 1 : 0, out = P.parked || sea.hold_pad;
 	const uint32_t at = chord_at(k), half = 32u << slow, s = sig(vw.key, c, 0) + 65536u * guest.sink;
-	saws_how(chr.alone, vw.lean >= 2);
+	saws_how(chr.alone || open_.alone, vw.lean >= 2);
 	if (out)
 		return;
 	if (P.sig != s) {
@@ -585,7 +585,7 @@ static void saws_tick(uint32_t inc)
 	(void)inc;
 	if ((P.parked || sea.hold_pad) && P.sig) {
 		P.sig = 0;
-		saws_end(sea.hold_pad ? 0.25f : 1.5f);
+		saws_end(sea.hold_pad && !(open_.rest & 8) ? 0.25f : 1.5f);
 		for (int i = 0; i < QD_LANES; i++)
 			let_go(A + i);
 	}

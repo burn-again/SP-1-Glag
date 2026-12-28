@@ -76,6 +76,7 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
 #endif
 #endif
 #define SPACE 33.0f
+static const float C_GLUE[8] = {0, 0, 0, 1.4f, 4.0f, 5.3f, 7.0f, 7.5f};     /* (O_: the glues between two harbors) */
 #define C_GUEST 7.0f                    /* a slow visitor's voice, or room for it; Doom's bass is more */
 #define C_FAST 4.0f                     /* x2 and x4: more notes */
 static const float C_ARP[17] = {8.4f, 6.9f, 10.2f, 12.0f, 5.7f, 9.4f, 5.6f, 5.5f, 9.2f, 9.7f, 3.6f, 5.8f, 5.6f, 8.7f, 12.0f, 6.9f, 12.0f}, C_TEX = 5.0f, C_BOX = 3.5f;
@@ -132,6 +133,10 @@ static int wanted(int q)
 	int p = own(row_at(sea.at[q]), q);
 	if (S.held[q] != NO)
 		return S.held[q];
+	if (q == 2 && open_.tape)               /* (the glue between two harbors) */
+		return open_.tape - 1;
+	if (open_.on)                           /* (there, only what a harbor has itself) */
+		p = at_(sea.at[q])->inst[q];
 	if (q == 3 && stop <= -2) {          /* slow, something always holds */
 		if (p == NO)
 			return DRONE_;
@@ -182,7 +187,7 @@ static float cost(int lean)
 	float c = SPACE;
 	if (noir.on)
 		return c + noir_cost() - (sea.punch == 4 ? 4.0f : 0.0f);       /* (what rests under a punch-in pays for it) */
-	const float arps = C_ARP[vw.preset[0]] * ramp01(S.lv[0], 0.04f, 0.30f) * gaps, kit = C_KIT[vw.preset[1]] * ramp01(S.lv[1], 0.04f, 0.30f) * gaps;
+	const float arps = open_.rest & 1 ? 0.0f : C_ARP[vw.preset[0]] * ramp01(S.lv[0], 0.04f, 0.30f) * gaps, kit = open_.rest & 2 ? 0.0f : C_KIT[vw.preset[1]] * ramp01(S.lv[1], 0.04f, 0.30f) * gaps;
 	if (stop <= -2)                         /* slow: hardly any notes, but room is kept for the visitor */
 		c += (chr.now == 3 ? 10.0f : C_GUEST) + SLOW_BOUNCING + (stop == -2 ? 0.5f * arps + 0.3f * kit : 0.0f);
 	else
@@ -191,11 +196,13 @@ static float cost(int lean)
 	if (chr.now == 13 && stop >= 2)         /* (they do take turns: measured on an SP-1) */
 		c = c > SPACE + 15.0f ? c - 15.0f : SPACE;
 #endif
-	if (S.lv[2] > 0.02f && (lean < 1 || vw.preset[2] == BOX_))
-		c += vw.preset[2] == BOX_ ? C_BOX : C_TEX;       /* (the box is part of the tune: it stays) */
+	if (S.lv[2] > 0.02f && (lean < 1 || vw.preset[2] == BOX_) && !(open_.rest & 4))
+		c += vw.preset[2] == BOX_ ? C_BOX : open_.tape ? C_GLUE[open_.glue] : C_TEX;       /* (the box is part of the tune: it stays) */
 	if (sea.punch)                          /* (the reverb frozen: the pad has let go for it) */
 		c += sea.punch == 4 ? 4.1f : 0.7f;
-	if (!sea.hold_pad && (fader[3] > 0.02f || fs[3] > 0.02f)) {
+	if (open_.on && !open_.tape)
+		c += C_GLUE[open_.glue];
+	if ((open_.on ? !(open_.rest & 8) : !sea.hold_pad) && (fader[3] > 0.02f || fs[3] > 0.02f)) {
 		const int p = vw.preset[3];
 		c += lean >= 3 && (p == SUPER_ || p == STRINGS_) ? C_PAD2[PADV_] : lean >= 2 ? C_PAD2[p] : C_PAD[p];
 	}
@@ -205,6 +212,18 @@ static float cost(int lean)
 		c += C_PIVOT;
 	return c + (sea.hammer > 0.05f ? 0.8f : 0.0f);
 }
+#ifdef QD_OPEN
+float sea_weight(int h) { return S.wt[h]; }
+int sea_up(void)
+{
+	int up = 0;
+	for (int q = 0; q < QD_QUADS; q++)
+		up |= (S.lv[q] > 0.05f && !(q == 2 && open_.tape)) << q;
+	return up;
+}
+int sea_over(void) { return cost(0) > LIMIT; }
+float sea_part(int q) { return q == 2 ? vw.preset[2] == BOX_ ? C_BOX : C_TEX : c_part(q, vw.preset[q]); }
+#endif
 static void budget(void)
 {
 	int need = 0;
@@ -249,7 +268,11 @@ static void where(int at_once)
 		far += w[i];
 		sw[i] = swing(S.ph[i]);
 	}
+#ifdef QD_OPEN
+	static const uint32_t TURN[4] = {1827645u, 6607641u, 965161u, 2770946u};    /* 2^32 / (50 x 47, 13, 89, 31 s) */
+#else
 	static const uint32_t TURN[4] = {3734780u, 2770965u, 2095120u, 1455931u};   /* 2^32 / (50 x 23, 31, 41, 59 s) */
+#endif
 	float mid = 0.0f;
 	for (int i = 0; i < 4; i++) {
 		/* the other three bend its speed, as far as they are wild */
@@ -259,7 +282,7 @@ static void where(int at_once)
 				o += w[j] * sw[j];
 		if (far > 0.0f)
 			S.ph[i] += (uint32_t)((float)TURN[i] * (1.0f + 0.2f * o));
-		vw.x[i] = clamp01(S.v[i] + 0.15f * w[i] * sw[i]);
+		vw.x[i] = clamp01(S.v[i] + 0.15f * w[i] * sw[i] * open_stir(i));
 		const float m = 4.0f * vw.x[i] * (1.0f - vw.x[i]);
 		mid = m > mid ? m : mid;
 		const uint8_t bit = (uint8_t)(8 >> i);
@@ -274,6 +297,7 @@ static void where(int at_once)
 	S.fold = at_once ? (float)two : ahead(S.fold, two && !COMING ? 1.0f : 0.0f, 20.0f / (16.0f * beat_ms()));
 	if (S.fold > 0.0f)
 		vw.x[2] += S.fold * (folded(vw.x[2]) - vw.x[2]);
+	open_where(S.v, sw);
 	const float a = vw.x[0], b = vw.x[1], c = vw.x[2], d = vw.x[3];
 	const float ab[4] = {(1.0f - a) * (1.0f - b), (1.0f - a) * b, a * (1.0f - b), a * b};
 	const float cd[4] = {(1.0f - c) * (1.0f - d), (1.0f - c) * d, c * (1.0f - d), c * d};
@@ -288,7 +312,7 @@ static void where(int at_once)
 	S.free = at_once ? 1.0f : ahead(S.free, COMING ? 0.0f : 1.0f, 20.0f / (16.0f * beat_ms()));
 	sea.hard = S.free * hard;
 	sea.soft = S.free * (away - hard);
-	sea.remix = S.free * mid;
+	sea.remix = S.free * mid * open_.cut;
 	vw.hard = sea.hard;
 	vw.soft = sea.soft;
 	vw.remix = sea.remix;
@@ -331,7 +355,7 @@ static float level_in(int q, int h, const float *x)
 			return x[0] > 0.6f ? x[0] : 0.6f;
 		return has ? LEAST + (1.0f - LEAST) * x[q] : x[q];
 	case 2:
-		if (wanted(2) == NO)
+		if (wanted(2) == NO || (open_.tape && sea.to != NO && !has))    /* (a glue, on the way into a harbor without a texture) */
 			return 0.0f;
 		if (S.held[2] != NO)
 			return ramp01(x[2], 0.60f, 0.90f);
@@ -355,6 +379,21 @@ static float across(int q, float t, float a, float b)
 		return a + (b - a) * ramp01(t, 0.0f, 64.0f);
 	return t < at + 1.0f ? a * (1.0f - ramp01(t, (float)OUT[q], at)) : b * ramp01(t, at + 1.0f, at + 1.0f + (float)IN[q]);
 }
+#ifdef QD_OPEN
+/* on the way between two harbors: what the part has in the harbor it is from, with the sliders there, and as much of it as open.c says */
+static float level_open(int q)
+{
+	const int h = sea.at[q];
+	if (S.held[q] != NO)
+		return level_in(q, chr.now, vw.x);
+	if (q == 2 && open_.tape)
+		return 0.30f + 0.55f * open_.much;
+	if (at_(h)->inst[q] == NO && !(q == 3 && stop_at(h) <= -2))
+		return 0.0f;
+	const float x[4] = {h & 8 ? 1.0f : 0.0f, h & 4 ? 1.0f : 0.0f, joined(h) ? 1.0f - S.mix : h & 2 ? 1.0f : 0.0f, h & 1 ? 1.0f : 0.0f};
+	return level_in(q, h, x) * open_part(q);
+}
+#endif
 /* each part's fader from the four */
 static void faders(void)
 {
@@ -363,6 +402,12 @@ static void faders(void)
 	for (int q = 0; q < QD_QUADS; q++) {
 		if (sea.to != NO)
 			S.lv[q] = ahead(S.lv[q], across(q, t, S.from[q], level_in(q, sea.to, vw.v)), quick);
+#ifdef QD_OPEN
+		else if (open_.on && vw.due == NO && !S.fresh && !noir.on) {
+			const float to = level_open(q);         /* (what has no successor goes over two bars) */
+			S.lv[q] = ahead(S.lv[q], to, to > 0.0f ? quick : 20.0f / (28.0f * beat_ms()));
+		}
+#endif
 		else if (vw.due == NO || S.fresh)       /* (all four at another harbor: as it was, until the bar line) */
 			S.lv[q] = S.fresh ? level_in(q, chr.now, vw.x) : noir.on ? noir_level(q, S.lv[q], level_in(q, POP_, vw.x)) :
 				ahead(S.lv[q], level_in(q, chr.now, vw.x), quick);
@@ -572,6 +617,10 @@ static void crossing(uint32_t k)
 	for (int q = 0; q < QD_QUADS; q++)
 		if (sea.at[q] != sea.to && t >= S.when[q]) {
 			sea.at[q] = sea.to;
+#ifdef QD_OPEN
+			if (q == 2)
+				open_.tape = 0;
+#endif
 			const int p = wanted(q);
 			if (p != NO && swap_to(q, p))
 				vw.swaps++;
@@ -631,6 +680,7 @@ void sea_step(uint32_t k)
 		chord(k, vw.chord + 1);
 		notes_now();
 	}
+	open_step(k);
 	if (s == 15u && sea.to == NO && !side.busy)
 		swap_one(1);
 	else if (s % 4u == 2u && !side.busy)
@@ -642,6 +692,13 @@ void sea_step(uint32_t k)
 
 /* ---- the coupling: every slider on every part, on top of the presets' own ---- */
 static void add(float *x, float y) { *x = clamp01(*x + y); }
+#ifdef QD_OPEN                            /* (these too go with the sliders) */
+#define OFF_TAIL 0.25f * S.wt[2]
+#define HAMMERS vw.frozen ? 0.0f : (S.wt[0] + S.wt[1] + S.wt[3]) * (0.35f + 0.65f * d) * side.a;
+#else
+#define OFF_TAIL (chr.now == 2 ? 0.25f : 0.0f)
+#define HAMMERS chr.now > 3 || chr.now == 2 || vw.frozen ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d) * side.a;
+#endif
 void sea_patch(void)
 {
 	if (S.fresh)
@@ -667,12 +724,13 @@ void sea_patch(void)
 			pt.ch[q][CP_LEVEL] = clamp01((q ? PERC : ARP)[vw.preset[q]].level * (1.25f - 0.25f * o));
 	}
 	pt.ch[1][CP_VERB] = clamp01(PERC[vw.preset[1]].verb + 0.30f * c);
-	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d + (chr.now == 2 ? 0.25f : 0.0f);        /* (Off-world: a longer tail) */
+	pt.g[GP_REVERB] = 0.30f + 0.20f * c + 0.20f * d + OFF_TAIL;        /* (Off-world: a longer tail) */
 	pt.g[GP_DELAY] = 0.35f + 0.15f * b + 0.25f * d;
-	sea.hammer = chr.now > 3 || chr.now == 2 || vw.frozen ? 0.0f : (1.0f - a) * (1.0f - b) * (0.35f + 0.65f * d) * side.a;        /* (three harbors have one) */
+	sea.hammer = HAMMERS        /* (three harbors have one) */
 	const float p = 0.6f * b * d;
 	gl_world(GW_PUMP, p > 0.02f && !beyond_ducks() ? p : 0.0f);
 	char_patch();
+	open_patch();
 	guest_patch();
 	noir_patch();
 }
@@ -691,6 +749,7 @@ void sea_init(uint32_t seed)
 	char_init();
 	time_init(seed);
 	noir_init();
+	open_init();
 	for (int i = 0; i < 4; i++) {
 		dice();
 		S.ph[i] = S.rng;

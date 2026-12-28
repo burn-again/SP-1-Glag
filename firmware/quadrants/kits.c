@@ -405,7 +405,7 @@ void perc_tap(int l, float vel)
 	if (LIGHT < 0)
 		return;
 	const int mine = KD->how == FOLLOW_ && F > 0.02f;
-	const float v = mine ? loud(A + l, 0.5f + 0.5f * vel) : 0.0f, w = qd_harbor_at(chr.now)->inst[1] == QD_NONE && vw.lean < 2 ? 0.8f * ramp01(sea.hard, 0.15f, 0.8f) * vel : 0.0f;
+	const float v = mine ? loud(A + l, 0.5f + 0.5f * vel) : 0.0f, w = qd_harbor_at(chr.now)->inst[1] == QD_NONE && vw.lean < 2 && !open_.on ? 0.8f * ramp01(sea.hard, 0.15f, 0.8f) * vel : 0.0f;
 	qd_lane_view *to = &vw.lane[A + l];
 	const qd_lane_view *from = &vw.lane[l];
 	if (KD->how == FOLLOW_) {

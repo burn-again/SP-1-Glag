@@ -31,8 +31,9 @@ static uint32_t dice(uint32_t n) { return ((G.rng = G.rng * 1664525u + 101390422
 static void paces(void)
 {
 	const int a = stop_at(sea.at[0]), d = stop_at(sea.at[1]), p = stop_at(sea.at[3]);
-	part_pace(0, guest.on && G.own[0] != KEEP ? G.own[0] : a == -3 ? REST : a);
-	part_pace(1, guest.on && G.own[1] != KEEP ? G.own[1] : d <= -2 ? REST : d);
+#define HALF(q) ((open_.half >> (q)) & 1)       /* (between two harbors a wave may slow them) */
+	part_pace(0, guest.on && G.own[0] != KEEP ? G.own[0] : a == -3 ? REST : a - HALF(0));
+	part_pace(1, guest.on && G.own[1] != KEEP ? G.own[1] : d <= -2 ? REST : d - HALF(1));
 	part_pace(3, p <= -2 ? REST : p);
 	guest.thin = a == -2 && !(guest.on && G.own[0] != KEEP) ? 0.5f : 1.0f;
 }

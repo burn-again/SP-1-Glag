@@ -18,7 +18,7 @@ static struct {
 	uint8_t building, landing;      /* FFWD is held; it was let go, and everything waits */
 	uint32_t from, land;            /* the sixteenths (tick's) of the build's start and of the landing */
 	uint32_t rng;
-	uint8_t head;                   /* the punch-in in Glag now */
+	uint8_t head, held;             /* the punch-in in Glag now; the reverb is held */
 	float dry, pad, night;          /* the dry channels under it; the pad's own level when last told; and a stop's */
 } D;
 static uint32_t dice(void) { return (D.rng = D.rng * 1664525u + 1013904223u) >> 8; }
@@ -77,6 +77,9 @@ static void draw(float much)
 }
 /* the pause before the return, in sixteenths */
 static uint32_t pause(void) { const float d = vw.x[3]; return d < 0.3f ? 0u : d < 0.6f ? 4u : d < 0.9f ? 8u : 16u; }
+#ifdef QD_OPEN
+int drama_pause(void) { return (int)pause(); }
+#endif
 
 void drama_restart(void) { vw.arc = 0; }
 int drama_glue(void) { return vw.arc == 6u && pause() && !D.building && !D.landing; }
@@ -122,7 +125,7 @@ void drama_step(uint32_t k)
 		quick = 1;
 	}
 	if (chr.glue && !D.building && !D.landing) {
-		vw.open = heard(char_glue(s, up_now()));
+		vw.open = heard(char_glue(s, up_now())) & (uint8_t)~open_.rest;
 		return;
 	}
 	/* a part whose turn begins is heard to begin */
@@ -137,7 +140,7 @@ void drama_step(uint32_t k)
 		if (gone & KT)
 			cast(13, 1, 230);
 	}
-	vw.open = heard(open);
+	vw.open = heard(open) & (uint8_t)~open_.rest;
 }
 /* the arc's growth, 0 to 1 over six bars; what it leaves of a part's fader */
 float drama_grow(void)
@@ -172,23 +175,22 @@ int drama_lands(void) { return D.landing && (int32_t)(tick - D.land) >= 0; }
 /* ---- the punch-ins, each ms: on the echo's tape and the reverb, with the dry sound turned down ---- */
 void drama_ms(void)
 {
-	const uint8_t p = sea.punch ? sea.punch : chr.head ? chr.head : guest.head;
+	const uint8_t p = sea.punch ? sea.punch : chr.head ? chr.head : guest.head ? guest.head : open_.head, held = p == 4 || open_.hold;
+	if (held != D.held)
+		gl_perform(GF_HOLD_VERB, held ? 1.0f : 0.0f);
+	D.held = held;
 	if (p != D.head) {
-		if (D.head == 4)
-			gl_perform(GF_HOLD_VERB, 0.0f);
-		else if (D.head)
+		if (D.head && D.head != 4)
 			gl_perform(GF_HEAD, 0.0f);
-		if (p == 4)
-			gl_perform(GF_HOLD_VERB, 1.0f);
-		else if (p) {
+		if (p && p != 4) {
 			/* a glue repeats the last beat; a visitor the last eighth, shorter each time; a punch-in the echo's length */
-			gl_head_len(sea.punch ? 0.0f : (chr.head ? 4.0f : 2.0f) * beat_ms(), sea.punch || chr.head ? 1.0f : 0.8f);
+			gl_head_len(sea.punch ? 0.0f : (chr.head ? 4.0f : guest.head ? 2.0f : (float)open_.slice) * beat_ms(), sea.punch || chr.head || !guest.head ? 1.0f : 0.8f);
 			gl_perform(GF_HEAD, (float)p);
 		}
 		D.head = p;
-		sea.hold_pad = p == 4;          /* (the reverb held costs what the pad does) */
 	}
-	const float to = !p ? 1.0f : sea.punch || chr.head ? 0.15f : 0.4f;
+	sea.hold_pad = p == 4 || (open_.rest & 8);      /* (the reverb held costs what the pad does; or it sits this bar out) */
+	const float to = !p ? 1.0f : sea.punch || chr.head ? 0.15f : guest.head ? 0.4f : 0.5f;
 	const float pad = gain[3] * stay, night = noir.on ? stay : 1.0f;  /* (Glag's players of the night hold what they play) */
 	if (D.dry != to || pad != D.pad || night != D.night || PARTS_MOVED) {
 		D.dry += D.dry < to - 0.0425f ? 0.0425f : D.dry > to + 0.0425f ? -0.0425f : to - D.dry;
@@ -209,10 +211,10 @@ void drama_init(uint32_t seed)
 	D.dry = drama.dry = 1.0f;
 	D.pad = -1.0f;
 	D.night = 1.0f;
-	if (D.head) {
+	if (D.head || D.held) {
 		gl_perform(GF_HOLD_VERB, 0.0f);
 		gl_perform(GF_HEAD, 0.0f);
 	}
-	D.head = 0;
+	D.head = D.held = 0;
 	vw.arc = vw.build = 0;
 }

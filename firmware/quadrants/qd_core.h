@@ -245,6 +245,52 @@ static const struct { uint8_t on, at, moved; float a, out; } sidec = {.a = 1.0f,
 #define sidec_fall(x) exp2_(x)
 #endif
 
+/* ---- open.c: a slider on its way from one harbor to the next ---- */
+enum { O_ECHO = 1, O_REMIX, O_SLICE, O_FROZEN, O_HELD, O_GRAINS, O_HAZE };
+struct open_ {
+	uint8_t on;                     /* a slider is partway, or a part still plays another harbor's */
+	uint8_t glue, tape;             /* the glue, O_ or 0; the texture that is it, 1 + its preset */
+	uint8_t rest;                   /* parts (bits) that sit this bar out */
+	uint8_t head, slice;            /* the echo's read head, and how many sixteenths it repeats */
+	uint8_t hold;                   /* the reverb is held */
+	uint8_t alone, back;            /* the pad holds only its lowest note; it swells into the next chord */
+	uint8_t half;                   /* parts (bits) at half their speed */
+	uint8_t turn[2];                /* steps the arps' bar and the kit's are turned by */
+	uint8_t len[6];                 /* the steps a line of the arps' or the kit's has, or 0 */
+	uint8_t beat;                   /* the pattern (char.c's) the pad is cut in, */
+	int8_t oct[QD_LANES];           /* semitones each line of the arps' is up */
+	float groove, accent;           /* how deep; and the notes that aren't in it are so much softer */
+	float thin;                     /* the share of the kit's hits left out */
+	float much, cut;                /* the glue's strength; how much of the remix there is */
+};
+#ifdef QD_OPEN
+extern struct open_ open_;
+void open_init(void);
+void open_where(const float *v, const float *s);        /* 50 times a second: where the sliders are, 0..1, and their waves, -1..1 */
+float open_stir(int i);                 /* how much of slider i's there is: all of it after a pull, a third after eight bars at rest */
+void open_step(uint32_t k);             /* a sixteenth begins */
+float open_part(int q);                 /* what is left of a part's own level */
+void open_patch(void);
+int open_slider(void);                  /* the slider that leads, or QD_NONE */
+float sea_weight(int h);                /* how much of harbor h the sliders are at */
+int sea_up(void);                       /* the parts (bits) that play, a glue's texture aside */
+int sea_over(void);                     /* is it too much for the processor */
+float sea_part(int q);                  /* what a part takes */
+int drama_pause(void);                  /* the pause before the return, in sixteenths */
+int char_len(int h, int l);             /* the steps a line has in harbor h, or 0 without that part */
+int char_gate(int h);                   /* the pattern a harbor cuts its pad in, or would, */
+int char_beat(int g, uint32_t s);       /* and is it open in sixteenth s */
+#else                                   /* (without: nothing of it) */
+static const struct open_ open_ = {.cut = 1.0f};
+#define char_beat(g, s) 1
+#define open_init() ((void)0)
+#define open_where(v, s) ((void)0)
+#define open_stir(i) 1.0f
+#define open_step(k) ((void)0)
+#define open_part(q) 1.0f
+#define open_patch() ((void)0)
+#endif
+
 /* ---- char.c: what stays with the sound until another harbor is entered ---- */
 enum { G_WASH = 1, G_STOP, G_FILTER, G_SLOWING, G_KIT, G_STUTTER, G_THROW, G_ROOT, G_HITS, G_VAMP, G_FILL };
 extern struct chr_ {
