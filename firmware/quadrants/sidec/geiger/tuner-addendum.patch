@@ -1,0 +1,285 @@
+--- a/core.js
++++ b/core.js
+@@ -7,7 +7,7 @@
+     this.lev = this.lm(l.lc_ev(), 256 * 9); this.lctl = this.lm(l.lc_ctl(), 160); this.lsp = this.lm(l.lc_space(), 6);
+     this.qev = this.qm(q.lq_ev(), 256 * 9); this.qctl = this.qm(q.lq_ctl(), 160); this.qsp = this.qm(q.lq_space(), 6); this.qles = this.qm(q.lq_les(), 48); this.qheard = this.qm(q.lq_heard(), 960);
+     this.ratio = 48000 / o.rate; this.f = new F(16384); this.skip = this.r = this.n = this.pos = this.since = this.tail = this.time = this.lk = 0; this.g = 0; this.vol = o.vol; this.on = 0; this.h = 0; this.ev = [];
+-    this.in = Array(17).fill(-1); this.held = []; this.last = {}; this.chord = null; this.add = []; this.nid = 0;
++    this.in = Array(17).fill(-1); this.held = []; this.last = {}; this.chord = null; this.add = []; this.nid = 0; this.gg = null; this.ge = []; this.gn = 0;
+     for (const m of o.first) this.cmd(m);
+   }
+   cmd(m) {
+@@ -16,8 +16,9 @@
+     else if (m.t === "rock") l.lw_time_set(Math.pow(2, m.v));
+     else if (m.t === "set") this.set(m);
+     else if (m.t === "hear") this.hear(m);
++    else if (m.t === "geig") this.geig(m);
+     else if (m.t === "go") {              /* a harbor from its beginning, or (at) from some seconds in: played up to there without a sound, as fast as it goes */
+-      this.h = m.h; this.set(m, true);
++      this.h = m.h; this.gg = null; this.set(m, true);
+       this.parts(m);
+       l.lw_time_set(Math.pow(2, m.k)); l.lc_init(m.seed); q.lq_world(2, m.h === 1 ? 1 : 0); q.lq_init(m.seed);
+       this.time = 0; this.g = 0; this.ev = []; this.tail = 0; this.held = []; this.last = {}; this.chord = null; this.add = [];
+@@ -78,16 +79,101 @@
+     /* the old sound goes at once, and the echo and the room with it */
+     if (!still && m.wipe) { l.lc_wipe(); q.lq_wipe(); }
+     this.in = now; this.on = now.some((v) => v >= 0) ? 1 : 0;
++    if (this.gg) { this.gg.m = m; if (this.gg.pad) this.drone(1); }
++  }
++  /* ---- Geiger's addendum (addendum/geiger.py): the loop the SP-1 has of it, and rocker steps made of it at the one tempo. v23 stands still meanwhile, the new players play ---- */
++  geig(m) {
++    const q = this.q; if (m.d) this.gd = m.d;
++    const D = this.gd; if (!D) return;
++    if (this.gg) { this.gg.next = m.v; return; }
++    const was = this.skip ? 0 : this.time * 1000 - D.at; this.skip = 0; this.l.lc_quiet(0);
++    this.h = m.h; this.set(m, true); q.lq_world(2, 0); q.lq_init(m.seed);
++    this.g = 0; this.held = []; this.last = {}; this.add = []; this.chord = null; this.tail = 1000; this.time = 0; this.ev = [];
++    /* (where the piece was, from the beginning of that bar) */
++    const p = was > 0 ? was % D.ms : 0; this.gg = { p: Math.floor(Math.max(0, p - D.bar) / 2000) * 2000 + D.bar, step: m.v, next: m.v, from: 0, bars: 0, pad: 0, env: 0, e: 0, r: 0, told: [9, 9], arp: 0, tick: 0, bass: 42, m, k: 0, sp: Array(22).fill(0), ch: null };
++    if (D.steps[m.v].pad) this.drone(1); this.chordNow();
++  }
++  /* the drone's player is put on for the steps that have one, and off again once it has faded */
++  drone(on) {
++    const q = this.q, G = this.gg, d = this.gd.drone, i = d.i[this.in.some((v, g) => g && v >= 100 && v < 200) ? 1 : 0], f = on ? [i, Math.pow(10, d.g / 20), d.lp, d.hp, d.oct, d.tone, d.len, d.echo, d.verb, -1, 0, d.n, 1, 0] : G.m.a[0].f;
++    f.forEach((v, k) => { if (k) q.lq_set(0, k, v); }); if (!q.lq_set(0, 0, f[0])) q.lq_set(0, 0, -2);
++    this.in[0] = f[0]; G.pad = on;
++  }
++  /* the chord there now; or, where a step keeps one, that one */
++  chordNow() { const D = this.gd, G = this.gg; let c = D.ch0; for (const x of D.ch) if (x[0] <= G.p) c = x.slice(1); G.ch = D.steps[G.step].keep ? D.ch[0].slice(1) : c; const e = this.chord = [0, 4, 0, ...G.ch, 0]; this.add.push(e); this.ev.push(this.time, ...e.slice(1)); }
++  emit(at, k, g, a = 0, b = 0, c = 0, d = 0, e = 0, w = 0) { if (this.gn < 255) this.ge[this.gn++] = [at, k, g, a, b, c, d, e, w]; }
++  /* a stream of the loop's (points of a tick and a value), now */
++  along(s, i) {
++    const G = this.gg, t = G.p / 10; if (s.length < 2) return s[0][1];
++    while (G.sp[i] > 0 && s[G.sp[i]][0] > t) G.sp[i] = 0;
++    while (G.sp[i] < s.length - 2 && s[G.sp[i] + 1][0] <= t) G.sp[i]++;
++    const a = s[G.sp[i]], b = s[G.sp[i] + 1]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (t - a[0]) / Math.max(1, b[0] - a[0])));
++  }
++  /* 10 ms of it */
++  geiger() {
++    const G = this.gg, D = this.gd, q = this.q, i = D.i || (D.i = [0, 0, 0]); let R = D.steps[G.step];
++    this.gn = 0; this.ge = this.ge || [];
++    const at = G.p - D.bar, pos = ((at % 2000) + 2000) % 2000;
++    if (pos % 500 === 0 && G.next !== G.step) {            /* a step is taken on the next beat; its eight bars begin on the next bar */
++      const kept = R.keep; G.step = G.next; R = D.steps[G.step]; G.bars = pos ? -1 : 0; G.arp = 0;
++      if (R.pad && !G.pad) this.drone(1);
++      if (R.pad || kept) this.chordNow();
++    } else if (pos === 0) G.bars++;
++    if (G.fresh === undefined) { G.fresh = 0; G.bars = 0; }
++    const bar = Math.max(0, G.bars) % 8, of = (l, x) => { let k = i[x]; if (k >= l.length || l[k][0] < G.p || (k && l[k - 1][0] >= G.p)) { k = l.findIndex((e) => e[0] >= G.p); if (k < 0) k = l.length; } const o = []; while (k < l.length && l[k][0] < G.p + 10) o.push(l[k++]); i[x] = k; return o; }, sm = (ms) => (ms - G.p) * 48;
++    for (const c of D.ch) if (c[0] >= G.p && c[0] < G.p + 10 && !R.keep) { G.ch = c.slice(1); this.emit(sm(c[0]), 4, 0, ...G.ch); }
++    /* its own notes, or as many of them as the step leaves */
++    const every = (v, n) => v === undefined || v === 1 || (v > 1 && Math.max(0, G.bars) % v === 0 && G[n] !== G.bars);
++    let one = -1, ok = 0;
++    for (const e of of(D.n, 0)) {
++      const g = e[1], name = g === 1 ? "low" : g === 2 ? "arp" : "bass"; let play;
++      if (g === 5) G.bass = e[2];
++      if (one === g * 1e6 + e[0]) play = ok;              /* (its octave goes with it) */
++      else {
++        const v = R[name];
++        if (R.rest && g === 2 && R.rest.includes(bar)) play = 0;
++        else if (v === "kick" || v === 0) play = 0;
++        else if (v === 0.5) play = G.arp++ % 2 === 0;
++        else { play = every(v, "l" + g); if (play && v > 1) G["l" + g] = G.bars; }
++        one = g * 1e6 + e[0]; ok = play;
++      }
++      if (play) this.emit(sm(e[0]), 0, g, e[2], e[3], e[4], 9e6 + (this.nid = (this.nid + 1) % 1000), e[5]);
++    }
++    /* the beat */
++    if (R.beat === undefined) for (const e of of(D.d, 1)) this.emit(sm(e[0]), 2, 8, e[1], e[2]);
++    else if (R.beat) {
++      const b = R.beat[bar];
++      if (!b.l) {                          /* (its hits in ms, once) */
++        b.l = b.x.map(([s, l, v]) => [s * 125, l, v]);
++        for (const [k, l, z] of [["K", 0, 0.1], ["S", 1, 0.1], ["G", 7, 0.1], ["H", 3, 0.1]]) [...b[k]].forEach((c, s) => { if (c !== ".") b.l.push([s * 125, l, c * z]); });
++        b.l.sort((x, y) => x[0] - y[0]);
++      }
++      for (const [t, l, v] of b.l) if (t >= pos && t < pos + 10) { this.emit((t - pos) * 48, 2, 8, l, v); if (l === 0 && R.bass === "kick" && v > 0.55) this.emit((t - pos) * 48, 0, 5, G.bass, 0.3 * v, 0.1, 9e6 + (this.nid = (this.nid + 1) % 1000), 0.6); }
++    }
++    /* the counter: as many of its ticks as the step wants (the same ones each time round) */
++    for (const e of of(D.t, 2)) { const k = R.ticks === undefined ? 1 : R.ticks, h = (Math.round(e[0]) * 2654435761 >>> 0) / 4294967296; if (h < k) this.emit(sm(e[0]), 3, 9, 0, k < 0.2 ? 0.07 : e[1], 0, 0, 0, e[2]); }
++    this.ge.length = this.gn; this.ge.sort((a, b) => a[0] - b[0]);
++    /* what moves: the drone in over three seconds and out over one and a half, the echo and the room within one */
++    G.env += Math.max(-1 / 150, Math.min(1 / 300, (R.pad ? 1 : 0) - G.env)); if (G.env < 1e-6 && G.pad && !R.pad) this.drone(0);
++    const t = G.k / 100, w = Math.sin(t * 6.2832 / 23), w2 = Math.sin(t * 6.2832 / 17), cap = (x) => Math.max(-0.6, Math.min(0.75, x));
++    G.e += ((R.echo || 0) + (R.move || 0) * w - G.e) * 0.012; G.r += ((R.room || 0) + (R.move || 0) * w2 - G.r) * 0.012;
++    const e = cap(G.m.w[0] + G.e), r = cap(G.m.w[1] + G.r);
++    if (Math.abs(e - G.told[0]) > 0.004) q.lq_world(0, G.told[0] = e); if (Math.abs(r - G.told[1]) > 0.004) q.lq_world(1, G.told[1] = r);
++    const c = D.ctl.map((s, n) => this.along(s, n)); c[0] = G.env * G.env * (3 - 2 * G.env) * (R.move ? 0.86 + 0.14 * w2 : 1); c[1] = R.pad ? 1.6 + (R.move ? 1.2 * w : 0) : c[1];
++    for (let m = 0; m < 10; m++) for (let n = 0; n < 16; n++) this.lctl[16 * m + n] = c[n];
++    D.sp.forEach((s, n) => { this.lsp[n] = this.along(s, 16 + n); });
++    G.k++; G.p += 10; if (G.p >= D.ms) G.p -= D.ms;
++    this.ge.forEach((x, n) => this.lev.set(x, 9 * n)); return this.gn;
+   }
+   tick(out, at, mask) {
+     const l = this.l, q = this.q, c = [8, 4, 2, 1].map((b) => this.h & b ? 1 : 0);
+     l.lw_faders(...c);
+-    const a = this.lm(l.lc_tick(), 960), n = l.lc_evn(); this.qheard.set(a);
++    const a = this.gg ? this.nil || (this.nil = new Float32Array(960)) : this.lm(l.lc_tick(), 960), n = this.gg ? this.geiger() : l.lc_evn(); this.qheard.set(a);
+     for (let i = 0; i < 9 * n; i++) this.ev.push(this.lev[i]);
+     for (let i = 0; i < n; i++) this.ev[this.ev.length - 9 * (n - i)] = this.time + this.lev[9 * i] / 48000;
+     for (let i = 0; i < n; i++) this.know(Array.from(this.lev.subarray(9 * i, 9 * i + 9)), this.time);
+     /* (its first chord, half a second in: until then v23's faders are on their way to the harbor, and so is its chord) */
+-    if (this.time < 0.55) { for (let i = 0; i < n; i++) if (this.lev[9 * i + 1] === 4) this.lev[9 * i + 1] = 9; if (this.time + 0.01 >= 0.55 && this.on) this.goOn(0); }
++    if (this.time < 0.55 && !this.gg) { for (let i = 0; i < n; i++) if (this.lev[9 * i + 1] === 4) this.lev[9 * i + 1] = 9; if (this.time + 0.01 >= 0.55 && this.on) this.goOn(0); }
+     this.time += 0.01;
+     let b = null;
+     if (this.on) this.tail = 1000; else if (this.tail) this.tail--;
+@@ -106,7 +192,7 @@
+   }
+   look() {
+     const s = this.lm(this.l.lc_seen(), 17), l = s.slice(), q = this.qm(this.q.lq_seen(), 17), ev = Float32Array.from(this.ev); this.ev = []; s.fill(0);
+-    return { time: this.time, h: this.h, ev, sn: Array.from(l, (x, i) => this.in[i] === -1 ? x : q[i]), sp: Array.from(this.lsp), rt: [this.l.lc_rt(), this.q.lq_rt()] };
++    return { time: this.time, h: this.h, ev, sn: Array.from(l, (x, i) => this.in[i] === -1 ? x : q[i]), sp: Array.from(this.lsp), rt: [this.l.lc_rt(), this.q.lq_rt()], gs: this.gg ? [this.gg.step, this.gg.next] : null };
+   }
+   run(L, R) {
+     if (this.skip) {
+--- a/page.js
++++ b/page.js
+@@ -72,7 +72,7 @@
+ }
+ 
+ /* ---- the state of the page ---- */
+-let set = 6, vol = 0.8, stop = 0, sp = null, notes = [], marks = [], seen = 0, original = false, solo = -1, locks = {}, takes = [], past = [], ahead = [], stamp = ["", 0], quiet = {}, byCost = false, begin = 0, rings = [0, 0], ran = 0;      /* ran: the stop the piece has been at since its beginning (null: changed on the way) */
++let set = 6, vol = 0.8, stop = 0, sp = null, notes = [], marks = [], seen = 0, original = false, gstep = null, solo = -1, locks = {}, takes = [], past = [], ahead = [], stamp = ["", 0], quiet = {}, byCost = false, begin = 0, rings = [0, 0], ran = 0;      /* ran: the stop the piece has been at since its beginning (null: changed on the way) */
+ const SEED = 7, state = () => ({ E, set, takes, vol, locks, byCost });
+ const remember = () => { try { localStorage.setItem("side-c-tuner-1", JSON.stringify(state())); } catch (e) {} };
+ function recall(d) {
+@@ -93,8 +93,12 @@
+ try { recall(JSON.parse(localStorage.getItem("side-c-tuner-1") || "null")); } catch (e) {}
+ const heard = (h, g) => original ? { ...ZERO } : part(h, g);
+ const hush = (t) => solo >= 0 && t.g !== solo;
+-const all = (wipe) => ({ t: "set", wipe, ...told(set, (g) => heard(set, g), hush) }), go = () => ({ t: "go", h: set, seed: SEED + set, k: stop, at: begin, ...told(set, (g) => heard(set, g), hush) });
++const all = (wipe) => gstep !== null && !gplays() ? go() : { t: "set", wipe, ...told(set, (g) => heard(set, g), hush) }, go = () => (gstep = null, { t: "go", h: set, seed: SEED + set, k: stop, at: begin, ...told(set, (g) => heard(set, g), hush) });
+ let ctx = null, sink = null;
++/* Geiger's addendum (addendum/geiger.py, core.js): which of its steps is on, or null */
++const GEIG = @@GEIGER@@, GSENT = "QC1|0011C|low=Upright bass,+7dB,match-2.2,oct-2,notes1,tone-0.6,len+0.5,echo+0.38,room+0.5|arp=Upright bass,+6dB,match-14.8,lp700,hp165,oct-2,notes1,tone-0.6,len+0.6,echo+0.6,room+0.6|bass=Pizz,+3dB,match+8.6,hp250,oct+1,tone-0.6,len+0.6,echo+0.08,room+0.28|kit=Tiny 1-bit,+3dB,match+6.6,echo+0.3,room+0.46|hats=with kit|world=echo+0.4,room-0.18|fx=room:small,size:30,tail:1.39,time:string|cpu=51/67";
++const GSTEPS = [[-3, "Down 3", "one held chord, G minor. The echo and the room move round it, and a tick falls now and then."], [-2, "Down 2", "no drums. The pad’s two chords drone low, a few plucked notes stay, and the counter all but stops."], [-1, "Down 1", "sparse. Half the notes, one kick a bar, and a snare every other bar."], [0, "Home", "Geiger as it plays at x1 on your SP-1."], [1, "Up 1", "the same tune on a reworked beat: moved kicks, ghost notes, a fill in bar 4, and in bar 8 a pause where only the counter ticks."], [2, "Up 2", "the drums take over. Broken beats, the kit turned round, and the ticks speeding up into a stop. The bass follows the kick, and the high ticks rest half the time."]];
++const gplays = () => set === 3 && !original && H[3].parts.filter(isCard).every((t) => { const p = part(3, t.g); return p.m || isNew(p); });
+ const pre = new TCore({ l: wasmL, q: wasmQ, first: [go()], rate: 48000, vol });
+ const send = (m) => { if (sink) sink(m); else pre.cmd(m); };
+ 
+@@ -109,6 +113,9 @@
+ for (const h of up(16)) $("h" + h).addEventListener("click", () => sail(h));
+ $("stops").innerHTML = STOPS.map(([n, a]) => `<button class="pb" type="button" id="s${n + 3}">${a}</button>`).join("");
+ for (const [n] of STOPS) $("s" + (n + 3)).addEventListener("click", () => rock(n));
++$("gsix").innerHTML = GSTEPS.map(([v, n]) => `<button class="pb" type="button" id="g${v + 3}s">${n}</button>`).join("");
++for (const [v] of GSTEPS) $(`g${v + 3}s`).addEventListener("click", () => geig(v));
++$("goff").addEventListener("click", () => rock(0));
+ $("vol").addEventListener("input", (e) => { vol = e.target.value / 100; send({ t: "vol", v: vol }); show(); remember(); });
+ function sail(h) {
+   set = h; est.job = 0; est.id++; begin = 0; ran = 0; solo = -1; original = false; stop = 0; notes = []; marks = []; seen = 0; quiet = {}; put("live", ""); put("smsg", "");
+@@ -209,7 +216,16 @@
+ }
+ /* where the rocker has to be for a part that does not play here */
+ const nearest = (t) => STOPS.map(([n]) => n).filter((n) => heardAt(t, n)).sort((a, b) => Math.abs(a - stop) - Math.abs(b - stop))[0], nameS = (n) => STOPS[n + 3][1];
+-const rock = (n) => { stop = n; ran = null; send({ t: "rock", v: n }); show(); weigh(); };
++const rock = (n) => { stop = n; if (gstep !== null) { ran = n; begin = 0; send(go()); } else { ran = null; send({ t: "rock", v: n }); } show(); weigh(); };
++/* a step of Geiger's addendum. v23's own sound cannot play them: whatever of Geiger is still v23's takes the player it has on the SP-1 */
++function geig(v) {
++  original = false; const l = cardsOf(3).filter((t) => { const p = part(3, t.g); return !p.m && !isNew(p); });
++  if (l.length) {
++    const g = parse(GSENT).out; commit(""); for (const t of l) write(3, t.g, g[t.g]); if (!(E[3] || {}).w) (E[3] = E[3] || {}).w = g.w; orphans(3);
++    put("smsg", l.length === cardsOf(3).length ? "The new steps need Geiger’s light players, so the Geiger you sent is loaded here. Undo takes it out again." : `The new steps can’t use v23’s own sound, so ${list(l.map(low))} ${l.length > 1 ? "have" : "has"} the player from the Geiger you sent. Undo takes ${l.length > 1 ? "them" : "it"} out again.`);
++  }
++  const m = { t: "geig", v, h: 3, seed: SEED + 3, d: GEIG, ...told(3, (g) => part(3, g), hush) }; stop = 0; ran = null; gstep = v; send(m); show(); weigh(); remember();
++}
+ const slide = (g, [k, n, a, b, st]) => `<label for="${k}${g}" id="l${k}${g}">${n} <output id="o${k}${g}"></output><input type="range" id="${k}${g}" min="${a}" max="${b}" step="${st}"></label>`;
+ const NOTES = ["As written, up to four", "One", "Two", "Three"];
+ const price = (t, i) => i === OWN ? costAt(t.cost) : i === COPY ? t.copy : i === SLIM ? costAt(t.slim) : i >= WITH ? 0 : (t.est[i] || 0);
+@@ -314,7 +330,9 @@
+   if (cards.key !== set) cards();
+   const l = cardsOf(set);
+   up(16).forEach((i) => { $("h" + i).setAttribute("aria-pressed", i === set); $("h" + i).classList.toggle("ed", touched(i)); });
+-  for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === stop);
++  for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === stop && gstep === null);
++  $("gadd").hidden = set !== 3; $("goff").hidden = gstep === null;
++  for (const [v, n, d] of GSTEPS) { $(`g${v + 3}s`).setAttribute("aria-pressed", v === gstep); if (v === gstep) put("gsay", `${n}: ${d}`); } if (gstep === null) put("gsay", "Pick one to hear it.");
+   if (+$("vol").value !== Math.round(vol * 100)) $("vol").value = Math.round(vol * 100); put("ovol", Math.round(vol * 100) + "%");
+   const own = l.filter((t) => part(set, t.g).i === OWN && !part(set, t.g).m).length;
+   put("has", own === l.length ? `${H[set].n[0].toUpperCase() + H[set].n.slice(1)} has ${l.length} part${l.length > 1 ? "s" : ""} you can hear, all as in v23` : own ? `${own} of ${l.length} parts are still v23’s own` : "Nothing you hear is v23’s own sound any more");
+@@ -755,7 +773,7 @@
+     else if (k === 1) { const x = notes.find((y) => y.id === id && y.e > t); if (x) x.e = t; }
+     else if (k === 2 && on) notes.push({ t: at, g, d: LANE[a] || 0, v: Math.min(1, b), e: at }); else if (k === 3 && on) notes.push({ t: at, g, d: a === 1 ? 1 : 2, v: Math.min(1, 4 * b), e: at });
+     else if (k === 8) notes.push({ t: at, g, d: { 36: 0, 41: 0, 45: 0, 38: 1, 37: 1, 39: 1, 40: 1 }[a] === undefined ? 2 : { 36: 0, 41: 0, 45: 0 }[a] === 0 ? 0 : 1, v: b, e: at });
+-    else if (k === 4) { const pad = P(set, 0); for (const y of notes) if (y.p && y.e > t) y.e = t; if (pad && isCard(pad)) for (const x of [a, b, c, id]) if (x > 0) notes.push({ t, g: 0, n: x, v: 0.6, e: 1e9, p: 1 }); if (H[set].chords) { const nm = chordName(a, b, c, id); if (!marks.length || marks[marks.length - 1].c !== nm) { marks.push({ t, c: nm }); put("chord", nm); } } }
++    else if (k === 4) { const pad = P(set, 0); for (const y of notes) if (y.p && y.e > t) y.e = t; if (pad && (isCard(pad) || (gstep !== null && GEIG.steps[gstep].pad))) for (const x of [a, b, c, id]) if (x > 0) notes.push({ t, g: 0, n: x, v: 0.6, e: 1e9, p: 1 }); if (H[set].chords) { const nm = chordName(a, b, c, id); if (!marks.length || marks[marks.length - 1].c !== nm) { marks.push({ t, c: nm }); put("chord", nm); } } }
+     else if (k === 5) notes.push({ t: at, g, n: 26, v: 0.8, e: at + 0.25 });
+     else if (k === 6) notes.push({ t: at, g, n: a, v: b, e: 1e9, l: a }); else if (k === 7) for (const x of notes) if (x.g === g && x.e > 1e8 && (!a || x.l === a)) x.e = Math.max(at, x.t + 0.03);
+   }
+@@ -771,7 +789,7 @@
+   g2.font = "600 13px Archivo, system-ui, sans-serif";
+   marks.forEach((m, i) => { g2.fillStyle = "#1b4a52"; g2.fillRect(x(m.t), 0, 1, HT - foot); if (marks[i + 1] && x(marks[i + 1].t) - x(m.t) < 40) return; g2.fillStyle = "#a6c0bb"; g2.fillText(m.c, x(m.t) + 6, 17); });
+   for (const n of [...notes].sort((a, b) => (a.g > 0) - (b.g > 0))) {
+-    const t = P(set, n.g), a = x(n.t); if (!t || a > W || !isCard(t) || heard(set, n.g).m || (solo >= 0 && solo !== n.g)) continue; g2.fillStyle = COL[t.k]; const e = x(Math.min(n.e, now)), oct = 12 * heard(set, n.g).oct;
++    const t = P(set, n.g), a = x(n.t); if (!t || a > W || (!isCard(t) && !(n.p && gstep !== null)) || heard(set, n.g).m || (solo >= 0 && solo !== n.g)) continue; g2.fillStyle = COL[t.k]; const e = x(Math.min(n.e, now)), oct = 12 * heard(set, n.g).oct;
+     if (n.d !== undefined) { g2.globalAlpha = 0.35 + 0.65 * n.v; g2.beginPath(); g2.arc(a, HT - foot + 13 + n.d * 18, 2 + 5 * n.v, 0, 7); g2.fill(); }
+     else if (n.p) { g2.globalAlpha = 0.4; g2.fillRect(a, y(n.n + oct) - 5, Math.max(3, e - a), 10); }
+     else { g2.globalAlpha = 0.4 + 0.6 * Math.min(1, n.v); g2.fillRect(a, y(n.n + oct) - 3, Math.max(3, e - a), 6); }
+@@ -809,7 +827,7 @@
+     s.onaudioprocess = (v) => { const m = c.run(v.outputBuffer.getChannelData(0), v.outputBuffer.getChannelData(1)); if (m) onState(m); };
+     s.connect(ctx.destination); sink = (m) => c.cmd(m);
+   }
+-  notes = []; marks = []; seen = 0; ran = stop; send(go()); begin = 0;          /* (whatever changed while it was starting) */
++  notes = []; marks = []; seen = 0; ran = stop; const gs = gstep; send(go()); if (gs !== null) geig(gs); begin = 0;          /* (whatever changed while it was starting) */
+   await ctx.resume(); on(true);
+ });
+ 
+@@ -819,4 +837,4 @@
+ cards(); show(); takesNow(); weigh(); draw();
+ const again = (d) => { if (!d || !d.E) return; recall(d); takesNow(); sail(set); };
+ if (hot && hot.ready) hot.ready(again); else if (hot) again(hot.data);
+-window.sc = () => ({ seen_: () => [seen, clockT(), ran, stop], sw, sweep, cant, makeRoom, change, options, lineup, choices, sortBy, dialOf, toCut, told, tape, wasmQ, part, H, E, set, weight, was_, notes, past, line, parse, cost, est, ZERO, fitsIt, standins, trim });
++window.sc = () => ({ seen_: () => [seen, clockT(), ran, stop], sw, sweep, cant, makeRoom, change, options, lineup, choices, sortBy, dialOf, toCut, told, tape, wasmQ, part, H, E, set, weight, was_, notes, past, line, parse, cost, est, geig, gstep, gplays, ZERO, fitsIt, standins, trim });
+--- a/page.py
++++ b/page.py
+@@ -154,7 +154,7 @@
+ js = open("page.js").read()
+ b64 = lambda f: base64.b64encode(open("build/" + f, "rb").read()).decode()
+ dial = "{" + open("build/dial.txt").read().strip() + "}"
+-for a, b in (("@@DATA@@", json.dumps(H, ensure_ascii=False, separators=(",", ":"))), ("@@DIAL@@", dial), ("@@REACH@@", "{" + ",".join(f"{i}:[{chr(44).join(map(str, r))}]" for i, r in sorted(REACH.items())) + "}"), ("@@CORE@@", open("core.js").read()), ("@@WASML@@", b64("l.wasm")), ("@@WASMQ@@", b64("q.wasm"))):
++for a, b in (("@@DATA@@", json.dumps(H, ensure_ascii=False, separators=(",", ":"))), ("@@DIAL@@", dial), ("@@REACH@@", "{" + ",".join(f"{i}:[{chr(44).join(map(str, r))}]" for i, r in sorted(REACH.items())) + "}"), ("@@GEIGER@@", open("addendum/geiger.json").read()), ("@@CORE@@", open("core.js").read()), ("@@WASML@@", b64("l.wasm")), ("@@WASMQ@@", b64("q.wasm"))):
+     assert js.count(a) == 1, a
+     js = js.replace(a, b)
+ for a, b in (("@@CSS@@", open("page_css.txt").read()), ("@@JS@@", js)):
+--- a/page_c.html
++++ b/page_c.html
+@@ -4,7 +4,7 @@
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Side C tuner</title>
+-<meta name="claude:search" content="Side C tuner: the sixteen harbors of the Living LFO v23, sounding in full as they were, each on a tuning page for the SP-1. Switch its parts and effects (echo, reverb, chorus, tape, drive, glue) to slim copies, or hand them to cheap instruments, drum kits and effects from Glag and Quadrants, set volume, cuts and echo, watch the processor load fall to what the SP-1 can do, and copy a short code of the changes. Dark sea green, like the Harbor tuner for side A. Also called a harbor mixer, re-orchestrator or patch editor.">
++<meta name="claude:search" content="Side C tuner: the sixteen harbors of the Living LFO v23, sounding in full as they were, each on a tuning page for the SP-1. Switch its parts and effects (echo, reverb, chorus, tape, drive, glue) to slim copies, or hand them to cheap instruments, drum kits and effects from Glag and Quadrants, set volume, cuts and echo, watch the processor load fall to what the SP-1 can do, and copy a short code of the changes. Geiger has an addendum: six new rocker steps to try. Dark sea green, like the Harbor tuner for side A. Also called a harbor mixer, re-orchestrator or patch editor.">
+ <link rel="preconnect" href="https://fonts.googleapis.com">
+ <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+ <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+@@ -13,6 +13,8 @@
+ /* side C's own */
+ .top a{color:var(--foam)}
+ .seven{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.seven .pb{padding:6px 2px;font-variant-numeric:tabular-nums}
++.gadd{margin:16px 0 6px;padding:14px 0 12px;border-block:1px solid var(--sea3)}.gadd h2{font-size:20px;margin:0}.gadd p{margin:6px 0 10px}.gadd #gsay{min-height:4.4em;margin:10px 0}
++@media(max-width:430px){.gadd .six .pb{font-size:14px}}
+ .cost h2{font-size:clamp(22px,3vw,30px)}
+ .meter{overflow:visible}.meter i:first-child{border-radius:6px 0 0 6px}
+ .lim{top:-5px;bottom:-5px;transition:left .25s}
+@@ -41,6 +43,13 @@
+     <div class="map" id="map" role="group" aria-label="v23’s harbors, by where the four faders are"></div>
+     <p class="key" id="key"></p>
+     <div class="seven" id="stops" role="group" aria-label="The rocker’s stops"></div>
++    <section class="gadd" id="gadd" aria-labelledby="ngadd" hidden>
++      <h2 id="ngadd">Geiger addendum</h2>
++      <p>Six other steps for the rocker, all at 120 BPM. Only to try: Geiger itself stays as it is.</p>
++      <div class="six" id="gsix" role="group" aria-label="Geiger’s new steps"></div>
++      <p id="gsay" role="status"></p>
++      <button class="pb" id="goff" type="button">Back to Geiger as it is</button>
++    </section>
+     <label for="vol">Listening volume <output id="ovol"></output><input type="range" id="vol" min="0" max="100"></label>
+   </div>
+   <div>
+@@ -108,6 +117,7 @@
+   <h2>How it behaves</h2>
+   <dl class="how cols">
+     <div><dt>Untouched, it is v23</dt><dd>Until you change something, a harbor is v23’s own sound, sample for sample. The v23 button takes you back to it to compare.</dd>
++    <dt>Geiger addendum</dt><dd>Six steps for Geiger’s rocker that change what is played, not how fast. They use the loop your SP-1 has for x1, with the players and dials set here. Up 1 and Up 2 have beats of their own, eight bars long. Down 2 and Down 3 have one sound Geiger had too faint to hear: its pad’s chords, on Quadrants’ Low bows. A step comes in on the next beat. It isn’t part of the code below. None is busier than x1 on the processor model; Down 2 takes about 3 points more on average.</dd>
+     <dt>Slim copies</dt><dd>Made from v23’s own notes: the same part, swells and level, drawn a cheaper way. Most come within 1 dB of v23’s across the range you hear. They differ at the very top (above 6 kHz they are 2 to 20 dB softer), in the breath of the sax and the cello’s bow noise, which are left out, and in crackles, hats and wind, which land at other moments.</dd>
+     <dt>Which are not that close</dt><dd>Off-world’s low line and melody, up to 5 dB off on some notes. Umbrella’s melody is louder now and then. Geiger’s ticks are up to 3 dB off at the slow and fast stops.</dd>
+     <dt>Which dials you see</dt><dd>Only those that do something here. Each was turned in the harbor’s full mix at x1, and one that changed nothing you could hear (under 0.7 dB) stays away. Solo a part or turn it up, and it has all of its dials. A part that doesn’t play at this tempo says where it starts.</dd>
