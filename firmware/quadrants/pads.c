@@ -21,6 +21,9 @@ static const struct { uint8_t n, root, lo, air, deep; } RANGE[KINDS] = {
 	[GLASS] = {3, 55, 67, AIR_GLASS, 0}, [TONES] = {3, 41, 55, AIR_TONES, 0}, [TURNS] = {3, 0, 57, 0, 0},
 	[SAWS] = {3, 0, 0, 0, 0}};
 int pad_air(void) { return RANGE[KIND].air; }
+#ifdef QD_OPEN
+int pad_airs(int p) { return RANGE[p].air; }
+#endif
 int pad_holds(void) { return HELD; }
 void pads_worn(void)
 {

@@ -17,6 +17,8 @@ typedef struct {
 	float tn, len, e0, v0, pan, chr;        /* as Glag's channel has them */
 	float we, wv, a, d, s, r;               /* its way with the sends; a key's shape, seconds */
 } sc_player;
+typedef struct { uint8_t how, kit, ch, move; float gain, lp, hp, echo, verb; } sc_kit;  /* how: 1 Glag's (it is one of the players too), 2 a light one */
+typedef struct { float gain, hz, echo, verb; } sc_copy;
 typedef struct { uint8_t s; float lo, hi; } sc_stream;
 typedef struct { uint32_t at; float bpm, grid; uint8_t echo; } sc_loop;
 typedef struct {
@@ -24,8 +26,8 @@ typedef struct {
 	int8_t room;                            /* one of Glag's four, 4 the small one, 9 none, -1 the Chamber */
 	uint8_t no_echo;
 	float echo, verb, size, tail, level;
-	struct { uint8_t how, kit, ch, move; float gain, lp, hp, echo, verb; } kit;     /* how: 1 Glag's (it is one of the players too), 2 a light one */
-	struct { float gain, hz, echo, verb; } wind, hammer;
+	sc_kit kit;
+	sc_copy wind, hammer;
 	sc_loop loop[6];
 } sc_piece;
 #include "sidec/rows.h"
@@ -45,13 +47,22 @@ static const float TAKES[PIECES] = {42.4f, 38.9f, 36.2f, 48.2f, 35.0f, 37.1f, 38
 
 #include "cuts.h"
 #include "sidec_hits.h"
+#ifndef QD_OPEN
+#define OW_SLICE 0.0f
+#endif
 
 #define MOST 32                         /* notes held or waiting */
+#ifdef QD_OPEN
+#define SEVEN 12                        /* (sidec_open.h: with the next piece's) */
+#else
 #define SEVEN 7
+#endif
 #define STREAMS 20
 #define OUT 45                          /* ms: what plays goes; and then the players change */
 #define IN 45
 #define RING 1200                       /* ms the old echo and room are still heard */
+#define ANEW (RING + 24)                /* the new ones are there, */
+#define COMES 40                        /* and in so many ms heard */
 struct sidec_ sidec = {.a = 1.0f, .out = 1.0f};
 static struct {
 	const sc_piece *p, *next;               /* next: the one on its way in, or 0: the sequencer */
@@ -94,6 +105,9 @@ static struct {
 	int n;
 } X;
 
+#ifdef QD_OPEN
+static float ow_cost(void);
+#endif
 static float clampf_(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x; }
 static const sc_piece *piece_of(int h)
 {
@@ -111,7 +125,32 @@ float sidec_fall(float x)
 	return u.f * (1.0f + f * (0.6931472f + f * (0.2402265f + f * (0.0555041f + f * 0.0096181f))));
 }
 int sidec_has(int h) { return piece_of(h) != 0; }
+#ifdef QD_OPEN
+float sidec_cost(void) { return G.p ? ow_cost() : 0.0f; }
+#else
 float sidec_cost(void) { return G.p ? TAKES[G.p - PIECE] : 0.0f; }
+#endif
+
+/* ---- who plays: the piece's own; or on the way to another, some of that one's (sidec_open.h) ---- */
+#ifdef QD_OPEN
+#include "sidec_open.h"
+#else
+#define KIT (G.p->kit)
+#define WIND (G.p->wind)
+#define HAMMER (G.p->hammer)
+#define MANY (G.p->n)
+#define AWAY(i) 0
+#define SHARE(i) 1.0f
+#define KIT_SHARE 1.0f
+#define WIND_SHARE 1.0f
+#define KNOCK_SHARE 1.0f
+#define MOVES_(j) G.s[j].now
+#define KIT_NOW G.s[KIT.move].now
+#define MORE_ECHO(i) 0.0f
+#define MORE_VERB(i) 0.0f
+#define MORE_TONE(i) 0.0f
+#define NOW_OF(i, j) G.s[j].now
+#endif
 
 /* ---- the notes held ---- */
 static void key(int ch, int note, int vel)
@@ -187,6 +226,8 @@ static void begin(held *h)
 static void put(int who, int note, int vel, int left, int chord)
 {
 	int k = 0;
+	if (AWAY(who))
+		return;
 	for (int i = 0; i < MOST; i++) {
 		if (!H[i].on) {
 			k = i;
@@ -219,10 +260,10 @@ static uint32_t many(void)              /* a number, seven bits a byte, the lowe
 	return x;
 }
 static uint32_t two(void) { const uint32_t x = (uint32_t)G.r[0] | (uint32_t)G.r[1] << 8; G.r += 2; return x; }
-static float value(int s)               /* a stream's: from its lowest to its highest */
+static float value(const sc_piece *p, int s)            /* a stream's: from its lowest to its highest */
 {
 	const float x = (float)two() * (1.0f / 65535.0f);
-	for (int i = G.p->from; i < G.p->from + G.p->streams; i++)
+	for (int i = p->from; i < p->from + p->streams; i++)
 		if (STREAM[i].s == s)
 			return STREAM[i].lo + x * (STREAM[i].hi - STREAM[i].lo);
 	return x;
@@ -233,13 +274,13 @@ static void hit(int b, float vel)
 	const float ring = b & 8 ? 1.6f : 1.0f;
 	if (qd_note_hook)
 		qd_note_hook(3 + role, role == 0 ? 36 : role == 1 ? 50 : 74, 1 + (int)(126.0f * vel), qd_now());
-	if (G.p->kit.how == 2)
-		side_drum(G.p->kit.kit, role, soft, vel, ring);
-	else if (gl_ready(G.p->kit.ch, GV_KIT)) {
+	if (KIT.how == 2)
+		side_drum(KIT.kit, role, soft, vel, ring);
+	else if (gl_ready(KIT.ch, GV_KIT)) {
 		static const float KG[11] = {0.60f, 1.10f, 1.0f, 2.0f, 1.6f, 1.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.9f};      /* (percs.c) */
 		gl_hit h = {(uint8_t)(role == 0 ? 0 : role == 2 ? (ring > 1.2f ? 6 : 2) : soft ? 7 : 1), 0, role == 0 ? 36 : role == 1 ? 50 : 74, vel, role == 0 ? 0.40f : 0.45f, role == 0 ? 0.35f : role == 1 ? 0.22f : 0.12f, 0.3f};
 		h.vel = clampf_(h.vel * KG[h.lane], 0.0f, 0.98f);
-		gl_kit_hit(G.p->kit.ch, &h);
+		gl_kit_hit(KIT.ch, &h);
 	}
 }
 static void hold(int on_)
@@ -256,11 +297,20 @@ static int record(void)
 	case R_NOTE: {
 		const int note = G.r[0], vel = G.r[1];
 		G.r += 2;
-		put(b & 31, note, vel, (int)many(), 0);
+		const int ms = (int)many();
+#ifdef QD_OPEN
+		if (ow_note(b & 31, note, vel, ms))
+			break;
+#endif
+		put(b & 31, note, vel, ms, 0);
 		break;
 	}
 	case R_HIT: {
 		const float v = (float)two() * (1.0f / 4095.0f);
+#ifdef QD_OPEN
+		if (ow_note(255, b, (int)(255.0f * v), 0))
+			break;
+#endif
 		if (!G.froze)
 			hit(b, v);
 		break;
@@ -283,6 +333,9 @@ static int record(void)
 		for (int i = 0; i < MOST; i++)
 			if (H[i].on && H[i].chord)
 				end_(&H[i]);
+#ifdef QD_OPEN
+		ow_chord(k, n);
+#endif
 		for (int j = 0; j < n; j++)
 			put(who, k[j], vel, 1 << 28, 1);
 		break;
@@ -294,20 +347,20 @@ static int record(void)
 		X.env = 1.0f;
 		X.ph = 0.0f;
 		X.n = 0;
-		X.f = hz * G.p->hammer.hz;
+		X.f = hz * HAMMER.hz;
 		X.vel = v;
 		break;
 	}
 	case R_MOVE: {
 		const int s = b & 31;
 		const uint32_t ms = 10u * many();
-		G.s[s].to = value(s);
+		G.s[s].to = value(G.p, s);
 		G.s[s].left = ms;
 		G.s[s].step = (G.s[s].to - G.s[s].now) / (float)(ms ? ms : 1u);
 		break;
 	}
 	case R_SET:
-		G.s[b & 31].now = value(b & 31);
+		G.s[b & 31].now = value(G.p, b & 31);
 		G.s[b & 31].left = 0;
 		break;
 	case R_MARK:
@@ -337,6 +390,9 @@ static void loop(int k)                 /* its loop at that stop, from the begin
 	vw.bpm = G.l->grid;
 	while (vw.bpm < 45.0f)
 		vw.bpm *= 2.0f;
+#ifdef QD_OPEN
+	ow_loop();
+#endif
 }
 /* a ms of the clock's */
 static void play(void)
@@ -386,7 +442,11 @@ static void notes_ms(void)              /* the held ones: one begins in 2 ms, an
 }
 
 /* ---- Glag's patch, and the others' dials ---- */
-static float tone_of(const sc_player *p) { return p->tone + clampf_(p->pad ? 0.10f * (G.s[1].now - 3.5f) : 0.08f * G.s[14].now, -0.4f, 0.35f); }
+static float tone_of(int i)
+{
+	const sc_player *p = &G.pl[i];
+	return p->tone + clampf_(p->pad ? 0.10f * (NOW_OF(i, 1) - 3.5f) : 0.08f * NOW_OF(i, 14), -0.4f, 0.35f) + MORE_TONE(i);
+}
 /* what the space is to be: a room only makes sense with its size and tail */
 static void space_want(float g[3], uint8_t *space, float *size, float *tail, float *level)
 {
@@ -406,6 +466,9 @@ static void space_want(float g[3], uint8_t *space, float *size, float *tail, flo
 	space[GL_SP_REVERB] = (uint8_t)(p->room >= 0 && p->room <= GR_SMALL ? p->room : GR_CHAMBER);
 	space[GL_SP_ECHO] = G.echo;
 	space[GL_SP_FLAGS] = GL_FLAG_PINGPONG;
+#ifdef QD_OPEN
+	ow_space(g, size, tail, level);
+#endif
 	if (G.froze) {                          /* a longer room, and nothing but it */
 		space[GL_SP_REVERB] = GR_CHAMBER;
 		g[2] = clamp01(0.70f + 0.25f * r);
@@ -420,7 +483,7 @@ static void space_patch(void)
 	uint8_t sp[GL_NSP];
 	memcpy(sp, pt.space, sizeof sp);
 	space_want(g, sp, &size, &tail, &level);
-	if (T_.t) {                             /* (the old one's, as long as it is heard) */
+	if (T_.t && T_.t <= RING + 2) {         /* (the old one's, as long as it is heard) */
 		if (T_.echo) {
 			g[0] = T_.g[0];
 			g[1] = T_.g[1];
@@ -454,8 +517,8 @@ static void turn_over(int echo, int room, float over)
 		T_.over = 1.0f;
 		T_.mute = (uint8_t)roomless();  /* (a room that wasn't heard: nothing of it now either) */
 	} else {                                  /* (on its way already: from where it is) */
-		const float x = T_.t < RING ? 1.0f - (float)T_.t * (1.0f / RING) : 0.0f;
-		T_.over *= x * x;
+		const float x = 1.0f - (float)T_.t * (1.0f / RING);
+		T_.over = T_.t < RING ? T_.over * x * x : T_.t > ANEW ? (float)(T_.t - ANEW) * (1.0f / COMES) : 0.0f;
 	}
 	T_.g[0] = pt.g[GP_TEMPO];
 	T_.g[1] = pt.g[GP_DELAY];
@@ -464,6 +527,7 @@ static void turn_over(int echo, int room, float over)
 	T_.echo |= (uint8_t)echo;
 	T_.room |= (uint8_t)room;
 	T_.over *= over;
+	gl_out_over(over);
 	T_.t = 1;
 	space_ms(0);                            /* (this ms already: its loudness changes with the output's) */
 }
@@ -479,9 +543,10 @@ static void space_ms(int on)
 		T_.t = RING + 3;
 	} else if (T_.t == RING + 5)
 		gl_space_new(T_.echo, T_.room);
-	else if (T_.t == RING + 24) {
-		T_.t = 0;
-		gl_space_turn(1.0f, 1.0f, z);
+	else if (T_.t >= ANEW) {                /* (the room has something in it by now) */
+		const int n = T_.t - ANEW + 1;      /* (never 0: the room would stand still) */
+		gl_space_turn(1.0f, 1.0f, T_.room ? z * (float)n * (1.0f / COMES) : z);
+		T_.t = n >= COMES ? 0 : (uint16_t)(T_.t + on);
 		return;
 	}
 	gl_space_turn(T_.echo ? 0.0f : 1.0f, T_.echo ? y : 1.0f, T_.room ? (T_.mute ? 0.0f : y) : z);
@@ -494,15 +559,16 @@ void sidec_patch(void)                  /* side A's patch is made: the space as 
 }
 static void patch(void)
 {
-	const sc_piece *p = G.p;
 	for (int c = 0; c < GL_NCH; c++) {
 		pt.voice[c] = GV_MARIMBA;               /* (silent, it costs nothing) */
 		pt.ch[c][CP_LEVEL] = 0.0f;
 	}
 	pt.g[GP_FILTER] = 0.5f;
-	for (int i = 0; i < p->n; i++) {
+	for (int i = 0; i < MANY; i++) {
 		const sc_player *q = &G.pl[i];
-		const float tone = tone_of(q);
+		const float tone = tone_of(i), echo = q->echo + MORE_ECHO(i), verb = q->verb + MORE_VERB(i);
+		if (AWAY(i))
+			continue;
 		if (q->ch < 4) {
 			float *c = pt.ch[q->ch];
 			pt.voice[q->ch] = q->kind;
@@ -514,20 +580,20 @@ static void patch(void)
 			c[CP_VERB] = q->v0;
 			c[CP_PAN] = q->pan;
 			c[CP_CHAR] = q->chr;
-			gl_dials(q->ch, q->gain, q->lp, q->hp, tone, q->echo, q->verb, q->we, q->wv);
+			gl_dials(q->ch, q->gain, q->lp, q->hp, tone, echo, verb, q->we, q->wv);
 		} else if (q->ch < 7) {
 			tiny_t *t = &tiny[q->ch - 4];
 			t->len = q->len;
 			t->chr = q->chr;
 			t->pan = q->pan;
 			t->tone = clamp01(q->tn + tone);
-			t->echo = clamp01(q->e0 + q->echo);
-			t->verb = clamp01(q->v0 + q->verb);
+			t->echo = clamp01(q->e0 + echo);
+			t->verb = clamp01(q->v0 + verb);
 			cut_set(&t->q, q->gain, q->lp, q->hp);
 		} else {
 			air_[CP_TONE] = clamp01(q->tn + tone);
-			air_[CP_ECHO] = clamp01(q->e0 + q->echo);
-			air_[CP_VERB] = clamp01(q->v0 + q->verb);
+			air_[CP_ECHO] = clamp01(q->e0 + echo);
+			air_[CP_VERB] = clamp01(q->v0 + verb);
 		}
 	}
 	space_patch();
@@ -537,11 +603,47 @@ static void patch(void)
 		gl_post_patch(&pt);
 	}
 }
+/* one player put on */
+static void dress(int i)
+{
+	const sc_player *q = &G.pl[i];
+	if (q->ch < 4)
+		gl_held(q->ch, q->a, q->d, q->s, q->r, 4);
+	else if (q->ch < 7) {
+		tiny_t *t = &tiny[q->ch - 4];
+		for (int j = 0; j < TV; j++)
+			t->v[j].on = t->v[j].key = 0;
+		t->on = 1;
+		t->kind = q->kind;
+		t->dc = t->was = t->host = 0.0f;
+		t->ka = 0.001f / q->a;
+		t->ks = q->s;
+		t->kd = t_near(-0.00996578f / q->d);
+		t->kr = t_near(-0.00996578f / q->r);
+		we_[q->ch - 4] = q->we;
+		wv_[q->ch - 4] = q->wv;
+	} else {
+		chr.d = 2.5f;
+		chr.s = 0.8f;
+		chr.f0 = 0.5f;
+		chr.f1 = 0.85f;
+		chr.ft = 1.2f;
+		air_wear(q->kind);
+		air_shape(q->a, q->r);
+		air_[CP_LEVEL] = 0.3f;
+		air_[CP_PAN] = 0.5f;
+		air_dials = air_;
+	}
+}
 /* the players put on */
 static void wear(const sc_piece *p)
 {
 	G.p = p;
+#ifdef QD_OPEN
+	ow_home(p);
+#else
 	G.pl = &PLAYER[p->first];
+#endif
 	G.age = 0;
 	G.kit = 0.0f;
 	G.life = G.fed = 0;
@@ -560,36 +662,8 @@ static void wear(const sc_piece *p)
 		tiny[i].on = tiny[i].q.on = 0;
 	air_wear(0);
 	air_dials = 0;
-	for (int i = 0; i < p->n; i++) {
-		const sc_player *q = &G.pl[i];
-		if (q->ch < 4)
-			gl_held(q->ch, q->a, q->d, q->s, q->r, 4);
-		else if (q->ch < 7) {
-			tiny_t *t = &tiny[q->ch - 4];
-			for (int j = 0; j < TV; j++)
-				t->v[j].on = t->v[j].key = 0;
-			t->on = 1;
-			t->kind = q->kind;
-			t->dc = t->was = t->host = 0.0f;
-			t->ka = 0.001f / q->a;
-			t->ks = q->s;
-			t->kd = t_near(-0.00996578f / q->d);
-			t->kr = t_near(-0.00996578f / q->r);
-			we_[q->ch - 4] = q->we;
-			wv_[q->ch - 4] = q->wv;
-		} else {
-			chr.d = 2.5f;
-			chr.s = 0.8f;
-			chr.f0 = 0.5f;
-			chr.f1 = 0.85f;
-			chr.ft = 1.2f;
-			air_wear(q->kind);
-			air_shape(q->a, q->r);
-			air_[CP_LEVEL] = 0.3f;
-			air_[CP_PAN] = 0.5f;
-			air_dials = air_;
-		}
-	}
+	for (int i = 0; i < p->n; i++)
+		dress(i);
 	if (p->kit.how == 1)
 		pt.space[GL_SP_KIT] = p->kit.kit;
 	else if (p->kit.how == 2)
@@ -608,11 +682,11 @@ static inline float sine_(float p)      /* a turn is 1 */
 static float all_(void) { return G.dry * stay * (G.go && G.go <= OUT + 1 ? (float)(G.go - 1) * (1.0f / OUT) : 1.0f); }
 static void copies(float *hl, float *hr, float *e, float *v)
 {
-	const float to = G.p->wind.gain > 0.0f && !G.hush ? G.s[3].now * G.p->wind.gain * all_() : 0.0f, dw = (to - X.g) * (1.0f / 24.0f);
+	const float to = WIND.gain > 0.0f && !G.hush ? MOVES_(3) * WIND.gain * WIND_SHARE * all_() : 0.0f, dw = (to - X.g) * (1.0f / 24.0f);
 	if (to > 1e-5f || X.g > 1e-5f) {
-		const float hz = clampf_(G.s[4].now * G.p->wind.hz, 30.0f, 9000.0f), w = cut_tan(hz * (3.14159265f / 24000.0f)), k = 1.2f;
-		const float a1 = 1.0f / (1.0f + w * (w + k)), a2 = w * a1, a3 = w * a2, low = G.s[5].now, band = G.s[6].now;
-		const float vs = G.p->wind.verb, es = G.p->wind.echo;
+		const float hz = clampf_(MOVES_(4) * WIND.hz, 30.0f, 9000.0f), w = cut_tan(hz * (3.14159265f / 24000.0f)), k = 1.2f;
+		const float a1 = 1.0f / (1.0f + w * (w + k)), a2 = w * a1, a3 = w * a2, low = MOVES_(5), band = MOVES_(6);
+		const float vs = WIND.verb, es = WIND.echo;
 		float g = X.g;
 		for (int i = 0; i < 24; i++) {
 			g += dw;
@@ -631,7 +705,7 @@ static void copies(float *hl, float *hr, float *e, float *v)
 	}
 	X.g = to;
 	if (X.env > 1e-4f) {
-		const float g = X.vel * G.p->hammer.gain * all_();
+		const float g = X.vel * HAMMER.gain * KNOCK_SHARE * all_();
 		for (int i = 0; i < 24; i++) {
 			X.ph += X.f * (1.0f + 0.8f * X.env * X.env) * (1.0f / 24000.0f);
 			X.ph -= X.ph >= 1.0f ? 1.0f : 0.0f;
@@ -642,8 +716,8 @@ static void copies(float *hl, float *hr, float *e, float *v)
 			X.n++;
 			hl[i] += 0.3f * y;
 			hr[i] += 0.3f * y;
-			v[i] += G.p->hammer.verb * y;
-			e[i] += G.p->hammer.echo * y;
+			v[i] += HAMMER.verb * y;
+			e[i] += HAMMER.echo * y;
 		}
 	}
 }
@@ -662,13 +736,13 @@ void sidec_mix(float *hl, float *hr, float *e, float *v)
 	const float all = all_();
 	if (air_dials) {
 		int i = 0;
-		while (G.pl[i].ch != 7)
+		while (G.pl[i].ch != 7 && i < MANY - 1)
 			i++;
 		const float g = G.pl[i].gain * G.dyn[i] * all, d = G.froze && !G.pl[i].pad ? 0.0f : g;
 		via(airs_mix, (const float[4]){d, d, g * G.pl[i].we, g * G.pl[i].wv}, hl, hr, e, v);
 	}
 	if (drums_busy()) {
-		const float g = G.p->kit.gain * G.kit * all;
+		const float g = KIT.gain * G.kit * KIT_SHARE * all;
 		via(drums_mix, (const float[4]){g, g, g, g}, hl, hr, e, v);
 	}
 	tiny_mix(hl, hr, e, v, we_, wv_);
@@ -680,6 +754,9 @@ static void silence(void)               /* what plays has been faded out: nothin
 {
 	air_cut();
 	drums_cut();
+#ifdef QD_OPEN
+	tex_init();
+#endif
 	for (int c = 0; c < GL_NCH; c++)
 		gl_ch_anew(c);
 }
@@ -701,6 +778,9 @@ static void take(const sc_piece *p)
 		let_all(1);
 		hold(0);
 	}
+#ifdef QD_OPEN
+	const int on_ = sidec.on && ow_on(p);
+#endif
 	silence();
 	turn_over(1, 1, was / p->level);
 	sidec.on = 1;
@@ -710,6 +790,10 @@ static void take(const sc_piece *p)
 	gl_out_side(1);                   /* (what rings on is as loud as it was: turn_over) */
 	wear(p);
 	loop(0);
+#ifdef QD_OPEN
+	if (on_)
+		ow_goes_on();
+#endif
 	vw.stop = vw.stop_to = 0;
 	vw.frozen = 0;
 	vw.side = 1;
@@ -719,6 +803,9 @@ static void take(const sc_piece *p)
 	vw.open = 15;
 	vw.entries++;
 	G.go = 0;
+#ifdef QD_OPEN
+	ow_taken();
+#endif
 	G.lead = IN;
 	G.dry = G.near = 1.0f;
 	G.hush = 0;
@@ -736,16 +823,20 @@ static void give_back(void)             /* Glag's channels, as the sequencer exp
 	for (int c = 0; c < GL_NCH; c++) {
 		gl_held(c, 0.012f, 0.5f, 0.75f, 1.5f, 4);
 		gl_held_tone(c, 1.0f, 1.0f, 1.0f);
-		gl_ch_gain(c, 1.0f);
+		gl_ch_gain(c, 0.0f);
 		gl_ch_dry(c, 1.0f);
 		gl_dials(c, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f);
 	}
+	sidec.empty = 3;                        /* (not heard until Glag has emptied them, in its next ms: drama.c) */
 	turn_over(1, 1, sidec.out);
 	gl_out_side(0);
 	pt.space[GL_SP_KIT] = 0;
 	sidec.out = 1.0f;
 	sidec.on = 0;
 	vw.side = 0;
+#ifdef QD_OPEN
+	ow_left();
+#endif
 	G.p = 0;
 	G.go = 0;
 }
@@ -776,6 +867,14 @@ static int elsewhere(void)
 static float left_(void) { return (1.0f - (float)(clock_ph >> 8) * (1.0f / 16777216.0f)) * beat_ms(); }        /* ms of this sixteenth */
 static void ms_a(void)
 {
+#ifdef QD_OPEN
+	if (ow_again() && !G.go) {              /* (from side C into a harbor without one, and on: side C again) */
+		G.next = piece_of(sea_corner());
+		G.go = OUT + 1;
+	}
+#endif
+	if (sidec.empty)
+		sidec.empty--;
 	if (sidec.moved)
 		sidec.moved--;
 	if (sidec.a < 1.0f && !G.go) {          /* back again: it comes in over two seconds */
@@ -795,6 +894,9 @@ static void ms_a(void)
 }
 static int land(int h)                  /* the sequencer again, on the next bar line */
 {
+#ifdef QD_OPEN
+	ow_land(h);
+#endif
 	give_back();
 	vw.step = (vw.step + 15u) & ~15u;
 	sidec.a = 0.4f;
@@ -839,16 +941,24 @@ int sidec_ms(void)
 		ms_a();
 		return 0;
 	}
-	if (sea.punch != G.head) {              /* the punch-ins, as drama.c has them */
+#ifdef QD_OPEN
+	ow_tex();
+#endif
+#ifdef QD_OPEN
+	const uint8_t head = sea.punch ? sea.punch : ow_head(), sliced = !sea.punch;
+#else
+	const uint8_t head = sea.punch, sliced = 0;
+#endif
+	if (head != G.head) {                   /* the punch-ins, as drama.c has them */
 		if (G.head)
 			gl_perform(G.head == 4 ? GF_HOLD_VERB : GF_HEAD, 0.0f);
-		if (sea.punch) {
-			gl_head_len(0.0f, 1.0f);
-			gl_perform(sea.punch == 4 ? GF_HOLD_VERB : GF_HEAD, sea.punch == 4 ? 1.0f : (float)sea.punch);
+		if (head) {
+			gl_head_len(sliced ? OW_SLICE : 0.0f, 1.0f);
+			gl_perform(head == 4 ? GF_HOLD_VERB : GF_HEAD, head == 4 ? 1.0f : (float)head);
 		}
-		G.head = sea.punch;
+		G.head = head;
 	}
-	const float dry = G.head ? 0.15f : 1.0f;
+	const float dry = !G.head ? 1.0f : !sliced ? 0.15f : head == 4 ? 1.0f : 0.5f;
 	G.dry = G.dry < dry - 0.0425f ? G.dry + 0.0425f : G.dry > dry + 0.0425f ? G.dry - 0.0425f : dry;
 	if (G.go && --G.go == 0) {
 		const int h = elsewhere();
@@ -862,6 +972,9 @@ int sidec_ms(void)
 		if (clock_ph < was) {
 			vw.step++;
 			tick++;
+#ifdef QD_OPEN
+			ow_step();
+#endif
 		}
 		G.frac += gl_speed;
 		if (G.frac >= 1.0f) {
@@ -875,18 +988,27 @@ int sidec_ms(void)
 				if (!G.go)
 					due_();
 				play();
+#ifdef QD_OPEN
+				ow_ms();
+#endif
 			}
 		}
 	}
 	if (G.froze && !G.hold && (float)(G.life - G.fed) > 2.0f * G.unit)
 		hold(1);
-	if (G.age++ % 20u == 0u)
+	if (G.age++ % 20u == 0u) {
+#ifdef QD_OPEN
+		ow_tick();
+#endif
 		patch();
+	}
 	const float all = all_(), near = G.froze ? 0.0f : 1.0f;
 	G.near = G.near < near - 0.03f ? G.near + 0.03f : G.near > near + 0.03f ? G.near - 0.03f : near;
-	for (int i = 0; i < G.p->n; i++) {      /* each one's level, and frozen, only what it leaves in the room */
+	for (int i = 0; i < MANY; i++) {        /* each one's level, and frozen, only what it leaves in the room */
 		const sc_player *p = &G.pl[i];
-		const float d = p->pad ? G.s[0].now * p->ref : G.s[p->move].now;
+		if (AWAY(i))
+			continue;
+		const float d = (p->pad ? NOW_OF(i, 0) * p->ref : NOW_OF(i, p->move)) * SHARE(i);
 		G.dyn[i] += ((d > 2.0f ? 2.0f : d) - G.dyn[i]) * 0.12f;
 		if (p->ch < 4) {
 			gl_ch_gain(p->ch, G.dyn[i] * all * (p->lp > 0.0f || p->hp > 0.0f ? 1.0f : p->gain));
@@ -896,8 +1018,8 @@ int sidec_ms(void)
 			tiny[p->ch - 4].dry = p->pad ? 1.0f : G.near;
 		}
 	}
-	if (G.p->kit.how == 2)
-		G.kit += (G.s[G.p->kit.move].now - G.kit) * 0.12f;
+	if (KIT.how == 2)
+		G.kit += (KIT_NOW - G.kit) * 0.12f;
 	if (vw.playing)
 		notes_ms();
 	return 0;

@@ -818,6 +818,9 @@ static void mix(float *hl, float *hr, float *e, float *v, int n)
 #ifdef QD_SIDEC
 	if (sidec.on) {
 		sidec_mix(hl, hr, e, v);
+#ifdef QD_OPEN
+		textures(hl, hr, e, v);         /* (a glue's) */
+#endif
 		return;
 	}
 	if (sidec.a < 1.0f) {                   /* on the way to side C, or back */
@@ -854,6 +857,9 @@ void tex_init(void)
 	ng = 0;
 	mute = 0;
 	had = 0;
+#ifdef QD_OPEN
+	rn.wet = busy = 0;                      /* (side C hears them too) */
+#endif
 }
 static void none(float *c) { (void)c; }
 

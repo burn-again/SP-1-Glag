@@ -369,6 +369,7 @@ void gl_space_turn(float in, float echo, float room);
 void gl_space_new(int echo, int room);
 void gl_room_begin(void);
 void gl_out_side(int plain);
+void gl_out_over(float k);
 void gl_ch_anew(int ch);
 #endif
 #endif

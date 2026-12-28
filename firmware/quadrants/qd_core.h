@@ -222,6 +222,7 @@ extern struct sidec_ {
 	uint8_t on;                     /* it has the players, and not the sequencer */
 	uint8_t at;                     /* whose piece */
 	uint8_t moved;                  /* a has: Glag's channels are to know */
+	uint8_t empty;                  /* ms until Glag has emptied its channels: side A's not heard before */
 	float a;                        /* how loud the sequencer is, 1 but on the way over */
 	float out;                      /* Glag's output, times this: a piece's level */
 } sidec;
@@ -276,6 +277,11 @@ float sea_weight(int h);                /* how much of harbor h the sliders are 
 int sea_up(void);                       /* the parts (bits) that play, a glue's texture aside */
 int sea_over(void);                     /* is it too much for the processor */
 float sea_part(int q);                  /* what a part takes */
+int open_glue(int h, int i);            /* the glue between harbor h and the one slider i leads to */
+int pad_airs(int p);                    /* the light pad (AIR_) preset p plays, or 0 */
+void tex_wear(int p);                   /* a glue's texture, on side C */
+void tex_turn(uint32_t k);              /* a step of the textures, or QD_NONE_K: a ms; on side C */
+int sidec_chord(int what, int x);       /* side C's chord: 0 its sixteenths, 1 how many are gone, 2 is note x of it */
 int drama_pause(void);                  /* the pause before the return, in sixteenths */
 int char_len(int h, int l);             /* the steps a line has in harbor h, or 0 without that part */
 int char_gate(int h);                   /* the pattern a harbor cuts its pad in, or would, */

@@ -33,7 +33,7 @@ static float sine(uint32_t p)
 
 /* ---- the trips ---- */
 /* the glue between two harbors a slider apart, by the slider and the lower of the two */
-static int glue_of(int h, int i)
+int open_glue(int h, int i)
 {
 	static const uint8_t E = O_ECHO, X = O_REMIX, S = O_SLICE, F = O_FROZEN, V = O_HELD, G = O_GRAINS, H = O_HAZE;
 	const uint8_t with[4][8] = {{S, S, E, V, X, G, E, H}, {E, S, E, H, X, S, F, G}, {V, V, H, H, F, 0, F, G}, {V, V, S, E, S, V, X, G}};
@@ -297,7 +297,7 @@ void open_step(uint32_t k)
 		bar(k);
 	open_.head = open_.hold = 0;
 	if (s == 15u) {                         /* a sixteenth early: a voice takes 45 ms to change */
-		const int m = lead(), g = glue_of(O.h, m);
+		const int m = lead(), g = open_glue(O.h, m);
 		if (O.w[m] > (open_.glue == g ? 0.68f : 0.75f) && O.t[m].n)
 			open_.glue = (uint8_t)g;
 		else

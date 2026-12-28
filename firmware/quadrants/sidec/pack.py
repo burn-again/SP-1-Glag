@@ -213,7 +213,7 @@ def main():
     data, H = bytearray(), []
     w = H.append
     w("/* made by sidec/pack.py from settings.json and notes.json.gz: not to be changed by hand */")
-    pl, rows, st = [], [], []
+    pl, rows, st, role = [], [], [], []
     for code in codes:
         P = piece(code)
         lohi = {}
@@ -228,6 +228,7 @@ def main():
         first = len(pl)
         for p in P["players"]:
             v = p["voice"]
+            role.append(p["part"])
             kind = v - AIR if p["ch"] == 7 else v - TINY if p["ch"] >= 4 else v
             pl.append("\t{%d, %d, %d, %d, %d, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s}, /* %s: %s */" % (
                 kind, p["ch"], p["poly"], p["move"], p["pad"], F(1.0 / p["ref"] if p["pad"] else 1.0), F(p["gain"]), F(p["lp"]), F(p["hp"]), F(p["tone"]), F(p["echo"]), F(p["verb"]),
@@ -244,6 +245,7 @@ def main():
         rows.append("\t{%d, %d, %d, %d, %d, %d, %d, %s, %s, %s, %s, %s,\n\t\t%s,\n\t\t%s, %s,\n\t\t{%s}}, /* %s %s */" % (
             P["h"], first, len(P["players"]), s0, len(st) - s0, P["room"], P["echo"] == 9, F(w0), F(w1), F(w2 or 1), F(w3 or 1), F(10 ** (LEVEL[code] / 20)), k, wind, ham, ", ".join(loops), code, G[code]["name"]))
     w("static const sc_player PLAYER[] = {\n%s\n};" % "\n".join(pl))
+    w("#ifdef QD_OPEN\nstatic const uint8_t ROLE[] = {%s};        /* each one's part (pack.py) */\n#endif" % ", ".join(map(str, role)))
     w("static const sc_stream STREAM[] = {\n%s\n};" % "\n".join(st))
     w("static const sc_piece PIECE[] = {\n%s\n};" % "\n".join(rows))
     open(D + "/rows.h", "w").write("\n".join(H) + "\n")

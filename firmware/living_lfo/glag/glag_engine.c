@@ -6196,6 +6196,13 @@ void gl_out_side(int plain)
 	for (int i = 0; i < 22; i++)
 		outf_h[i / 11][i % 11] = (int16_t)rvf_sat((int32_t)((float)outf_h[i / 11][i % 11] * k), 0);
 }
+/* the host's volume changes at once, and what rings on is scaled by k to be as loud as it was: so must be what the DC blocker remembers of it, or an
+ * offset in the mix is a jump */
+void gl_out_over(float k)
+{
+	for (int i = 0; i < 4; i++)
+		dc24_s[i] *= k;
+}
 static __attribute__((noinline)) void outf_bare(const int16_t *q, int16_t *p)
 {
 	int32_t h0 = RVF_TAPS(-11, 159), h1 = RVF_TAPS(-689, 2062), h2 = RVF_TAPS(-5440, 20304);

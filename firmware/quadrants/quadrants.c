@@ -185,6 +185,10 @@ int drawn_steps(const chord_def *c, int half)
 int second_steps(int chord, int to, int turn) { return drawn(turn % 7 * 32 + DRAWN[chord], turn % 7 * 32 + DRAWN[to], 20); }
 int in_chord(int note)
 {
+#ifdef QD_OPEN
+	if (sidec.on)
+		return sidec_chord(2, note);
+#endif
 	const chord_def *c = &PROG(vw.prog)[vw.chord];
 	for (int i = 0; i < 5; i++)
 		if ((note + 120 - vw.key - c->pc[i]) % 12 == 0)
@@ -481,8 +485,13 @@ int turn(int l, uint32_t k)
 		v->on[i] = lp[l].when[i] <= most ? 1 : 2;
 	return v->on[s] == 1 ? s : -1;
 }
+#ifdef QD_OPEN
+int chord_steps(void) { return sidec.on ? sidec_chord(0, 0) : (int)(sea.next - sea.from); }
+uint32_t chord_at(uint32_t k) { return sidec.on ? (uint32_t)sidec_chord(1, 0) : k - sea.from; }
+#else
 int chord_steps(void) { return (int)(sea.next - sea.from); }
 uint32_t chord_at(uint32_t k) { return k - sea.from; }
+#endif
 
 /* ---- the parts' own time (rocker.c): 2^pace of a part's steps to a sixteenth, or REST, none ---- */
 int8_t pace[QD_QUADS];
@@ -521,6 +530,23 @@ float step_ms(void)
 	static const float LONG[7] = {8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f};
 	return beat_ms() * (pace[qn] == REST ? 1.0f : LONG[pace[qn] + 3]);
 }
+#ifdef QD_OPEN
+/* a step of the textures, or (QD_NONE_K) a ms of them, from outside the parts' round (side C's crossings): the third part's dice, in the bar's own
+ * time */
+void tex_turn(uint32_t k)
+{
+	const uint8_t was = qn;
+	const int8_t p = pace[2];
+	qn = 2;
+	pace[2] = 0;
+	if (k != QD_NONE_K)
+		ps[2]->step(k);
+	else if (ps[2]->tick)
+		ps[2]->tick((uint32_t)(vw.bpm * 286331.0f * gl_speed));
+	pace[2] = p;
+	qn = was;
+}
+#endif
 /* a part whose turn it is plays something, if its lines have nothing just then */
 static void arps_lead(int home)
 {
@@ -833,6 +859,19 @@ static void wear(int q, int p)
 		pads_worn();
 	moved = 1;
 }
+#ifdef QD_OPEN
+/* the texture of a glue on side C, its lines with it */
+void tex_wear(int p)
+{
+	const uint8_t was = qn;
+	for (int l = 2 * QD_LANES; l < 3 * QD_LANES; l++)
+		off(l);
+	wear(2, p);
+	ready(2, vw.seed);
+	lines(2, vw.seed);
+	qn = was;
+}
+#endif
 void qd_init(uint32_t seed)
 {
 	static const gl_patch Z;

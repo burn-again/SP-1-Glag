@@ -35,8 +35,8 @@ void beyond_mix(int i, const float d[4][24], float *hl, float *hr, float *e, flo
 #define beyond_via(f, q, hl, hr, e, v) f(hl, hr, e, v)
 #define X8 0
 #define UNHEARD(q) 0
-#define PART_AT(q) (sidec.a)            /* (1, but on the way to side C and back) */
-#define PARTS_MOVED (sidec.moved)
+#define PART_AT(q) (sidec.empty > 1 ? 0.0f : sidec.a) /* (1, but on the way to side C and back) */
+#define PARTS_MOVED (sidec.moved || sidec.empty)
 #define DIP_AT(q) 1.0f
 #endif
 #endif
