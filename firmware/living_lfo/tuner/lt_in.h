@@ -177,9 +177,11 @@ int lt_asleep(void)
 }
 void lt_tick(void)
 {
-	lt_flush();
+	/* (a note begun in the last tick's last millisecond is still waiting: it is this tick's first, not lost) */
 	lt_evn = 0;
 	lt_base = lt_now = lt_ms_ = 0;
+	lt_p.at = 0;
+	lt_flush();
 }
 static void lt_tail0(void)
 {

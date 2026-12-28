@@ -1,6 +1,8 @@
 # Side C for the SP-1
 
-What to build from this, and in what order: `BUILD.md`. The ways between harbors: `OPEN-WATER.md`.
+What to build from this, and in what order: `BUILD.md`. The ways between harbors: `OPEN-WATER.md`. What each piece is made of, for a version that keeps changing: `RECIPES.md`.
+
+**2026-12-28:** a thirteenth tuning came in, `1010` tide. It is in `codes.txt` and `settings.json`, but not in `notes.json.gz` or the tables below. The loops there also lack some notes (`RECIPES.md`, at the end).
 
 Twelve tuned harbors of the Living LFO v23 (`codes.txt`, from the side C tuner), for Quadrants beside its own sixteen. A plan with measurements: nothing here has run on an SP-1, and it is not in the firmware yet.
 
@@ -10,7 +12,7 @@ None of the twelve uses a sound of v23's any more: every part is on a voice of G
 
 - FFWD once past x4 turns the harbor over: the same sliders, side C's piece, from the next bar line, at x1, in its own key and tempo. Side A's echo and room ring out over it. Past x4 again: side A.
 - RWD once past 1/8: the page's x8 stop (no drums, only the atmosphere). The firmware has no x8.
-- `0001`, `1010`, `1101` and `1110` have no tuning yet and stay side A only.
+- `0001`, `1101` and `1110` have no tuning yet and stay side A only. `1010` came later and is not in the test bin.
 - From side C the sliders lead to side C where there is one, and to side A where not. The rules and glues of the open water are side A's. `1001`, `1100` and `1111` have no echo: a frozen reverb or a remix there, not the echo's glues.
 
 ## What it takes
