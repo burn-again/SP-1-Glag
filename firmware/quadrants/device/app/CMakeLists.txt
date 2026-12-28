@@ -12,6 +12,11 @@ list(APPEND BOARD_ROOT ${SHELL})
 set(KCONFIG_ROOT ${SHELL}/app/Kconfig)
 set(CONF_FILE ${SHELL}/app/prj.conf)
 list(APPEND EXTRA_CONF_FILE ${CMAKE_CURRENT_SOURCE_DIR}/quadrants.conf)
+# -DQD_TOUR=1: the test firmware, which plays itself through the harbors and logs the load (src/qd_tour.h)
+option(QD_TOUR "The tour and its log" OFF)
+if(QD_TOUR)
+	list(APPEND EXTRA_CONF_FILE ${CMAKE_CURRENT_SOURCE_DIR}/tour.conf)
+endif()
 set(DTC_OVERLAY_FILE ${SHELL}/app/app.overlay)
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
@@ -37,6 +42,10 @@ target_sources(app PRIVATE
 	${S}/sp1_playrow.c
 	src/qd_dev.c
 )
+if(QD_TOUR)
+	execute_process(COMMAND git -C ${QD} rev-parse --short=7 HEAD OUTPUT_VARIABLE QD_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE)
+	target_compile_definitions(app PRIVATE QD_TOUR QD_COMMIT="${QD_COMMIT}")
+endif()
 target_include_directories(app PRIVATE ${S} ${QD} ${QD}/../living_lfo/glag)
 
 # the instrument, at -O2 (the rest stays -Os), with the options the cycle count uses

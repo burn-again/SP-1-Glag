@@ -13,6 +13,52 @@
 #include "glag_ui.h"
 #include "sp1_controls.h"
 #include "quadrants.h"
+#ifdef QD_TOUR                          /* the test firmware: the tour, and its table on the serial port (qd_tour.h) */
+#include <zephyr/drivers/uart.h>
+#include <zephyr/sys/printk.h>
+#include <app_version.h>
+#include "sp1_audio.h"
+#include "sp1_logbuf.h"
+#define TOUR_PRINTF printk
+#define TOUR_LOCK k_sched_lock          /* (the audio thread outranks this one; no interrupt touches the counts) */
+#define TOUR_UNLOCK k_sched_unlock
+#define TOUR_VERSION "Quadrants " APP_VERSION_STRING " (" QD_COMMIT ")"
+static void audio_stack(const struct k_thread *t, void *least)
+{
+	const char *n = k_thread_name_get((k_tid_t)t);
+	if (n && !strcmp(n, "audio"))
+		(void)k_thread_stack_space_get(t, (size_t *)least);
+}
+static void tour_end(void)
+{
+	struct sp1_audio_stats as;
+	size_t least = 0;
+	sp1_audio_stats(&as);
+	k_thread_foreach_unlocked(audio_stack, &least);
+	printk("; stream fail %u, restarts %u, lost %u/%u; audio stack %u B never used\n", as.write_fails, as.restarts, as.tx_lost, as.tx_rebuilt, (unsigned)least);
+}
+#include "qd_tour.h"
+/* a terminal has opened the port: after the banner and the stored log, the table */
+static void tour_port(uint32_t now)
+{
+	static const struct device *const cdc = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+	static uint32_t was, at;
+	static int soon;
+	uint32_t dtr = 0;
+	if (!device_is_ready(cdc) || uart_line_ctrl_get(cdc, UART_LINE_CTRL_DTR, &dtr))
+		return;
+	if (dtr && !was) {
+		at = now;
+		soon = 1;
+	}
+	was = dtr;
+	if (soon && now - at >= 300u && !sp1_logbuf_replaying()) {
+		soon = 0;
+		if (dtr)
+			tour_table();
+	}
+}
+#endif
 
 /* ---- main writes, audio reads ---- */
 static volatile float want_f[4];
@@ -33,6 +79,9 @@ void ll_dev_render(int16_t *b, int n, float fade)
 	for (int f = 0; f < 4; f++)
 		qd_fader(f, want_f[f]);
 	qd_buttons(want_b);
+#ifdef QD_TOUR
+	tour_audio();
+#endif
 	if (w != seen) {
 		seen = w;
 		qd_wake(want_seed);
@@ -45,6 +94,9 @@ void ll_dev_load(float load)
 {
 	static float sum, w[5], cur;
 	static int n, k;
+#ifdef QD_TOUR
+	tour_load(load);
+#endif
 	sum += load;
 	cur = load > cur ? load : cur;
 	if (++n < 500)
@@ -112,9 +164,24 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 	static uint32_t shown_at;
 	static int shown, num;
 	const uint16_t b = in->buttons;
+#ifndef QD_TOUR
 	for (int f = 0; f < 4; f++)
 		want_f[f] = in->fader[f];
-	want_b = ladder(now) | (b >> GB_FFWD & 1u ? QB_FFWD : 0u) | (b >> GB_RWD & 1u ? QB_RWD : 0u) | (b >> GB_FN & 1u ? QB_FN : 0u);
+#endif
+	uint32_t down = ladder(now) | (b >> GB_FFWD & 1u ? QB_FFWD : 0u) | (b >> GB_RWD & 1u ? QB_RWD : 0u) | (b >> GB_FN & 1u ? QB_FN : 0u);
+#ifdef QD_TOUR
+	float f[4];
+	if (entering)
+		tour_enter();
+	down = tour_tick(now, in->fader, down, f);
+	for (int i = 0; i < 4; i++)
+		want_f[i] = f[i];
+	tour_port(now);
+	sp1_logbuf_hold(true);                  /* (the table is kept here already: it would push the stored log out) */
+	tour_print();
+	sp1_logbuf_hold(false);
+#endif
+	want_b = down;
 	if (entering) {
 		entering = 0;
 		want_seed = want_seed * 1664525u + 1013904223u + (k_cycle_get_32() | 1u);

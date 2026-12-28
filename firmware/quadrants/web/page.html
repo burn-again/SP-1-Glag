@@ -235,7 +235,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
   </div>
   <div>
     <h2>Try it on the SP-1</h2>
-    <p class="note" style="margin:0 0 10px">That is 0.12: Heavy dub and Dub where Last Ferry Home and Glass Tower are here, and Bouncing and Doom strums still two harbors. Flash <b>quadrants-sp1.bin</b> at solderless.engineering in Chrome or Edge, holding T1 and T4 while you plug in USB-C.</p>
+    <p class="note" style="margin:0 0 10px">That is 0.21 too, with Heavy dub and Dub where Last Ferry Home and Glass Tower are here, and without x8, the ducking and Keep that. Flash <b>quadrants-sp1.bin</b> at solderless.engineering in Chrome or Edge, holding T1 and T4 while you plug in USB-C.</p>
     <ol>
       <li>All sliders down, then F3 up. It should drift from Room tone to Off-world.</li>
       <li>Tap T2, wait two bars, tap T2 again.</li>
@@ -574,7 +574,7 @@ const H = up(16).map((h) => { const n = (k) => pre.w.qw_harbor_number(h, k); ret
 for (const h of [9, 11]) H[h].by = up(7).map((i) => { pre.w.qw_tables(i - 3); const n = (k) => pre.w.qw_harbor_number(h, k); return { s: text(pre.w.qw_harbor(h, 1)), key: n(0), prog: n(1), bpm: n(2), bars: n(3) }; });
 pre.w.qw_tables(0);
 
-/* and the two that a second Glag plays, instead of what 0.12 has there */
+/* and the two that a second Glag plays, instead of what the SP-1 has there */
 const HA = up(16).map((h) => DESCENTS[h] ? { n: text(pre.w.qw_side_name(h, 0)), s: text(pre.w.qw_side_name(h, 1)), key: pre.w.qw_side_number(h, 0), bpm: pre.w.qw_side_number(h, 1), ...DESCENTS[h] } : null);
 /* the one of those that plays now */
 const own = () => HA[S[HARBOR]];
@@ -736,7 +736,7 @@ function draw() {
   put("bl", Math.round(S[BPM]) + " BPM"); put("pl", S[ON] ? "playing" : "stopped"); put("where", where());
   version();
   if (own()) put("cpu", `Only on this page for now: quadrants-sp1.bin still has ${own().was} here.`); else
-  put("cpu", `${it.by ? "One harbor only on this page for now: quadrants-sp1.bin still has two. " : ""}About ${S[COST].toFixed(0)} of the 57.5 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
+  put("cpu", `About ${S[COST].toFixed(0)} of the 57.5 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
   for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === S[TOSTOP]);
   const xh = S[TO] !== NONE ? S[TO] : S[HARBOR];
   put("x8t", `x8 is not a faster stop: in ${at(xh).n} it is ${x8of(xh)} Or choose another for here:`);

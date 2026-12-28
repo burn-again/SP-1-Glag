@@ -308,7 +308,7 @@ const NOTES = [
 NOTES[11] = NOTES[9];
 /* The two harbors that a second Glag plays (side.c, descents.c), by their number. sum; does, what plays; move, what the rocker does:
  * slower, faster; F, what each slider does; who plays each part, in the bright half and in the dark room; to, where it lands; was, what
- * 0.12 has there */
+ * the SP-1 has there */
 const DESCENTS = {
   6: { sum: "Glass lines that chase each other in D major. Let go, they go dark, and one lamp is left: vibes in B minor.", was: "Dub",
     does: [["Bright", "Two of Glag's Glows, its harp and slow strings, in D major at 112 BPM. It stays bright until you let it go."], ["Letting go, at 1/4", "Four bars of two pivot chords with the echo open, then twelve bars of drift, one line at a time, as the tempo sinks."], ["The dark room", "Vibes, upright, a Rhodes and a pad, in B minor at 69 BPM."]],

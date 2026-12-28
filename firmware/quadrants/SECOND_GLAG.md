@@ -1,6 +1,6 @@
 # The two harbors a second Glag plays
 
-Last Ferry Home at 0111 (number 10), where Heavy dub is in 0.12, and Glass Tower, Lamp Lit at 0110 (number 14), where Dub is. **On the
+Last Ferry Home at 0111 (number 10), where the SP-1 has Heavy dub, and Glass Tower, Lamp Lit at 0110 (number 14), where it has Dub. **On the
 page only, since 0.17.** They need a second Glag beside the instrument's own, and the SP-1 has room for one; Heavy dub and Dub are still in
 the source and in the firmware file. Nobody has listened to either here, and neither has run on an SP-1.
 

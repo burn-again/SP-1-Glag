@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.12, "Two voices"; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.21, in the firmware file and on the page; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -11,25 +11,30 @@ Notes are made, bent and played inside the instrument. No MIDI comes in or goes 
 
 Every harbor has an arp and a pad that no other has, on a voice that no other has.
 
-Nobody has heard 0.12 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
+Nobody has heard 0.21 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
 arps and drum instruments have run on one, in earlier stages.
 
-**New, on the page and in the source: 0.21.** Side B, a second set of sixteen harbors that was on trial on the page from 0.15, is out, and so is
+**New: the firmware file is 0.21.** It was 0.12 until now, so everything below that says "in the source" is new in it: Bouncing and Doom strums are one
+harbor, and the pads fade when PLAY stops. What is on the page only stays there: x8, the ducking, keeping what was heard, Last Ferry Home and Glass
+Tower. At 0111 and 0110 the SP-1 plays Heavy dub and Dub. Beside it is [a test file that tours the harbors by itself](#the-tour) and logs the load.
+0.12 is in the history, at `e8f4474`.
+
+**New in 0.21, on the page and in the source.** Side B, a second set of sixteen harbors that was on trial on the page from 0.15, is out, and so is
 the "••" double tap that turned to it. The sixteen harbors here sound as in 0.20.1, sample for sample. Side B is in the history, up to `f2bf5d6`.
 
 **0.20.1, on the page and in the source.** When PLAY stops it, [the pads fade](#controls), where they used to stay until the next start: a held
-note's end is counted in the beat's time, which stands still then. The firmware file, 0.12, still has them stay.
+note's end is counted in the beat's time, which stands still then.
 
 **0.20, on the page only.** The page [keeps what was just heard](#keep-that-and-clips), as two minutes or as loops with stems; the rocker has
 a seventh stop, [x8](#x8), which is not faster but has no drums; and there is [a ducking to try](#a-ducking-to-try). None of it is in the
 firmware, and at every other stop, with that ducking off, the page sounds as 0.19 did, sample for sample.
 
-**0.19, one harbor of two, in the source and on the page.** Bouncing (1001) and Doom strums (1011) are [one harbor](#doom-strums-bouncing), and the rocker goes from the one to the other. The firmware file is still 0.12, where they are two.
+**0.19, one harbor of two, in the source and on the page.** Bouncing (1001) and Doom strums (1011) are [one harbor](#doom-strums-bouncing), and the rocker goes from the one to the other.
 
 **0.17, on the page only.** [Two harbors are played by a second Glag](SECOND_GLAG.md), which only the page has: Last Ferry Home at 0111 in place of Heavy dub, and Glass Tower, Lamp Lit at 0110 in place of Dub, each in two versions: in full, and [one light enough for the SP-1](SECOND_GLAG.md#the-sp-1-versions). The firmware file is 0.12, with Heavy dub and Dub.
 
-**On trial, page only: 0.14 A/B/C.** In Room tone that page (the later ones play A alone) has A, 0.12 as it is; B, with [the octaves on the move](#room-tones-chords), as in 0.13; or C, the same but up an octave, a 5th or a 7th. The firmware file is still
-0.12's; the source has B and C switched off (`qd_evolve`).
+**On trial, page only: 0.14 A/B/C.** In Room tone that page (the later ones play A alone) has A, 0.12 as it is; B, with [the octaves on the move](#room-tones-chords), as in 0.13; or C, the same but up an octave, a 5th or a 7th. The source and
+the firmware play A, and have B and C switched off (`qd_evolve`).
 
 **New in 0.12,** in Room tone (0000): the hum's [two piano rolls](#room-tones-chords) play at once, as two voices, each with its own loop, envelope and wandering filter. The first swells and
 the second is struck.
@@ -509,6 +514,25 @@ points while a phrase plays, where Glag's voice cost 5.2. Off-world's reverb is 
 The image never writes to the bootloader (`check_image.py` checks this), so the same steps put
 Glag or Wakes back. Never run any eMMC format script.
 
+### The tour
+
+`device/release/test/quadrants-sp1-tour-<commit>.bin` is the same instrument, and plays itself from the moment it is on: sixteen harbors, each
+one slider from the last. In each it measures x1 (16 s), x4 (10 s) and 1/8 (12 s) with their visitors, and then the next slider resting at 50%
+(10 s); City pop has the noir band at 1/2 too. Last, all four at 50% (20 s). 1001 and 1011 are one harbor, measured at 1011. A round takes about 24
+minutes, and then it goes round again.
+
+It moves the sliders and taps RWD and FFWD, and nothing else. Touch a slider or a button (VOL aside) and it is yours at once; the tour goes on
+30 seconds after the last touch, with the place it was at. While PLAY has it stopped, it waits.
+
+Each place gives one line on the USB serial port, over that place alone:
+
+`QUAD 1110 City pop  F2 50% to Lush arps  x1  plan 49.2  avg 70.3%  max 86.1%  late 0  lean 0`
+
+`plan` is the points of the model, `avg` and `max` the share of its 2 ms a block took, `late` the blocks that took more than all of it, `lean` the
+most that sat out. The whole table comes again at the end of a round, and whenever a terminal opens the port, so it can be opened at any time.
+
+The code is `device/app/src/qd_tour.h`, built only with `-DQD_TOUR=1`. `host/tour.c` runs it on a computer.
+
 ## The CPU
 
 A point is 1% of the 64 MHz CPU on the cycle model. An SP-1 has read 1.42 to 1.46 times that. **The limits
@@ -618,7 +642,7 @@ each time (`gl_head_len`). `GL_NO_REVERSE_RAM` leaves out the reverse reverb's m
 All of it is off unless the options are defined, and the Living LFO's Glag compiles to the same machine code as
 before.
 
-Firmware: 497 KB of flash (56%), 249,580 of 262,144 B of RAM (95%).
+Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 508 KB and 250,860 B.
 
 ## Files
 
@@ -644,8 +668,9 @@ Firmware: 497 KB of flash (56%), 249,580 of 262,144 B of RAM (95%).
 | `web/quotes.py` | finds every quote in `notes.js` in its source, word for word. The requests are not in this repository, so it says how many it could not check unless it is given them |
 | `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, home staying home at 64 slider positions, loudness, every gesture, pauses and drops, mixes at three stops, every visitor coming and going, City pop down to noir and back from every part of it, both ends of the rocker in every harbor, the same moves giving the same samples |
 | `host/measure.sh` | the cycle count against the limits, about twenty minutes on 4 cores; `measure.sh OUT ends` for the rocker's ends alone, `parts` for the table's figures |
+| `host/tour.c` | the test firmware's tour on a computer: `cc -std=gnu99 -O2 -I. -I../living_lfo/glag host/tour.c *.c -lm`, without `beyond.c` and `descents.c` |
 | `host/sail.c` | a voyage as a WAV file, with what it did each second |
-| `device/app/` | the firmware's reading of the controls. The board, power, USB and audio come from `../living_lfo/device`, used in place |
+| `device/app/` | the firmware's reading of the controls, and [the tour](#the-tour). The board, power, USB and audio come from `../living_lfo/device`, used in place |
 
 ## Building the firmware
 
@@ -655,3 +680,5 @@ Set up the west workspace as `../living_lfo/device/README.md` says, then:
 west build -p always -b stem_player <this repo>/firmware/quadrants/device/app -- -DBOARD_ROOT=<this repo>/firmware/living_lfo/device
 python3 <this repo>/firmware/living_lfo/device/tools/ci/check_image.py build --name quadrants-sp1
 ```
+
+For the tour, add `-DQD_TOUR=1` to the first line.
