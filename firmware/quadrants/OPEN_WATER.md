@@ -55,16 +55,16 @@ Where a part is new to home, the groove, the echo or the room gets there before 
 
 ## Side C (`sidec_open.h`)
 
-17 ways from piece to piece, and 14 to a harbor of side A that has no piece. Side C is remembered: from such a harbor the next one that has a piece plays it.
+20 ways from piece to piece, and 12 to a harbor of side A that has no piece. Side C is remembered: from such a harbor the next one that has a piece plays it.
 
-The notes are stored, so less can be done to them than on side A:
+The notes are made up by [rules](RULES.md) that know nothing of the way, so less can be done to them than on side A:
 
 - A part both pieces have changes its instrument and goes on with home's notes.
-- A part only the next piece has plays that piece's own notes, read along at home's tempo and moved to home's chord. A new pad has three notes of home's chord.
+- A part only the next piece has plays that piece's own notes, made up along with home's at home's tempo and moved to home's chord. A new pad has three notes of home's chord.
 - One slider leads at a time. Another one's harbor waits until the first is back, or there.
 - The waves are the filter, the echo and notes an octave down. The kit is not turned, nothing goes to half speed, and lines keep their lengths.
-- The size of the room and the length of the echo stay home's.
-- On arrival the next piece goes on from where it was read to, at least 20 seconds in: some begin with a quiet stretch.
+- The size of the room and the length of the echo stay home's. From tide and monolith, whose pads never let go, the room and the echo lean late: their chords would pile up.
+- The next piece begins when the first player changes, and on arrival it goes on from where it is.
 - On the way to side A, its hammer and its textures only come on arrival.
 
 `sidec/ways.h` says how much softer each new player is, so that it is no louder than what it replaces. `host/ways.c` measures it: each player alone, on home's notes, against
@@ -89,13 +89,13 @@ On the cycle model, points as in [the CPU](README.md#the-cpu), average / worst 2
 
 | from side C | x1 | x4 |
 |---|---|---|
-| full bloom to aurora | 55 / 79 | 57 / 81 |
-| full bloom to off-world | 56 / 77 | 59 / 81 |
-| off-world to full bloom | 54 / 76 | |
-| umbrella to room tone | 56 / 68 | |
-| fog to 1101 | | 51 / 80 |
-| fog to monolith | | 49 / 80 |
+| full bloom to aurora | 58 / 76 | 52 / 74 |
+| full bloom to off-world | 56 / 82 | 55 / 75 |
+| off-world to full bloom | 49 / 73 | |
+| umbrella to lamplight | 53 / 65 | |
+| fog to off-world | | 51 / 69 |
+| tide to off-world | 45 / 54 | |
 
 These are the heaviest of those measured.
 
-RAM 253 KB of 256, flash 771 KB of 892.
+With the tour: RAM 226 KB of 256, flash 692 KB of 892.

@@ -120,6 +120,7 @@ uint32_t qd_now(void);                  /* ms since the start */
 void parts_off(void);                   /* every note of the sequencer's ends */
 void part_again(int q);                 /* a part puts its instrument on again: something else has had its channel */
 void deal_all(void);                    /* those lines at once, not over the next five ms */
+void deal_later(int on_);               /* the parts changed until 0: their lines one after another, over 20 ms */
 float exp2_(float x);
 
 /* ---- harbor.c ---- */

@@ -2,22 +2,22 @@
  * Side C's open water, included by sidec.c with QD_OPEN (OPEN_WATER.md): a slider on its way from one piece to the next, or to one of side A's harbors
  * where there is no piece.
  *
- * Home's loop goes on, with its notes, key and tempo. The players change one at a time, on a bar line, the pulled slider's own first: from then on the
- * next piece's instrument plays home's notes. A part the next piece lacks goes. One that home lacks comes with the next piece's own notes: its loop is read
- * along at home's tempo, and what it plays is moved to the nearest tone of home's chord. The middle has side A's glue. Once all four sliders are in
- * the next harbor its own loop begins (sidec.c, due_).
+ * Home goes on, with its notes, key and tempo. The players change one at a time, on a bar line, the pulled slider's own first: from then on the
+ * next piece's instrument plays home's notes. A part the next piece lacks goes. One that home lacks comes with the next piece's own notes: its rules
+ * play along from the bar the first player changes in, at home's tempo and on home's bar lines, and what they play is moved to the nearest tone of
+ * home's chord. The middle has side A's glue. Once all four sliders are in the next harbor it goes on alone from there (sidec.c, due_).
  *
  * One slider leads at a time: another's harbor waits until this one is back, or there. */
 enum { P_PAD, P_LOW, P_ARP, P_MEL, P_ANS, P_BASS, P_COMP, P_MORE, P_DRUMS, P_HATS, P_WIND, P_SIREN, P_HAMMER, PARTS_C };      /* (pack.py) */
 #define GONE 255                        /* a place without a channel: nobody plays there */
 #define WAYS 12
 #define KEPT 24                         /* notes of a bar, for the remix */
-#define OW_LAST {12, 0, 8, 5, 5, 2, 2, 0, 5, 0, 5, 5}    /* the part that is loudest in each piece at x1 */
+#define OW_LAST {12, 0, 8, 5, 5, 2, 2, 0, 5, 0, 0, 5, 5}    /* the part that is loudest in each piece at x1 */
 /* no player may be louder than the one it takes over from, on the same notes; and no new one louder than all of home less 2 dB: halves of a dB off, by
  * home, slider and way (made by host/ways.c). As the slider goes on it comes back to half of that */
 #include "sidec/ways.h"
 /* and a glue's texture is some 7 dB under what plays, by home and slider: halves of a dB, measured on the host */
-static const int8_t OW_TEX[12][4] = {{0}, {0}, {0, 3, 0, 0}, {0, 0, -18, 0}, {18, 0, 12, 0}, {0, 0, -22, 0}, {-1, 5, 12, 0}, {0, 0, 12, 0}, {0}, {0, 14, 0, 0}, {0, 0, 8, 0}, {-1, 2, 3, 2}};
+static const int8_t OW_TEX[13][4] = {{0}, {0}, {0, 3, 0, 0}, {0, 0, -18, 0}, {18, 0, 12, 0}, {0, 0, -22, 0}, {-1, 5, 12, 0}, {0, 0, 12, 0}, {0}, {0, 16, 16, 0}, {0, 14, 0, 0}, {0, 0, 8, 0}, {-1, 2, 3, 2}};
 typedef struct { int8_t h, d; uint8_t part, slot; float at; } sc_way;           /* one player's: home's and the next piece's, or -1; the place it has; where it changes */
 static struct {
 	sc_player pl[SEVEN];
@@ -44,13 +44,13 @@ static struct {
 	uint32_t ph[4], heard[12];              /* the waves; when each tone was last heard */
 	float wave[4], stir[4], was[4];
 	uint16_t ch16, chlen;                   /* sixteenths since the last chord, and how many the one before had */
-	const uint8_t *r;                       /* the next piece's loop: its next record, */
-	const sc_loop *l;
-	uint32_t wait, ms;                      /* in how many ms, and how far in that is */
-	const uint8_t *chord;                   /* the chord it is on */
-	uint8_t echo;                           /* and its echo's length */
-	float rate, frac;                       /* its ms to one of home's */
-	uint16_t skip;                          /* read through quickly at first: some pieces begin with silence */
+	uint8_t on;                             /* the next piece's rules (G.set's other set): 1 its first ms is read, 2 they play along */
+	uint32_t ms;                            /* how far in they are */
+	float bpm, unit, bar_at;                /* their sixteenths a minute, their bar and where it began, as G has them */
+	struct { uint8_t who, n, vel, key[5]; } chord;  /* the chord they are on */
+	uint8_t echo;                           /* and their echo's length */
+	float rate, even_, frac;                /* their ms to one of home's; and a little more or less, so that the bar lines meet */
+	uint8_t skip;                           /* read, and not played */
 	struct { float now, step, to; uint32_t left; } two_[STREAMS];
 	struct { uint16_t t, ms; uint8_t who, note, vel; } kept[2][KEPT];
 	uint8_t have[2], cut[8];
@@ -75,15 +75,23 @@ static struct {
 
 static const float C_GLUES[8] = {0, 0, 0, 1.4f, 4.0f, 5.3f, 7.0f, 7.5f};
 static void end_(held *h);
-static void put(int who, int note, int vel, int left, int chord);
+static void put(int who, int note, int vel, int left, int chord, int no, int wait);
 static void dress(int i);
 static void hit(int b, float vel);
-static int record(void);
+static void let_(int who, int no);
+static void second_(int h);
+static void tempo_(int stop, float bpm);
+static void ow_rate(void);
+static float all_(void);
+static uint32_t byte_(void);
 static uint32_t many(void);
 static uint32_t two(void);
-static float value(const sc_piece *p, int s);
+static float value(int s);
+static float bpm_(void);
+static float unit_(float bpm);
+static void moves(float to_, float *now, float *step, float *to, uint32_t *left);
+static int rd_;
 static const sc_piece *piece_of(int h);
-static void ow_loop(void);
 static float ow_cost(void)
 {
 	const float a = TAKES[G.p - PIECE], b = W.d ? TAKES[W.d - PIECE] : 45.0f;
@@ -108,8 +116,9 @@ static void ow_space(float g[3], float *size, float *tail, float *level)
 {
 	(void)size;
 	const float most = g[1] > 0.88f ? g[1] : 0.88f;         /* (it swells no further) */
-	if (W.to != NO) {
-		const float x = W.p[W.lead];
+	if (W.to != NO && (!W.d || W.on)) {
+		const int late_ = G.p->h == 10 || G.p->h == 8;          /* (pads that never let go: they would pile up in a bigger room) */
+		const float x = W.p[W.lead] * (late_ ? W.p[W.lead] * W.p[W.lead] : 1.0f);
 		const sc_piece *d = W.d;
 		const float e = !d ? 0.45f : d->no_echo ? 0.0f : clamp01(clamp01(0.15f + 0.9f * W.two_[16].now + 0.4f * (W.two_[17].now - 0.5f)) + d->echo);
 		g[1] += (e - g[1]) * x;
@@ -122,8 +131,9 @@ static void ow_space(float g[3], float *size, float *tail, float *level)
 			*tail += (d->tail - *tail) * x;
 			*level += ((small ? 1.0f + d->verb * (1.0f / 0.6f) : 1.0f) - *level) * x;
 		}
-		g[1] += 0.15f * W.wave[3] - 0.12f * W.wave[0];
 	}
+	if (W.to != NO)
+		g[1] += 0.15f * W.wave[3] - 0.12f * W.wave[0];
 	g[1] += 0.20f * W.much[O_ECHO] + 0.08f * W.much[O_SLICE];
 	g[1] = g[1] > most ? most : g[1] < 0.0f ? 0.0f : g[1];
 }
@@ -156,6 +166,8 @@ static int channel(int kind, int own)
 }
 static int could(const sc_way *w)       /* is there a channel for whom it is to be? */
 {
+	if (w->d >= 0 && w->h < 0 && W.d && W.on < 2)   /* (it plays the next piece's own notes: they are to be there) */
+		return 0;
 	if (w->part >= P_DRUMS || w->d < 0 || (W.away & (1u << (w - W.w))))
 		return 1;
 	return channel(next_(w->d)->ch, w->h >= 0 ? w->h : -1) != GONE;
@@ -228,6 +240,7 @@ static void alone(void)                 /* no way to anywhere */
 	W.away = W.sit = 0;
 	W.glue = W.head = W.tape = 0;
 	W.d = 0;
+	W.on = 0;
 	for (int i = 0; i < SEVEN + 3; i++)
 		W.share[i] = W.rest[i] = W.x[i] = 1.0f;
 	W.two = W.even = W.kit_two = W.wind_two = 0;
@@ -266,13 +279,11 @@ static void ow_left(void)
 		W.much[g] = 0.0f;
 }
 static void ow_land(int h) { W.again = piece_of(h) == 0; }
-/* side A, in a harbor that has no side C, and the sliders are where there is one: in the bar's last sixteenth */
+/* side A, in a harbor that has no side C, and the sliders are where there is one: that one, or -1 */
 static int ow_again(void)
 {
-	if (!W.again || !vw.playing || vw.step % 16u || !vw.step || drama_waits())
-		return 0;
-	const int c = sea_corner();
-	return c >= 0 && c != chr.now && piece_of(c) && (1.0f - (float)(clock_ph >> 8) * (1.0f / 16777216.0f)) * beat_ms() <= (float)(OUT + IN);
+	const int c = W.again ? sea_corner() : -1;
+	return c >= 0 && c != chr.now && piece_of(c) ? c : -1;
 }
 
 /* ---- the way to another ---- */
@@ -354,8 +365,12 @@ static void begin_way(int i)
 	for (int a = 0; a < W.ways; a++)
 		W.w[a].at = W.ways < 2 ? 0.5f : 0.38f + 0.48f * (float)a / (float)(W.ways - 1);
 	W.away = 0;
-	W.r = 0;
-	ow_loop();
+	W.s = 255;
+	W.q = -1;
+	W.ch16 = 0;
+	W.on = 0;
+	if (W.d)
+		second_(to);
 }
 /* way a's player changes hands: to the next piece's, or back to home's */
 static void turn_(int a)
@@ -426,31 +441,7 @@ static void turn_(int a)
 		W.even |= (uint16_t)(1u << w->slot);
 }
 
-/* ---- the next piece's loop, read along ---- */
-static void ow_loop(void)               /* from its beginning, at the rocker's stop */
-{
-	W.s = 255;
-	W.q = -1;
-	W.ch16 = 0;
-	if (W.to == NO || !W.d)
-		return;
-	const uint8_t *const was = G.r;
-	W.l = &W.d->loop[vw.stop + 3];
-	G.r = side_notes + W.l->at;
-	W.wait = many();
-	W.r = G.r;
-	G.r = was;
-	W.ms = 0;
-	W.chord = 0;
-	W.echo = W.l->echo;
-	float unit = 240000.0f / W.l->grid;
-	while (unit > 4000.0f)
-		unit *= 0.5f;
-	W.rate = unit / G.unit;
-	W.skip = 1000;                          /* (20 s of it) */
-	for (int i = 0; i < STREAMS; i++)
-		W.two_[i].left = 0;
-}
+/* ---- the next piece's rules, playing along ---- */
 static int tones(uint16_t *m)           /* home's chord; or what it has played in the last twelve seconds */
 {
 	int n = 0;
@@ -490,42 +481,53 @@ static int own_(int part)               /* does the next piece's drum, wind or h
 			return 1;
 	return 0;
 }
-static int next_record(void)                 /* one record of it. 0: its end */
+static void next_record(void)                 /* one record of theirs */
 {
-	const int b = *G.r++;
+	const int b = (int)byte_(), x = b & 31;
 	switch (b >> 5) {
-	case 0: {                               /* a note */
-		const int note = G.r[0], vel = G.r[1], slot = there(b & 31);
-		G.r += 2;
-		const int ms = (int)((float)many() / W.rate), k = slot < 0 || W.skip ? -1 : nearest(note);
+	case R_NOTE: {
+		const int note = (int)byte_(), vel = (int)byte_(), no = (int)byte_(), wait = (int)((float)many() / W.rate), ms = (int)((float)many() / W.rate);
+		const int slot = there(x), k = slot < 0 || W.skip ? -1 : nearest(note);
 		if (k > 0)
-			put(slot, k, vel, ms < 25 ? 25 : ms, 0);
+			put(slot, k, vel, ms < 25 ? 25 : ms, 0, no, wait);
 		break;
 	}
-	case 1: {                               /* a hit */
+	case R_LET: {
+		const int no = (int)byte_(), slot = there(x);
+		if (slot >= 0)
+			let_(slot, no);
+		break;
+	}
+	case R_HIT: {
 		const float v = (float)two() * (1.0f / 4095.0f);
 		if (!W.skip && !G.froze && own_(P_DRUMS))
-			hit(b, v);
+			hit(x, v);
 		break;
 	}
-	case 2: {                               /* a chord */
-		const int slot = there(b & 15), n = G.r[0], vel = G.r[1];
-		const uint8_t *k = G.r + 2;
-		W.chord = G.r - 1;
-		G.r += 2 + n;
+	case R_CHORD: {
+		const int slot = there(x);
+		W.chord.who = (uint8_t)x;
+		W.chord.n = (uint8_t)byte_();
+		W.chord.vel = (uint8_t)byte_();
+		for (int j = 0; j < W.chord.n; j++) {
+			const uint8_t k = (uint8_t)byte_();
+			if (j < 5)
+				W.chord.key[j] = k;
+		}
+		W.chord.n = W.chord.n > 5 ? 5 : W.chord.n;
 		if (slot < 0 || W.skip)
 			break;
 		for (int i = 0; i < MOST; i++)
 			if (H[i].on && H[i].who == slot)
 				end_(&H[i]);
-		for (int j = 0; j < n; j++) {
-			const int x = nearest(k[j]);
-			if (x > 0)
-				put(slot, x, vel, 90000, 0);
+		for (int j = 0; j < W.chord.n; j++) {
+			const int k = nearest(W.chord.key[j]);
+			if (k > 0)
+				put(slot, k, W.chord.vel, 90000, 0, 0, 0);
 		}
 		break;
 	}
-	case 3: {                               /* the hammer */
+	case R_KNOCK: {
 		const float hz = (float)two() * (1.0f / 16.0f), v = (float)two() * (1.0f / 4095.0f);
 		if (W.skip || G.froze || !own_(P_HAMMER))
 			break;
@@ -536,46 +538,43 @@ static int next_record(void)                 /* one record of it. 0: its end */
 		X.vel = v;
 		break;
 	}
-	case 4: {
-		const int s = b & 31;
-		const uint32_t ms = 10u * many();
-		W.two_[s].to = value(W.d, s);
-		W.two_[s].left = ms;
-		W.two_[s].step = (W.two_[s].to - W.two_[s].now) / (float)(ms ? ms : 1u);
+	case R_MOVE:
+		moves(value(x), &W.two_[x].now, &W.two_[x].step, &W.two_[x].to, &W.two_[x].left);
 		break;
-	}
-	case 5:
-		W.two_[b & 31].now = value(W.d, b & 31);
-		W.two_[b & 31].left = 0;
-		break;
-	case 6:
-		if (b & 16)
-			W.echo = b & 15;
+	case R_SET:
+		W.two_[x].now = value(x);
+		W.two_[x].left = 0;
 		break;
 	default:
-		return 0;
-	}
-	return 1;
-}
-static void second_records(void)
-{
-	const uint8_t *const was = G.r;
-	G.r = W.r;
-	while (!W.wait) {
-		if (!next_record()) {
-			G.r = side_notes + W.l->at;
-			W.ms = 0;
-			W.echo = W.l->echo;
+		if (x & 16)
+			W.echo = (uint8_t)(x & 15);
+		else if (x == 2) {
+			(void)byte_();
+			W.bpm = bpm_();
+			W.unit = unit_(W.bpm);
+			ow_rate();
+		} else if (x == 1) {            /* a bar of theirs begins: how far is home's? It is made up for in the next one */
+			const float into = (float)G.ms - G.bar, off = into > 0.5f * G.unit ? into - G.unit : into;
+			W.bar_at = (float)rules_when(rd_);
+			W.even_ = W.skip ? 1.0f : 1.0f + clampf_(off / G.unit, -0.1f, 0.1f);
 		}
-		W.wait = many();
+		break;
 	}
-	W.r = G.r;
-	G.r = was;
+}
+static void ow_rate(void) { W.rate = W.on && W.unit > 0.0f ? W.unit / G.unit : 1.0f; }
+static void second_records(void)        /* what there is at this ms of theirs */
+{
+	rd_ = G.set ^ 1;
+	while (rules_due(rd_, W.ms))
+		next_record();
 }
 static void second_ms(void)
 {
+	if (W.ms >= rules_upto(G.set ^ 1)) {
+		G.late++;
+		return;
+	}
 	second_records();
-	W.wait--;
 	W.ms++;
 	for (int s = 0; s < STREAMS; s++)
 		if (W.two_[s].left) {
@@ -584,65 +583,59 @@ static void second_ms(void)
 				W.two_[s].now = W.two_[s].to;
 		}
 }
-/* The next piece is home: it goes on where it was read to, from its next bar, not from its loop's start, which with some is silence for many
- * seconds. Before the players change: 1, and it is read on to there (at another stop than x1, where it begins, from 20 s in) */
+static void second_to(float ms)         /* on to there, unheard */
+{
+	const uint32_t upto = rules_upto(G.set ^ 1), to = (uint32_t)(ms + 0.5f) < upto ? (uint32_t)(ms + 0.5f) : upto;
+	if (to <= W.ms)
+		return;
+	W.skip = 1;
+	W.ms = to - 1u;
+	second_records();
+	W.ms = to;
+	W.skip = 0;
+	for (int s = 0; s < STREAMS; s++)
+		if (W.two_[s].left) {
+			W.two_[s].now = W.two_[s].to;
+			W.two_[s].left = 0;
+		}
+}
+static void second_begins(void)         /* their beginning is there: the levels and the room as they are at first */
+{
+	W.on = 1;
+	W.ms = 0;
+	W.frac = 0.0f;
+	W.even_ = W.rate = 1.0f;
+	W.bar_at = 0.0f;
+	W.chord.n = 0;
+	for (int i = 0; i < STREAMS; i++)
+		W.two_[i].left = 0;
+	W.skip = 1;
+	second_records();
+	W.skip = 0;
+}
+/* The next piece is home: it goes on where it is, from its next bar line, which is home's. Before the players change: 1, and it is there */
 static int ow_on(const sc_piece *p)
 {
-	if (W.to != p->h || W.d != p || !W.l)
+	if (W.to != p->h || W.d != p || W.on < 2)
 		return 0;
-	uint32_t in = W.ms;
-	if (W.l != &p->loop[3]) {
-		const uint8_t *const was = G.r;
-		W.l = &p->loop[3];
-		G.r = side_notes + W.l->at;
-		W.wait = many();
-		W.r = G.r;
-		G.r = was;
-		W.ms = 0;
-		W.chord = 0;
-		W.echo = W.l->echo;
-		in = 20000;
-	} else if (in < 20000u)
-		in = 20000;
-	float unit = 240000.0f / W.l->grid;
-	while (unit > 4000.0f)
-		unit *= 0.5f;
-	const uint32_t to = (uint32_t)(unit * (float)(int)((float)in / unit + 0.999f));
-	W.skip = 1;
-	while (W.ms < to) {
-		const uint32_t before = W.ms;
-		second_records();
-		if (W.ms < before)              /* (it is round: from there) */
-			break;
-		const uint32_t k = W.wait < to - W.ms ? W.wait : to - W.ms;
-		W.wait -= k;
-		W.ms += k;
-		for (int s = 0; s < STREAMS; s++)
-			if (W.two_[s].left > k) {
-				W.two_[s].now += W.two_[s].step * (float)k;
-				W.two_[s].left -= k;
-			} else if (W.two_[s].left) {
-				W.two_[s].now = W.two_[s].to;
-				W.two_[s].left = 0;
-			}
-	}
+	const float into = (float)W.ms - W.bar_at;
+	if (into > 0.25f * W.unit)
+		second_to(W.bar_at + W.unit);
 	return 1;
 }
 /* and after */
 static void ow_goes_on(void)
 {
 	G.ms = W.ms;
-	G.at = (float)W.ms + G.unit;
+	G.bar = (float)W.ms - W.bar_at > 0.25f * W.unit ? (float)W.ms : W.bar_at;
+	tempo_(G.want, W.bpm);
+	G.at = G.bar + G.unit;
 	G.echo = W.echo;
 	memcpy(G.s, W.two_, sizeof G.s);
-	if (W.chord) {
-		G.r = W.chord;
-		record();
-	}
-	G.r = W.r;
-	G.wait = W.wait;
+	for (int j = 0; j < W.chord.n; j++)
+		put(W.chord.who, W.chord.key[j], W.chord.vel, 1 << 28, 1, 0, 0);
 }
-/* side A's have no loop: the lines their presets have there, on home's chord */
+/* side A's have no rules: the lines their presets have there, on home's chord */
 static void lines(uint32_t k)
 {
 	const uint8_t *in = qd_harbor_at(W.to)->inst;
@@ -668,27 +661,25 @@ static void lines(uint32_t k)
 				continue;
 			for (uint32_t up = 1u + (s * 5u + (uint32_t)l * 2u) % 4u; up && note < 84; )
 				up -= (m >> (++note % 12)) & 1;
-			put(slot, note, (int)(100.0f * d->vel), (int)(st * (float)(d->div * d->gate) * (1.0f / 16.0f)) + 40, 0);
+			put(slot, note, (int)(100.0f * d->vel), (int)(st * (float)(d->div * d->gate) * (1.0f / 16.0f)) + 40, 0, 0, 0);
 		}
 	}
 }
 
 /* ---- home's notes as they come ---- */
-static void ow_chord(const uint8_t *k, int n)
+static void ow_chord(void)
 {
-	(void)k;
-	(void)n;
 	W.chlen = W.ch16 < 16 ? 16 : W.ch16 > 128 ? 64 : W.ch16;
 	W.ch16 = 0;
 }
 static int eighth(int *t)               /* of home's bar, and the ms into it */
 {
-	const int e = (int)(G.unit * 0.125f), ms = (int)((float)G.ms - (G.at - G.unit)), x = ms / (e ? e : 1);
+	const int e = (int)(G.unit * 0.125f), ms = (int)((float)G.ms - G.bar), x = ms / (e ? e : 1);
 	*t = x > 7 ? ms - 7 * e : ms - x * e;
 	return x < 0 ? 0 : x > 7 ? 7 : x;
 }
-/* a note (who 255: a hit) of home's loop. 1: this eighth is another one's in the remix */
-static int ow_note(int who, int note, int vel, int ms)
+/* a note (who 255: a hit) of home's. 1: this eighth is another one's in the remix */
+static int ow_note(int who, int note, int vel, int ms, int no, int wait)
 {
 	int t;
 	const int e = eighth(&t);
@@ -709,7 +700,7 @@ static int ow_note(int who, int note, int vel, int ms)
 		return 1;
 	/* F1 near its middle: they fall an octave and come back */
 	if (who != 255 && notes_(W.part[who]) && W.wave[0] < -0.45f && note >= 50) {
-		put(who, note - 12, vel, ms, 0);
+		put(who, note - 12, vel, ms, 0, no, wait);
 		return 1;
 	}
 	return 0;
@@ -723,7 +714,7 @@ static void remix_ms(void)
 	for (int i = 0; i < W.have[b]; i++)
 		if (W.kept[b][i].t == of * 8192 + t) {
 			if (W.kept[b][i].who != 255)
-				put(W.kept[b][i].who, W.kept[b][i].note, W.kept[b][i].vel, W.kept[b][i].ms, 0);
+				put(W.kept[b][i].who, W.kept[b][i].note, W.kept[b][i].vel, W.kept[b][i].ms, 0, 0, 0);
 			else if (!G.froze)
 				hit(W.kept[b][i].note, (float)W.kept[b][i].vel * (1.0f / 255.0f));
 		}
@@ -787,7 +778,7 @@ static void caught(void)
 		}
 		for (int note = 52, last = 0; fresh && !n && note < 76 && last < 3; note++)
 			if ((m >> (note % 12)) & 1) {
-				put(i, note, 80, 1 << 27, 0);
+				put(i, note, 80, 1 << 27, 0, 0, 0);
 				last++;
 				note += 2;
 			}
@@ -813,6 +804,11 @@ static void bar_(void)
 	for (int a = 0; a < W.ways && W.q < 0; a++)
 		if (wants(a) != ((W.away >> a) & 1) && could(&W.w[a]))
 			W.q = (int8_t)a;
+	if (W.q >= 0 && W.on == 1 && rules_ready(G.set ^ 1)) {    /* the first change: they play along from here, from their first bar line */
+		second_to((float)rules_first_bar(G.set ^ 1));
+		W.on = 2;
+		ow_rate();
+	}
 	caught();
 	/* the glue: side A's for that slider, but where there is no echo */
 	const float m = W.mid[W.lead];
@@ -844,7 +840,7 @@ static void ow_ms(void)
 		sidec.out = __builtin_fabsf(sidec.out - all) < 1e-4f * all ? all : sidec.out + (all - sidec.out) * 0.01f;
 	if (W.to == NO && !W.tape)
 		return;
-	const float into = (float)G.ms - (G.at - G.unit), st = G.unit * (1.0f / 16.0f);
+	const float into = (float)G.ms - G.bar, st = G.unit * (1.0f / 16.0f);
 	const int s = (int)(into / st);
 	if (s != W.s && s < 16) {
 		if (s == 0 || W.s == 255) {
@@ -868,10 +864,12 @@ static void ow_ms(void)
 	}
 	if (W.to == NO)
 		return;
-	if (W.d) {
-		if (W.skip)
-			W.skip--;
-		W.frac += W.skip ? 20.0f : W.rate;
+	if (W.on && G.second != W.to)           /* (the sliders are somewhere else at once: the other rules are for that) */
+		W.on = 0;
+	if (W.d && !W.on && G.second == W.to && rules_there(G.set ^ 1))
+		second_begins();
+	if (W.on > 1) {
+		W.frac += W.rate * W.even_;
 		while (W.frac >= 1.0f) {
 			W.frac -= 1.0f;
 			second_ms();
@@ -929,7 +927,6 @@ int sidec_chord(int what, int x)
 	uint16_t m;
 	return tones(&m) && ((m >> (x % 12)) & 1);
 }
-static float all_(void);
 static void ow_tex(void)
 {
 	if (!W.tape)
@@ -968,6 +965,10 @@ static void ow_tick(void)
 	/* a way that is over: back home, with every player home's */
 	if (W.to != NO && W.p[W.lead] <= 0.0f && !W.away && W.q < 0) {
 		const uint8_t tape = W.tape;
+		if (W.on > 1 || G.second != W.to) {     /* (they have moved on: next time from the beginning again) */
+			G.second = NO;
+			rules_rest(G.set ^ 1);
+		}
 		alone();
 		W.n = G.p->n;
 		W.tape = tape;

@@ -286,7 +286,7 @@ static uint32_t one_line(int l, uint32_t more)
 	return more;
 }
 /* a quadrant's three lines, all at once; or a ms each, for a part that changes while the others play */
-static struct { uint8_t at, q; uint32_t more; } deal;
+static struct { uint8_t at, q, later, wait; uint32_t more; } deal;       /* (wait: the parts whose turn is still to come) */
 static void lines(int q, uint32_t seed_)
 {
 	qn = (uint8_t)q;
@@ -295,6 +295,12 @@ static void lines(int q, uint32_t seed_)
 		more = one_line(l, more);
 	if (ps[q]->rolled)
 		ps[q]->rolled();
+}
+static void deal_from(int q)
+{
+	deal.q = (uint8_t)q;
+	deal.more = vw.seed * 2654435761u + (uint32_t)q;
+	deal.at = 1;
 }
 static void deal_one(void)
 {
@@ -308,8 +314,17 @@ static void deal_one(void)
 	} else
 		part_notes(qn);
 	deal.at = deal.at < QD_LANES + 2 ? deal.at + 1 : 0;
+	if (!deal.at && deal.wait) {
+		int q = 0;
+		while (!(deal.wait >> q & 1u))
+			q++;
+		deal.wait &= (uint8_t)~(1u << q);
+		deal_from(q);
+	}
 	qn = was;
 }
+/* from here on the parts' lines wait for each other, a ms each: for when nothing plays yet; until deal_later(0) */
+void deal_later(int on_) { deal.later = (uint8_t)on_; }
 void deal_all(void)
 {
 	while (deal.at)
@@ -337,7 +352,7 @@ static void ready(int q, uint32_t seed)
 static void roll(uint32_t seed)
 {
 	vw.seed = seed;
-	deal.at = 0;
+	deal.at = deal.wait = 0;
 	for (int q = 0; q < QD_QUADS; q++) {
 		ready(q, seed);
 		lines(q, seed);
@@ -986,16 +1001,18 @@ int swap_to(int q, int p)
 {
 	if (p >= COUNT[q] || p == vw.preset[q])
 		return 0;
-	deal_all();
+	if (!deal.later)
+		deal_all();
 	for (int l = q * QD_LANES; l < (q + 1) * QD_LANES; l++)
 		off(l);
 	wear(q, p);
 	const uint8_t was = qn;
 	ready(q, vw.seed);
 	qn = was;
-	deal.q = (uint8_t)q;
-	deal.more = vw.seed * 2654435761u + (uint32_t)q;
-	deal.at = 1;                            /* (its lines in the next five ms, while it is hushed) */
+	if (deal.at)                            /* (its lines in the next five ms, while it is hushed) */
+		deal.wait |= (uint8_t)(1u << q);
+	else
+		deal_from(q);
 	hush[q] = 45;                           /* Glag fades the old voice out over 30 ms */
 	rest_[q] = 1;
 	return 1;

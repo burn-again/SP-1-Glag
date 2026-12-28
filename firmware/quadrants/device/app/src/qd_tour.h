@@ -11,9 +11,9 @@
  * side C's twelve pieces, each at x1, x4, 1/8 and frozen, turned over to and back again. Last side A, at x1 and frozen,
  * and the two places between harbors where the higher limit lets more play.
  *
- * With QD_OPEN there are five: the third is side A's harbors alone; the fourth every way from one harbor to the next, on
- * both sides, at 25, 50 and 75 %, with its glue; the fifth all four sliders in the middle, fast sweeps, the build and the
- * punch-ins.
+ * With QD_OPEN there are five: side C's thirteen at x1, gone to one from the other; at x4 and 1/8, turned over to; three places
+ * on side A, whose sine table is in flash now; the trip on which both of Glag's string blocks sound; and five trips on side C,
+ * at 25, 50 and 75 %, with their glue. A line's "way max" is the worst block on the way to it: turning over, and arriving.
  *
  * After each part, its table. T4 marks the place that is playing, and the tour goes on. A hand on a slider or another
  * button (VOL aside) has the instrument at once, as if there were no tour; that goes on 30 s after the last touch, with
@@ -34,7 +34,11 @@ static const uint8_t TOUR_AT[16] = {0, 1, 3, 2, 6, 7, 5, 4, 12, 13, 15, 14, 10, 
 static const struct { const char *name; int8_t stop; uint16_t secs, settle, most; } TOUR_KIND[TOUR_KINDS] = {
 	{"x1", 0, 12, 1500, 60}, {"x4", 2, 10, 500, 40}, {"1/8", -3, 8, 500, 60}, {"frozen", -4, 8, 6000, 60}, {"x1", 0, 10, 3000, 60}, {"x1", 0, 20, 4000, 60},
 	{"x1", 0, 5, 4000, 30}, {"x1", 0, 5, 2500, 30}, {"x1", 0, 5, 2500, 30}, {"x1", 0, 16, 1500, 30}, {"x1", 0, 16, 1500, 30}, {"x1", 0, 16, 1500, 30}};
-#define TOUR_LONG 30u                   /* s: the hard places */
+#ifdef QD_OPEN
+#define TOUR_LONG 20u                   /* s: the first part's places */
+#else
+#define TOUR_LONG 30u
+#endif
 /* the steps, part by part: where, how (TK_), and side C or not. (1001 and 1011 are one harbor on side A, measured at 1011) */
 #define TA(h, k) {h, TK_##k, 0, 0}
 #define TC(h, k) {h, TK_##k, 1, 0}
@@ -43,34 +47,35 @@ static const struct { const char *name; int8_t stop; uint16_t secs, settle, most
 #ifdef QD_OPEN
 /* a slider's way out of a harbor, F1 to F4 */
 #define TW(h, side, f) {h, TK_Q25, side, f}, {h, TK_Q50, side, f}, {h, TK_Q75, side, f}
-#define TW4(h, side) TW(h, side, 1), TW(h, side, 2), TW(h, side, 3), TW(h, side, 4)
+#define TC2(h) TC(h, X4), TC(h, EIGHTH)
 #endif
 static const struct { uint8_t h, kind, side, f; } TOUR_STEP[] = {
+#ifdef QD_OPEN
+	TC(0, X1), TC(3, X1), TC(2, X1), TC(6, X1), TC(7, X1), TC(5, X1), TC(4, X1), TC(12, X1), TC(15, X1), TC(10, X1), TC(11, X1), TC(9, X1), TC(8, X1),
+	TC2(0), TC2(3), TC2(2), TC2(6), TC2(7), TC2(5), TC2(4), TC2(12), TC2(15), TC2(10), TC2(11), TC2(9), TC2(8),
+	TA(4, X1), TA(15, X1), TA(15, X4), TW(11, 0, 4),
+	TW(15, 1, 1), TW(11, 1, 2), TW(4, 1, 2), TW(10, 1, 4), TW(9, 1, 3)};
+#else
 	TC(4, X1), TC(4, X4), TC(15, X1), TC(15, X4), TC(9, X1), TC(9, X4), TC(8, X1), TC(8, X4), TA(0, EIGHTH), TA(14, X4), TA(15, X4), TA(10, X4),
 	TC4(0), TC4(3), TC4(2), TC4(6), TC4(7), TC4(5), TC4(4), TC4(12), TC4(15), TC4(11), TC4(9), TC4(8),
-#ifdef QD_OPEN
-	TA2(0), TA2(1), TA2(3), TA2(2), TA2(6), TA2(7), TA2(5), TA2(4), TA2(12), TA2(13), TA2(15), TA2(14), TA2(10), TA2(11), TA2(8),
-	/* (from eight harbors each way there is; 1001 and 1011 are one) */
-	TW4(0, 0), TW4(3, 0), TW4(6, 0), TW4(5, 0), TW4(12, 0), TW4(15, 0), TW4(10, 0), TW(9, 0, 1), TW(9, 0, 2), TW(9, 0, 4),
-	TW4(9, 1), TW(8, 1, 3), TW(11, 1, 4), TW4(15, 1), TW4(12, 1), TW4(5, 1), TW4(6, 1), TW(2, 1, 1), TW4(3, 1), TW4(0, 1),
-	TC(4, MIDDLE), TC(4, SWEEP), TC(4, PUNCH), TC(15, MIDDLE), TC(15, SWEEP), TA(15, MIDDLE), TA(15, SWEEP), TA(15, BUILD), TA(15, PUNCH), TA(8, MIDDLE)};
-#else
 	TA2(0), TA2(1), TA2(3), TA2(2), TA2(6), TA2(7), TA2(5), TA2(4), TA2(12), TA2(13), TA2(15), TA2(14), TA2(10), TA(10, WAY), TA2(11), TA2(8), TA(8, MIDDLE)};
 #endif
 #define TOUR_ROWS ((int)(sizeof TOUR_STEP / sizeof *TOUR_STEP))
 #ifdef QD_OPEN
 #define TOUR_PARTS 5
-static const uint16_t TOUR_PART[TOUR_PARTS + 1] = {0, 12, 60, 90, 276, TOUR_ROWS};
-_Static_assert(sizeof TOUR_STEP / sizeof *TOUR_STEP == 286, "the tour's parts");
+static const uint16_t TOUR_PART[TOUR_PARTS + 1] = {0, 13, 39, 42, 45, TOUR_ROWS};
+static const uint8_t TOUR_STAYS[TOUR_PARTS] = {1, 0, 0, 0, 1};    /* from one piece of side C's to the next, not by way of side A */
+_Static_assert(sizeof TOUR_STEP / sizeof *TOUR_STEP == 60, "the tour's parts");
 static const char *const TOUR_GLUE[8] = {"", "echo swell", "remix", "echo slice", "frozen chord", "held reverb", "grains", "tape haze"};
 #else
 #define TOUR_PARTS 3
 static const uint16_t TOUR_PART[TOUR_PARTS + 1] = {0, 12, 60, TOUR_ROWS};
+static const uint8_t TOUR_STAYS[TOUR_PARTS] = {1, 0, 0};
 #endif
-static const char *const TOUR_PIECE[16] = {"room tone", "", "wind", "Geiger", "umbrella", "dripping", "glass", "aurora", "monolith", "fog", "", "off-world", "lamplight", "", "", "full bloom"};
+static const char *const TOUR_PIECE[16] = {"room tone", "", "wind", "Geiger", "umbrella", "dripping", "glass", "aurora", "monolith", "fog", "tide", "off-world", "lamplight", "", "", "full bloom"};
 
 typedef struct {
-	uint16_t plan, avg, worst;      /* tenths */
+	uint16_t plan, avg, worst, way; /* tenths; way: the worst on the way there */
 	uint8_t late, marks;            /* (255: as many or more) */
 	uint8_t done : 1, lean : 3, guest : 1, noir : 3;        /* done 0: not measured yet */
 #ifdef QD_OPEN
@@ -90,6 +95,7 @@ static struct {
 	int16_t print;                  /* the table's next line, or -1; */
 	int16_t from, to;               /* the lines it has */
 	uint8_t gap, marks, t4;
+	uint16_t way;
 	/* a hand */
 	float avg[4], ref[4];
 	uint8_t away[4], warm;
@@ -175,8 +181,8 @@ static void tour_line(int r)
 		strcpy(way, "the build");
 	else if (k == TK_PUNCH)
 		strcpy(way, "the punch-ins");
-	TOUR_PRINTF("QUAD %s %c %-21s %-32s %-6s  plan %u.%u  avg %u.%u%%  max %u.%u%%  late %u  lean %u%s%s", tour_bits(h), tour_side(r) ? 'C' : 'A', tour_side(r) ? TOUR_PIECE[h] : qd_harbor_at(h)->name, way,
-	            TOUR_KIND[k].name, w->plan / 10u, w->plan % 10u, w->avg / 10u, w->avg % 10u, w->worst / 10u, w->worst % 10u, w->late, w->lean,
+	TOUR_PRINTF("QUAD %s %c %-21s %-32s %-6s  plan %u.%u  avg %u.%u%%  max %u.%u%%  way max %u.%u%%  late %u  lean %u%s%s", tour_bits(h), tour_side(r) ? 'C' : 'A', tour_side(r) ? TOUR_PIECE[h] : qd_harbor_at(h)->name, way,
+	            TOUR_KIND[k].name, w->plan / 10u, w->plan % 10u, w->avg / 10u, w->avg % 10u, w->worst / 10u, w->worst % 10u, w->way / 10u, w->way % 10u, w->late, w->lean,
 	            w->guest ? "  visitor" : "", w->noir == 0 ? "" : w->noir == 1 ? "  noir: dub" : w->noir == 2 ? "  noir: drift" : w->noir == 3 ? "  noir: band" : "  noir: up");
 #ifdef QD_OPEN
 	if (w->glue)
@@ -209,6 +215,7 @@ static void tour_take(int keep)
 	tour_acc.lean = tour_acc.guest = tour_acc.glue = tour_acc.rest = 0;
 	TOUR_UNLOCK();
 	if (!keep || !n) {
+		TR.way = tour_tenths(100.0f * worst);
 		TR.marks = 0;
 		return;
 	}
@@ -216,6 +223,7 @@ static void tour_take(int keep)
 	w->plan = tour_tenths(plan / (float)n);
 	w->avg = tour_tenths(100.0f * sum / (float)n);
 	w->worst = tour_tenths(100.0f * worst);
+	w->way = TR.way;
 	w->late = (uint8_t)(late > 255u ? 255u : late);
 	w->lean = lean & 7u;
 	w->guest = guest & 1u;
@@ -357,7 +365,7 @@ static uint32_t tour_tick(uint32_t now, const float *hand, uint32_t buttons, flo
 
 	/* the sliders and the rocker, to where this step has them: a whole throw takes a second and a half */
 	/* (first its harbor, on side A at x1; the hard ones of side C are gone to from each other) */
-	const int k = tour_kind(TR.row), h = tour_harbor(TR.row), side = TR.phase || (v->side && (!tour_part(TR.row) || tour_part(TR.row) > 2)) ? tour_side(TR.row) : 0;
+	const int k = tour_kind(TR.row), h = tour_harbor(TR.row), side = TR.phase || (v->side && TOUR_STAYS[tour_part(TR.row)]) ? tour_side(TR.row) : 0;
 	const int stop = v->side != side ? 3 : TR.phase ? TOUR_KIND[k].stop : 0;
 	int there = 1;
 	for (int i = 0; i < 4; i++) {

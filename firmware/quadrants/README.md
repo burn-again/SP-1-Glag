@@ -538,7 +538,7 @@ The code is `device/app/src/qd_tour.h`, built only with `-DQD_TOUR=1`. `host/tou
 `device/release/test/quadrants-sp1-sidec-<commit>.bin` also has [side C](SIDE_C.md). Its tour has three parts, 32 minutes in all, and then goes round again:
 
 1. 7 minutes: what is hardest to play. Umbrella, full bloom, fog and monolith at x1 and x4; Room tone at 1/8, City pop, Everything and Lush arps at x4.
-2. 12 minutes: side C's twelve pieces, each turned over to, at x1, x4, 1/8 and frozen, and back.
+2. 12 minutes: side C's pieces, each turned over to, at x1, x4, 1/8 and frozen, and back.
 3. 12 minutes: side A's harbors at x1 and frozen, the way from Lush arps to Doom strums, and all four sliders at 50%.
 
 A line has the side after the harbor's number, `A` or `C`. T4 marks the place that is playing, and the tour goes on. Each part's table comes when it is over, and
@@ -546,20 +546,20 @@ the whole one whenever a terminal opens the port.
 
 ### The tour with the crossings
 
-`device/release/test/quadrants-sp1-open-<commit>.bin` also has [what happens between two harbors](OPEN_WATER.md), on both sides. Its tour has five parts, 64 minutes in all:
+`device/release/test/quadrants-sp1-open-<commit>.bin` also has [what happens between two harbors](OPEN_WATER.md), on both sides. Its tour has five parts, 18 minutes in all:
 
-1. 7 minutes: what is hardest to play, as above.
-2. 12 minutes: side C's twelve pieces, as above.
-3. 11 minutes: side A's harbors at x1 and frozen.
-4. 29 minutes: every way from one harbor to the next, 31 on side A and 31 from side C, with the slider at 25, 50 and 75%.
-5. 4 minutes: all four sliders at 50% and swept to and fro, on both sides; the punch-ins; on side A FFWD's build.
+1. 5 minutes: side C's thirteen pieces at x1, gone to one from the other.
+2. 9 minutes: each of them turned over to, at x4 and at 1/8.
+3. 1 minute: umbrella's harbor and Everything on side A.
+4. Half a minute: from Doom strums, bouncing to Lush arps, where both of Glag's blocks of strings sound.
+5. 3 minutes: five of side C's ways to the next piece, with the slider at 25, 50 and 75%.
 
-A line also names the glue, and what sat out:
+A line also names the glue, and what sat out, and `way max` is the worst block on the way there, turning over or arriving. At the end of a table comes how many ms side C's notes
+were late, which should be 0:
 
-`QUAD 0000 A Room tone  F1 50% to Clashing loops  x1  plan 53.9  avg 59.3%  max 71.0%  late 0  lean 0  echo slice`
+`QUAD 0000 A Room tone  F1 50% to Clashing loops  x1  plan 53.9  avg 59.3%  max 71.0%  way max 74.0%  late 0  lean 0  echo slice`
 
-(The numbers here are only an example.) For the punch-ins the tour holds the instrument's own "••" and T1 to T4 down together; nothing in it presses the real ones, so
-never a power gesture or a save.
+(The numbers here are only an example.) Nothing in the tour presses the real buttons, so never a power gesture or a save.
 
 ## The CPU
 
@@ -687,7 +687,8 @@ Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 
 | `airs.c` | the light pads |
 | `offworld.c` | Off-world: its saws, bass and chorus, its music box, its tenor |
 | `noir.c` | City pop's way down to noir: Glag's City to Noir on this clock |
-| `sidec.c`, `sidec_*.h`, `cuts.h`, `sidec/` | [side C](SIDE_C.md), in test firmware only |
+| `sidec.c`, `sidec_*.h`, `cuts.h` | [side C](SIDE_C.md), in test firmware only |
+| `sidec_rules.c`, `.h`, `sidec/`, `host/rules.*` | [its rules](RULES.md): the notes, made up as it plays |
 | `open.c`, `sidec_open.h`, `sidec/ways.h` | [the way from one harbor to the next](OPEN_WATER.md), on side A and from side C, in test firmware only |
 | `side.c`, `descents.c`, `.h`, `descent.h` | the page's own: [Last Ferry Home and Glass Tower](SECOND_GLAG.md), on a second Glag. Nothing in the firmware |
 | `qd_core.h` | what the files give each other |

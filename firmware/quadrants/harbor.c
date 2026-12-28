@@ -816,14 +816,16 @@ void sea_land(int h, uint32_t k)
 	take_key(h, k);
 	vw.entries++;
 	parts_from(k);
+	deal_all();
+	deal_later(1);                          /* (it is silent for another 45 ms) */
 	for (int q = 0; q < QD_QUADS; q++) {
 		const int p = wanted(q);
 		if (p == NO || !swap_to(q, p))
 			part_again(q);
-		deal_all();
 		fs[q] = fader[q] = 0.0f;
 		S.lv[q] = level_in(q, h, vw.x);
 	}
+	deal_later(0);
 	lens_now();
 	paces_now();
 	budget();

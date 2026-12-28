@@ -13,6 +13,9 @@
 #include "glag_ui.h"
 #include "sp1_controls.h"
 #include "quadrants.h"
+#ifdef QD_SIDEC
+#include "sidec_rules.h"
+#endif
 #ifdef QD_TOUR                          /* the test firmware: the tour, and its table on the serial port (qd_tour.h) */
 #include <zephyr/drivers/uart.h>
 #include <zephyr/sys/printk.h>
@@ -29,19 +32,25 @@
 #else
 #define TOUR_VERSION "Quadrants " APP_VERSION_STRING " (" QD_COMMIT ")"
 #endif
-static void audio_stack(const struct k_thread *t, void *least)
+static void stacks(const struct k_thread *t, void *least)
 {
 	const char *n = k_thread_name_get((k_tid_t)t);
 	if (n && !strcmp(n, "audio"))
 		(void)k_thread_stack_space_get(t, (size_t *)least);
+	if (n && !strcmp(n, "rules"))
+		(void)k_thread_stack_space_get(t, (size_t *)least + 1);
 }
 static void tour_end(void)
 {
 	struct sp1_audio_stats as;
-	size_t least = 0;
+	size_t least[2] = {0, 0};
 	sp1_audio_stats(&as);
-	k_thread_foreach_unlocked(audio_stack, &least);
-	printk("; stream fail %u, restarts %u, lost %u/%u; audio stack %u B never used\n", as.write_fails, as.restarts, as.tx_lost, as.tx_rebuilt, (unsigned)least);
+	k_thread_foreach_unlocked(stacks, least);
+	printk("; stream fail %u, restarts %u, lost %u/%u; stacks never used: audio %u B", as.write_fails, as.restarts, as.tx_lost, as.tx_rebuilt, (unsigned)least[0]);
+#ifdef QD_SIDEC
+	printk(", rules %u B; their notes late %u ms", (unsigned)least[1], (unsigned)sidec_late());
+#endif
+	printk("\n");
 }
 #include "qd_tour.h"
 /* a terminal has opened the port: after the banner and the stored log, the table */
@@ -64,6 +73,23 @@ static void tour_port(uint32_t now)
 			tour_table(0, TOUR_ROWS);
 	}
 }
+#endif
+
+#ifdef QD_SIDEC
+/* side C's notes, made up below everything else: in what time the sound, the controls and USB leave (sidec_rules.h) */
+#define RULES_STACK 2048                /* (0.9 KB of it used, by the cycle model's count) */
+static void rules_run(void *a, void *b, void *c)
+{
+	ARG_UNUSED(a);
+	ARG_UNUSED(b);
+	ARG_UNUSED(c);
+	for (;;) {
+		while (sidec_compose()) {
+		}
+		k_msleep(4);
+	}
+}
+K_THREAD_DEFINE(rules, RULES_STACK, rules_run, NULL, NULL, NULL, K_LOWEST_APPLICATION_THREAD_PRIO, K_FP_REGS, 0);
 #endif
 
 /* ---- main writes, audio reads ---- */

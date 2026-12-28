@@ -44,12 +44,14 @@ target_sources(app PRIVATE
 	${S}/sp1_meter.c
 	${S}/sp1_playrow.c
 	src/qd_dev.c
+	src/qd_mem.c
 )
+set_source_files_properties(src/qd_mem.c PROPERTIES COMPILE_OPTIONS "-O2;-fno-builtin;-fno-tree-loop-distribute-patterns")
 if(QD_TOUR)
 	execute_process(COMMAND git -C ${QD} rev-parse --short=7 HEAD OUTPUT_VARIABLE QD_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE)
 	target_compile_definitions(app PRIVATE QD_TOUR QD_COMMIT="${QD_COMMIT}")
 endif()
-# -DQD_SIDEC=1: with side C (../../sidec.c), its notes in flash
+# -DQD_SIDEC=1: with side C (../../sidec.c), its notes made up as it plays (../../RULES.md)
 option(QD_SIDEC "Side C, past the rocker's x4" OFF)
 option(QD_OPEN "The players change one at a time between harbors (with QD_SIDEC)" OFF)
 target_include_directories(app PRIVATE ${S} ${QD} ${QD}/../living_lfo/glag)
@@ -63,9 +65,8 @@ set_source_files_properties(${QD}/qd_glag.c PROPERTIES COMPILE_OPTIONS -w)
 if(QD_SIDEC)
 	target_compile_definitions(app PRIVATE QD_SIDEC)        # (the tour's log says so)
 	target_compile_definitions(app PRIVATE SP1_AUDIO_STACK=4096)    # (1.9 KB of its 5 were never used on the SP-1)
-	zephyr_library_sources(${QD}/sidec.c)
-	zephyr_library_compile_definitions(QD_SIDEC SIDEC_NOTES="${QD}/sidec/notes.bin")
-	set_source_files_properties(${QD}/sidec.c PROPERTIES OBJECT_DEPENDS ${QD}/sidec/notes.bin)
+	zephyr_library_sources(${QD}/sidec.c ${QD}/sidec_rules.c)
+	zephyr_library_compile_definitions(QD_SIDEC SIDEC_BELOW)        # (SIDEC_BELOW: the rules have a thread of their own, in src/qd_dev.c)
 	# -DQD_OPEN=1: and with the crossings (../../OPEN_WATER.md)
 	if(QD_OPEN)
 		target_compile_definitions(app PRIVATE QD_OPEN)
