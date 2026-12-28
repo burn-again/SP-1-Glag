@@ -57,6 +57,7 @@ zephyr_library_sources(${QD}/quadrants.c ${QD}/harbor.c ${QD}/char.c ${QD}/rocke
 zephyr_library_compile_options(-O2 -ffp-contract=off -fno-math-errno)
 set_source_files_properties(${QD}/qd_glag.c PROPERTIES COMPILE_OPTIONS -w)
 if(QD_SIDEC)
+	target_compile_definitions(app PRIVATE QD_SIDEC)        # (the tour's log says so)
 	zephyr_library_sources(${QD}/sidec.c)
 	zephyr_library_compile_definitions(QD_SIDEC SIDEC_NOTES="${QD}/sidec/notes.bin")
 	set_source_files_properties(${QD}/sidec.c PROPERTIES OBJECT_DEPENDS ${QD}/sidec/notes.bin)
