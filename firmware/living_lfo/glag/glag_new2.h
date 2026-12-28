@@ -855,7 +855,7 @@ typedef struct {
 	uint32_t rng;
 } br_state;
 _Static_assert(sizeof(br_state) <= sizeof(kit_state), "the Brushes live in the Kit's room");
-#define BR(c) ((br_state *)(void *)&(c)->kt)
+#define BR(c) ((br_state *)(void *)KT_OF(c))
 enum { BR_SWEEP = 1, BR_TAP = 2, BR_RIDE = 4, BR_KICK = 8 };
 static float br_rnd(br_state *S) { return 0.5f + 0.5f * nb_noise(&S->rng); }
 static void br_fire(chan *c, int ch, int m, float vel)

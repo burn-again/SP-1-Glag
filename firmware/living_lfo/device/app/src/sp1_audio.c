@@ -523,7 +523,10 @@ static void prime(int n)
  * ========================================================================== */
 /* 4 KB: Plaits' engines keep block-sized scratch on the stack, and FPU_SHARING adds
  * the floating-point context to every switch. 1.5 KB was sized for the M2 sine. */
-static K_THREAD_STACK_DEFINE(audio_stack, 5120);   /* (Living LFO: 3.1 KB measured at its deepest, as Glag's and the synth's calls nest) */
+#ifndef SP1_AUDIO_STACK
+#define SP1_AUDIO_STACK 5120              /* (Living LFO: 3.1 KB measured at its deepest, as Glag's and the synth's calls nest) */
+#endif
+static K_THREAD_STACK_DEFINE(audio_stack, SP1_AUDIO_STACK);
 static struct k_thread audio_tcb;
 
 static void audio_thread(void *a, void *b, void *c)

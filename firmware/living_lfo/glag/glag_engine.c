@@ -19,7 +19,11 @@
  * three instructions instead of ten (16 KB of RAM well spent on this CPU). */
 #define TBL 4096
 #define TBL_SHIFT 20
+#ifdef GL_SIN_FLASH                              /* (or 0 KB: read from flash, for a little more time) */
+#include "glag_sin.h"
+#else
 static float SIN[TBL + 1];
+#endif
 
 static inline float sin_u(uint32_t ph) { return SIN[ph >> TBL_SHIFT]; }   /* full turn = 2^32 */
 const float *gl_sin_tab(void) { return SIN; }   /* (the Living LFO's lean build reads this table, not its own) */
@@ -445,7 +449,9 @@ typedef struct {
 	/* arp */
 	uint8_t arp_i, arp_dir;
 	/* kalimba */
+#ifndef GL_HOST_SMALL
 	int16_t ks[KS_BUF];
+#endif
 	uint16_t ks_len[KS_N], ks_i[KS_N], ks_fill[KS_N];
 	float ks_g[KS_N], ks_a[KS_N], ks_ea[KS_N], ks_elp[KS_N], ks_elp2[KS_N], ks_vel[KS_N];
 	float ks_env[KS_N], ks_kd[KS_N];   /* an estimate of the string's level, for stopping it */
@@ -473,7 +479,9 @@ typedef struct {
 	/* bells: a note waiting to sound, per loop */
 	float bp_t[4], bp_note[4], bp_vel[4], bp_ratio[4];
 	uint8_t bp_on, bp_fade;        /* (bp_fade: voices fading to make way for one) */
+#ifndef GL_HOST_SMALL
 	kit_state kt;                  /* the kit (glag_kit.h) */
+#endif
 } chan;
 
 static gl_patch P;                         /* the patch the render plays */
@@ -826,14 +834,22 @@ static uint8_t alt_m[GV_COUNT] = {[GV_STRINGS] = 2, [GV_GLOW] = 2, [GV_RIBBON] =
 #define STR_ALT (gg_x ? 3 : alt_m[GV_STRINGS])   /* (the girl groups' strings: bowed) */
 /* Strings, thinned (bits): 1 no chorus, 2 one filter for the chord, 4 a two-pole filter, 8 one saw
  * (no PWM), 16 two notes at most */
+#ifdef GL_HOST_SMALL                             /* (never thinned, no shared chorus: their RAM goes with them) */
+enum { str_thin = 0, cho_share = 0 };
+void gl_str_thin(int mask) { (void)mask; }
+void gl_cho_share(int m) { (void)m; }
+#else
 static uint8_t str_thin;
 void gl_str_thin(int mask) { str_thin = (uint8_t)mask; }
+#endif
 /* audition: a cap on how many notes and hits start in one step (0 off); past it the least heard
  * give way (the Kit's ghosts, tissue, soft hats and clanks; the Strings' third note) */
 static int drop_cap;
 /* audition: one chorus for the Strings and the Kit (1 the Juno's way, 2 the Kit's two swaying taps),
  * fed from both channels after their levels, instead of one each */
+#ifndef GL_HOST_SMALL
 static uint8_t cho_share;
+#endif
 /* The light Strings and Super (on by default): the Strings' whole channel at 12 kHz (its notes,
  * filter and chorus; then back to 24), the Super's outer pair of saws plain (their steps not
  * smoothed: the same level, a little more alias under its filter). They cost 4.6 and 2.2 points
@@ -848,7 +864,9 @@ void gl_lite(int mode) { lite_mode = (uint8_t)mode; }
 int gl_lite_mask(void) { return lite_mask; }
 int gl_lite_default(void) { return GL_LITE_DEFAULT; }
 #define LITE(c) ((lite_mask >> (c)) & 1u)
+#ifndef GL_HOST_SMALL
 void gl_cho_share(int m) { cho_share = (uint8_t)m; }
+#endif
 static float shc_ring[512], shc_hp, shc_ph, shc_bus[GL_SUB];
 static uint32_t shc_w;
 static void shared_chorus(const float *in, float *L, float *R)
@@ -1208,6 +1226,68 @@ void gl_load(float frac)
 #endif
 }
 static chan CH[GL_NCH];
+#ifdef GL_HOST_SMALL
+/* two blocks of strings and two Kits for the four channels (7 KB a pair), not one of each in every
+ * channel: a channel is handed one the first time it needs it, all zeros as after a reset, and gives
+ * it back when it is reset to another voice. With both out, one whose channel is silent is taken */
+#define POOL_N 2
+static int16_t ks_pool[POOL_N][KS_BUF];
+static kit_state kt_pool[POOL_N];
+static uint8_t ks_own[POOL_N], kt_own[POOL_N];    /* (whose: the channel + 1; 0 nobody's) */
+static uint32_t pool_short;                       /* (how often one that still sounded had to be taken) */
+uint32_t gl_pool_short(void) { return pool_short; }
+_Static_assert(sizeof(kit_state) % 4u == 0u, "a Kit is cleared a word at a time");
+static int pool_take(uint8_t *own, int n)
+{
+	int f = -1;
+	for (int i = 0; i < POOL_N && f < 0; i++)
+		f = own[i] ? f : i;
+	for (int i = 0; i < POOL_N && f < 0; i++)
+		f = CH[own[i] - 1].lvl > 1e-4f ? f : i;
+	if (f < 0) {
+		f = 0;
+		pool_short++;
+	}
+	if (own[f] && own == ks_own)              /* (what still rang in it is over) */
+		for (int k = 0; k < KS_N; k++)
+			CH[own[f] - 1].ks_len[k] = 0;
+	own[f] = (uint8_t)n;
+	return f;
+}
+static int16_t *ks_of(const chan *c)
+{
+	const int n = (int)(c - CH) + 1;
+	for (int i = 0; i < POOL_N; i++)
+		if (ks_own[i] == n)
+			return ks_pool[i];
+	const int f = pool_take(ks_own, n);
+	clear32(ks_pool[f], sizeof ks_pool[f]);
+	return ks_pool[f];
+}
+static kit_state *kt_of(const chan *c)
+{
+	const int n = (int)(c - CH) + 1;
+	for (int i = 0; i < POOL_N; i++)
+		if (kt_own[i] == n)
+			return &kt_pool[i];
+	const int f = pool_take(kt_own, n);
+	clear32(&kt_pool[f], sizeof kt_pool[f]);
+	return &kt_pool[f];
+}
+static void pool_back(const chan *c)
+{
+	const int n = (int)(c - CH) + 1;
+	for (int i = 0; i < POOL_N; i++) {
+		ks_own[i] = ks_own[i] == n ? 0 : ks_own[i];
+		kt_own[i] = kt_own[i] == n ? 0 : kt_own[i];
+	}
+}
+#define KS_OF(c) ks_of(c)
+#define KT_OF(c) kt_of(c)
+#else
+#define KS_OF(c) ((c)->ks)
+#define KT_OF(c) (&(c)->kt)
+#endif
 static int chan_of(const nvoice *v)
 {
 	for (int c = 0; c < GL_NCH; c++)
@@ -1543,6 +1623,9 @@ static nvoice *alloc_from(chan *c, int from, int n)
 _Static_assert(sizeof(chan) % 4u == 0u, "chan is cleared a word at a time");
 static void chan_reset(chan *c, int voice)
 {
+#ifdef GL_HOST_SMALL
+	pool_back(c);
+#endif
 	clear32(c, sizeof *c);
 	c->voice = c->want = (uint8_t)voice;
 	c->fade = 0.0f;
@@ -4296,7 +4379,7 @@ static void nv_render_pwm(nvoice *v, float *out)
  * third and half the second, with a little of the dry. A gentle high-pass first */
 static void solina_ensemble(chan *c, int ch, float *A, float *B)
 {
-	int16_t *rb = c->ks;
+	int16_t *rb = KS_OF(c);
 	const float chr = P.ch[ch][CP_CHAR];
 	const float ctr = 96.0f, ds = (18.0f + 14.0f * chr) * speed, df = 2.2f * speed;
 	uint32_t s0 = c->lfo1, f0 = c->lfo2;
@@ -4332,7 +4415,7 @@ static void solina_ensemble(chan *c, int ch, float *A, float *B)
 }
 static void juno_chorus(chan *c, int ch, float *A, float *B)
 {
-	int16_t *rb = c->ks;                         /* 256 samples, 1.0 = 8192 */
+	int16_t *rb = KS_OF(c);                      /* 256 samples, 1.0 = 8192 */
 	const float chr = P.ch[ch][CP_CHAR];
 	const float rate = 0.51f + 0.35f * chr, lo = 40.0f, span = (90.0f + 40.0f * chr) * speed;
 	/* the LFO once a block; the delays glide across it */
@@ -4402,7 +4485,7 @@ static void nv_render_pwm_half(nvoice *v, float *out)
 /* and its chorus at 12 kHz: the Juno's, its delays in half as many samples */
 static void juno_chorus_half(chan *c, int ch, float *A, float *B)
 {
-	int16_t *rb = c->ks;
+	int16_t *rb = KS_OF(c);
 	const uint32_t n = VSUB / 2u;
 	const float chr = P.ch[ch][CP_CHAR];
 	const float rate = 0.51f + 0.35f * chr, lo = 20.0f, span = (45.0f + 20.0f * chr) * speed;
@@ -4910,7 +4993,7 @@ static int chan_render(chan *c, float *A, float *B)
 			if (!len)
 				continue;
 			any = 1;
-			int16_t *b = c->ks + k * (KS_BUF / nk);
+			int16_t *b = KS_OF(c) + k * (KS_BUF / nk);
 			int i = c->ks_i[k];
 			float g = c->ks_g[k] * (1.0f / 16000.0f), a = c->ks_a[k], na = 1.0f - a;
 			float *out = (k & 1) ? B : A;
@@ -5089,6 +5172,7 @@ static void space_settle(void);
 void gl_init(uint32_t seed)
 {
 	kit_r2 ^= seed * 2654435761u;                 /* (the Kit's second dice: each seed its own) */
+#ifndef GL_SIN_FLASH
 	for (int i = 0; i <= TBL; i++) {
 		/* sine without libm: a short Taylor series per point, then exact quarter symmetry */
 		float x = (float)(i % (TBL / 2)) * (6.2831853f / TBL);
@@ -5097,6 +5181,7 @@ void gl_init(uint32_t seed)
 		SIN[i] = (i % TBL) < TBL / 2 ? s : -s;
 	}
 	SIN[TBL] = SIN[0];
+#endif
 	rng = seed ? seed : 0x9E3779B9u;
 	gl_piece(0, &P);
 	post_buf[0] = post_buf[1] = P;
@@ -5367,7 +5452,9 @@ static void macro_tick(float dt)
 					P.ch[c][p] = Pb.ch[c][p];
 				was_on[c] = 0;
 			}
+#ifndef GL_HOST_SMALL                     /* (a channel that needs no Kit isn't given one for this) */
 			CH[c].kt.morph = 0.0f;
+#endif
 			continue;
 		}
 		was_on[c] = 1;

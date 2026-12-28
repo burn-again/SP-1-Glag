@@ -13,7 +13,7 @@
 					    * on to the end of that line             */
 #define PACE      48u                      /* bytes per 1 ms: under CDC ACM's 64 B / frame */
 
-BUILD_ASSERT(CONFIG_SP1_LOGBUF_KB >= 4, "the stored log needs at least 4 KB");
+BUILD_ASSERT(LB_SIZE >= 2u * STEP_MAX, "the stored log holds two of its steps at least");
 
 /* ---- the buffer: survives a soft reset if RAM does (sp1_logbuf.h) ---- */
 /* The file's cursor lives in the ring too, so lines a reset cut off before they reached the

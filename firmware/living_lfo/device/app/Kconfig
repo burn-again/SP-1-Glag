@@ -186,7 +186,7 @@ config FS_FATFS_CUSTOM_MOUNT_POINTS
 config SP1_LOGBUF_KB
 	int "Stored log, in KB of RAM"
 	default 16
-	range 4 160
+	range 1 160
 	help
 	  Everything printk writes is also kept in RAM, newest last, and played back when a
 	  terminal next opens the console -- so a session with the USB port in another host's

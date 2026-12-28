@@ -773,7 +773,7 @@ typedef struct {
 	float tone, len;
 } lk_state;
 _Static_assert(sizeof(lk_state) <= sizeof(kit_state), "the Lite Kit lives in the Kit's room");
-#define LK(c) ((lk_state *)(void *)&(c)->kt)
+#define LK(c) ((lk_state *)(void *)KT_OF(c))
 /* lanes (bits): kick, snare, closed hat, open hat, clap, rim, tom, bell */
 enum { LK_K = 1, LK_S = 2, LK_H = 4, LK_O = 8, LK_C = 16, LK_R = 32, LK_T = 64, LK_B = 128 };
 /* five grooves, each lane's sixteen steps (bit n: step n), and its swing */

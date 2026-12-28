@@ -754,11 +754,15 @@ static float kd_env(int phrase)
  * the place the map will be at the next beat is known; blended into KMP in a quiet block, taken up
  * on the beat if the map is where it was told it would be (else blended there, as before) */
 static float kd_lx = -1.0f, kd_ly = -1.0f;        /* (where it was last blended) */
-static float KMP[KT_COUNT], kmp_x, kmp_y;
+#ifndef GL_HOST_SMALL
+static float KMP[KT_COUNT];
+#endif
+static float kmp_x, kmp_y;
 static uint32_t kmp_step;
 static uint8_t kmp_ok;
 static void kit_map_prepare(void)
 {
+#ifndef GL_HOST_SMALL                            /* (no room for one ahead: blended on the beat) */
 	if (kmp_ok || blk_since_step < 20 || !KD.seeded || kit_map_reset)
 		return;
 	if (!((!kit_tune_lock || kit_dir_force) && kit_tune_cur == 0 && KTB[KT_MAP_ON] >= 0.5f) || KTB[KT_MAP_FIX] >= 0.5f)
@@ -799,12 +803,15 @@ static void kit_map_prepare(void)
 	kmp_y = my;
 	kmp_step = b;
 	kmp_ok = 1;
+#endif
 }
 static void kit_map_take(void)
 {
+#ifndef GL_HOST_SMALL
 	for (int i = 0; i < KT_COUNT; i++)
 		if (KT_MAPPED[i])
 			KTB[i] = KT[i] = KMP[i];
+#endif
 }
 /* the macro on a Kit channel (from macro_tick): one movement, not several. Its glide (u, -1..1) at
  * its depth d gives the morph m; the channel's activity, tone, length, register and character move
@@ -821,7 +828,7 @@ static void kit_macro(int c, float d, float u)
 		const float b = Pb.ch[c][CPS[i]], t = to[i] >= 0.0f ? to[i] : clampf(b + REL[i], 0.0f, 1.0f);
 		P.ch[c][CPS[i]] = b + (t - b) * m;
 	}
-	CH[c].kt.morph = m;
+	KT_OF(&CH[c])->morph = m;
 }
 int gl_kit_ntunings(void) { return KIT_NTUNE; }
 const char *gl_kit_tuning_name(int t) { return KIT_TUNE_NAME[(unsigned)t < KIT_NTUNE ? t : 0]; }
@@ -951,7 +958,7 @@ static const gl_hit *kit_hit;
 /* ---- a hit on a lane, its sound set from the channel's controls ---- */
 static void kit_fire(chan *c, int ch, int lane, float vel)
 {
-	kit_state *k = &c->kt;
+	kit_state *k = KT_OF(c);
 	int nord_down = 0;
 	if (lane == 20 || lane == 21)                   /* (a fill's Nord: 21 the first hit, 20 the second) */
 		nord_down = lane == 20 ? 1 : -1, lane = 5;
@@ -1179,7 +1186,7 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 		 * of the snare's pitch long, its sign flipped at random: none a tom, half the time a snare) */
 		if (HH(kit_hit->odd, kit_lich(k, KT_LICH_SNARE))) {
 			k->sn.b = k->sn.n = 0.0f;
-			int16_t *kb = c->ks + KSD_OFF;
+			int16_t *kb = KS_OF(c) + KSD_OFF;
 			const float f = 185.0f * fexp2(semis * (1.0f / 12.0f)) * (lane == 9 ? 0.75f : 1.0f);
 			uint16_t n = (uint16_t)clampf(KSR / f, 8.0f, (float)KSD_MAX);
 			const float a = (lane == 7 ? 0.35f : 1.0f) * vel * 9000.0f;
@@ -1400,7 +1407,7 @@ static void kit_fire(chan *c, int ch, int lane, float vel)
 static void kit_hold(chan *c, int lane, int on)
 {
 	if (lane == 4)
-		c->kt.t_len = on ? 4.0f : (c->kt.t_t < c->kt.t_len ? c->kt.t_t : c->kt.t_len);
+		KT_OF(c)->t_len = on ? 4.0f : (KT_OF(c)->t_t < KT_OF(c)->t_len ? KT_OF(c)->t_t : KT_OF(c)->t_len);
 }
 
 /* a hit a moment from now (off the grid: the odd slots, swing, triplets) */
@@ -1416,7 +1423,7 @@ static void kit_later(chan *c, int ch, int lane, float vel, float t_s)
 		kit_fire(c, ch, lane, vel);
 		return;
 	}
-	kit_state *k = &c->kt;
+	kit_state *k = KT_OF(c);
 	for (int i = 0; i < 16; i++)
 		if (k->q_t[i] <= 0.0f) {
 			k->q_t[i] = t_s;
@@ -1639,7 +1646,7 @@ static void kit_step(chan *c, int ch, uint32_t step)
 	const float step_s = 15.0f / gl_tempo_bpm(P.g[GP_TEMPO]) * (float)(GL_CHX_DIV(P.chx[ch]) + 1u);
 	/* the rotation: at a phrase's start, at full macro (now and then), each segment a bar, half
 	 * a bar or a third, turning kick -> snare -> hat -> kick, until it comes round to the start */
-	kit_state *k = &c->kt;
+	kit_state *k = KT_OF(c);
 	k->pos16 = (uint8_t)s16;
 	k->k_since += step_s;                             /* (the kick fits its ring to this) */
 	if (w_exit[ch] && (s16 & 3u) == 0u) {               /* song mode's drums leaving: a fill into the reverb */
@@ -2007,6 +2014,11 @@ static inline int16_t kc_w(float x)
 /* the chorus at the very start of the kit's chain: two taps (around 9 and 14 ms) swaying in opposite
  * phase, a slow LFO; mixed in under the dry kit (shared by every Kit channel: one line) */
 #define KCHO_N 512                                 /* (a power of two: wrapped by a mask) */
+#ifdef GL_HOST_SMALL
+enum { kit_cho_none = 1 };                         /* (no chorus after the kit: a host with hits of its own has none) */
+#else
+enum { kit_cho_none = 0 };
+#endif
 static float kit_cho[KCHO_N];
 static uint32_t kit_cho_w;
 static float kit_cho_ph;
@@ -2027,7 +2039,9 @@ static void kit_fresh(void)
 	memset(&KD, 0, sizeof KD);
 	kit_map_reset = 0;
 	kd_lx = kd_ly = -1.0f;
+#ifndef GL_HOST_SMALL
 	memset(KMP, 0, sizeof KMP);
+#endif
 	kmp_x = kmp_y = 0.0f;
 	kmp_step = 0;
 	kmp_ok = 0;
@@ -2042,7 +2056,8 @@ static void kit_fresh(void)
 		ktb_ok = 0;
 		kit_tune_cur = 0;
 	}
-	memset(kit_cho, 0, sizeof kit_cho);
+	if (!kit_cho_none)
+		memset(kit_cho, 0, sizeof kit_cho);
 	memset(kit_side, 0, sizeof kit_side);
 	kit_sp_prev = kit_sp_prev2 = 0.0f;
 	kit_cho_w = 0u;
@@ -2082,12 +2097,12 @@ static void kit_chorus(float *A)
  * ringing goes through a 4 kHz low-pass), each pair of samples in, once; their ringing drawn
  * between the pairs. Audition: kit_col_half (off: as before) */
 static uint8_t kit_col_half;
-void gl_kit_col_half(int on) { kit_col_half = (uint8_t)(on != 0); for (int c = 0; c < GL_NCH; c++) CH[c].kt.c_rg[0] = 0.0f; }
+void gl_kit_col_half(int on) { kit_col_half = (uint8_t)(on != 0); for (int c = 0; c < GL_NCH; c++) KT_OF(&CH[c])->c_rg[0] = 0.0f; }
 static void kit_color(chan *c, float *A)
 {
-	kit_state *k = &c->kt;
+	kit_state *k = KT_OF(c);
 	const int m = (int)(KT[KT_COL] + 0.5f);
-	int16_t *b1 = c->ks, *b2 = c->ks + KC_N;
+	int16_t *b1 = KS_OF(c), *b2 = b1 + KC_N;
 	const float dt = (float)KSUB / KSR;
 	float tail = 0.0f;
 	if (m == 1) {
@@ -2354,7 +2369,7 @@ static int kit_env(kit_state *k, int s, float *buf, const float **eg)
 /* ---- the sound, 12 kHz, mono ---- */
 static int kit_render12(chan *c, float *A)
 {
-	kit_state *k = &c->kt;
+	kit_state *k = KT_OF(c);
 	int any = 0;
 	float egb[8][KSUB];
 	const float *eg[8];
@@ -2473,7 +2488,7 @@ static int kit_render12(chan *c, float *A)
 	/* the Lich snare: the Karplus-Strong drum */
 	if (k->ksd_on) {
 		any = 1;
-		int16_t *kb = c->ks + KSD_OFF;
+		int16_t *kb = KS_OF(c) + KSD_OFF;
 		const uint16_t n = k->ksd_n;
 		uint16_t j = k->ksd_i;
 		const float g = 0.5f * k->ksd_g, rough = k->ksd_rough, out = 5.4f * KT[KT_L_SNARE] / 9000.0f;   /* (its averaging loses level: made up) */
@@ -2867,7 +2882,7 @@ nord_done:
 		k->r_acc = acc; k->r_held = held;
 	}
 	/* (the chorus sits out with the colour under the load governor) */
-	const int cho = KT[KT_CHO_MIX] > 0.0f && (gov_cap >= FM_CAP || kit_solo) && !cho_share;
+	const int cho = !kit_cho_none && KT[KT_CHO_MIX] > 0.0f && (gov_cap >= FM_CAP || kit_solo) && !cho_share;
 	kit_side_on = (uint8_t)(cho && KT[KT_CHO_WIDE] > 0.0f);
 	if (cho)
 		kit_chorus(A);
@@ -2887,13 +2902,13 @@ static int kit_render(chan *c, float *A, float *B)
 	for (uint32_t i = 0; i < KSUB; i++)
 		b[i] = 0.0f;
 	if (!kit_render12(c, b)) {
-		c->kt.up_prev = 0.0f;
+		KT_OF(c)->up_prev = 0.0f;
 		return 0;
 	}
 #ifdef GL_HOST_HITS
 	{	/* one side: 16 to 24 kHz, as below */
 		const float o = KT[KT_OUT];
-		float p = c->kt.up_prev, lp = c->kt.up_lp;
+		float p = KT_OF(c)->up_prev, lp = KT_OF(c)->up_lp;
 		(void)B;
 		for (uint32_t i = 0, j = 0; i < KSUB; i += 2, j += 3) {
 			const float b0 = b[i] * o, b1 = b[i + 1] * o;
@@ -2905,8 +2920,8 @@ static int kit_render(chan *c, float *A, float *B)
 			A[j + 2] += lp;
 			p = b1;
 		}
-		c->kt.up_prev = p;
-		c->kt.up_lp = lp;
+		KT_OF(c)->up_prev = p;
+		KT_OF(c)->up_lp = lp;
 		return 1;
 	}
 #endif
@@ -2916,7 +2931,7 @@ static int kit_render(chan *c, float *A, float *B)
 	for (uint32_t i = 0; i < VSUB; i++)
 		A[i] += b[i];
 #elif KIT_KSUB * 2 == 24
-	float p = c->kt.up_prev, lp = c->kt.up_lp;
+	float p = KT_OF(c)->up_prev, lp = KT_OF(c)->up_lp;
 	for (uint32_t i = 0; i < KSUB; i++) {
 		lp += 0.62f * (0.5f * (p + b[i]) - lp);
 		A[2 * i] += lp;
@@ -2924,11 +2939,11 @@ static int kit_render(chan *c, float *A, float *B)
 		A[2 * i + 1] += lp;
 		p = b[i];
 	}
-	c->kt.up_prev = p;
-	c->kt.up_lp = lp;
+	KT_OF(c)->up_prev = p;
+	KT_OF(c)->up_lp = lp;
 #elif KIT_KSUB * 3 == 48
 	/* 16 to 24 kHz: three out for every two in (at 2/3 and 1/3 of the way, then on the sample) */
-	float p = c->kt.up_prev, lp = c->kt.up_lp;
+	float p = KT_OF(c)->up_prev, lp = KT_OF(c)->up_lp;
 	int sides_done = 0;
 	if (kit_side_on) {
 		/* with the chorus's spread: the sides in the same pass, the same sums in the same order
@@ -2964,10 +2979,10 @@ static int kit_render(chan *c, float *A, float *B)
 		A[j + 2] += lp;
 		p = b1;
 	}
-	c->kt.up_prev = p;
-	c->kt.up_lp = lp;
+	KT_OF(c)->up_prev = p;
+	KT_OF(c)->up_lp = lp;
 #else
-	float p = c->kt.up_prev, lp = c->kt.up_lp;
+	float p = KT_OF(c)->up_prev, lp = KT_OF(c)->up_lp;
 	for (uint32_t j = 0; j < VSUB; j++) {
 		float pos = (float)(j + 1u) * ((float)KSUB / (float)VSUB) - 1.0f;   /* (in b; -1 is the last block's) */
 		int i0 = pos < 0.0f ? -1 : (int)pos;
@@ -2975,8 +2990,8 @@ static int kit_render(chan *c, float *A, float *B)
 		lp += 0.62f * (a0 + f * (a1 - a0) - lp);
 		A[j] += lp;
 	}
-	c->kt.up_prev = b[KSUB - 1];
-	c->kt.up_lp = lp;
+	KT_OF(c)->up_prev = b[KSUB - 1];
+	KT_OF(c)->up_lp = lp;
 #endif
 	/* the two sides: the kit in both at half (a stereo voice's level), the chorus's spread added to
 	 * the left and taken from the right (brought up from the kit's rate like the rest) */
