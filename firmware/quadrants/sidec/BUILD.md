@@ -5,7 +5,7 @@ One tour bin for the SP-1, on top of Quadrants 0.21, that shows whether anything
 ## In this order
 
 1. **The limit.** `LIMIT` 57.5 becomes 66. The SP-1 read 1.10 times the model on average and 1.16 times in worst blocks (0.21's tour, 63 places, 36 minutes, no late block), not 1.42 to 1.46; correct that in the README. Two entries of the cost table: Doom strums, bouncing at 1/8 was planned at 48.4 and read 60.1 % (as x1, 53.4 and 61.1 %), so it is about 6 points too cheap; Parts taking turns at x4 was planned at 56.4 and read 45.5 %, so it is about 15 too dear.
-2. **Side C's player**: the engine of `lean.patch`, `settings.json`, and the loops of `notes.json.gz` in flash. Not v23's note engine.
+2. **Side C's player**: the engine of `lean.patch`, `settings.json`, and the loops of `notes.json.gz` in flash. Not v23's note engine. (Built so. Since 2026-12-28 the pieces are to keep changing instead: `KEEP-CHANGING.md`.)
 3. **Levels, beforehand.** One fixed level a piece (table in `README.md`), the few notes that still pass -1 dBFS turned down in the stored notes, for each speed. The same check for side A's six that pass full scale. Then the soft clip goes and a plain clamp stays. No limiter, no compressor and no loudness measuring on the chip.
 4. **The rocker.** FFWD once past x4: side C at x1 from the next bar line, side A's echo and room ringing out; the same again leads back. RWD once past 1/8: frozen, no drums, only the atmosphere, on both sides. Without a side C the stop past x4 does nothing.
 5. **Open water** on side A, then between side Cs, then from side C to side A.

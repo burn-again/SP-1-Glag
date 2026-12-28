@@ -1,6 +1,6 @@
 # Side C for the SP-1
 
-What to build from this, and in what order: `BUILD.md`. The ways between harbors: `OPEN-WATER.md`. What each piece is made of, for a version that keeps changing: `RECIPES.md`.
+What to build from this, and in what order: `BUILD.md`. The ways between harbors: `OPEN-WATER.md`. What each piece is made of, for a version that keeps changing: `RECIPES.md`. How to get there: `KEEP-CHANGING.md`.
 
 **2026-12-28:** a thirteenth tuning came in, `1010` tide. It is in `codes.txt` and `settings.json`, but not in `notes.json.gz` or the tables below. The loops there also lack some notes (`RECIPES.md`, at the end).
 
