@@ -85,6 +85,7 @@ static void start(int l, const drum_def *d, float note, float vel, float ring, f
 			best = i;
 	}
 	voice *v = &V[best];
+	const voice was = *v;
 	used += !v->kind;
 	const float t = d->ring * ring, f = d->hz > 0.0f ? d->hz : hz(note);
 	*v = (voice){.kind = d->kind, .bus = (uint8_t)l, .env = 1.0f, .up = 1.0f, .dec = fall(t), .amp = d->level * vel, .f = f, .click = d->hit};
@@ -174,6 +175,12 @@ static void start(int l, const drum_def *d, float note, float vel, float ring, f
 		v->bend = d->a;                         /* the second one's pitch over the first's */
 		v->soft = d->b * bright;                /* the filter over the pitch */
 		v->q = d->c;
+		/* side C strikes the same one twice in one moment: the second goes on from the first's wave, or it would click */
+		if (sidec.on && was.kind == RUNGLER_ && was.bus == l && was.f == v->f && was.bend == v->bend && was.env > 0.5f && v->amp > 0.01f) {
+			v->s[0] = was.s[0] * was.amp / v->amp;
+			v->s[1] = was.s[1] * was.amp / v->amp;
+			v->c[0] = was.c[0];
+		}
 		break;
 	default:
 		v->f = f * 6.0f * (1.0f / SR);

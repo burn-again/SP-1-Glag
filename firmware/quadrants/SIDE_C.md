@@ -62,6 +62,8 @@ The twelve at x1, x4 and 1/8, 30 seconds each, against recordings from the tuner
   - wind: 1.2 dB up in the lows at x1; 1.1 down at 400 to 1000 Hz at x4; 1.2 up in the lows and from 2.5 kHz at 1/8
   - off-world: 1.2 dB up above 6 kHz at x1
 - Not the same by nature: where the drums' noise and the pads' waves begin.
+- Full bloom strikes one of its drums twice in the same moment now and then. In the tuner the second cuts the first's wave off, with a click, six times in its
+  53 seconds; here it goes on from it.
 - It repeats: a loop is 26 to 173 seconds, where the tuner went on.
 - As in the tuner, glass and aurora are nearly silent for a while soon after they begin: 6 seconds at x1 in glass, 12 in aurora.
 
