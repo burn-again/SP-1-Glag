@@ -1,6 +1,6 @@
 # RAM first, then side C that keeps changing
 
-Decided on 2026-12-28: side C's pieces make up their notes as they play, as in the tuner, and no longer loop recordings. That needs about 7 KB of RAM and 3 are free, so the RAM comes first. What each piece is made of: `RECIPES.md`. Nothing here has run on an SP-1.
+Decided on 2026-12-28: side C's pieces make up their notes as they play, as in the tuner, and no longer loop recordings. That needs about 7 KB of RAM for the harbor that plays, the same again for the next one, and 3 are free, so the RAM comes first. What each piece is made of: `RECIPES.md`. Nothing here has run on an SP-1.
 
 ## 1. RAM
 
