@@ -69,6 +69,16 @@ void drum_bus(int l, float left, float right, float echo, float verb)
 	to[l].e = echo;
 	to[l].v = verb;
 }
+/* from y to nothing, if a voice is free: a body that stands still at the top of its wave, or the bottom */
+static void fade(int l, float y)
+{
+	for (int i = 0; i < VOICES; i++)
+		if (!V[i].kind && y != 0.0f) {
+			V[i] = (voice){.kind = BODY_, .bus = (uint8_t)l, .left = 10 * N, .env = 1.0f, .dec = fall(0.012f), .amp = y < 0.0f ? -y : y, .soft = 1.0f, .ph = y < 0.0f ? 0xC0000000u : 0x40000000u};
+			used++;
+			return;
+		}
+}
 static void start(int l, const drum_def *d, float note, float vel, float ring, float bright)
 {
 	int best = 0;
@@ -175,11 +185,15 @@ static void start(int l, const drum_def *d, float note, float vel, float ring, f
 		v->bend = d->a;                         /* the second one's pitch over the first's */
 		v->soft = d->b * bright;                /* the filter over the pitch */
 		v->q = d->c;
-		/* side C strikes the same one twice in one moment: the second goes on from the first's wave, or it would click */
-		if (sidec.on && was.kind == RUNGLER_ && was.bus == l && was.f == v->f && was.bend == v->bend && was.env > 0.5f && v->amp > 0.01f) {
-			v->s[0] = was.s[0] * was.amp / v->amp;
-			v->s[1] = was.s[1] * was.amp / v->amp;
-			v->c[0] = was.c[0];
+		/* side C strikes two in one moment, and there is one of each. The same drum goes on from the first's wave; another one's
+		 * fades beside it in a few ms. Or it would click */
+		if (sidec.on && was.kind == RUNGLER_ && was.env > 0.5f && v->amp > 0.01f) {
+			if (was.bus == l && was.f == v->f && was.bend == v->bend) {
+				v->s[0] = was.s[0] * was.amp / v->amp;
+				v->s[1] = was.s[1] * was.amp / v->amp;
+				v->c[0] = was.c[0];
+			} else
+				fade(was.bus, was.amp * (0.7f * was.s[0] + was.s[1]));
 		}
 		break;
 	default:
