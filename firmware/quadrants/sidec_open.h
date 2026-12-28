@@ -63,6 +63,7 @@ static struct {
 #define MANY W.n
 #define AWAY(i) (G.pl[i].ch == GONE)
 #define SHARE(i) (W.share[i] * W.rest[i])
+#define QUIET(i) (W.rest[i] <= 0.0f)     /* it sits this bar out, and has faded: no notes, which costs nothing */
 #define KIT_SHARE (W.share[SEVEN] * W.rest[SEVEN])
 #define WIND_SHARE (W.share[SEVEN + 1] * W.rest[SEVEN + 1])
 #define KNOCK_SHARE W.share[SEVEN + 2]
@@ -737,9 +738,11 @@ static void rests_c(void)
 	for (int a = 0; a < W.ways; a++)
 		if (W.w[a].part != P_HAMMER && ((W.away >> a) & 1 ? W.w[a].d : W.w[a].h) >= 0)
 			who[n++] = a;
-	W.est = sidec_cost();
+	/* (full bloom, on the way to another piece, takes some 15 more than the two between them, and x4 has more notes: measured) */
+	W.est = sidec_cost() + (W.d && sidec.at == 15 ? 10.0f : 0.0f) + (vw.stop == 2 ? 3.0f : 0.0f);
 	int most = mid < 2 ? n : mid == 2 ? 3 : mid == 3 ? 2 : 1;
-	most -= mid < 2 && n > 2 && W.est > 52.0f;      /* (too much: one of them has a bar off) */
+	most -= mid < 2 && n > 2 && W.est > 52.0f;      /* (too much: one of them has a bar off; or two) */
+	most -= mid < 2 && n > 3 && W.est > 60.0f;
 	W.sit = 0;
 	for (int j = most < 1 ? 1 : most; j < n; j++)
 		W.sit |= (uint16_t)(1u << who[(W.bar + j) % n]);

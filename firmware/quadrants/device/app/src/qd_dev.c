@@ -22,7 +22,9 @@
 #define TOUR_PRINTF printk
 #define TOUR_LOCK k_sched_lock          /* (the audio thread outranks this one; no interrupt touches the counts) */
 #define TOUR_UNLOCK k_sched_unlock
-#ifdef QD_SIDEC
+#if defined(QD_OPEN)
+#define TOUR_VERSION "Quadrants " APP_VERSION_STRING " with side C and the crossings (" QD_COMMIT ")"
+#elif defined(QD_SIDEC)
 #define TOUR_VERSION "Quadrants " APP_VERSION_STRING " with side C (" QD_COMMIT ")"
 #else
 #define TOUR_VERSION "Quadrants " APP_VERSION_STRING " (" QD_COMMIT ")"

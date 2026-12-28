@@ -15,7 +15,7 @@ tuned on.
 ## The rocker
 
 - **FFWD once past x4** turns the harbor over: the same sliders, side C's piece, from the next bar line, at x1, in its own key and tempo. Side A's
-  echo and room ring out over it. All four stop lights blink until it is there. Past x4 again: side A, whose parts come back in over two seconds.
+  echo and room ring out over it, and side C's room comes in behind them in 40 ms. All four stop lights blink until it is there. Past x4 again: side A, whose parts come back in over two seconds.
   Where there is no side C, the stop past x4 does nothing.
 - **RWD once past 1/8** freezes, on both sides: no drums, no knocks, no hammer, and only what the other parts leave in the room and the echo. After two
   bars the echo holds what it has, and lets it go at each chord. The first stop light blinks. FFWD once leaves it.
@@ -77,7 +77,7 @@ On the cycle model, points as in [the CPU](README.md#the-cpu), average / worst 2
 |---|---|---|---|---|---|
 | 38 / 51 | 38 / 56 | 41 / 66 | 43 / 56 | 37 / 56 | 48 / 66 |
 
-At x4 the heaviest are fog (44 / 70) and full bloom (47 / 68).
+At x4 the heaviest are fog (44 / 70) and full bloom (47 / 68). Over 40 seconds and more fog's worst block is 78 and full bloom's 69.
 
 With side C, side A may take 66 points on average before something sits out, for 57.5: the SP-1 takes 1.10 times the model on average and 1.16 in its worst
 blocks. So at Lush arps, City pop, Everything

@@ -544,6 +544,23 @@ The code is `device/app/src/qd_tour.h`, built only with `-DQD_TOUR=1`. `host/tou
 A line has the side after the harbor's number, `A` or `C`. T4 marks the place that is playing, and the tour goes on. Each part's table comes when it is over, and
 the whole one whenever a terminal opens the port.
 
+### The tour with the crossings
+
+`device/release/test/quadrants-sp1-open-<commit>.bin` also has [what happens between two harbors](OPEN_WATER.md), on both sides. Its tour has five parts, 64 minutes in all:
+
+1. 7 minutes: what is hardest to play, as above.
+2. 12 minutes: side C's twelve pieces, as above.
+3. 11 minutes: side A's harbors at x1 and frozen.
+4. 29 minutes: every way from one harbor to the next, 31 on side A and 31 from side C, with the slider at 25, 50 and 75%.
+5. 4 minutes: all four sliders at 50% and swept to and fro, on both sides; the punch-ins; on side A FFWD's build.
+
+A line also names the glue, and what sat out:
+
+`QUAD 0000 A Room tone  F1 50% to Clashing loops  x1  plan 53.9  avg 59.3%  max 71.0%  late 0  lean 0  echo slice`
+
+(The numbers here are only an example.) For the punch-ins the tour holds the instrument's own "••" and T1 to T4 down together; nothing in it presses the real ones, so
+never a power gesture or a save.
+
 ## The CPU
 
 A point is 1% of the 64 MHz CPU on the cycle model. An SP-1 takes 1.10 times that on average and 1.16 times in its worst blocks (0.21's tour, 63 places).
@@ -671,6 +688,7 @@ Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 
 | `offworld.c` | Off-world: its saws, bass and chorus, its music box, its tenor |
 | `noir.c` | City pop's way down to noir: Glag's City to Noir on this clock |
 | `sidec.c`, `sidec_*.h`, `cuts.h`, `sidec/` | [side C](SIDE_C.md), in test firmware only |
+| `open.c`, `sidec_open.h`, `sidec/ways.h` | [the way from one harbor to the next](OPEN_WATER.md), on side A and from side C, in test firmware only |
 | `side.c`, `descents.c`, `.h`, `descent.h` | the page's own: [Last Ferry Home and Glass Tower](SECOND_GLAG.md), on a second Glag. Nothing in the firmware |
 | `qd_core.h` | what the files give each other |
 | `beyond.c`, `.h` | the page's own: x8, the ducking to try, one part alone. Nothing in the firmware |
@@ -680,7 +698,8 @@ Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 
 | `web/quotes.py` | finds every quote in `notes.js` in its source, word for word. The requests are not in this repository, so it says how many it could not check unless it is given them |
 | `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, home staying home at 64 slider positions, loudness, every gesture, pauses and drops, mixes at three stops, every visitor coming and going, City pop down to noir and back from every part of it, both ends of the rocker in every harbor, the same moves giving the same samples |
 | `host/measure.sh` | the cycle count against the limits, about twenty minutes on 4 cores; `measure.sh OUT ends` for the rocker's ends alone, `parts` for the table's figures |
-| `host/tour.c` | the test firmware's tour on a computer: `cc -std=gnu99 -O2 -I. -I../living_lfo/glag host/tour.c *.c -lm`, without `beyond.c` and `descents.c`; with side C, `-DQD_SIDEC` too |
+| `host/tour.c` | the test firmware's tour on a computer: `cc -std=gnu99 -O2 -I. -I../living_lfo/glag host/tour.c *.c -lm`, without `beyond.c` and `descents.c`; with side C, `-DQD_SIDEC` too, and with the crossings `-DQD_OPEN` |
+| `host/ways.c`, `ways.sh` | make `sidec/ways.h`: how much softer each new player on side C's crossings is |
 | `host/sail.c` | a voyage as a WAV file, with what it did each second |
 | `device/app/` | the firmware's reading of the controls, and [the tour](#the-tour). The board, power, USB and audio come from `../living_lfo/device`, used in place |
 

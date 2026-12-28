@@ -43,11 +43,11 @@ int main(int c, char **v)
 			qd_render(b, 96, 1.0f);
 			tour_load(q->cost * 0.0145f);
 		}
-		if (TR.row + 100u * TR.phase != shown) {        /* where the time goes */
+		if (TR.row + 1000u * TR.phase != shown) {        /* where the time goes */
 			before = shown;
-			shown = TR.row + 100u * TR.phase;
+			shown = TR.row + 1000u * TR.phase;
 			if (getenv("TIMES"))
-				printf("   %s %s phase %u after %.1f s in %u\n", tour_bits(tour_harbor((int)(shown % 100u))), TOUR_KIND[tour_kind((int)(shown % 100u))].name, shown / 100u, 0.001 * (now_ms - from), before / 100u);
+				printf("   %s %s phase %u after %.1f s in %u\n", tour_bits(tour_harbor((int)(shown % 1000u))), TOUR_KIND[tour_kind((int)(shown % 1000u))].name, shown / 1000u, 0.001 * (now_ms - from), before / 1000u);
 			from = now_ms;
 		}
 	}

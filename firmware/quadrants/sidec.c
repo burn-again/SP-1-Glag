@@ -141,6 +141,7 @@ float sidec_cost(void) { return G.p ? TAKES[G.p - PIECE] : 0.0f; }
 #define MANY (G.p->n)
 #define AWAY(i) 0
 #define SHARE(i) 1.0f
+#define QUIET(i) 0
 #define KIT_SHARE 1.0f
 #define WIND_SHARE 1.0f
 #define KNOCK_SHARE 1.0f
@@ -272,6 +273,8 @@ static void hit(int b, float vel)
 {
 	const int role = b & 3, soft = b >> 2 & 1;
 	const float ring = b & 8 ? 1.6f : 1.0f;
+	if (!KIT.how || QUIET(SEVEN))           /* (a kit there was no channel for) */
+		return;
 	if (qd_note_hook)
 		qd_note_hook(3 + role, role == 0 ? 36 : role == 1 ? 50 : 74, 1 + (int)(126.0f * vel), qd_now());
 	if (KIT.how == 2)
@@ -430,7 +433,16 @@ static void notes_ms(void)              /* the held ones: one begins in 2 ms, an
 		if (!h->on)
 			continue;
 		const sc_player *p = &G.pl[h->who];
-		if (h->on == 1) {
+		if (QUIET(h->who)) {            /* (what is held longer waits for it to come back) */
+			if (h->on == 2) {
+				const held was = *h;
+				end_(h);
+				*h = was;
+				h->on = 1;
+			}
+			if (--h->left <= 400)
+				h->on = 0;
+		} else if (h->on == 1) {
 			if (!G.spread && (p->ch > 3 || gl_ready(p->ch, p->kind)) && sea.punch != 4) {
 				G.spread = 2;
 				begin(h);
@@ -1000,6 +1012,7 @@ int sidec_ms(void)
 #ifdef QD_OPEN
 		ow_tick();
 #endif
+		vw.cost = sidec_cost();
 		patch();
 	}
 	const float all = all_(), near = G.froze ? 0.0f : 1.0f;
