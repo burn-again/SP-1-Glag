@@ -235,7 +235,7 @@ void sidec_hush(void);                  /* every note let go */
 float sidec_cost(void);                 /* what it takes, in the table's points */
 float sidec_fall(float x);              /* 2^x for an x under 0, as the tuner had it: under 0.9993, so what rings long rings shorter. Its drums and pads were tuned by that */
 #else                                   /* (without: nothing of it) */
-static const struct { uint8_t on, at, moved; float a, out; } sidec = {.a = 1.0f, .out = 1.0f};
+static const struct { uint8_t on, at, moved, empty; float a, out; } sidec = {.a = 1.0f, .out = 1.0f};
 #define sidec_init() ((void)0)
 #define sidec_has(h) 0
 #define sidec_ms() 0
