@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Side C tuner</title>
+<meta name="claude:search" content="Side C tuner: opens with the thirteen pieces of side C as an SP-1 plays them on Quadrants 0.22, with the same notes, players, levels and processor figures, and v23 of the Living LFO beside them to compare. All sixteen harbors of v23, each on a tuning page for the SP-1. Switch its parts and effects (echo, reverb, chorus, tape, drive, glue) to slim copies, or hand them to cheap instruments, drum kits and effects from Glag and Quadrants, set volume, cuts and echo, watch the processor load fall to what the SP-1 can do, and copy a short code of the changes. Geiger has an addendum: six new rocker steps to try. Dark sea green, like the Harbor tuner for side A. Also called a harbor mixer, re-orchestrator or patch editor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+@@CSS@@
+/* side C's own */
+.top a{color:var(--foam)}
+.seven{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.seven .pb{padding:6px 2px;font-variant-numeric:tabular-nums}
+.gadd{margin:16px 0 6px;padding:14px 0 12px;border-block:1px solid var(--sea3)}.gadd h2{font-size:20px;margin:0}.gadd p{margin:6px 0 10px}.gadd #gsay{min-height:4.4em;margin:10px 0}
+@media(max-width:430px){.gadd .six .pb{font-size:14px}}
+.cost h2{font-size:clamp(22px,3vw,30px)}
+.meter{overflow:visible}.meter i:first-child{border-radius:6px 0 0 6px}
+.lim{top:-5px;bottom:-5px;transition:left .25s}
+.bill{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:2px 20px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}.bill b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px}
+.sort{display:flex;align-items:center;gap:4px;font-weight:600}.sort span{margin-right:6px;color:var(--mute)}
+.load{margin:0 0 28px}.load #ldsay{color:var(--mute);margin:4px 0 8px}.load canvas{height:170px;touch-action:pan-y;cursor:crosshair}.load .key{margin:8px 0 2px}.load #ldat{max-width:80ch}@media(max-width:620px){.load #ldat{min-height:4.7em}}#peaks .pb{font-variant-numeric:tabular-nums}#peaks span{color:var(--mute);margin-left:4px}#peaks.hot span{color:#ffb3a6}
+@media(prefers-reduced-motion:reduce){.lim{transition:none}}
+.faint{margin-top:28px;padding-top:16px;border-top:1px solid var(--sea3)}.faint p{color:var(--mute);max-width:70ch;margin:6px 0 10px}
+.why{font-size:14px;color:var(--sand);margin-top:6px}
+.tk h3{font-size:19px;margin:0}
+.nw{white-space:nowrap}
+.tk.out .th h2,.tk.out select{opacity:.6}.act .note{align-self:center;margin:0}
+.sm{display:none}
+@media(max-width:430px){.sm{display:inline}.lg{display:none}.bar .wrap{gap:5px}.bar .btn,.bar .pb{padding-inline:8px;font-size:14px}#mini{font-size:14px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div><h1>Side C tuner</h1>
+  <p>The thirteen pieces of side C, as your SP-1 plays them on firmware 0.22. Change anything, compare it with the SP-1 or with v23, and copy the code. The other three harbors open as v23. Side A has <a href="https://claude.ai/artifact/WGWAunurLGurmiaPdzw8AN">its own tuner</a>.</p></div>
+  <div class="act" style="margin:0"><div class="sort" role="group" aria-label="Sort the parts and their players"><span>Sort</span><button class="pb" id="sn" type="button">Normal</button><button class="pb" id="sc" type="button">By cost</button></div><button id="start" type="button">Start sound</button></div>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap main">
+  <div>
+    <div class="map" id="map" role="group" aria-label="v23’s harbors, by where the four faders are"></div>
+    <p class="key" id="key"></p>
+    <div class="seven" id="stops" role="group" aria-label="The rocker’s stops"></div>
+    <section class="gadd" id="gadd" aria-labelledby="ngadd" hidden>
+      <h2 id="ngadd">Geiger addendum</h2>
+      <p>Six other steps for the rocker, all at 120 BPM. Only to try: Geiger itself stays as it is.</p>
+      <div class="six" id="gsix" role="group" aria-label="Geiger’s new steps"></div>
+      <p id="gsay" role="status"></p>
+      <button class="pb" id="goff" type="button">Back to Geiger as it is</button>
+    </section>
+    <label for="vol">Listening volume <output id="ovol"></output><input type="range" id="vol" min="0" max="100"></label>
+  </div>
+  <div>
+    <div class="now" id="chord">–</div>
+    <p id="sub"></p>
+    <p id="onsp" class="note" role="status"></p>
+    <canvas id="pr" role="img" aria-label="Rolling score of the last seconds: notes by pitch, and the drum hits in three lines under them"></canvas>
+    <div class="leg" id="leg"></div>
+  </div>
+</div></main>
+
+<div class="bar"><div class="wrap">
+  <button class="btn" id="slim" type="button" aria-label="Slim copies of everything that is still v23’s own"><span class="lg">Slim copies</span><span class="sm">Slim</span></button>
+  <button class="pb" id="stand" type="button" aria-label="Cheap stand-ins"><span class="lg">Cheap stand-ins</span><span class="sm">Stand-ins</span></button>
+  <button class="pb" id="shuffle" type="button">Shuffle</button>
+  <button class="pb" id="undo" type="button">Undo</button>
+  <button class="pb" id="redo" type="button">Redo</button>
+  <button class="pb" id="as1" type="button" aria-pressed="false" aria-label="Hear it as on the SP-1">SP-1</button>
+  <button class="pb" id="orig" type="button" aria-pressed="false" aria-label="Hear v23 as it was">v23</button>
+  <span id="mini"></span>
+</div></div>
+
+<section class="band cards" aria-label="The parts"><div class="wrap">
+  <p class="msg" id="smsg" role="status"></p>
+  <div class="cost" style="margin-top:4px">
+    <h2 id="cost">Working out the processor load</h2>
+    <div class="meter" id="meter" aria-hidden="true"></div>
+    <ul class="bill" id="bill"></ul>
+    <p class="note" id="costs" style="margin-top:10px"></p>
+    <div class="act" id="fitrow" hidden><button class="pb" id="fit" type="button">Make it fit</button><span class="note">Leaves out what you hear the least</span></div>
+  </div>
+  <section class="load" aria-labelledby="nload">
+    <h2 id="nload">Load over the whole piece</h2>
+    <p id="ldsay" role="status"></p>
+    <canvas id="ld" role="img" aria-label="Processor load over the first three minutes: average, busiest moment, and what is over the limit"></canvas>
+    <p class="key"><span><b style="background:#8fd3c7"></b>Average</span><span><b style="background:#3f7f7c"></b>Busiest moment</span><span><b style="background:#ff6f59"></b>Over the limit</span></p>
+    <div id="ldrow"><input type="range" id="lx" min="0" max="359" step="1" aria-label="Where in the piece">
+      <p id="ldat"></p><div class="act"><button class="btn" id="ldgo" type="button"></button></div></div>
+    <p class="note" id="peaksay" style="margin-top:14px"></p><div class="act" id="peaks" role="group" aria-label="The busiest moments"></div>
+  </section>
+  <div class="has"><h2 id="has"></h2><p id="live" role="status"></p></div>
+  <div class="quads" id="quads"></div>
+  <section class="faint" id="room" aria-labelledby="nroom" hidden></section>
+  <section class="faint" id="faint" aria-labelledby="nfaint" hidden></section>
+  <div class="act" style="margin-top:24px"><button class="pb" id="reset" type="button">Put this harbor back to the SP-1’s</button><button class="pb" id="to23" type="button">Start again from v23</button></div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+  <div>
+    <h2>Code for this harbor</h2>
+    <label for="code" id="codel">All its settings, as what differs from v23</label>
+    <textarea id="code" rows="4" readonly spellcheck="false"></textarea>
+    <div class="act"><button class="btn" id="copy" type="button">Copy this harbor</button><button class="pb" id="copyall" type="button">Copy all I changed</button><button class="pb" id="keep" type="button">Keep as a take</button></div>
+    <p class="msg" id="cmsg" role="status"></p>
+    <ul id="takes"></ul>
+  </div>
+  <div>
+    <h2>Load a code</h2>
+    <label for="paste">Paste one harbor or several, a line each</label>
+    <textarea id="paste" rows="4" spellcheck="false" autocomplete="off"></textarea>
+    <div class="act"><button class="btn" id="load" type="button">Load</button></div>
+    <p class="msg" id="lmsg" role="status"></p>
+  </div>
+</div></section>
+
+<section class="band cards"><div class="wrap">
+  <h2>How it behaves</h2>
+  <dl class="how cols">
+    <div><dt>It opens as the SP-1 plays it</dt><dd>Same notes from the same start, same players, dials, echo and room, same levels and the same ceilings on loud notes as side C of firmware 0.22. A dot on the map is a harbor you have changed.</dd>
+    <dt>How close it is</dt><dd>Both were run at x1 and compared, 50 seconds a piece, by measuring and not by ear. Each piece is within 1.3 dB of the SP-1’s loudness, and within 1.3 dB in each of six bands from low to high. Where the noise in drums and pads begins is left to chance on both. This page plays in stereo, as headphones do. The SP-1’s own speaker plays both sides as one, and that isn’t imitated here.</dd>
+    <dt>SP-1 and v23</dt><dd>Two buttons to compare with: SP-1 is how side C plays now, v23 is the Living LFO in full. v23 is turned up or down as much as the SP-1’s piece is, so you compare the sound and not the volume. Press again to be back at yours.</dd>
+    <dt>What this page got wrong before</dt><dd>With some players, the echo and room of a part could ring up to three times too loud, and those of other parts with it. The SP-1 already had that for the part itself, as you had tuned it. Now both do the same. You hear it most in glass, whose ribbon line rings less than it did here.</dd>
+    <dt>Geiger addendum</dt><dd>Six steps for Geiger’s rocker that change what is played, not how fast. They use a loop of Geiger’s notes at x1, recorded for the first test firmware, with the players and dials set here. Up 1 and Up 2 have beats of their own, eight bars long. Down 2 and Down 3 have one sound Geiger had too faint to hear: its pad’s chords, on Quadrants’ Low bows. A step comes in on the next beat. It isn’t part of the code below. None is busier than x1 on the processor model; Down 2 takes about 3 points more on average.</dd>
+    <dt>Slim copies</dt><dd>Made from v23’s own notes: the same part, swells and level, drawn a cheaper way. Most come within 1 dB of v23’s across the range you hear. They differ at the very top (above 6 kHz they are 2 to 20 dB softer), in the breath of the sax and the cello’s bow noise, which are left out, and in crackles, hats and wind, which land at other moments.</dd>
+    <dt>Which are not that close</dt><dd>Off-world’s low line and melody, up to 5 dB off on some notes. Umbrella’s melody is louder now and then. Geiger’s ticks are up to 3 dB off at the slow and fast stops.</dd>
+    <dt>Which dials you see</dt><dd>Only those that do something here. Each was turned in the harbor’s full mix at x1, and one that changed nothing you could hear (under 0.7 dB) stays away. Solo a part or turn it up, and it has all of its dials. A part that doesn’t play at this tempo says where it starts.</dd>
+    <dt>When a part rests</dt><dd>Change it while it is silent and it plays its last note once more, so you hear the change now.</dd>
+    <dt>Echo, room and effects</dt><dd>v23’s own six take about 165 points and run while any of v23’s own parts plays. Each can be a slim copy, one of Glag’s, or gone. Only those a harbor uses are shown. The new players always go through Glag’s echo and room; pick Glag’s for v23’s side as well and they run once for both. The slim echo and room are for listening: they need more memory than the SP-1 has left, so Glag’s are the ones to build with.</dd>
+    <dt>Small room, size and tail</dt><dd>The small room takes about half of what Glag’s Chamber does (6 to 7 points, not 13) and no new memory. It rings for about a second, where the Chamber rings for four or more. Size and Tail change the sound of any of Glag’s rooms and cost nothing either way: the saving is in the small room’s simpler make, not in how small you set it.</dd>
+    <dt>Who can play</dt><dd>Anyone, on any part. The tiny hits, Caught notes, Caught kit and slim copies always have room. Of Glag’s bigger instruments the SP-1 plays four at once (a Glag kit is one of them), with one light pad and one light kit. Pick one more, and the part that was using the place moves to the nearest player there is room for, and the page tells you. Undo brings it back. Or let two parts share: “Together with…” in the list.</dd>
+    <dt>Tiny hits, with a pitch</dt><dd>Fourteen small instruments after TINY, the drum kits by Lich: a skin, a bar, a bell, a string, 1-bit, NES chip, rungler and others, played on the part’s notes. Most take 1 to 4 points for one note at a time, about what Glag’s Kalimba and Marimba take. Iron, drop, beads and rungler have a loose pitch.</dd>
+    <dt>Made of what just played</dt><dd>“Caught notes” takes the last third of a second you heard, itself left out, and plays it on the part’s notes. “Caught kit” makes its kick, snare and hats out of it. “Grains” is Glag’s own: bits of the last four seconds, held to the key. While nothing else sounds they keep the last thing they caught. They change with everything around them, so they never sound quite the same twice.</dd>
+    <dt>Closest</dt><dd>First Glag’s own version of the instrument, where it has one. Then those that came nearest when every player played the part’s own notes and was compared with v23 for colour and for how it swells and fades. That is a measurement, so trust your ears over the order.</dd></div>
+    <div><dt>Volume</dt><dd>A new player starts as loud as the part it replaces, measured on the same notes. Where that would need a great lift, it is kept quieter. Glag’s effects are set as loud as v23’s too.</dd>
+    <dt>Load over the whole piece</dt><dd>The first three minutes, counted every 2 ms, with the tempo where you have it. Drag along the graph, or tap one of the busiest moments, to read what makes it, then press “Hear it from” to go there. For the new players it goes note by note. For v23’s own parts and the slim copies it spreads what each was measured to take over the notes it plays, so there it is an estimate. For a piece as the SP-1 has it, the tallest peak is as high as the model’s busiest moment. Next to a jump, a long swell can take a few seconds to be back in full.</dd>
+    <dt>Sort: normal or by cost</dt><dd>By cost puts the parts that take the most first, and lists the players and kits from the cheapest up. The cards don’t move under your hand: they are put in order when you press it and when you go to another harbor.</dd>
+    <dt>Processor load</dt><dd>v23’s own parts, the slim copies and the effects were weighed by running them on a model of the SP-1’s processor. The new players use the same model’s figures. For a piece as the SP-1 has it, the total is what the model gave for firmware 0.22, and what you change is added or taken off. The SP-1’s own reading is worked out from what 0.21 showed (about 1.1 times these) less what 0.22 saves. The slim copies haven’t run on a real SP-1 yet.</dd>
+    <dt>Make it fit</dt><dd>Shown while a harbor is over the limit. It leaves out what you hear the least, one thing at a time, and stops as soon as it fits: an echo nobody hears, the faint parts, then the others. Locked parts stay. If leaving out can’t do it, the main parts stay and it says so. It goes by the busiest moment of the whole piece at x1; faster tempos cost more. It tries the small room before it touches a main part.</dd>
+    <dt>The note rules</dt><dd>What makes up side C’s notes on the SP-1 takes 3.2 points. As soon as a part is v23’s own or a slim copy, v23’s whole note engine is counted instead, 13 to 17 points. The three harbors that aren’t on side C have no rules yet, so they always count it.</dd>
+    <dt>What changes with the players</dt><dd>v23’s shading of each note: its vibrato, the stutter at fast stops, the tape’s wobble. The new players do without it; the slim copies keep it. The notes, their lengths, the pauses and the swells stay either way. With nothing of v23’s own left, a few notes left to chance fall at other moments.</dd>
+    <dt>Not here</dt><dd>The faders stay at the harbor’s corner. The water between harbors isn’t covered.</dd></div>
+  </dl>
+</div></section>
+<script>
+{
+@@JS@@
+}
+</script>
+</body>
+</html>
