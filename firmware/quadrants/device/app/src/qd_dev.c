@@ -121,6 +121,10 @@ void ll_dev_render(int16_t *b, int n, float fade)
 	qd_render(b, (uint32_t)n, fade);
 }
 
+/* the audio thread: the speaker plays, or headphones may; and what the last block was */
+void ll_dev_mono(int on) { gl_out_mono(on); }
+int ll_dev_is_mono(void) { return gl_out_is_mono(); }
+
 /* the audio thread, after each 2 ms block: the share of its time it took */
 void ll_dev_load(float load)
 {

@@ -37,9 +37,8 @@ wait and not catch up in a rush. `sidec_late()` counts those ms, and the tour pr
 All thirteen from the tuned seed at x1 for 8 minutes, note by note: the same number of notes, none missing, each within 2 ms. In full bloom 44 of 9,347 are 5 to 7 of
 127 harder or softer than the recording says; which of the two is right was not found out.
 
-As played, over the first two minutes: every note is there and none is extra, except in wind, where three notes of one chord are skipped because the next chord comes
-1 ms later. Notes that fall on the same moment begin 1 ms after one another, so the last of a pile is up to 15 ms late in umbrella and full bloom, 11 in dripping and less than 10
-elsewhere.
+As played, over the first two minutes: every note is there, none is extra, and
+all notes of a moment begin in the same ms (from 0.22: before, they began up to 15 ms after one another, and wind left out three notes of one chord).
 
 The recordings the loops were made of lacked the notes that began in the last ms of a 10 ms step: most of tide's bass, 13% of glass's notes, 2 to 5% in monolith,
 dripping, aurora, full bloom, fog and lamplight. Those play now.

@@ -735,7 +735,7 @@ static void ms_b(void)
 	}
 	now_ms++;
 }
-static void ms(void)
+static HOT void ms(void)
 {
 	panel_ms();
 	/* a held note's end is counted in the beat's time, which stands still after a stop: so its level goes, in two seconds,

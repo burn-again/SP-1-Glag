@@ -17,6 +17,10 @@
 
 /* 4096 points, read without interpolation: the error is harmonics ~60 dB down, and it is
  * three instructions instead of ten (16 KB of RAM well spent on this CPU). */
+/* what runs every ms and is small: a host may give it a place in RAM, where the CPU needn't wait for the flash (quadrants/qd_glag.c) */
+#ifndef GL_HOT
+#define GL_HOT
+#endif
 #define TBL 4096
 #define TBL_SHIFT 20
 #ifdef GL_SIN_FLASH                              /* (or 0 KB: read from flash, for a little more time) */
@@ -30,7 +34,7 @@ const float *gl_sin_tab(void) { return SIN; }   /* (the Living LFO's lean build 
 
 /* 2^x, |x| < 60. Round-to-nearest split, 5th-order series on [-0.5, 0.5]: exact at 0, so
  * coefficients just below 1 come out right (a decay must not stop or grow). */
-static float fexp2(float x)
+static GL_HOT float fexp2(float x)
 {
 	if (x < -125.0f)
 		return 0.0f;                            /* (below 2^-125 the exponent would wrap: the shaped envelopes' room, long unused, went NaN) */
@@ -64,7 +68,7 @@ static void clear32(void *p, uint32_t n)
 static inline float mtof_calc(float m) { return 440.0f * fexp2((m - 69.0f) * (1.0f / 12.0f)); }
 /* a note's frequency, remembered: most voices ask again every millisecond for a note that hasn't
  * moved. A small table keyed on the note's exact bits, so it returns exactly what the sum does */
-static float mtof(float m)
+static GL_HOT float mtof(float m)
 {
 	static uint32_t key[64];
 	static float val[64];
@@ -966,7 +970,7 @@ static int8_t seq_harp = -1;                         /* the channel whose sequen
 #else
 #define REG_OF(c, ch) (c)->voice
 #endif
-static int reg_base(const chan *c, int ch)
+static GL_HOT int reg_base(const chan *c, int ch)
 {
 	int jump = 0;
 	float d = mac_depth[ch];
@@ -989,7 +993,7 @@ static uint32_t pf_rng = 0x6C8E9CF5u;
 #ifdef GL_HOST_SIDEC
 #include "../../quadrants/sidec_glag.h"
 #endif
-static float eff_tone(int ch)
+static GL_HOT float eff_tone(int ch)
 {
 	float t = P.ch[ch][CP_TONE] * WM_TONE(ch) + 0.15f * arc;   /* (World II: darker or brighter by section) */
 #ifdef GL_HOST_SIDEC
@@ -1506,7 +1510,7 @@ static nvoice *alloc(chan *c, int n)
 }
 
 /* per sub-block: percussive envelope (attack `att` s, decay to -60 dB in `dec` s) */
-static void nv_perc(nvoice *v, float att, float dec, float mdec, float imax, float dt)
+static GL_HOT void nv_perc(nvoice *v, float att, float dec, float mdec, float imax, float dt)
 {
 	if (v->stage == ST_ATT) {
 		v->env += dt / att;
@@ -1535,7 +1539,7 @@ static void nv_pitch(nvoice *v, float note)
 }
 
 /* render one 2-op FM voice, adding into `out` (its side of the channel) */
-static void nv_render(nvoice *v, float *out)
+static GL_HOT void nv_render(nvoice *v, float *out)
 {
 	uint32_t pc = v->pc, pm = v->pm, ic = v->ic, im = v->im;
 	float amp = v->amp, ai = v->ainc, idx = v->idx, ii = v->iinc;
@@ -6290,7 +6294,7 @@ void gl_out_over(float k)
 	for (int i = 0; i < 4; i++)
 		dc24_s[i] *= k;
 }
-static __attribute__((noinline)) void outf_bare(const int16_t *q, int16_t *p)
+static GL_HOT __attribute__((noinline)) void outf_bare(const int16_t *q, int16_t *p)
 {
 	int32_t h0 = RVF_TAPS(-11, 159), h1 = RVF_TAPS(-689, 2062), h2 = RVF_TAPS(-5440, 20304);
 	RVF_REG(h0);
@@ -6309,8 +6313,49 @@ static __attribute__((noinline)) void outf_bare(const int16_t *q, int16_t *p)
 	}
 }
 #endif
-static __attribute__((noinline)) void outf_block(const float *HL, const float *HR, float gain, int16_t *o, float *peak)
+#ifdef GL_HOST_MONO
+/* ---- for one loudspeaker ----
+ * The middle of the image alone, half of each side: one channel through the last stage, not two. Its width goes and comes over 20 ms, and the second
+ * channel stops 0.1 s after that, when what the DC blocker remembers of the two is the same too: going over makes no click. In mono only the left
+ * samples are written: gl_out_is_mono() says so, and the host's volume writes them to both sides. */
+static float mono_w = 1.0f;                      /* the width: 1 as made, 0 mono */
+static uint8_t mono_to, mono_was, mono_wait;
+void gl_out_mono(int on) { mono_to = (uint8_t)(on != 0); }
+int gl_out_is_mono(void) { return mono_was; }    /* the last ms was */
+static void mono_both(void)                      /* (the other side's memory with it, for when it comes back) */
 {
+	dc24_s[2] = dc24_s[0];
+	dc24_s[3] = dc24_s[1];
+	memcpy(outf_h[1], outf_h[0], sizeof outf_h[1]);
+}
+static GL_HOT void mono_mix(float *HL, float *HR)
+{
+	const float w0 = mono_w, w1 = clampf(w0 + (mono_to ? -0.05f : 0.05f), 0.0f, 1.0f);
+	mono_wait = w0 == 0.0f && w1 == 0.0f ? (uint8_t)(mono_wait + (mono_wait < 100u)) : 0u;
+	mono_was = mono_wait >= 100u;
+	if (mono_was) {
+		GL_UNROLL4
+		for (uint32_t i = 0; i < VSUB; i++)
+			HL[i] = 0.5f * (HL[i] + HR[i]);
+		return;
+	}
+	mono_w = w1 < 0.01f ? 0.0f : w1 > 0.99f ? 1.0f : w1;
+	const float dw = (mono_w - w0) * (1.0f / VSUB);
+	float w = w0;
+	for (uint32_t i = 0; i < VSUB; i++) {
+		const float m = 0.5f * (HL[i] + HR[i]), s = 0.5f * (HL[i] - HR[i]) * (w += dw);
+		HL[i] = m + s;
+		HR[i] = m - s;
+	}
+}
+#endif
+static GL_HOT __attribute__((noinline)) void outf_block(const float *HL, const float *HR, float gain, int16_t *o, float *peak)
+{
+#ifdef GL_HOST_MONO
+	const int sides = mono_was ? 1 : 2;
+#else
+	const int sides = 2;
+#endif
 	int16_t w[2][11 + VSUB];
 #ifdef GL_HOST_SIDEC
 	const float g = gain * (outf_plain ? OUTF_LOUD * 32768.0f : 32768.0f);
@@ -6322,7 +6367,7 @@ static __attribute__((noinline)) void outf_block(const float *HL, const float *H
 	RVF_REG(h0);
 	RVF_REG(h1);
 	RVF_REG(h2);
-	for (int c = 0; c < 2; c++) {
+	for (int c = 0; c < sides; c++) {
 		const float *H = c ? HR : HL;
 		int16_t *q = w[c], *p = o + c;
 		float x = dc24_s[2 * c], y = dc24_s[2 * c + 1];
@@ -6361,6 +6406,10 @@ static __attribute__((noinline)) void outf_block(const float *HL, const float *H
 				top = a > top ? a : top;
 			}
 	}
+#ifdef GL_HOST_MONO
+	if (sides == 1)
+		mono_both();
+#endif
 	const float t = (float)top * (1.0f / 32768.0f);
 	if (t > *peak)
 		*peak = t;
@@ -6373,9 +6422,14 @@ static __attribute__((noinline)) void outf_block(const float *HL, const float *H
 #endif
 static __attribute__((noinline)) void outf_glue(const float *HL, const float *HR, float gain, int16_t *o, float *peak)
 {
+#ifdef GL_HOST_MONO
+	const int sides = mono_was ? 1 : 2;
+#else
+	const int sides = 2;
+#endif
 	float y[2][VSUB];
 	int16_t w[2][11 + VSUB];
-	for (int c = 0; c < 2; c++) {
+	for (int c = 0; c < sides; c++) {
 		const float *H = c ? HR : HL;
 		float x0 = dc24_s[2 * c], y0 = dc24_s[2 * c + 1];
 		GL_UNROLL4
@@ -6389,8 +6443,9 @@ static __attribute__((noinline)) void outf_glue(const float *HL, const float *HR
 		dc24_s[2 * c + 1] = y0;
 	}
 	float env = comp_env, top = 0.0f, tgt = 1.0f;
+	const float *const yr = y[sides - 1];
 	for (uint32_t i = 0; i < VSUB; i += 2) {
-		const float a = y[0][i] > 0.0f ? y[0][i] : -y[0][i], b = y[1][i] > 0.0f ? y[1][i] : -y[1][i], d = (a > b ? a : b) * gain;
+		const float a = y[0][i] > 0.0f ? y[0][i] : -y[0][i], b = yr[i] > 0.0f ? yr[i] : -yr[i], d = (a > b ? a : b) * gain;
 		env = d > env ? env + 0.0083f * (d - env) : env * 0.99967f;
 		top = d > top ? d : top;
 	}
@@ -6407,7 +6462,7 @@ static __attribute__((noinline)) void outf_glue(const float *HL, const float *HR
 	RVF_REG(h0);
 	RVF_REG(h1);
 	RVF_REG(h2);
-	for (int c = 0; c < 2; c++) {
+	for (int c = 0; c < sides; c++) {
 		int16_t *q = w[c], *p = o + c;
 		float g = g0;
 		for (int k = 0; k < 11; k++)
@@ -6431,6 +6486,10 @@ static __attribute__((noinline)) void outf_glue(const float *HL, const float *HR
 		for (int k = 0; k < 11; k++)
 			outf_h[c][k] = w[c][VSUB + k];
 	}
+#ifdef GL_HOST_MONO
+	if (sides == 1)
+		mono_both();
+#endif
 	if (top > *peak)
 		*peak = top;
 }
@@ -6839,6 +6898,12 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			R[i] = HR[i];
 		}
 #else
+#ifdef GL_HOST_MONO
+		if (mono_to || mono_w < 1.0f)
+			mono_mix(HL, HR);
+		else
+			mono_was = 0;
+#endif
 #ifdef GL_OUT_FIXED
 		if (outf_takes(dc24, pu_on, gain)) {
 #ifdef GL_HOST_DESCENTS
@@ -6849,6 +6914,11 @@ void gl_render(int16_t *lr, uint32_t n, float gain)
 			outf_block(HL, HR, gain, lr + 2u * base, &peak);
 			continue;
 		}
+#endif
+#ifdef GL_HOST_MONO
+		if (mono_was)                           /* (this way takes both sides: they are the same) */
+			for (uint32_t i = 0; i < VSUB; i++)
+				HR[i] = HL[i];
 #endif
 		{	/* the last 11 samples and this block's 24, one window: no shifting */
 			float wl[11 + VSUB], wr[11 + VSUB];

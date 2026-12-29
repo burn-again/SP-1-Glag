@@ -69,11 +69,7 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
  * about to play stays under LIMIT; it comes from this table and never from the live load, so that
  * the page and the SP-1 choose alike ---- */
 #ifndef LIMIT                             /* (measure.sh finds the table's figures with it out of the way) */
-#ifdef QD_SIDEC
 #define LIMIT 66.0f                     /* (an SP-1 reads 1.10 times the model, 1.16 in the worst places) */
-#else
-#define LIMIT 57.5f
-#endif
 #endif
 #define SPACE 33.0f
 static const float C_GLUE[8] = {0, 0, 0, 1.4f, 4.0f, 5.3f, 7.0f, 7.5f};     /* (O_: the glues between two harbors) */
@@ -174,11 +170,7 @@ static void swap_one(int heard)
 
 /* ---- what it costs ---- */
 #define C_PIVOT 8.5f
-#ifdef QD_SIDEC
 #define SLOW_BOUNCING (joined(chr.now) ? 6.0f : 0.0f)   /* (as an SP-1 measured it) */
-#else
-#define SLOW_BOUNCING 0.0f
-#endif
 static float cost(int lean)
 {
 	/* (the dropouts, where they are thick, take a third off the arps and the kit) */
@@ -192,10 +184,8 @@ static float cost(int lean)
 		c += (chr.now == 3 ? 10.0f : C_GUEST) + SLOW_BOUNCING + (stop == -2 ? 0.5f * arps + 0.3f * kit : 0.0f);
 	else
 		c += arps + kit + (stop >= 1 ? (vw.preset[0] == LOOPS_ ? 0.5f : 1.0f) * C_FAST * ramp01(arps + kit, 0.0f, 6.0f) : 0.0f);
-#ifdef QD_SIDEC
 	if (chr.now == 13 && stop >= 2)         /* (they do take turns: measured on an SP-1) */
 		c = c > SPACE + 15.0f ? c - 15.0f : SPACE;
-#endif
 	if (S.lv[2] > 0.02f && (lean < 1 || vw.preset[2] == BOX_) && !(open_.rest & 4))
 		c += vw.preset[2] == BOX_ ? C_BOX : open_.tape ? C_GLUE[open_.glue] : C_TEX;       /* (the box is part of the tune: it stays) */
 	if (sea.punch)                          /* (the reverb frozen: the pad has let go for it) */

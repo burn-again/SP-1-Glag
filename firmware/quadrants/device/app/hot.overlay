@@ -1,0 +1,11 @@
+/* Where the busiest code runs: the first 20 KB of RAM (hot_room.ld keeps them), seen as code. RAM is there twice, as data from 0x20000000 and as code from
+ * 0x00800000 (nRF52840's memory map), and its first 64 KB are eight blocks with a bus each: code read from them doesn't wait for data read from the rest. */
+/ {
+	soc {
+		hotcode: memory@800000 {
+			compatible = "zephyr,memory-region", "mmio-sram";
+			reg = <0x00800000 DT_SIZE_K(20)>;
+			zephyr,memory-region = "HOTCODE";
+		};
+	};
+};

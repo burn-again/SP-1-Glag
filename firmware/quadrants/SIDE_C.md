@@ -79,7 +79,7 @@ On the cycle model, points as in [the CPU](README.md#the-cpu), average / worst 2
 
 At x4 fog takes 44 / 64 and full bloom 46 / 61. The rules come on top, 3.2 points in a thread of their own. Turning over and arriving take 66 at most, of those measured.
 
-With side C, side A may take 66 points on average before something sits out, for 57.5: the SP-1 takes 1.10 times the model on average and 1.16 in its worst
-blocks. So at Lush arps, City pop, Everything and Doom strums nothing sits out now, nor with all four sliders at 50%.
+From 0.22 a chord's notes begin all at once. They used to begin one every 2 ms, so a chord of eight was 14 ms wide, and wind now and then left one out. All at once is more
+work in one block: umbrella takes 48 / 57 and full bloom 49 / 78. It never falls behind, on the model, even if an SP-1 took 1.3 times as long.
 
-With the tour and the crossings: RAM 226 KB of 256, flash 692 KB of 892.
+With the tour and the crossings: RAM 248 KB of 256, 20 of it for the busiest code, flash 687 KB of 892.

@@ -16,6 +16,11 @@
 #define GL_HOST_SIDEC
 #endif
 #include "../living_lfo/glag/glag_engine.h"
+#ifdef QD_HOT                            /* (what runs every ms, in RAM: device/app/hot.ld) */
+#define HOT __attribute__((noinline, section(".hot.qd")))
+#else
+#define HOT
+#endif
 
 /* a line's ranges. A preset's step() may read len and div its own way: see arps.c */
 typedef struct {

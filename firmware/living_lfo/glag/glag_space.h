@@ -142,7 +142,7 @@ static float hd_tick(int head, float len)          /* one 8 kHz sample of the he
 /* the tape over a block: every 24 kHz sample in, and the two heads out (interpolated up from 8 kHz),
  * its state held in locals (no call or reload per sample) */
 static float tp_wsc = 1.0f;                       /* the wow fades out as the loop is held (~125 ms) */
-static void tape_block(const float *X, float *EL, float *ER, uint32_t n)
+static GL_HOT void tape_block(const float *X, float *EL, float *ER, uint32_t n)
 {
 	float acc = tp.acc, wow = tp.wow, lp = tp.lp, hp = tp.hp, l0 = tp.l0, r0 = tp.r0, l1 = tp.l1, r1 = tp.r1;
 	float wsc = tp_wsc;
@@ -869,7 +869,7 @@ static int rvf_takes(void)
 }
 #define RVF_Q31 2147483648.0f
 #define RVF_W (16384.0f * 4096.0f)
-static __attribute__((noinline)) void rvf_block(float *X, float *WL, float *WR)
+static GL_HOT __attribute__((noinline)) void rvf_block(float *X, float *WL, float *WR)
 {
 	int32_t x[RVF_M], v[4][RVF_M];
 	int16_t d[4][RVF_M], u[2][13 + RVF_M];
@@ -1022,7 +1022,7 @@ static inline __attribute__((always_inline)) void sm_lines(const int32_t *x, con
 	rv.ul[0] = a;
 	rv.ur[0] = b;
 }
-static __attribute__((noinline)) void sm_block(const float *X, float *WL, float *WR)
+static GL_HOT __attribute__((noinline)) void sm_block(const float *X, float *WL, float *WR)
 {
 	static const uint16_t L[4] = {SM_L0, SM_L1, SM_L2, SM_L3};
 	int32_t x[RVF_M];
@@ -1220,7 +1220,7 @@ static float sp_up[6];                            /* the last outputs, for inter
 static float sp_lp[12];                           /* the filters around the tape */
 
 /* the tape's elliptic low-pass, 2.4 kHz at 24 kHz, two sections (z: 4 states), over n samples */
-static void tb4(float *out, const float *x, float k, float *z, uint32_t n)
+static GL_HOT void tb4(float *out, const float *x, float k, float *z, uint32_t n)
 {
 	float z0 = z[0], z1 = z[1], z2 = z[2], z3 = z[3];
 	GL_UNROLL4

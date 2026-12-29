@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quadrants 0.21: sixteen harbors, no side B</title>
-<meta name="claude:search" content="Quadrants 0.21: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Keeps the last two minutes, cuts loops with stems, and has the rocker's stops from 1/8 to x8, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
+<title>Quadrants 0.22: sixteen harbors</title>
+<meta name="claude:search" content="Quadrants 0.22: a playable browser version of a generative instrument for the SP-1, with harbor notes. Four sliders sail between sixteen harbors, each with its own key, chords, tempo, arp, drums and pad. Pressing a harbor on the map goes there and explains it: what it does, what inspired it, and where it came from in the Living LFO, Glag and AMB-1. Keeps the last two minutes, cuts loops with stems, and has the rocker's stops from 1/8 to x8, the drawn device, a piano roll and step rows. Also: ambient synth, arp, sequencer, drum machine, emulator.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -140,7 +140,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
 </head>
 <body>
 <header class="band"><div class="wrap top">
-  <div><h1>Quadrants <small>0.21</small></h1>
+  <div><h1>Quadrants <small>0.22</small></h1>
   <p>Sixteen harbors, each with its own key, chords and tempo, and an arp and a pad no other has. The one you are in stays home: moving some of the sliders remixes it. Only when all four are at another harbor does that one come in, over four bars. It runs the same C files as the SP-1 firmware, but for Last Ferry Home and Glass Tower, which play on a second Glag.</p></div>
   <div class="go"><button id="start" type="button">Start sound</button><div id="status" role="status">Running silently until you start it.</div></div>
 </div></header>
@@ -235,7 +235,7 @@ ol{margin:0;padding-left:1.3em}li{margin-bottom:8px}
   </div>
   <div>
     <h2>Try it on the SP-1</h2>
-    <p class="note" style="margin:0 0 10px">That is 0.21 too, with Heavy dub and Dub where Last Ferry Home and Glass Tower are here, and without x8, the ducking and Keep that. Flash <b>quadrants-sp1.bin</b> at solderless.engineering in Chrome or Edge, holding T1 and T4 while you plug in USB-C.</p>
+    <p class="note" style="margin:0 0 10px">That is 0.22 too, with Heavy dub and Dub where Last Ferry Home and Glass Tower are here, and without x8, the ducking and Keep that. Flash <b>quadrants-sp1.bin</b> at solderless.engineering in Chrome or Edge, holding T1 and T4 while you plug in USB-C.</p>
     <ol>
       <li>All sliders down, then F3 up. It should drift from Room tone to Off-world.</li>
       <li>Tap T2, wait two bars, tap T2 again.</li>
@@ -736,7 +736,7 @@ function draw() {
   put("bl", Math.round(S[BPM]) + " BPM"); put("pl", S[ON] ? "playing" : "stopped"); put("where", where());
   version();
   if (own()) put("cpu", `Only on this page for now: quadrants-sp1.bin still has ${own().was} here.`); else
-  put("cpu", `About ${S[COST].toFixed(0)} of the 57.5 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
+  put("cpu", `About ${S[COST].toFixed(0)} of the 66 points of processor it allows itself${S[LEAN] ? `, so ${RESTS[S[LEAN]]} sit${S[LEAN] === 1 ? "s" : ""} out` : ""}.`);
   for (const [n] of STOPS) $("s" + (n + 3)).setAttribute("aria-pressed", n === S[TOSTOP]);
   const xh = S[TO] !== NONE ? S[TO] : S[HARBOR];
   put("x8t", `x8 is not a faster stop: in ${at(xh).n} it is ${x8of(xh)} Or choose another for here:`);

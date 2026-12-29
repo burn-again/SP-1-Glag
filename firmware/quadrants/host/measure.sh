@@ -98,7 +98,7 @@ python3 - "$OUT" "$WHAT" <<'P'
 import glob, json, os, sys
 out, what = sys.argv[1:]
 B = 64e6 * 96 / 48000 / 100          # cycles in one point: 1 % of a 2 ms block
-AVG, WORST = 57.5, 67.0
+AVG, WORST = 66.0, 86.0
 R = {os.path.basename(f)[:-5]: json.load(open(f)) for f in glob.glob(out + "/*.json")}
 if what == "parts":
     r = R["rest"]["avg"] / B

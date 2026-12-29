@@ -26,6 +26,9 @@
 #include <string.h>
 #include "quadrants.h"
 
+#ifndef TOUR_HAND
+#define TOUR_HAND "12"                  /* ms of sound waiting (CONFIG_I2S_NRFX_TX_BLOCK_COUNT and one, 2 ms each) */
+#endif
 #define TOUR_QUIET 30000u               /* ms from the last touch until it goes on */
 enum { TK_X1, TK_X4, TK_EIGHTH, TK_FROZEN, TK_WAY, TK_MIDDLE, TK_Q25, TK_Q50, TK_Q75, TK_SWEEP, TK_BUILD, TK_PUNCH, TOUR_KINDS };
 static const uint8_t TOUR_AT[16] = {0, 1, 3, 2, 6, 7, 5, 4, 12, 13, 15, 14, 10, 11, 9, 8};
@@ -77,13 +80,14 @@ static const char *const TOUR_PIECE[16] = {"room tone", "", "wind", "Geiger", "u
 typedef struct {
 	uint16_t plan, avg, worst, way; /* tenths; way: the worst on the way there */
 	uint8_t late, marks;            /* (255: as many or more) */
+	uint8_t behind;                 /* the furthest it fell behind, in tenths of a ms: the sound breaks up at TOUR_HAND */
 	uint8_t done : 1, lean : 3, guest : 1, noir : 3;        /* done 0: not measured yet */
 #ifdef QD_OPEN
 	uint8_t glue : 3, rest : 4;     /* the glue, and which parts sat a bar out */
 #endif
 } tour_row;
 static tour_row tour_rows[TOUR_ROWS];
-static struct { float sum, worst, plan; uint32_t n, late; uint8_t lean, guest, glue, rest; } tour_acc;   /* the audio thread's, taken under the lock */
+static struct { float sum, worst, plan, behind, most; uint32_t n, late; uint8_t lean, guest, glue, rest; } tour_acc;   /* the audio thread's, taken under the lock */
 static volatile uint8_t tour_ask_hands;
 static struct {
 	uint16_t row;                   /* the step, */
@@ -109,6 +113,8 @@ static void tour_load(float load)               /* after each 2 ms block: the sh
 	tour_acc.plan += v->cost;
 	tour_acc.worst = load > tour_acc.worst ? load : tour_acc.worst;
 	tour_acc.late += load > 1.0f;
+	tour_acc.behind = tour_acc.behind + load > 1.0f ? tour_acc.behind + load - 1.0f : 0.0f;        /* (in blocks: what one takes too long, the next ones make up for) */
+	tour_acc.most = tour_acc.behind > tour_acc.most ? tour_acc.behind : tour_acc.most;
 	tour_acc.lean = v->lean > tour_acc.lean ? v->lean : tour_acc.lean;
 	tour_acc.guest |= v->guest != 0;
 	tour_acc.glue = v->water ? v->water : tour_acc.glue;
@@ -181,8 +187,8 @@ static void tour_line(int r)
 		strcpy(way, "the build");
 	else if (k == TK_PUNCH)
 		strcpy(way, "the punch-ins");
-	TOUR_PRINTF("QUAD %s %c %-21s %-32s %-6s  plan %u.%u  avg %u.%u%%  max %u.%u%%  way max %u.%u%%  late %u  lean %u%s%s", tour_bits(h), tour_side(r) ? 'C' : 'A', tour_side(r) ? TOUR_PIECE[h] : qd_harbor_at(h)->name, way,
-	            TOUR_KIND[k].name, w->plan / 10u, w->plan % 10u, w->avg / 10u, w->avg % 10u, w->worst / 10u, w->worst % 10u, w->way / 10u, w->way % 10u, w->late, w->lean,
+	TOUR_PRINTF("QUAD %s %c %-21s %-32s %-6s  plan %u.%u  avg %u.%u%%  max %u.%u%%  way max %u.%u%%  late %u, behind %u.%u ms  lean %u%s%s", tour_bits(h), tour_side(r) ? 'C' : 'A', tour_side(r) ? TOUR_PIECE[h] : qd_harbor_at(h)->name, way,
+	            TOUR_KIND[k].name, w->plan / 10u, w->plan % 10u, w->avg / 10u, w->avg % 10u, w->worst / 10u, w->worst % 10u, w->way / 10u, w->way % 10u, w->late, w->behind / 10u, w->behind % 10u, w->lean,
 	            w->guest ? "  visitor" : "", w->noir == 0 ? "" : w->noir == 1 ? "  noir: dub" : w->noir == 2 ? "  noir: drift" : w->noir == 3 ? "  noir: band" : "  noir: up");
 #ifdef QD_OPEN
 	if (w->glue)
@@ -204,13 +210,13 @@ static uint16_t tour_tenths(float x) { return (uint16_t)(x < 0.0f ? 0.0f : x > 6
 static void tour_take(int keep)
 {
 	TOUR_LOCK();
-	const float sum = tour_acc.sum, worst = tour_acc.worst, plan = tour_acc.plan;
+	const float sum = tour_acc.sum, worst = tour_acc.worst, plan = tour_acc.plan, most = tour_acc.most;
 	const uint32_t n = tour_acc.n, late = tour_acc.late;
 	const uint8_t lean = tour_acc.lean, guest = tour_acc.guest;
 #ifdef QD_OPEN
 	const uint8_t glue = tour_acc.glue, rest = tour_acc.rest;
 #endif
-	tour_acc.sum = tour_acc.worst = tour_acc.plan = 0.0f;
+	tour_acc.sum = tour_acc.worst = tour_acc.plan = tour_acc.most = 0.0f;
 	tour_acc.n = tour_acc.late = 0;
 	tour_acc.lean = tour_acc.guest = tour_acc.glue = tour_acc.rest = 0;
 	TOUR_UNLOCK();
@@ -225,6 +231,7 @@ static void tour_take(int keep)
 	w->worst = tour_tenths(100.0f * worst);
 	w->way = TR.way;
 	w->late = (uint8_t)(late > 255u ? 255u : late);
+	w->behind = (uint8_t)(most > 12.7f ? 255.0f : 20.0f * most + 0.5f);
 	w->lean = lean & 7u;
 	w->guest = guest & 1u;
 	w->noir = qd_look()->noir & 7u;
@@ -261,18 +268,19 @@ static void tour_print(void)                    /* every tick */
 		return;
 	}
 	TR.print = -1;
-	int a = -1, m = -1;
+	int a = -1, m = -1, b = -1;
 	uint32_t late = 0;
 	for (int i = TR.from; i < TR.to; i++) {
 		if (!tour_rows[i].done)
 			continue;
 		a = a < 0 || tour_rows[i].avg > tour_rows[a].avg ? i : a;
 		m = m < 0 || tour_rows[i].worst > tour_rows[m].worst ? i : m;
+		b = b < 0 || tour_rows[i].behind > tour_rows[b].behind ? i : b;
 		late += tour_rows[i].late;
 	}
 	if (a >= 0) {
 		TOUR_PRINTF("QUAD worst avg %u.%u%% at %s %c %s", tour_rows[a].avg / 10u, tour_rows[a].avg % 10u, tour_bits(tour_harbor(a)), tour_side(a) ? 'C' : 'A', TOUR_KIND[tour_kind(a)].name);
-		TOUR_PRINTF(", worst max %u.%u%% at %s %c %s, late %u in all", tour_rows[m].worst / 10u, tour_rows[m].worst % 10u, tour_bits(tour_harbor(m)), tour_side(m) ? 'C' : 'A', TOUR_KIND[tour_kind(m)].name, late);
+		TOUR_PRINTF(", worst max %u.%u%% at %s %c %s, late %u in all, behind %u.%u ms at most (the sound breaks up at " TOUR_HAND ")", tour_rows[m].worst / 10u, tour_rows[m].worst % 10u, tour_bits(tour_harbor(m)), tour_side(m) ? 'C' : 'A', TOUR_KIND[tour_kind(m)].name, late, tour_rows[b].behind / 10u, tour_rows[b].behind % 10u);
 	} else
 		TOUR_PRINTF("QUAD nothing measured yet");
 	tour_end();                             /* (the device's own: the stream, the stack) */

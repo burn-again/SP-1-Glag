@@ -1,7 +1,7 @@
 # Quadrants
 
 An instrument of arps, breaks, pads and textures for the SP-1, on Glag's voices. "Quadrants" is a working
-name. Version 0.21, in the firmware file and on the page; the plan it grew from is [HARBORS.md](HARBORS.md).
+name. Version 0.22, in the firmware file and on the page; the plan it grew from is [HARBORS.md](HARBORS.md).
 
 With all four sliders at an end, up or down, you are in one of **sixteen harbors**. Each has its own key,
 scale, chords, tempo and instruments. The harbor you are in is **home**, and it stays home while you move some of the
@@ -11,10 +11,22 @@ Notes are made, bent and played inside the instrument. No MIDI comes in or goes 
 
 Every harbor has an arp and a pad that no other has, on a voice that no other has.
 
-Nobody has heard 0.21 yet, and nothing since 0.5 has run on an SP-1: levels and CPU load come from measuring. The first four
-arps and drum instruments have run on one, in earlier stages.
+0.21's harbors have run on an SP-1, which measured its own load ([the tour](#the-tour)). 0.22 hasn't yet: its numbers come from the cycle model.
 
-**New: the firmware file is 0.21.** It was 0.12 until now, so everything below that says "in the source" is new in it: Bouncing and Doom strums are one
+**New in 0.22.**
+
+- **The SP-1's speaker plays both sides.** It has one, and until now half of the image was missing from it: Rotating kit's right side is at times 8 dB
+  louder than its left. By itself it now plays the middle of the two. With headphones in, the sound is stereo, sample for sample as before; if the
+  jack can't be asked, it is stereo too. Going over takes 20 ms and makes no click. One channel is also cheaper: 2.2 points on side A, 1.3 on side C.
+- **More sound in hand.** Five blocks wait, not one: a slow moment has 12 ms before the sound breaks up, not 4. A slider or a button is heard after 16 ms,
+  for 8.
+- **The busiest code runs from RAM** (`device/app/hot.ld`), where the CPU doesn't wait for the flash: about 4 points on the model.
+- **Less sits out.** [The limit](#the-cpu) is 66 points, for 57.5, as it was with side C. At Lush arps at 1/4, x2 and x4, and at City pop and Everything at x2 and x4,
+  what used to sit out now plays, on the page as well. Everywhere else, with the sliders home, the samples are 0.21's.
+- The four voices share their strings and Kits, as with side C: 29 KB of RAM back, of which the code in RAM takes 20 and the sound in hand 1.5. 17 KB is free.
+- [Side C](SIDE_C.md)'s chords begin all at once.
+
+**The firmware file was 0.12 until 0.21**, so everything below that says "in the source" came with that: Bouncing and Doom strums are one
 harbor, and the pads fade when PLAY stops. What is on the page only stays there: x8, the ducking, keeping what was heard, Last Ferry Home and Glass
 Tower. At 0111 and 0110 the SP-1 plays Heavy dub and Dub. Beside it is [a test file that tours the harbors by itself](#the-tour) and logs the load.
 0.12 is in the history, at `e8f4474`.
@@ -526,10 +538,10 @@ It moves the sliders and taps RWD and FFWD, and nothing else. Touch a slider or 
 
 Each place gives one line on the USB serial port, over that place alone:
 
-`QUAD 1110 City pop  F2 50% to Lush arps  x1  plan 49.2  avg 70.3%  max 86.1%  late 0  lean 0`
+`QUAD 1110 City pop  F2 50% to Lush arps  x1  plan 49.2  avg 70.3%  max 86.1%  late 0, behind 0.0 ms  lean 0`
 
-`plan` is the points of the model, `avg` and `max` the share of its 2 ms a block took, `late` the blocks that took more than all of it, `lean` the
-most that sat out. The whole table comes again at the end of a round, and whenever a terminal opens the port, so it can be opened at any time.
+`plan` is the points of the model, `avg` and `max` the share of its 2 ms a block took, `late` the blocks that took more than all of it, `behind` (from 0.22) how
+far the sound fell behind at most, of the 12 ms it has, and `lean` the most that sat out. The whole table comes again at the end of a round, and whenever a terminal opens the port, so it can be opened at any time.
 
 The code is `device/app/src/qd_tour.h`, built only with `-DQD_TOUR=1`. `host/tour.c` runs it on a computer.
 
@@ -557,20 +569,22 @@ the whole one whenever a terminal opens the port.
 A line also names the glue, and what sat out, and `way max` is the worst block on the way there, turning over or arriving. At the end of a table comes how many ms side C's notes
 were late, which should be 0:
 
-`QUAD 0000 A Room tone  F1 50% to Clashing loops  x1  plan 53.9  avg 59.3%  max 71.0%  way max 74.0%  late 0  lean 0  echo slice`
+`QUAD 0000 A Room tone  F1 50% to Clashing loops  x1  plan 53.9  avg 59.3%  max 71.0%  way max 74.0%  late 0, behind 0.0 ms  lean 0  echo slice`
 
 (The numbers here are only an example.) Nothing in the tour presses the real buttons, so never a power gesture or a save.
 
 ## The CPU
 
 A point is 1% of the 64 MHz CPU on the cycle model. An SP-1 takes 1.10 times that on average and 1.16 times in its worst blocks (0.21's tour, 63 places).
-**The limits are 57.5 on average and 67 for the worst 2 ms block**: about 63% and 78% on the device. They were set when it seemed to take 1.42 to 1.46 times.
+**The limits are 66 on average and 86 for the worst 2 ms block**: about 73% and 100% on the device. Until 0.22 they were 57.5 and 67, set when it seemed to take
+1.42 to 1.46 times. The model counts instructions, not waiting for the flash. With the busiest code in RAM there is less of that, so an SP-1 should now
+take less than 1.10 times; only the tour can tell.
 
-`harbor.c` adds up what is about to play from a measured table. Over 57.5 the texture sits out (not the music box), then the pad's third
+`harbor.c` adds up what is about to play from a measured table. Over 66 the texture sits out (not the music box), then the pad's third
 note (eight of Off-world's twenty saws) and the knocks a percussive remix puts on the arps' notes, then the pad's own voice. It never looks at the live load, so the page and the SP-1 make the same choices.
 
 `sh host/measure.sh` measures the instrument itself and fails when a place goes over. Each is one run of a few
-seconds, on one seed:
+seconds, on one seed (0.21's, in stereo. On the speaker, take 2.2 off):
 
 Average / worst block:
 

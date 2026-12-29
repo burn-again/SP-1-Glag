@@ -64,7 +64,7 @@ static struct {
 	float frac;                             /* the clock's, when it is slowed */
 	uint16_t go;                            /* ms until the change, and 1 */
 	uint16_t lead;                          /* ms until it begins */
-	uint8_t spread, echo, head, hush;       /* echo: the tape's length, one of Glag's */
+	uint8_t echo, head, hush;       /* echo: the tape's length, one of Glag's */
 	uint8_t froze;                          /* frozen */
 	uint8_t hold;                           /* and the echo held */
 	uint32_t life, fed;                     /* ms played since the players were put on; and at which of them the held echo began to fill */
@@ -412,9 +412,8 @@ static void play(void)
 	}
 	glide_();
 }
-static void notes_ms(void)              /* the held ones: one begins in 2 ms, and those that wait for an instrument wait */
+static void notes_ms(void)              /* the held ones: a chord begins all at once, and what waits for an instrument waits */
 {
-	G.spread -= G.spread > 0;
 	for (int i = 0; i < MOST; i++) {
 		held *h = &H[i];
 		if (!h->on)
@@ -432,10 +431,9 @@ static void notes_ms(void)              /* the held ones: one begins in 2 ms, an
 		} else if (h->on == 1) {
 			if (h->wait)
 				h->wait--;
-			else if (!G.spread && (p->ch > 3 || gl_ready(p->ch, p->kind)) && sea.punch != 4) {
-				G.spread = 2;
+			else if ((p->ch > 3 || gl_ready(p->ch, p->kind)) && sea.punch != 4)
 				begin(h);
-			} else if (h->left < 400 && --h->left <= 25)
+			else if (h->left < 400 && --h->left <= 25)
 				h->on = 0;
 		} else if (--h->left <= 0)
 			end_(h);
@@ -740,7 +738,7 @@ static void via(void (*mix)(float *, float *, float *, float *), const float g[4
 		for (int i = 0; i < 24; i++)
 			to[j][i] += g[j] * t[j][i];
 }
-void sidec_mix(float *hl, float *hr, float *e, float *v)
+HOT void sidec_mix(float *hl, float *hr, float *e, float *v)
 {
 	const float all = all_();
 	if (air_dials) {

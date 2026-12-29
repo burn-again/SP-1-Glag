@@ -379,6 +379,11 @@ static void tone_render(int16_t *out)
 #if defined(CONFIG_SP1_GLAG)
 void ll_dev_render(int16_t *b, int n, float fade);
 void ll_dev_load(float load);
+#if defined(SP1_SPK_MONO)               /* (Quadrants: one channel for the one speaker) */
+void ll_dev_mono(int on);
+int ll_dev_is_mono(void);
+static volatile bool jack_out;          /* nothing is plugged in, for certain (the main thread's, below) */
+#endif
 static volatile float glag_fade = 1.0f;        /* the album's fades (main, from the controls) */
 void sp1_audio_glag_fade(float g) { glag_fade = g < 0.0f ? 0.0f : g > 1.0f ? 1.0f : g; }
 /* Glag: the engine renders stereo straight into the I2S block, then the same slewed output
@@ -394,6 +399,9 @@ static void fill_block(int16_t *b)
 	const int32_t target = TONE_AMP[tone_step];
 #endif
 
+#if defined(SP1_SPK_MONO)
+	ll_dev_mono(jack_out);                  /* the speaker by itself: one channel. Headphones, or a jack that can't be asked: stereo */
+#endif
 	ll_dev_render(b, (int)BLK_FRAMES, glag_fade);   /* (the Living LFO: src/ll_dev.c) */
 
 	const int32_t g0 = gain_cur;
@@ -406,6 +414,22 @@ static void fill_block(int16_t *b)
 	const int32_t step = (d << 8) / (int32_t)BLK_FRAMES;
 	uint32_t      pk   = 0u;
 
+#if defined(SP1_SPK_MONO)
+	if (ll_dev_is_mono()) {                 /* (only its left samples are there) */
+		for (uint32_t i = 0; i < BLK_FRAMES; i += 4u) {
+			int16_t o = 0;
+			for (uint32_t n = i; n < i + 4u; n++) {
+				o = (int16_t)(((int32_t)b[2u * n] * (gq >> 8)) >> 15);
+				b[2u * n] = b[2u * n + 1u] = o;
+				gq += step;
+			}
+			const uint32_t mag = (uint32_t)(o < 0 ? -o : o);
+			if (mag > pk) { pk = mag; }
+		}
+		publish_peak(pk);
+		return;
+	}
+#endif
 	for (uint32_t i = 0; i < BLK_FRAMES; i += 4u) {
 		int16_t o = 0;
 		for (uint32_t j = 0; j < 4u; j++) {
@@ -1167,6 +1191,9 @@ static bool speaker_wanted(void)
 static void jack_reset(void)
 {
 	jack_state = -1;
+#if defined(SP1_SPK_MONO)
+	jack_out = false;
+#endif
 	jack_cand = -1;
 	jack_cnt = 0;
 	jack_fails = 0;
@@ -1183,6 +1210,9 @@ static bool jack_fail(void)
 	}
 	jack_enabled = false;
 	jack_state = -1;
+#if defined(SP1_SPK_MONO)
+	jack_out = false;
+#endif
 	if (!spk_on) {
 		(void)speaker_driver(true);           /* last attempt: speaker ON */
 	}
@@ -1215,6 +1245,9 @@ int sp1_audio_jack_poll(uint32_t elapsed_ms)
 	}
 	if (jack_cnt >= JACK_DEBOUNCE && c != jack_state) {
 		jack_state = c;
+#if defined(SP1_SPK_MONO)
+		jack_out = c == 0;
+#endif
 		event = c;                            /* 1 in, 0 out */
 	}
 

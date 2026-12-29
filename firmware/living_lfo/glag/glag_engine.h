@@ -373,6 +373,9 @@ void gl_out_over(float k);
 void gl_ch_anew(int ch);
 #endif
 #endif
+/* (with GL_HOST_MONO) one loudspeaker: the last stage makes one channel of the two, the left samples only */
+void gl_out_mono(int on);
+int gl_out_is_mono(void);
 void gl_kit_tune(int id, float v);    /* the Kit tuning page: one of its numbers (glag_kit.h, KT_*) */
 int gl_kit_tunes(void);               /* how many there are */
 /* the tuning page's step editor: rows (kick, snare, ghost, squash, hat, open hat, clank, tissue,
