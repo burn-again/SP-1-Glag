@@ -255,6 +255,8 @@ static void now_as(int key, const chord_def *c, int half)       /* this chord's 
 		E.last[0] = E.up;
 	P.sig = s;
 	P.planned = P.shape = 0;
+	if (KIND == HUM && open_.on && !halves())
+		manner[0] = 1.0f;               /* (nearly held: there is nothing else to fill it) */
 	if (halves()) {
 		manner[0] = 0.55f + 0.45f * rf();
 		for (int i = 0; i < QD_LANES; i++)
@@ -374,6 +376,8 @@ static void held_tick(uint32_t inc)
 			P.shape = P.shape == 2 ? 0 : P.shape;
 			if (halves())
 				own(0, i, half_s());
+			else if (KIND == HUM && open_.on)       /* (with another harbor's chords: a chord long) */
+				own(0, i, 0.001f * beat_ms() * (float)(sea.next - sea.from));
 			on(A + i, go, i ? 84 : 92, 1 << 29);
 			if (!i)
 				cast(3, 3, 1500);

@@ -256,7 +256,7 @@ static const struct { uint8_t on, at, moved, empty; float a, out; } sidec = {.a 
 enum { O_ECHO = 1, O_REMIX, O_SLICE, O_FROZEN, O_HELD, O_GRAINS, O_HAZE };
 struct open_ {
 	uint8_t on;                     /* a slider is partway, or a part still plays another harbor's */
-	uint8_t glue, tape;             /* the glue, O_ or 0; the texture that is it, 1 + its preset */
+	uint8_t glue, glue2, tape;      /* the glues, O_ or 0: the slider's nearest its middle, and the next one's; the texture that is one, 1 + its preset */
 	uint8_t rest;                   /* parts (bits) that sit this bar out */
 	uint8_t head, slice;            /* the echo's read head, and how many sixteenths it repeats */
 	uint8_t hold;                   /* the reverb is held */
@@ -268,8 +268,11 @@ struct open_ {
 	int8_t oct[QD_LANES];           /* semitones each line of the arps' is up */
 	float groove, accent;           /* how deep; and the notes that aren't in it are so much softer */
 	float thin;                     /* the share of the kit's hits left out */
-	float much, cut;                /* the glue's strength; how much of the remix there is */
+	float much, cut;                /* the glue's texture's strength; how much of the remix there is */
+	float lift;                     /* the whole of side A this much louder, where what plays is quieter than home; or softer */
 };
+#define O_TEXTURE(g) ((g) == O_FROZEN || (g) == O_GRAINS || (g) == O_HAZE)
+#define O_IS(g) (open_.glue == (g) || open_.glue2 == (g))
 #ifdef QD_OPEN
 extern struct open_ open_;
 void open_init(void);
@@ -279,9 +282,14 @@ void open_step(uint32_t k);             /* a sixteenth begins */
 float open_part(int q);                 /* what is left of a part's own level */
 void open_patch(void);
 int open_slider(void);                  /* the slider that leads, or QD_NONE */
+void open_zone(qd_zone *z, int set);    /* quadrants.h: qd_keep and qd_again, side A's part, */
+void sidec_zone(qd_zone *z, int set);   /* side C's, */
+uint32_t *sea_waves(void);              /* and side A's waves */
+void sea_key(int key, int prog);        /* on the next bar line */
 float sea_weight(int h);                /* how much of harbor h the sliders are at */
 int sea_up(void);                       /* the parts (bits) that play, a glue's texture aside */
-int sea_over(void);                     /* is it too much for the processor */
+#define OPEN_LIMIT 62.0f                /* the points up to which everybody plays between harbors: 66, less 2 for headphones and 2 to spare */
+float sea_plan(void);                   /* what is about to play takes, before anything sits out */
 float sea_part(int q);                  /* what a part takes */
 int open_glue(int h, int i);            /* the glue between harbor h and the one slider i leads to */
 int pad_airs(int p);                    /* the light pad (AIR_) preset p plays, or 0 */
@@ -293,7 +301,7 @@ int char_len(int h, int l);             /* the steps a line has in harbor h, or 
 int char_gate(int h);                   /* the pattern a harbor cuts its pad in, or would, */
 int char_beat(int g, uint32_t s);       /* and is it open in sixteenth s */
 #else                                   /* (without: nothing of it) */
-static const struct open_ open_ = {.cut = 1.0f};
+static const struct open_ open_ = {.cut = 1.0f, .lift = 1.0f};
 #define char_beat(g, s) 1
 #define open_init() ((void)0)
 #define open_where(v, s) ((void)0)

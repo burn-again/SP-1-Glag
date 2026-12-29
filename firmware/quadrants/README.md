@@ -558,20 +558,39 @@ the whole one whenever a terminal opens the port.
 
 ### The tour with the crossings
 
-`device/release/test/quadrants-sp1-open-<commit>.bin` also has [what happens between two harbors](OPEN_WATER.md), on both sides. Its tour has five parts, 18 minutes in all:
+`device/release/test/quadrants-sp1-open-<commit>.bin` also has [what happens between two harbors](OPEN_WATER.md), on both sides. Its tour is another one: open water, with
+several sliders partway, all of it at x1. It has five parts, 29 minutes in all, and goes round again:
 
-1. 5 minutes: side C's thirteen pieces at x1, gone to one from the other.
-2. 9 minutes: each of them turned over to, at x4 and at 1/8.
-3. 1 minute: umbrella's harbor and Everything on side A.
-4. Half a minute: from Doom strums, bouncing to Lush arps, where both of Glag's blocks of strings sound.
-5. 3 minutes: five of side C's ways to the next piece, with the slider at 25, 50 and 75%.
+1. 12 minutes: 40 places, 20 a side: the 8 heaviest, the 4 loudest, the 4 quietest and the 4 furthest from home of 960 played on a computer.
+2. 7 minutes: 8 harbors, where all four sliders drift through the middle, each on a slow wave of its own.
+3. 4 minutes: rough hands. A slider thrown from end to end in 60 ms; back and forth over a part's change four times a second; all four thrown at once; out again
+   on the way into a harbor; the side turned over, frozen, and the punch-ins, all in mid-water.
+4. 4 minutes: the twelve pairs of glues, on Everything and on umbrella, whatever they cost.
+5. 2 minutes: the ladder, on Lush arps and full bloom. Empty work on top of every block, 12 points and 3 more every four seconds, until the sound is 6 ms behind of the 12 ms it
+   has, or the load is 92%. The one part that looks for the limit on purpose; the empty work stops at once.
 
-A line also names the glue, and what sat out, and `way max` is the worst block on the way there, turning over or arriving. At the end of a table comes how many ms side C's notes
-were late, which should be 0:
+In this firmware three buttons, tapped alone, do something else (with "••", or two at once, they are what they always are):
 
-`QUAD 0000 A Room tone  F1 50% to Clashing loops  x1  plan 53.9  avg 59.3%  max 71.0%  way max 74.0%  late 0, behind 0.0 ms  lean 0  echo slice`
+- **T4 keeps the place that plays**, the tour's or a hand's. Its light flashes. Up to 16; after that the oldest goes. They are lost when the power goes, but their codes are in the log.
+- **T3 is for a hiccup you hear.** The last five seconds go into the log: loads, sliders, what changed.
+- **T1 plays the kept ones**, a tap each. The way there is the usual one, so it can take four bars and a few seconds. 60 s after the last touch the tour goes on.
 
-(The numbers here are only an example.) Nothing in the tour presses the real buttons, so never a power gesture or a save.
+A slider or any other button has the instrument at once, and 30 s after the last touch the tour goes on.
+
+The log:
+
+`QUAD 0111 A Heavy dub             place          41  24  69  33  plan 57.4  avg 52.2%  max 54.2%  way max 51.2%  late 0, behind 0.0 ms  lev -24 dB (home -3)  glue haze,echo`
+
+- After the name: what it is, the four sliders, and the numbers as in the other tours. `way max` is the worst block on the way there, `lev` how loud it was, and how much over home.
+- `QZ1|...` is a place's code, for every place, every 10 s of drift, and every place kept. `host/zone.c` plays one on a computer: the same players, key, sliders and waves. The notes
+  go on being made up, so it is not the same recording.
+- `QUAD hiccup` comes at once when a block took more than its 2 ms or the sound fell more than 4 ms behind: where, the glues, the eight blocks before, and what changed in the last bar.
+  There is one a second at most, and then how many were not written.
+- `QUAD ladder` is one step of the ladder, with how late side C's notes were.
+
+The table comes after each part, and whenever a terminal opens the port. (The numbers here are made up, by `host/water.c`: an SP-1 has not run this yet.)
+
+The code is `device/app/src/qd_water.h`. Nothing in it presses the real buttons, so never a power gesture or a save.
 
 ## The CPU
 
@@ -703,7 +722,7 @@ Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 
 | `noir.c` | City pop's way down to noir: Glag's City to Noir on this clock |
 | `sidec.c`, `sidec_*.h`, `cuts.h` | [side C](SIDE_C.md), in test firmware only |
 | `sidec_rules.c`, `.h`, `sidec/`, `host/rules.*` | [its rules](RULES.md): the notes, made up as it plays |
-| `open.c`, `sidec_open.h`, `sidec/ways.h` | [the way from one harbor to the next](OPEN_WATER.md), on side A and from side C, in test firmware only |
+| `open.c`, `sidec_open.h`, `sidec/ways.h`, `loud.h`, `lift.h` | [the way from one harbor to the next](OPEN_WATER.md), on side A and from side C, in test firmware only |
 | `side.c`, `descents.c`, `.h`, `descent.h` | the page's own: [Last Ferry Home and Glass Tower](SECOND_GLAG.md), on a second Glag. Nothing in the firmware |
 | `qd_core.h` | what the files give each other |
 | `beyond.c`, `.h` | the page's own: x8, the ducking to try, one part alone. Nothing in the firmware |
@@ -713,7 +732,9 @@ Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 
 | `web/quotes.py` | finds every quote in `notes.js` in its source, word for word. The requests are not in this repository, so it says how many it could not check unless it is given them |
 | `host/check.c` | the checks: every harbor entered, all 32 ways between neighbours, home staying home at 64 slider positions, loudness, every gesture, pauses and drops, mixes at three stops, every visitor coming and going, City pop down to noir and back from every part of it, both ends of the rocker in every harbor, the same moves giving the same samples |
 | `host/measure.sh` | the cycle count against the limits, about twenty minutes on 4 cores; `measure.sh OUT ends` for the rocker's ends alone, `parts` for the table's figures |
-| `host/tour.c` | the test firmware's tour on a computer: `cc -std=gnu99 -O2 -I. -I../living_lfo/glag host/tour.c *.c -lm`, without `beyond.c` and `descents.c`; with side C, `-DQD_SIDEC` too, and with the crossings `-DQD_OPEN` |
+| `host/tour.c` | the test firmware's tour on a computer: `cc -std=gnu99 -O2 -I. -I../living_lfo/glag host/tour.c *.c -lm`, without `beyond.c` and `descents.c`; with side C, `-DQD_SIDEC` too |
+| `host/water.c`, `zone.c` | the tour of open water on a computer, and a place played from its code: the same line, with `-DQD_SIDEC -DQD_OPEN` |
+| `sidec/water/` | open water measured: random places (`sweep.c`), one place (`place.c`), the tour's forty (`pick.py`), and how loud the ways are (`loud.py`, `lift.py`) |
 | `host/ways.c`, `ways.sh` | make `sidec/ways.h`: how much softer each new player on side C's crossings is |
 | `host/sail.c` | a voyage as a WAV file, with what it did each second |
 | `device/app/` | the firmware's reading of the controls, and [the tour](#the-tour). The board, power, USB and audio come from `../living_lfo/device`, used in place |

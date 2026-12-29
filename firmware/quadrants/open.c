@@ -4,7 +4,7 @@
  * Home keeps its key, chords, tempo and tune until all four sliders are at another harbor. On the way there the players change
  * one at a time, at a bar line, the pulled slider's own first; every setting leans (char.c); and the middle has a glue.
  *
- * This file decides: whose version of each part plays, which glue, who sits a bar out, and what the four waves do. It changes
+ * This file decides: whose version of each part plays, which glues, who sits a bar out, how much louder it all is, and what the four waves do. It changes
  * nothing itself but sea.at: the others look at open_. With all four sliders at an end, open_ is empty. */
 #include <string.h>
 #include "qd_core.h"
@@ -18,6 +18,9 @@ static struct {
 	float p[4], w[4], was[4];       /* how far each is from home, 0..1; how near the middle; where it was */
 	float wave[4], stir[4];         /* the waves, -1..1, as strong as they are now; and how much a pull has stirred each */
 	float amt[8];                   /* each glue's strength, eased */
+	uint8_t by, by2;                /* the sliders the two glues are of */
+	float all, now[4];              /* how loud home is; and what each part is here */
+	uint8_t next;                   /* (one a tick) */
 	uint32_t k0, in;                /* the bar line a change began on, and the one after the last change */
 	uint8_t h, q, to, last;         /* home, when the trips were made; the part that is changing, or NO, and whose it will be; the last one */
 	uint8_t fresh;                  /* that one came out of nothing */
@@ -31,6 +34,13 @@ static float sine(uint32_t p)
 	return 4.0f * x * (1.0f - a);
 }
 
+/* ---- how loud: a way may take home's loudest part long before another is there, or bring several that are louder. By what each part was
+ * measured at in its harbor (sidec/water/loud.py) the whole is lifted then, up to 10 dB, to 4 dB under home; or let down, to 2 dB over it.
+ * Never by what is heard ---- */
+#include "sidec/loud.h"
+static float own_part(int q, int *from);
+static int has(int h, int q);
+static float power(int h, int q) { return has(h, q) ? exp2_((float)LOUD_A[h][q] * 0.33219f) : 0.0f; }
 /* ---- the trips ---- */
 /* the glue between two harbors a slider apart, by the slider and the lower of the two */
 int open_glue(int h, int i)
@@ -76,8 +86,11 @@ static void way(int h, int i, trip *t)
 static void ways(void)
 {
 	O.h = chr.now;
-	for (int i = 0; i < 4; i++)
+	O.all = 0.0f;
+	for (int i = 0; i < 4; i++) {
 		way(O.h, i, &O.t[i]);
+		O.all += O.now[i] = power(O.h, i);
+	}
 }
 /* whose part q should be: home's, but that each slider past its place has taken it along. With a little play back. With more than one
  * slider away, a part is never taken to a harbor without it: the sliders least far along let go first */
@@ -108,12 +121,30 @@ static int lead(void)                   /* the slider nearest its middle; or the
 	return m;
 }
 
+static void lift(int arrive)
+{
+	float to = 1.0f;
+	if (open_.on && !arrive) {
+		const int q = O.next = (O.next + 1u) & 3u;
+		int from;
+		const float x = own_part(q, &from);
+		O.now[q] = power(sea.at[q], q) * x * x * (q == 3 && O.h == 6 && sea.at[1] == 2 ? 0.07f : 1.0f);         /* (Dub's stabs get that much darker and softer without the drums) */
+		const float now = O.now[0] + O.now[1] + O.now[2] + O.now[3], r = 0.4f * O.all;
+		to = now * 10.0f < r ? 3.16f : now < r ? __builtin_sqrtf(r / now) : now > 1.6f * O.all ? __builtin_sqrtf(1.6f * O.all / now) : 1.0f;
+	}
+	const float d = to - open_.lift;
+	open_.lift = d < 0.0005f && d > -0.0005f ? to : open_.lift + d * (arrive ? 0.004f : 0.02f);     /* (a second; all through the four bars into a harbor) */
+}
+
 /* ---- 50 times a second: where they are, and the waves ---- */
+#define SECOND 0.6f                     /* the second glue's strength */
 static void clear(void)
 {
 	static const struct open_ Z;
 	const uint8_t tape = open_.tape;
+	const float up = open_.lift;
 	open_ = Z;
+	open_.lift = up;
 	open_.tape = tape;                      /* (a glue's texture goes on until its part changes hands) */
 	O.q = O.last = NO;
 }
@@ -147,11 +178,13 @@ void open_where(const float *v, const float *s)
 		ways();
 	open_.on = (uint8_t)on_;
 	for (int g = 1; g < 8; g++) {
-		const float to = open_.glue == g ? clamp01((O.w[lead()] - 0.55f) * (1.0f / 0.45f)) : 0.0f;
+		const float to = open_.glue == g ? clamp01((O.w[O.by] - 0.55f) * (1.0f / 0.45f)) : open_.glue2 == g ? SECOND * clamp01((O.w[O.by2] - 0.55f) * (1.0f / 0.45f)) : 0.0f;
 		O.amt[g] += (to - O.amt[g]) * 0.02f;
 	}
-	open_.much = open_.glue ? O.amt[open_.glue] : 0.0f;
-	open_.cut = open_.glue == O_REMIX || !on_ ? 1.0f : 0.4f;
+	open_.much = O.amt[O_FROZEN] > O.amt[O_GRAINS] ? O.amt[O_FROZEN] : O.amt[O_GRAINS];
+	open_.much = O.amt[O_HAZE] > open_.much ? O.amt[O_HAZE] : open_.much;
+	open_.cut = open_.glue == O_REMIX || !on_ ? 1.0f : open_.glue2 == O_REMIX ? 0.4f + 0.6f * SECOND : 0.4f;
+	lift(out);
 	if (!on_)
 		return;
 	/* the groove comes before the drums, as gaps in the pad and accents in the notes; and stays when they have gone */
@@ -166,9 +199,9 @@ void open_where(const float *v, const float *s)
 	open_.alone = sea.at[3] == h && has(h, 3) && !has(h ^ 2, 3) && O.p[2] > 0.65f * O.t[2].at[3];
 }
 /* what is left of a part's own level: less on its way out, not all of it at once on its way in, and over the bar it changes in */
-float open_part(int q)
+static float own_part(int q, int *moved)
 {
-	const int from = ((sea.at[q] ^ O.h) & 15) != 0;
+	const int from = *moved = ((sea.at[q] ^ O.h) & 15) != 0;
 	float x = 1.0f, y;                      /* (of several sliders the one that leaves least) */
 	for (int i = 0; i < 4; i++) {
 		const float at = O.t[i].at[q], p = O.p[i];
@@ -185,6 +218,12 @@ float open_part(int q)
 			x = y < x ? y : x;
 		}
 	}
+	return x;
+}
+float open_part(int q)
+{
+	int from;
+	float x = own_part(q, &from);
 	const float t = (float)(clock_ph >> 8) * (1.0f / 16777216.0f);
 	if (O.q == q) {                         /* (the kit from the bar line on, the pad in the second half of the bar) */
 		static const float OUT[4] = {4.0f, 0.0f, 2.0f, 8.0f};
@@ -197,21 +236,15 @@ float open_part(int q)
 }
 
 /* ---- each sixteenth ---- */
-/* with one slider partway everybody plays, unless that is too much: then the two heaviest take turns, a bar each. With more, fewer
- * and fewer, in turn, until the glue and the room carry it */
+/* everybody plays, unless that is too much for the processor: then the two heaviest take turns, a bar each */
 static void rests(void)
 {
-	static const uint8_t MOST[5] = {4, 4, 3, 2, 1};
-	int mid = 0, n = 0, up = sea_up(), part[4];
-	for (int i = 0; i < 4; i++)
-		mid += O.w[i] > 0.5f;
+	int n = 0, up = sea_up(), part[4];
 	for (int q = 0; q < 4; q++)
 		if ((up >> q) & 1)
 			part[n++] = q;
 	open_.rest = 0;
-	for (int j = MOST[mid]; j < n; j++)
-		open_.rest |= (uint8_t)(1 << part[(O.bar + j) % n]);
-	for (int again = 0; again < 2 && sea_over(); again++) {
+	for (int again = 0; again < 2 && sea_plan() > OPEN_LIMIT; again++) {
 		int a = -1, b = -1;
 		for (int j = 0; j < n; j++) {
 			const int q = part[j];
@@ -283,12 +316,47 @@ static void bar(uint32_t k)
 	if (open_.half != half)
 		paces_now();
 }
+/* the glue of the slider nearest its middle; and that of the next one on top, if it is of the other kind (a texture; a room or an echo) and
+ * nobody would have to sit out for it */
+static int near_enough(int i)
+{
+	const int g = open_glue(O.h, i);
+	return g && O.w[i] > (O_IS(g) ? 0.68f : 0.75f) && O.t[i].n ? g : 0;
+}
+static uint8_t tape_of(int g) { return g == O_GRAINS ? 1 : g == O_HAZE ? 2 : g == O_FROZEN ? 4 : 0; }          /* (texs.c) */
+uint8_t qd_glues[2];
+static void glues(void)
+{
+	const int m = lead(), g = qd_glues[0] ? qd_glues[0] : near_enough(m);
+	int second = qd_glues[0] ? qd_glues[1] : 0, by = second ? m : 0;
+	for (int i = 0; g && !qd_glues[0] && i < 4; i++) {
+		const int o = i != m ? near_enough(i) : 0;
+		if (o && O_TEXTURE(o) != O_TEXTURE(g) && (!second || O.w[i] > O.w[by])) {
+			second = o;
+			by = i;
+		}
+	}
+	const uint8_t rest = open_.rest;
+	open_.glue = (uint8_t)g;
+	open_.glue2 = (uint8_t)second;
+	O.by = (uint8_t)m;
+	O.by2 = (uint8_t)by;
+	open_.tape = tape_of(O_TEXTURE(g) ? g : second);
+	open_.rest = 0;
+	if (second && !qd_glues[0] && sea_plan() > OPEN_LIMIT) {
+		open_.glue2 = 0;
+		open_.tape = tape_of(g);
+	}
+	open_.rest = rest;
+}
 void open_step(uint32_t k)
 {
 	const uint32_t s = k % 16u;
 	if (!open_.on) {
 		if (sea.to == NO && !noir.on)
 			open_.tape = 0;
+		if (!sidec.on)
+			vw.water = vw.water2 = 0;
 		return;
 	}
 	if (O.h != chr.now)
@@ -297,13 +365,9 @@ void open_step(uint32_t k)
 		bar(k);
 	open_.head = open_.hold = 0;
 	if (s == 15u) {                         /* a sixteenth early: a voice takes 45 ms to change */
-		const int m = lead(), g = open_glue(O.h, m);
-		if (O.w[m] > (open_.glue == g ? 0.68f : 0.75f) && O.t[m].n)
-			open_.glue = (uint8_t)g;
-		else
-			open_.glue = 0;
-		open_.tape = (uint8_t)(open_.glue == O_GRAINS ? 1 : open_.glue == O_HAZE ? 2 : open_.glue == O_FROZEN ? 4 : 0);      /* (texs.c) */
+		glues();
 		vw.water = open_.glue;
+		vw.water2 = open_.glue2;
 		if (O.q != NO && k - O.k0 >= 15u && whose(O.q) == O.to) {
 			const int q = O.last = O.q;
 			O.fresh = (uint8_t)!has(sea.at[q], q);
@@ -318,10 +382,10 @@ void open_step(uint32_t k)
 	}
 	if (vw.due != NO)
 		return;
-	if (open_.glue == O_HELD) {             /* a chord is caught, and again after two bars, and let go for the next */
+	if (O_IS(O_HELD)) {                     /* a chord is caught, and again after two bars, and let go for the next */
 		const uint32_t t = (k - sea.from) % 32u;
-		open_.hold = t >= (open_.much > 0.5f ? 6u : 14u) && t < 31u && sea.next - k > 1u;
-	} else if (open_.glue == O_SLICE && s >= 12u && (O.bar & 1 || open_.much > 0.7f)) {     /* the last beat round and round, in slices */
+		open_.hold = t >= (O.amt[O_HELD] > 0.5f ? 6u : 14u) && t < 31u && sea.next - k > 1u;
+	} else if (O_IS(O_SLICE) && s >= 12u && (O.bar & 1 || O.amt[O_SLICE] > 0.7f)) {     /* the last beat round and round, in slices */
 		static const uint8_t LEN[4] = {4, 2, 3, 1};
 		open_.head = 1;
 		open_.slice = LEN[(O.bar >> 1) & 3];
@@ -407,13 +471,74 @@ void open_patch(void)
 	pt.g[GP_REVERB] = clamp01(pt.g[GP_REVERB]);
 }
 int open_slider(void) { return open_.on ? lead() : NO; }
+
+/* ---- a place kept, and played again ---- */
+void open_zone(qd_zone *z, int set)
+{
+	uint32_t *ph = sea_waves();
+	for (int i = 0; i < 4; i++) {
+		if (!set) {
+			z->at[i] = sea.at[i];
+			z->wave[i] = (uint16_t)(ph[i] >> 16);
+			z->stir[i] = (uint8_t)(255.0f * O.stir[i] + 0.5f);
+			continue;
+		}
+		ph[i] = (uint32_t)z->wave[i] << 16;
+		O.stir[i] = (float)z->stir[i] * (1.0f / 255.0f);
+		if (open_.on && O.h == z->home && z->at[i] < 16 && z->at[i] != sea.at[i]) {
+			sea.at[i] = z->at[i];
+			const int p = sea_wanted(i);
+			if (p != NO && swap_to(i, p))
+				vw.swaps++;
+			O.q = O.last = NO;
+		}
+	}
+	if (set)
+		paces_now();
+}
+void qd_keep(qd_zone *z)
+{
+	static const qd_zone Z = {.lev = -128, .against = -128};
+	*z = Z;
+	for (int i = 0; i < 4; i++)
+		z->f[i] = (uint16_t)(1000.0f * clamp01(vw.v[i]) + 0.5f);
+	z->seed = vw.seed;
+	z->side = vw.side;
+	z->home = sidec.on ? sidec.at : chr.now;
+	z->stop = (int8_t)(vw.frozen ? -4 : vw.stop);
+	z->key = vw.key;                /* (side A's: a piece of side C has its own, and begins again with its own notes) */
+	z->prog = vw.prog;
+	z->chord = vw.chord;
+	z->glue = vw.water;
+	z->glue2 = vw.water2;
+	z->bpm = (uint16_t)(10.0f * vw.bpm + 0.5f);
+	if (sidec.on)
+		sidec_zone(z, 0);
+	else
+		open_zone(z, 0);
+}
+void qd_again(const qd_zone *z, int there)
+{
+	qd_zone c = *z;
+	if (sidec.on != (z->side != 0))
+		return;
+	if (!there) {
+		qd_seed(z->seed);
+		if (!sidec.on)
+			sea_key(z->key, z->prog);
+	} else if (sidec.on)
+		sidec_zone(&c, 1);
+	else
+		open_zone(&c, 1);
+}
 void open_init(void)
 {
 	memset(&O, 0, sizeof O);
 	open_.tape = 0;
+	open_.lift = 1.0f;
 	clear();
 	for (int i = 0; i < 4; i++)
 		O.stir[i] = 0.35f;
-	vw.water = 0;
+	vw.water = vw.water2 = 0;
 }
 #endif

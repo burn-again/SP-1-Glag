@@ -2,7 +2,7 @@
 
 What happens between two harbors, when a slider is somewhere between its ends. In test firmware only, built with `-DQD_SIDEC=1 -DQD_OPEN=1`;
 the released firmware and the page do not have it. With all four sliders at an end, everything is as it is without. The plan this follows is
-`sidec/OPEN-WATER.md` on the branch side C was tuned on.
+`sidec/OPEN-WATER.md` on the branch side C was tuned on; for the middle, with several sliders partway, it is [the test's](sidec/OPEN-TEST.md).
 
 ## The rules
 
@@ -11,9 +11,10 @@ the released firmware and the page do not have it. With all four sliders at an e
 3. **The players change one at a time**, on a bar line. The pulled slider's part goes first, a little before halfway (38 %), and the part home is best known
    for last (86 %). Pulling back undoes it.
 4. **Nothing just stops.** A player gets softer and sinks into the echo and the room for a bar; the one that takes over starts out of that, soft.
-5. **The middle has a glue**, on from a quarter of the way to three quarters, strongest halfway.
-6. **The middle does not overload.** With one slider partway everybody may play. With two, three and four partway it is three parts, two and one, in turn. Where it
-   would still be too much, one or two of them have a bar off.
+5. **The middle has a glue**, on from a quarter of the way to three quarters, strongest halfway. With several sliders partway there may be two.
+6. **The middle does not overload, and does not empty out.** Everybody plays as long as the plan is no more than 62 points. Over that, the two heaviest parts have a
+   bar off in turn.
+7. **The middle is about as loud as home.** What is missing on a way is lifted, what is too much is let down, by tables; nothing listens to the sound.
 
 The echo swells up to a ceiling (0.88 of its feedback) and never runs away. A held chord is struck again when its chord changes. A new player is no louder than the
 one it takes over from.
@@ -41,6 +42,31 @@ By the slider, and whichever harbor it starts from; both ways the same.
 
 On side C, fog, lamplight and full bloom have no echo: on the ways from and to them an echo swell is a held reverb, and an echo slice a remix. Fog and off-world, one harbor on
 side A, have a held reverb between them.
+
+Two at once: the first is that of the slider nearest its middle, the second that of the next one, at 60 % of its strength and only while the plan stays under 62. There is one
+of each kind at most: a texture (grains, tape haze, frozen chord) and a room or an echo (echo swell, remix, echo slice, held reverb). That makes twelve pairs.
+
+## How loud
+
+- Side A (`lift()` in `open.c`): `sidec/loud.h` has how loud each part is in its harbor. From that and where the parts are comes how loud a place should be. More than
+  4 dB under home it is lifted to that, by 10 dB at most; more than 2 dB over home it is let down to that.
+- Side C (`lift_c()` in `sidec_open.h`): `sidec/lift.h` has, for every way and five points on it, how much it is short or over against home at the same time. Tide goes a
+  little lower the more sliders are partway, and no longer clips on its way to wind.
+- Room tone's hum holds its notes for a chord when it plays with another harbor's chords. Before, they were struck and died away.
+- On side C, home's loudest part stays until arrival when the next harbor is one of side A's.
+
+`sidec/water/loud.py` and `lift.py` make the two tables, half a minute and a minute.
+
+Random places, 480 a side, before (0.22's crossings) and now, by `sidec/water/sweep.c`; aurora is left out, its home is silent at first:
+
+| | side A | side C |
+|---|---|---|
+| more than 9 dB under home | 18, now 2 (-9.1 and -9.8) | 103, now 0 |
+| more than 6 dB over home | 6, now 13 (8.6 at most) | 1, now 3 (8.5 at most; from wind and Geiger, quiet homes) |
+| the plan at most, points | 66.0, now 66.0 | 53.8, now 58.8 |
+| with four sliders partway, points on average | 46, now 57 | 44, now 47 |
+| places where a part sits out | 0, now 0 | 280, now 6 |
+| places that clip | 0, now 0 | 1, now 0 |
 
 ## Four slow waves
 
@@ -74,6 +100,7 @@ the one before, and one that is new against all of home, 2 dB under it. `sh host
 
 - The plan has a sentence for the sound of every way. Those come out of the rules above, the glue and the slider; there is nothing made by hand for one way.
 - A chord does not turn over into its inversions.
+- The test's plan wants a kept place in 64 bytes; it takes 40. Its chord is written in the code but not set again when it is played.
 - Settings go on sliding during the four bars into a harbor.
 - Full bloom's ways to aurora and off-world take 15 to 19 points more than was reckoned: there one part more has a bar off, and at x4 two.
 
@@ -96,6 +123,5 @@ On the cycle model, points as in [the CPU](README.md#the-cpu), average / worst 2
 | fog to off-world | | 51 / 69 |
 | tide to off-world | 45 / 54 | |
 
-These are the heaviest of those measured.
-
-With the tour: RAM 226 KB of 256, flash 692 KB of 892.
+These are the heaviest of those measured, before there were two glues and before the middle was filled up. How it is now has not been counted on the cycle model: by the
+plan it is 66 points at most on side A and 59 on side C in the 960 places, and the test firmware's tour measures it on the SP-1.

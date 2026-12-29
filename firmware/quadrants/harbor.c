@@ -186,12 +186,12 @@ static float cost(int lean)
 		c += arps + kit + (stop >= 1 ? (vw.preset[0] == LOOPS_ ? 0.5f : 1.0f) * C_FAST * ramp01(arps + kit, 0.0f, 6.0f) : 0.0f);
 	if (chr.now == 13 && stop >= 2)         /* (they do take turns: measured on an SP-1) */
 		c = c > SPACE + 15.0f ? c - 15.0f : SPACE;
-	if (S.lv[2] > 0.02f && (lean < 1 || vw.preset[2] == BOX_) && !(open_.rest & 4))
-		c += vw.preset[2] == BOX_ ? C_BOX : open_.tape ? C_GLUE[open_.glue] : C_TEX;       /* (the box is part of the tune: it stays) */
+	if ((S.lv[2] > 0.02f || open_.tape) && (lean < 1 || vw.preset[2] == BOX_) && !(open_.rest & 4))
+		c += open_.tape ? C_GLUE[O_TEXTURE(open_.glue) ? open_.glue : open_.glue2] : vw.preset[2] == BOX_ ? C_BOX : C_TEX;       /* (the box is part of the tune: it stays) */
 	if (sea.punch)                          /* (the reverb frozen: the pad has let go for it) */
 		c += sea.punch == 4 ? 4.1f : 0.7f;
-	if (open_.on && !open_.tape)
-		c += C_GLUE[open_.glue];
+	if (open_.on)
+		c += (O_TEXTURE(open_.glue) && open_.tape ? 0.0f : C_GLUE[open_.glue]) + (O_TEXTURE(open_.glue2) && open_.tape ? 0.0f : C_GLUE[open_.glue2]);
 	if ((open_.on ? !(open_.rest & 8) : !sea.hold_pad) && (fader[3] > 0.02f || fs[3] > 0.02f)) {
 		const int p = vw.preset[3];
 		c += lean >= 3 && (p == SUPER_ || p == STRINGS_) ? C_PAD2[PADV_] : lean >= 2 ? C_PAD2[p] : C_PAD[p];
@@ -211,7 +211,7 @@ int sea_up(void)
 		up |= (S.lv[q] > 0.05f && !(q == 2 && open_.tape)) << q;
 	return up;
 }
-int sea_over(void) { return cost(0) > LIMIT; }
+float sea_plan(void) { return cost(0); }
 float sea_part(int q) { return q == 2 ? vw.preset[2] == BOX_ ? C_BOX : C_TEX : c_part(q, vw.preset[q]); }
 #endif
 static void budget(void)
@@ -562,6 +562,14 @@ int sea_home(int up, int prog)
 	S.home.prog = prog < 0 ? NO : (uint8_t)prog;
 	return S.home.prog != S.was.prog;
 }
+#ifdef QD_OPEN
+uint32_t *sea_waves(void) { return S.ph; }
+void sea_key(int key, int prog)
+{
+	if (key != vw.key || prog != vw.prog)
+		sea_home((key + 12 - vw.key + S.was.up) % 12, prog == S.base ? -1 : prog);
+}
+#endif
 /* and for the harbor that is two, those the rocker's stop has */
 void sea_stop(void)
 {

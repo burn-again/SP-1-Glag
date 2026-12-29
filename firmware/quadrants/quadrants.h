@@ -76,7 +76,7 @@ typedef struct {
 	uint8_t noir, noir_bar;         /* City pop's way down: 0 not on, 1 the dub, 2 the drift, 3 the noir band, 4 the dub back up; and its bar, from 1 */
 	uint8_t led[8];                 /* above T1..T4, then the side from the "••" end, 0..255 */
 	uint8_t side, frozen;           /* the firmware's: 1 with side C playing (sidec.c); and the stop past 1/8, no drums and the echo held: stop is -3 then */
-	uint8_t water, rest;            /* the firmware's: the glue between two harbors (qd_core.h, O_), or 0; and the parts (bits) that sit this bar out for it */
+	uint8_t water, water2, rest;    /* the firmware's: the glue between two harbors (qd_core.h, O_), or 0, and the one on top of it; and the parts (bits) that sit this bar out */
 	uint8_t x8;                     /* the stop is x8, which only the page has (beyond.c): stop is 0 then, and the pace x1's */
 } qd_view;
 
@@ -96,6 +96,25 @@ void qd_wake(uint32_t seed);            /* on again after standby: new lines, fr
 void qd_play(int on);                   /* (in the sea, PLAY does it) */
 /* n stereo frames, 48 kHz, interleaved. n a multiple of 48: the notes are placed to 1 ms */
 void qd_render(int16_t *lr, uint32_t n, float gain);
+#ifdef QD_OPEN
+/* A place between harbors, to come back to: what decides how it sounds. The notes go on being made up: the same players, not the same recording */
+typedef struct {
+	uint16_t f[4];                  /* the sliders, 0..1000 */
+	uint32_t seed;
+	uint16_t wave[4];               /* the four waves, 65536 a turn; and how much each is stirred, 0..255 */
+	uint8_t stir[4];
+	uint8_t at[4];                  /* whose version of each part plays; on side C the players that are the next piece's (bits, two bytes), the slider that leads, 0 */
+	uint8_t side, home;
+	int8_t stop;                    /* the rocker's; -4 is frozen */
+	uint8_t key, prog, chord;       /* (the chord it was on, to know it by) */
+	uint8_t glue, glue2;
+	uint16_t bpm;                   /* tenths */
+	int8_t lev, against;            /* dB, and against home: whoever keeps it fills these in; -128 not known */
+} qd_zone;
+void qd_keep(qd_zone *z);               /* what plays now. (Both between two qd_render) */
+void qd_again(const qd_zone *z, int there);     /* there 0: at its home, the sliders at their ends: the lines and the key. 1: the sliders at its place: the players and the waves */
+extern uint8_t qd_glues[2];             /* these two glues (O_) in place of the sliders' own, for measuring; or 0 */
+#endif
 void qd_skip(uint32_t ms);              /* the notes without the sound: the page before Start */
 const qd_view *qd_look(void);
 const char *qd_chord_name(int prog, int chord);   /* its degree and quality, "i9" */

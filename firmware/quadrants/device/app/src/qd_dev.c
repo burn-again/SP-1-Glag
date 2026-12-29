@@ -52,7 +52,20 @@ static void tour_end(void)
 #endif
 	printk("\n");
 }
+#ifdef QD_OPEN                          /* the tour of open water, and what goes on between two blocks for it (qd_water.h) */
+#define TOUR_SPIN k_busy_wait
+#define TOUR_LATE() sidec_late()
+#include "qd_water.h"
+#define TOUR_ROWS (WATER_ROWS)
+#define tour_audio water_audio
+#define tour_load water_load
+#define tour_enter water_enter
+#define tour_tick water_tick
+#define tour_print water_print
+#define tour_table water_table
+#else
 #include "qd_tour.h"
+#endif
 /* a terminal has opened the port: after the banner and the stored log, the table */
 static void tour_port(uint32_t now)
 {
@@ -119,6 +132,10 @@ void ll_dev_render(int16_t *b, int n, float fade)
 		qd_wake(want_seed);
 	}
 	qd_render(b, (uint32_t)n, fade);
+#ifdef QD_OPEN
+	water_sound(b, n, fade);
+	water_work();
+#endif
 }
 
 /* the audio thread: the speaker plays, or headphones may; and what the last block was */
@@ -233,6 +250,10 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 	shown = ask;
 	for (int i = 0; i < 4; i++) {
 		o->led_t[i] = ask ? ((num / 10) & (8 >> i) ? 255 : 0) : v->led[i];
+#ifdef QD_OPEN
+		if (!ask && water_light(i) >= 0)
+			o->led_t[i] = (uint8_t)water_light(i);
+#endif
 		o->led_p[i] = ask ? ((num % 10) & (8 >> i) ? 255 : 0) : v->led[4 + i];
 	}
 	o->volume = o->fade = 1.0f;

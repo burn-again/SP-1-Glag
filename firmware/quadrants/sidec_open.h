@@ -16,6 +16,9 @@ enum { P_PAD, P_LOW, P_ARP, P_MEL, P_ANS, P_BASS, P_COMP, P_MORE, P_DRUMS, P_HAT
 /* no player may be louder than the one it takes over from, on the same notes; and no new one louder than all of home less 2 dB: halves of a dB off, by
  * home, slider and way (made by host/ways.c). As the slider goes on it comes back to half of that */
 #include "sidec/ways.h"
+/* and the whole of a way, by home, slider and how far along it is (made by sidec/water/lift.py): up where next to nothing is left, down where it
+ * would clip; half dB */
+#include "sidec/lift.h"
 /* and a glue's texture is some 7 dB under what plays, by home and slider: halves of a dB, measured on the host */
 static const int8_t OW_TEX[13][4] = {{0}, {0}, {0, 3, 0, 0}, {0, 0, -18, 0}, {18, 0, 12, 0}, {0, 0, -22, 0}, {-1, 5, 12, 0}, {0, 0, 12, 0}, {0}, {0, 16, 16, 0}, {0, 14, 0, 0}, {0, 0, 8, 0}, {-1, 2, 3, 2}};
 typedef struct { int8_t h, d; uint8_t part, slot; float at; } sc_way;           /* one player's: home's and the next piece's, or -1; the place it has; where it changes */
@@ -34,12 +37,13 @@ static struct {
 	uint32_t since;                         /* and when (G.life) */
 	float v[4], p[4], mid[4];               /* where the sliders are; how far from home, how near the middle */
 	float much[8], est;                     /* the glues, eased; the points it takes */
-	uint8_t glue, head, slice, tape;        /* O_; the echo's head and how many sixteenths, or 4: the reverb held; 1 + a texture */
+	uint8_t glue, glue2, by, by2;           /* the glues, O_: the slider's nearest its middle, and the next one's on top; and which sliders */
+	uint8_t head, slice, tape;              /* the echo's head and how many sixteenths, or 4: the reverb held; 1 + a texture */
 	uint8_t s, bar, again;                  /* the sixteenth of the bar; bars; side C is what comes back */
 	uint16_t sit;                           /* the ways (bits) that sit this bar out */
 	float share[SEVEN + 3], rest[SEVEN + 3];        /* each place's level here: of the players, the kit, the wind and the hammer */
 	float x[SEVEN + 3];                     /* what they go to */
-	float tex;                              /* how loud a glue's texture is */
+	float tex, lift;                        /* how loud a glue's texture is; and the whole way */
 	float trim[WAYS];                       /* each way's OW_TRIM as it is now, a factor */
 	uint32_t ph[4], heard[12];              /* the waves; when each tone was last heard */
 	float wave[4], stir[4], was[4];
@@ -95,7 +99,7 @@ static const sc_piece *piece_of(int h);
 static float ow_cost(void)
 {
 	const float a = TAKES[G.p - PIECE], b = W.d ? TAKES[W.d - PIECE] : 45.0f;
-	return a + (W.to != NO ? (b - a) * W.p[W.lead] : 0.0f) + C_GLUES[W.glue];
+	return a + (W.to != NO ? (b - a) * W.p[W.lead] : 0.0f) + C_GLUES[W.glue] + C_GLUES[W.glue2];
 }
 /* what the glues, the waves and a change add to a player's sends and tone (i -1: the kit) */
 static int changing(int i) { return W.q >= 0 && W.w[W.q].slot == (i < 0 ? SEVEN : i); }
@@ -138,6 +142,7 @@ static void ow_space(float g[3], float *size, float *tail, float *level)
 	g[1] = g[1] > most ? most : g[1] < 0.0f ? 0.0f : g[1];
 }
 static uint32_t ow_rand(void) { return (W.dice = W.dice * 1664525u + 1013904223u) >> 16; }
+#define C_IS(g) (W.glue == (g) || W.glue2 == (g))
 static int notes_(int part) { return part == P_ARP || part == P_MEL || part == P_ANS || part == P_MORE; }
 
 /* ---- a player's place ---- */
@@ -238,13 +243,14 @@ static void alone(void)                 /* no way to anywhere */
 	W.q = W.last = -1;
 	W.ways = 0;
 	W.away = W.sit = 0;
-	W.glue = W.head = W.tape = 0;
+	W.glue = W.glue2 = W.head = W.tape = 0;
 	W.d = 0;
 	W.on = 0;
+	W.lift = 1.0f;
 	for (int i = 0; i < SEVEN + 3; i++)
 		W.share[i] = W.rest[i] = W.x[i] = 1.0f;
 	W.two = W.even = W.kit_two = W.wind_two = 0;
-	vw.water = vw.rest = 0;
+	vw.water = vw.water2 = vw.rest = 0;
 }
 static void ow_home(const sc_piece *p)
 {
@@ -315,7 +321,6 @@ static void begin_way(int i)
 	uint32_t taken = 0;
 	W.to = (uint8_t)to;
 	W.lead = (uint8_t)i;
-	W.tex = exp2_((float)OW_TEX[G.p - PIECE][i] * (0.5f / 6.0206f));
 	W.d = piece_of(to);
 	if (!W.d)
 		from_a(to);
@@ -323,7 +328,8 @@ static void begin_way(int i)
 	for (int a = 0; a < G.p->n; a++)
 		if (a != kh)
 			got[n++] = (sc_way){(int8_t)a, -1, W.part[a], (uint8_t)a, 0.0f};
-	for (int like = 0; like < 2; like++)
+	const int last = LAST[G.p - PIECE], both = !W.d && last == P_HAMMER;      /* (home's pad stays: the next one comes to it, below) */
+	for (int like = 0; like < 2 && !both; like++)
 		for (int d = 0; d < nd; d++)
 			for (int a = 0; a < n && !((taken >> d) & 1); a++)
 				if (d != kd && next_(d)->ch != GONE && got[a].d < 0 && (like ? LIKE[got[a].part] == LIKE[part_next(d)] : got[a].part == part_next(d))) {
@@ -349,7 +355,6 @@ static void begin_way(int i)
 	W.n = (uint8_t)slot;
 	W.ways = 0;
 	uint32_t put_ = 0;
-	const int last = LAST[G.p - PIECE];
 	for (int turn = 0; turn < 5; turn++)
 		for (int j = 0; j < (turn ? n : 4); j++) {
 			for (int a = turn ? j : 0; a < (turn ? j + 1 : n); a++) {
@@ -364,6 +369,11 @@ static void begin_way(int i)
 		}
 	for (int a = 0; a < W.ways; a++)
 		W.w[a].at = W.ways < 2 ? 0.5f : 0.38f + 0.48f * (float)a / (float)(W.ways - 1);
+	/* side A's harbors have next to nothing here before they are there: home's loudest stays until then; and where that is the hammer, which leaves
+	 * silences, the pad too */
+	for (int a = W.ways - 1; !W.d && a >= 0; a--)
+		if (W.w[a].h >= 0 && W.w[a].d < 0 && (W.w[a].part == last || (both && W.w[a].part == P_PAD)))
+			W.w[a].at = 2.0f;
 	W.away = 0;
 	W.s = 255;
 	W.q = -1;
@@ -380,6 +390,7 @@ static void turn_(int a)
 	const float g = to ? level_next() : 1.0f;
 	static const sc_copy NONE;
 	W.away ^= (uint16_t)(1u << a);
+	vw.swaps++;
 	W.share[w->slot] = 0.0f;
 	if (w->part == P_DRUMS || w->part == P_HATS) {
 		const int kh = glags(G.p);
@@ -696,7 +707,7 @@ static int ow_note(int who, int note, int vel, int ms, int no, int wait)
 		W.kept[W.bar & 1][*n].vel = (uint8_t)vel;
 		++*n;
 	}
-	if (W.glue == O_REMIX && W.cut[e] != e)
+	if (C_IS(O_REMIX) && W.cut[e] != e)
 		return 1;
 	/* F1 near its middle: they fall an octave and come back */
 	if (who != 255 && notes_(W.part[who]) && W.wave[0] < -0.45f && note >= 50) {
@@ -709,7 +720,7 @@ static void remix_ms(void)
 {
 	int t;
 	const int e = eighth(&t), of = W.cut[e], b = (W.bar - 1) & 1;
-	if (W.glue != O_REMIX || of == e)
+	if (!C_IS(O_REMIX) || of == e)
 		return;
 	for (int i = 0; i < W.have[b]; i++)
 		if (W.kept[b][i].t == of * 8192 + t) {
@@ -721,21 +732,47 @@ static void remix_ms(void)
 }
 
 /* ---- each bar, sixteenth and ms of home's ---- */
+#define MORE_COST ((W.d && sidec.at == 15 ? 10.0f : 0.0f) + (vw.stop == 2 ? 3.0f : 0.0f))
+void sidec_zone(qd_zone *z, int set)
+{
+	const int go = set && W.to != NO && z->home == sidec.at;
+	if (go && W.lead != z->at[2] && z->at[2] < 4 && W.p[z->at[2]] > 0.0f) {
+		for (int a = 0; a < W.ways; a++)
+			if ((W.away >> a) & 1)
+				turn_(a);
+		begin_way(z->at[2]);
+	}
+	const uint32_t away = z->at[0] | (uint32_t)z->at[1] << 8;
+	for (int a = 0; go && W.lead == z->at[2] && a < W.ways; a++)
+		if (((away ^ W.away) >> a) & 1)
+			turn_(a);
+	for (int i = 0; i < 4; i++) {
+		if (set) {
+			W.ph[i] = (uint32_t)z->wave[i] << 16;
+			W.stir[i] = (float)z->stir[i] * (1.0f / 255.0f);
+		} else {
+			z->wave[i] = (uint16_t)(W.ph[i] >> 16);
+			z->stir[i] = (uint8_t)(255.0f * W.stir[i] + 0.5f);
+		}
+	}
+	if (!set) {
+		z->at[0] = (uint8_t)W.away;
+		z->at[1] = (uint8_t)(W.away >> 8);
+		z->at[2] = W.to != NO ? W.lead : NO;
+		z->at[3] = 0;
+	}
+}
 static void rests_c(void)
 {
-	int mid = 0, n = 0, who[WAYS];
-	for (int i = 0; i < 4; i++)
-		mid += W.mid[i] > 0.5f;
+	int n = 0, who[WAYS];
 	for (int a = 0; a < W.ways; a++)
 		if (W.w[a].part != P_HAMMER && ((W.away >> a) & 1 ? W.w[a].d : W.w[a].h) >= 0)
 			who[n++] = a;
 	/* (full bloom, on the way to another piece, takes some 15 more than the two between them, and x4 has more notes: measured) */
-	W.est = sidec_cost() + (W.d && sidec.at == 15 ? 10.0f : 0.0f) + (vw.stop == 2 ? 3.0f : 0.0f);
-	int most = mid < 2 ? n : mid == 2 ? 3 : mid == 3 ? 2 : 1;
-	most -= mid < 2 && n > 2 && W.est > 52.0f;      /* (too much: one of them has a bar off; or two) */
-	most -= mid < 2 && n > 3 && W.est > 60.0f;
+	W.est = sidec_cost() + MORE_COST;
+	const int most = n - (n > 2 && W.est > OPEN_LIMIT) - (n > 3 && W.est > OPEN_LIMIT + 6.0f);     /* (too much: one of them has a bar off; or two) */
 	W.sit = 0;
-	for (int j = most < 1 ? 1 : most; j < n; j++)
+	for (int j = most; j < n; j++)
 		W.sit |= (uint16_t)(1u << who[(W.bar + j) % n]);
 	vw.rest = 0;
 	for (int a = 0; a < W.ways; a++)
@@ -784,6 +821,65 @@ static void caught(void)
 			}
 	}
 }
+/* the glue of the slider nearest its middle, side A's for it; and that of the next one on top, if it is of the other kind (a texture; a room or an
+ * echo) and nobody would have to sit out for it */
+static int glue_of(int i)
+{
+	int g = open_glue(sidec.at, i);
+	g = g ? g : O_HELD;                     /* (1001 and 1011 are one harbor on side A) */
+	if (G.p->no_echo || (W.d && W.d->no_echo))      /* (where there is no echo) */
+		g = g == O_ECHO ? O_HELD : g == O_SLICE ? O_REMIX : g;
+	return !G.froze && W.mid[i] > (C_IS(g) ? 0.68f : 0.75f) ? g : 0;
+}
+static void glues_c(void)
+{
+	int m = W.lead, by = 0, second = 0;
+	for (int i = 0; i < 4; i++)
+		m = W.mid[i] > W.mid[m] ? i : m;
+	const int g = qd_glues[0] ? qd_glues[0] : glue_of(m);
+	if (qd_glues[0] && qd_glues[1]) {
+		second = qd_glues[1];
+		by = m;
+	}
+	for (int i = 0; g && !qd_glues[0] && i < 4; i++) {
+		const int o = i != m ? glue_of(i) : 0;
+		if (o && O_TEXTURE(o) != O_TEXTURE(g) && (!second || W.mid[i] > W.mid[by])) {
+			second = o;
+			by = i;
+		}
+	}
+	W.glue = (uint8_t)g;
+	W.glue2 = (uint8_t)second;
+	if (second && !qd_glues[0] && sidec_cost() + MORE_COST > OPEN_LIMIT)
+		W.glue2 = 0;
+	W.by = (uint8_t)m;
+	W.by2 = (uint8_t)by;
+	vw.water = W.glue;
+	vw.water2 = W.glue2;
+	const int t = O_TEXTURE(g) ? g : W.glue2, tape = t == O_GRAINS ? 1 : t == O_HAZE ? 2 : t == O_FROZEN ? 4 : 0;
+	if (tape) {
+		W.tex = exp2_((float)OW_TEX[G.p - PIECE][t == g ? m : by] * (0.5f / 6.0206f));
+		if (vw.preset[2] != tape - 1)
+			tex_wear(tape - 1);
+	}
+	W.tape = (uint8_t)tape;
+}
+/* how much louder or softer the way is than its players are: OW_LIFT, straight from one point to the next */
+static float lift_c(void)
+{
+	/* (tide and glass are near full scale at home: where nothing is missing, a little less for every other slider that is partway) */
+	const float brim = sidec.at == 10 ? 2.0f : sidec.at == 6 ? 1.0f : 0.0f, more = W.mid[0] + W.mid[1] + W.mid[2] + W.mid[3] - W.mid[W.lead];
+	static const float AT[LIFTS] = {0.35f, 0.50f, 0.65f, 0.80f, 0.92f};
+	const int8_t *t = OW_LIFT[G.p - PIECE][W.lead];
+	const float p = W.p[W.lead];
+	float y = p < AT[0] ? (float)t[0] * p / AT[0] : (float)t[LIFTS - 1];
+	for (int i = 1; i < LIFTS; i++)
+		if (p >= AT[i - 1] && p < AT[i])
+			y = (float)t[i - 1] + (float)(t[i] - t[i - 1]) * (p - AT[i - 1]) / (AT[i] - AT[i - 1]);
+	y -= 2.0f * brim * more * (1.0f - ramp01(y, 0.0f, 6.0f));
+	y += W.glue == O_HELD && W.by != W.lead && brim == 0.0f ? 2.0f : 0.0f;                  /* (a held room is softer than what the table was made with) */
+	return y == 0.0f ? 1.0f : exp2_(y * (0.5f / 6.0206f));
+}
 static void bar_(void)
 {
 	W.bar++;
@@ -810,18 +906,7 @@ static void bar_(void)
 		ow_rate();
 	}
 	caught();
-	/* the glue: side A's for that slider, but where there is no echo */
-	const float m = W.mid[W.lead];
-	int g = open_glue(sidec.at, W.lead);
-	g = g ? g : O_HELD;                     /* (1001 and 1011 are one harbor on side A) */
-	if (G.p->no_echo || (W.d && W.d->no_echo))
-		g = g == O_ECHO ? O_HELD : g == O_SLICE ? O_REMIX : g;
-	W.glue = (uint8_t)(!G.froze && m > (W.glue ? 0.68f : 0.75f) ? g : 0);
-	vw.water = W.glue;
-	const int tape = W.glue == O_GRAINS ? 1 : W.glue == O_HAZE ? 2 : W.glue == O_FROZEN ? 4 : 0;
-	if (tape && vw.preset[2] != tape - 1)
-		tex_wear(tape - 1);
-	W.tape = (uint8_t)tape;
+	glues_c();
 	/* the remix: the more of the bar's eighths change places the nearer the middle; the first stays */
 	const uint32_t how = ow_rand() % 4u;
 	for (int e = 0; e < 8; e++)
@@ -835,7 +920,7 @@ static void bar_(void)
 static void ow_ms(void)
 {
 	/* (a little less of all of it in the middle, where the glue comes on top) */
-	const float all = G.p->level * (W.to == NO ? 1.0f : 1.0f - 0.16f * W.mid[W.lead]);
+	const float all = G.p->level * (W.to == NO ? 1.0f : W.lift * (1.0f - 0.16f * W.mid[W.lead]));
 	if (sidec.out != all)
 		sidec.out = __builtin_fabsf(sidec.out - all) < 1e-4f * all ? all : sidec.out + (all - sidec.out) * 0.01f;
 	if (W.to == NO && !W.tape)
@@ -853,10 +938,10 @@ static void ow_ms(void)
 			lines((uint32_t)W.bar * 16u + (uint32_t)s);
 		/* the glues that come and go: a chord caught, and again after two bars; a beat round and round */
 		W.head = 0;
-		if (W.glue == O_HELD) {
+		if (C_IS(O_HELD)) {
 			const int t = W.ch16 % 32;
 			W.head = t >= (W.much[O_HELD] > 0.5f ? 6 : 14) && t < 31 ? 4 : 0;
-		} else if (W.glue == O_SLICE && s >= 12 && (W.bar & 1 || W.much[O_SLICE] > 0.7f)) {
+		} else if (C_IS(O_SLICE) && s >= 12 && (W.bar & 1 || W.much[O_SLICE] > 0.7f)) {
 			static const uint8_t LEN[4] = {4, 2, 3, 1};
 			W.head = 1;
 			W.slice = LEN[(W.bar >> 1) & 3];
@@ -961,7 +1046,9 @@ static void ow_tick(void)
 	for (int i = 0; i < 4; i++)
 		W.wave[i] = s[i] * W.stir[i];
 	for (int g = 1; g < 8; g++)
-		W.much[g] += ((W.glue == g ? clamp01((W.mid[W.lead] - 0.55f) * (1.0f / 0.45f)) : 0.0f) - W.much[g]) * 0.02f;
+		W.much[g] += ((W.glue == g ? clamp01((W.mid[W.by] - 0.55f) * (1.0f / 0.45f)) : W.glue2 == g ? 0.6f * clamp01((W.mid[W.by2] - 0.55f) * (1.0f / 0.45f)) : 0.0f) - W.much[g]) * 0.02f;
+	const float up = W.to != NO ? lift_c() : 1.0f;
+	W.lift += (up - W.lift) * (up < W.lift ? 0.1f : 0.004f);        /* (up in some five seconds: what was louder goes first) */
 	/* a way that is over: back home, with every player home's */
 	if (W.to != NO && W.p[W.lead] <= 0.0f && !W.away && W.q < 0) {
 		const uint8_t tape = W.tape;
@@ -978,7 +1065,7 @@ static void ow_tick(void)
 	for (int a = 0; a < W.ways; a++)
 		W.trim[a] = sidec_fall(-(float)OW_TRIM[G.p - PIECE][W.lead][a] * (0.5f / 6.0206f) * (1.0f - 0.5f * ramp01(W.p[W.lead], W.w[a].at, 1.0f)));
 	/* the glue's texture */
-	const float to = W.tape && W.to != NO && W.glue ? 0.30f + 0.55f * W.much[W.glue] : 0.0f;
+	const float to = W.tape && W.to != NO ? 0.30f + 0.55f * W.much[W.tape == 1 ? O_GRAINS : W.tape == 2 ? O_HAZE : O_FROZEN] : 0.0f;
 	fs[2] += (to - fs[2]) * 0.02f;
 	if (fs[2] < 0.004f && to == 0.0f) {
 		fs[2] = 0.0f;

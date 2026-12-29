@@ -666,7 +666,7 @@ static void sixteenth(void)
 	since = 0;
 	sea_step(k);
 	lens_now();
-	if (k % (open_.glue == O_REMIX ? 16u : 32u) == 0u)
+	if (k % (O_IS(O_REMIX) ? 16u : 32u) == 0u)
 		recut();
 	if (k % 16u == 15u) {
 		uint32_t left;
@@ -1066,7 +1066,7 @@ void qd_render(int16_t *lr, uint32_t n, float gain)
 		ms();
 		beyond_ms(1);
 		ds_ms(vw.playing, vw.bpm, clock_ph);
-		gl_render(lr, GL_SUB, gain * sidec.out);
+		gl_render(lr, GL_SUB, gain * (sidec.on ? sidec.out : open_.lift));
 		if (ds.on)
 			ds_add(lr, gain);
 	}
