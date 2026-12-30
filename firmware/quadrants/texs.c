@@ -193,6 +193,17 @@ static void grains_due(void)
 /* a new roll or preset: what sounds fades over 30 ms, and the memory starts again */
 static uint8_t was_kind = 255;
 static struct { uint8_t half, have, want, tries; uint32_t left; int peak; float norm, hold, gate; int wait; } fz;
+#ifdef QD_OPEN
+#define ICED open_.ice                  /* (frozen between two harbors: open.c, sidec_open.h) */
+static float ice_loud, ice_sum, ice_low;        /* how loud it is to be; what is being caught, its squares, without the lows the texture cuts */
+static int ice_wait, ice_c;             /* ms until the next catch; how far into the chord it was */
+static uint8_t ice_dim;                 /* another chord has begun: softer, until that one is caught or can't be */
+#define ICE_K 2.0f
+#define ICE_MOST 64.0f
+static void catch_(void);
+#else
+#define ICED 0
+#endif
 static void fresh(void)
 {
 	if (was_kind != KIND) {
@@ -209,6 +220,10 @@ static void fresh(void)
 	fz.wait = 0;
 	wow = 0.0f;
 	tone_k = 0.9f;
+#ifdef QD_OPEN
+	if (ICED && KIND == FROZEN)             /* (what rings is to be held: now) */
+		catch_();
+#endif
 }
 /* a row whose steps are not notes: how high each stands, 0..1 */
 static void height(int l, int s, float y) { vw.lane[l].note[s] = (uint8_t)(60.0f + 24.0f * clamp01(y)); }
@@ -638,17 +653,45 @@ static void held(int l, float rate, float ms, int shape, float g)
 	p->inc = (int32_t)(rate * 8.0f * (65536.0f / 12.0f));
 }
 static void tail(const float *l, const float *r, int n);
+static void catch_(void)                /* into the half not being held */
+{
+	fz.left = HALF;
+	fz.peak = 0;
+	for (int i = 0; i < EARS; i++)
+		ear[i][0] = ear[i][1] = 0.0f;
+#ifdef QD_OPEN
+	ice_sum = ice_low = 0.0f;
+#endif
+	gl_ext_tail = tail;
+}
+#ifdef QD_OPEN
+void tex_ice(float loud_)
+{
+	if (loud_ > 0.0f) {
+		ice_loud = loud_;
+		ice_wait = ice_c = ice_dim = 0;
+		fz.have = fz.tries = 0;
+		catch_();
+	}
+	fz.want = 0;
+}
+#endif
 static void ice_step(uint32_t k)
 {
 	const int n = chord_steps(), c = (int)chord_at(k);
-	if (F > 0.02f && !fz.left && (c == 6 || (!fz.have && c > 3 && c < n - (n > 32 ? 24 : 16)))) {
-		fz.left = HALF;                 /* into the half not being held */
-		fz.peak = 0;
-		for (int i = 0; i < EARS; i++)
-			ear[i][0] = ear[i][1] = 0.0f;
-		gl_ext_tail = tail;
-	}
-	if (c == n - 5 || c == 0)
+#ifdef QD_OPEN
+	if (ICED) {                             /* another chord: what rings of that one is held, if there is enough of it. If not, this one goes on */
+		if (c < ice_c) {
+			fz.tries = 0;
+			ice_dim = 1;
+			ice_wait = 700;
+		}
+		ice_c = c;
+	} else
+#endif
+	if (F > 0.02f && !fz.left && (c == 6 || (!fz.have && c > 3 && c < n - (n > 32 ? 24 : 16))))
+		catch_();
+	if (!ICED && (c == n - 5 || c == 0))
 		fz.want = fz.tries = 0;
 	const int s = turn(A, k);
 	fz.gate = s >= 0 ? 1.0f : 0.0f;
@@ -671,9 +714,17 @@ static void ice_step(uint32_t k)
 static void ice_tick(uint32_t inc)
 {
 	(void)inc;
-	const float st = step_ms(), chop = ramp01(F, 0.45f, 1.0f);
+	const float st = ICED ? 60.0f : step_ms(), chop = (ICED ? 0.5f : 1.0f) * ramp01(F, 0.45f, 1.0f);
+#ifdef QD_OPEN
+	if (ICED && ice_wait && --ice_wait == 0)
+		catch_();
+#endif
 	/* up over eight sixteenths, down over four */
 	fz.hold += fz.want ? 1.0f / (8.0f * st) : -1.0f / (4.0f * st);
+#ifdef QD_OPEN
+	if (ICED && ice_dim && fz.hold > 0.35f)
+		fz.hold -= 2.0f / (8.0f * st);
+#endif
 	fz.hold = clamp01(fz.hold);
 	static float g;
 	g += (fz.gate - g) * (fz.gate > g ? 0.12f : 0.025f);
@@ -700,6 +751,10 @@ static void tail(const float *l, const float *r, int n)
 		const int x = to16((l[i] + r[i] + l[i + 1] + r[i + 1] + l[i + 2] + r[i + 2]) * (4.0f / 6.0f));
 		*to++ = (int16_t)x;
 		four[i >= n / 2] += (float)x;
+#ifdef QD_OPEN
+		ice_low += 0.138f * ((float)x - ice_low);
+		ice_sum += ((float)x - ice_low) * ((float)x - ice_low);
+#endif
 		fz.peak = x > fz.peak ? x : -x > fz.peak ? -x : fz.peak;
 		if (--fz.left == 0)
 			break;
@@ -707,6 +762,24 @@ static void tail(const float *l, const float *r, int n)
 	listen(four[0], four[1]);
 	if (fz.left)
 		return;
+#ifdef QD_OPEN
+	const float x = ICED ? ice_loud * ICE_K * 16384.0f / __builtin_sqrtf(ice_sum * (1.0f / HALF) + 1.0f) : 0.0f;
+	if (ICED && fz.peak > 60 && (!fz.have || (x <= ICE_MOST && in_tune()))) {      /* (the first is what there was, whatever that is) */
+		fz.half ^= 1u;
+		fz.have = fz.want = 1;
+		fz.wait = ice_dim = 0;
+		fz.norm = x > ICE_MOST ? ICE_MOST : x;
+		return;
+	}
+	if (ICED) {
+		if (!fz.have || fz.tries < 3)
+			ice_wait = 300;
+		else
+			ice_dim = 0;
+		fz.tries += fz.tries < 9;
+		return;
+	}
+#endif
 	fz.have = 0;
 	if (fz.peak > 160 && in_tune()) {       /* (nothing there to hold, below that) */
 		fz.half ^= 1u;
@@ -777,7 +850,7 @@ static void textures(float *hl, float *hr, float *e, float *v)
 	const float top = 0.36f * 262144.0f, k = tone_k;
 	static float was = 1.0f;                /* (the dropouts' gain, a ms ago) */
 	float g = lim * was * (0.6f / 262144.0f);
-	was = gain[2] * drama.dry * PART_AT(2);
+	was = (ICED && !sidec.on ? 1.0f : gain[2] * (ICED ? 1.0f : drama.dry)) * PART_AT(2);        /* (what is held isn't cut, nor thinned by a punch-in) */
 	const float back = lim + (1.0f - lim) * 0.02f, need = peak > top ? top / peak : 1.0f;
 	lim = need < back ? need : back;
 	const float dg = (lim * was * (0.6f / 262144.0f) - g) * (1.0f / 12.0f);

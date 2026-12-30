@@ -260,6 +260,7 @@ struct open_ {
 	uint8_t rest;                   /* parts (bits) that sit this bar out */
 	uint8_t head, slice;            /* the echo's read head, and how many sixteenths it repeats */
 	uint8_t hold;                   /* the reverb is held */
+	uint8_t ice;                    /* frozen between two harbors (side C's too): what rang then is held, texs.c */
 	uint8_t alone, back;            /* the pad holds only its lowest note; it swells into the next chord */
 	uint8_t half;                   /* parts (bits) at half their speed */
 	uint8_t turn[2];                /* steps the arps' bar and the kit's are turned by */
@@ -288,7 +289,11 @@ uint32_t *sea_waves(void);              /* and side A's waves */
 void sea_key(int key, int prog);        /* on the next bar line */
 float sea_weight(int h);                /* how much of harbor h the sliders are at */
 int sea_up(void);                       /* the parts (bits) that play, a glue's texture aside */
-#define OPEN_LIMIT 62.0f                /* the points up to which everybody plays between harbors: 66, less 2 for headphones and 2 to spare */
+#define OPEN_LIMIT 71.0f                /* the points up to which everybody plays between side A's harbors: its limit (75), less 2 for headphones and 2 to spare */
+#define OPEN_LIMIT_C 62.0f              /* and between side C's pieces: some of them take more than was reckoned */
+#define ICE_F 0.63f                     /* frozen between two harbors: where F3 is for the texture, */
+#define ICE_MUCH 0.6f                   /* and how much of the glue there is */
+void tex_ice(float loud);               /* what rings is held from now on, that loud; 0: let go of it */
 float sea_plan(void);                   /* what is about to play takes, before anything sits out */
 float sea_part(int q);                  /* what a part takes */
 int open_glue(int h, int i);            /* the glue between harbor h and the one slider i leads to */

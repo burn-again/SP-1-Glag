@@ -601,6 +601,7 @@ take less than 1.10 times; only the tour can tell.
 
 `harbor.c` adds up what is about to play from a measured table. Over 66 the texture sits out (not the music box), then the pad's third
 note (eight of Off-world's twenty saws) and the knocks a percussive remix puts on the arps' notes, then the pad's own voice. It never looks at the live load, so the page and the SP-1 make the same choices.
+The open-water test firmware has 75 in place of 66: there an SP-1 took what the model says ([Open water](OPEN_WATER.md#what-it-takes)).
 
 `sh host/measure.sh` measures the instrument itself and fails when a place goes over. Each is one run of a few
 seconds, on one seed (0.21's, in stereo. On the speaker, take 2.2 off):

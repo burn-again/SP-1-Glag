@@ -20,6 +20,7 @@ static struct {
 	float amt[8];                   /* each glue's strength, eased */
 	uint8_t by, by2;                /* the sliders the two glues are of */
 	float all, now[4];              /* how loud home is; and what each part is here */
+	float kit;                      /* the drums' gain on the way from Bells and skins */
 	uint8_t next;                   /* (one a tick) */
 	uint32_t k0, in;                /* the bar line a change began on, and the one after the last change */
 	uint8_t h, q, to, last;         /* home, when the trips were made; the part that is changing, or NO, and whose it will be; the last one */
@@ -124,7 +125,7 @@ static int lead(void)                   /* the slider nearest its middle; or the
 static void lift(int arrive)
 {
 	float to = 1.0f;
-	if (open_.on && !arrive) {
+	if (open_.on && !arrive && !open_.ice) {
 		const int q = O.next = (O.next + 1u) & 3u;
 		int from;
 		const float x = own_part(q, &from);
@@ -136,6 +137,35 @@ static void lift(int arrive)
 	open_.lift = d < 0.0005f && d > -0.0005f ? to : open_.lift + d * (arrive ? 0.004f : 0.02f);     /* (a second; all through the four bars into a harbor) */
 }
 
+/* the drums on the way from Bells and skins, its own and even more so City pop's, get up to 9 dB louder than they are in their harbors, the lower F2 is and
+ * the more there is of a harbor that plays harder: as measured, they come down by that, and home's bells stay as they are */
+static void skins(void)
+{
+	float to = 1.0f;
+	if (open_.on && O.h == 12) {
+		const float dB = 5.0f * sea.hard + 9.0f * (1.0f - vw.x[1]);
+		to = exp2_((dB > 7.5f ? 7.5f : dB) * (-1.0f / 6.0206f));
+	}
+	O.kit += (to - O.kit) * 0.02f;
+}
+/* frozen between two harbors nothing is struck any more, and the pad alone is next to nothing: what rings is held, as the frozen chord does it, about
+ * as loud as home (texs.c) */
+static void ice(int out)
+{
+	const uint8_t on_ = open_.on && vw.frozen && !out;
+	if (on_ == open_.ice)
+		return;
+	open_.ice = on_;
+	if (!on_) {
+		tex_ice(0.0f);
+		return;
+	}
+	open_.glue = vw.water = O_FROZEN;
+	open_.glue2 = vw.water2 = 0;
+	open_.tape = 4;
+	swap_to(2, open_.tape - 1);
+	tex_ice(0.72f * __builtin_sqrtf(O.all));
+}
 /* ---- 50 times a second: where they are, and the waves ---- */
 #define SECOND 0.6f                     /* the second glue's strength */
 static void clear(void)
@@ -178,13 +208,15 @@ void open_where(const float *v, const float *s)
 		ways();
 	open_.on = (uint8_t)on_;
 	for (int g = 1; g < 8; g++) {
-		const float to = open_.glue == g ? clamp01((O.w[O.by] - 0.55f) * (1.0f / 0.45f)) : open_.glue2 == g ? SECOND * clamp01((O.w[O.by2] - 0.55f) * (1.0f / 0.45f)) : 0.0f;
+		const float to = open_.glue == g ? open_.ice ? ICE_MUCH : clamp01((O.w[O.by] - 0.55f) * (1.0f / 0.45f)) : open_.glue2 == g ? SECOND * clamp01((O.w[O.by2] - 0.55f) * (1.0f / 0.45f)) : 0.0f;
 		O.amt[g] += (to - O.amt[g]) * 0.02f;
 	}
 	open_.much = O.amt[O_FROZEN] > O.amt[O_GRAINS] ? O.amt[O_FROZEN] : O.amt[O_GRAINS];
 	open_.much = O.amt[O_HAZE] > open_.much ? O.amt[O_HAZE] : open_.much;
 	open_.cut = open_.glue == O_REMIX || !on_ ? 1.0f : open_.glue2 == O_REMIX ? 0.4f + 0.6f * SECOND : 0.4f;
+	ice(out);
 	lift(out);
+	skins();
 	if (!on_)
 		return;
 	/* the groove comes before the drums, as gaps in the pad and accents in the notes; and stays when they have gone */
@@ -327,6 +359,8 @@ static uint8_t tape_of(int g) { return g == O_GRAINS ? 1 : g == O_HAZE ? 2 : g =
 uint8_t qd_glues[2];
 static void glues(void)
 {
+	if (open_.ice)
+		return;
 	const int m = lead(), g = qd_glues[0] ? qd_glues[0] : near_enough(m);
 	int second = qd_glues[0] ? qd_glues[1] : 0, by = second ? m : 0;
 	for (int i = 0; g && !qd_glues[0] && i < 4; i++) {
@@ -361,7 +395,7 @@ void open_step(uint32_t k)
 	}
 	if (O.h != chr.now)
 		ways();
-	if (s == 0u)
+	if (s == 0u && !open_.ice)              /* (frozen, nothing changes hands) */
 		bar(k);
 	open_.head = open_.hold = 0;
 	if (s == 15u) {                         /* a sixteenth early: a voice takes 45 ms to change */
@@ -416,6 +450,7 @@ void open_patch(void)
 	pt.g[GP_DELAY] += 0.20f * e + 0.08f * sl;
 	if (open_.on) {
 		const int a = O.h;
+		pt.ch[1][CP_LEVEL] *= O.kit;
 		/* F1 up: the notes grow out of what rings. Down: longer, lower and fewer, until they are part of the pad */
 		const float n0 = O.t[0].at[0], p0 = O.p[0];
 		if (n0 < 1.0f && !has(a, 0)) {
@@ -535,7 +570,7 @@ void open_init(void)
 {
 	memset(&O, 0, sizeof O);
 	open_.tape = 0;
-	open_.lift = 1.0f;
+	open_.lift = O.kit = 1.0f;
 	clear();
 	for (int i = 0; i < 4; i++)
 		O.stir[i] = 0.35f;

@@ -457,8 +457,9 @@ static float echo_bpm(float x)          /* as Glag's tempo has it: 20 to 120 */
 /* what the space is to be: a room only makes sense with its size and tail */
 static void space_want(float g[3], uint8_t *space, float *size, float *tail, float *level)
 {
-	if (!sidec.on) {                        /* (side A's own: what the patch has) */
+	if (!sidec.on) {                        /* (side A's own: what the patch has, and its Chamber. Taken when side C's room has faded: space_ms) */
 		*size = *tail = *level = 1.0f;
+		space[GL_SP_REVERB] = GR_CHAMBER;
 		return;
 	}
 	const sc_piece *p = G.p;

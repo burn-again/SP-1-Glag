@@ -69,7 +69,11 @@ static const float HARD[QD_HARBORS] = {0.2f, 0.7f, 0.0f, 0.1f, 1.0f, 1.0f, 0.8f,
  * about to play stays under LIMIT; it comes from this table and never from the live load, so that
  * the page and the SP-1 choose alike ---- */
 #ifndef LIMIT                             /* (measure.sh finds the table's figures with it out of the way) */
-#define LIMIT 66.0f                     /* (an SP-1 reads 1.10 times the model, 1.16 in the worst places) */
+#ifdef QD_OPEN
+#define LIMIT 75.0f                     /* (an SP-1 reads about what the model says) */
+#else
+#define LIMIT 66.0f                     /* (set when an SP-1 seemed to read 1.10 times the model, 1.16 in the worst places) */
+#endif
 #endif
 #define SPACE 33.0f
 static const float C_GLUE[8] = {0, 0, 0, 1.4f, 4.0f, 5.3f, 7.0f, 7.5f};     /* (O_: the glues between two harbors) */
@@ -377,7 +381,7 @@ static float level_open(int q)
 	if (S.held[q] != NO)
 		return level_in(q, chr.now, vw.x);
 	if (q == 2 && open_.tape)
-		return 0.30f + 0.55f * open_.much;
+		return open_.ice ? ICE_F : 0.30f + 0.55f * open_.much;
 	if (at_(h)->inst[q] == NO && !(q == 3 && stop_at(h) <= -2))
 		return 0.0f;
 	const float x[4] = {h & 8 ? 1.0f : 0.0f, h & 4 ? 1.0f : 0.0f, joined(h) ? 1.0f - S.mix : h & 2 ? 1.0f : 0.0f, h & 1 ? 1.0f : 0.0f};
@@ -395,7 +399,7 @@ static void faders(void)
 #ifdef QD_OPEN
 		else if (open_.on && vw.due == NO && !S.fresh && !noir.on) {
 			const float to = level_open(q);         /* (what has no successor goes over two bars) */
-			S.lv[q] = ahead(S.lv[q], to, to > 0.0f ? quick : 20.0f / (28.0f * beat_ms()));
+			S.lv[q] = ahead(S.lv[q], to, q == 2 && open_.ice ? 0.05f : to > 0.0f ? quick : 20.0f / (28.0f * beat_ms()));
 		}
 #endif
 		else if (vw.due == NO || S.fresh)       /* (all four at another harbor: as it was, until the bar line) */
@@ -404,7 +408,7 @@ static void faders(void)
 		/* (a more percussive remix plays more notes: they come down, to stay as loud) */
 		fader[q] = S.lv[q] * grow * (q ? 1.0f : 1.0f - 0.35f * sea.hard) * side.a;
 	}
-	if ((vw.lean >= 1 && vw.preset[2] != BOX_) || sea.punch)        /* (a punch-in all but mutes the texture: it sits out) */
+	if (!open_.ice && ((vw.lean >= 1 && vw.preset[2] != BOX_) || sea.punch))        /* (a punch-in all but mutes the texture: it sits out) */
 		fader[2] = 0.0f;
 	for (int q = 0; q < QD_QUADS; q++)
 		if (fs[q] > 0.03f || fader[q] > 0.03f)
