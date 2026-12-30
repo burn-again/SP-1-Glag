@@ -1,65 +1,140 @@
 # The sound bench
 
-27 small sound generators for the SP-1, in one C file: no malloc, no libm, float, 24 kHz, blocks of 48 frames (2 ms).
-Not in any firmware yet. Each part has four faders (0 to 1) and seven deals for the rocker (-3 to +3).
+Small sounds for the SP-1 and everything needed to shape them, in C: no malloc, no libm, float, 24 kHz, blocks of 48 frames
+(2 ms). Nine places in a harbor (RHY, NOTE, VOX, ANS, HIT, AIR, FX, ECHO, ROOM), each filled by any one of its parts. Not in any
+firmware yet.
 
-- `lab.c`: the parts, and a bench that joins one of each kind. `lab.h`: how to drive it.
-- `rigs.h`: where each part's faders start, each part on its own (0 to 26), and six mixes (27 to 32).
+- `lab.h`: how to drive it. Every setting has a number and goes through `lab_set` and `lab_get`.
+- `lab.c`: the first 27 parts, and the bench that joins one of each kind. It includes the rest:
+  `beats.h` rhythms, `tunes.h` note makers, `chords.h` progressions, `voices2.h` voices, `env.h` envelopes, `drums.h` the 39 light
+  drums of Quadrants, `fx2.h` effects, `strip.h` a strip per part (level, low cut, brightness, character, sends), `space.h` echoes
+  and rooms.
+- `rigs.h`, `dress.h`: 76 starting points. 0 to 26 and 33 to 68 star one part each; 27 to 32 and 69 to 74 are mixes; 75 is a small one to
+  build on.
 - `gain.h`: loudness, worked out in advance by `host/gain.py`.
-- `web_glue.c`: what a page needs to run the same file as WebAssembly.
-- `host/`: renders and measurements on a computer (`nat.c`, `ana.py`, `sweep.py`), and the cycle count (`dev.c`, `dev_rows.py`, `cost.py`).
+- `web_glue.c`: what a page needs to run the same files as WebAssembly.
+- `host/`: `mk.c` renders to a file, `roll.c` prints the notes, `stress.py` runs extremes and random harbors under the sanitizers,
+  `audible.py` checks that every control does something, `cost.sh` and `cost.py` count cycles.
+
+## Codes
+
+The page's codes look like `LAB2|name|parts|#rig:id=value,id=value`. To play one: `lab_load(rig)`, then `lab_set(id, value)` and
+`lab_apply()` for each pair, in the order given. Whatever isn't named stays as the rig has it.
+
+| Numbers | What | Values |
+|---|---|---|
+| 0 to 8 | the part in each place, in the order above but with ANS as 6 | see the table below, 0 for none |
+| 9 to 17 | its version | -3 to 3 |
+| 18 to 53 | its four faders (18 + place x 4 + fader) | 0 to 1 |
+| 54 to 89 | strips (54 + strip x 9 + k; strips are voice, answer, hits, air) | level, low cut, brightness, character amount and color, to the echo, to the room, then swell and length for hits, tide depth and speed for air |
+| 90 to 93 | character of each strip | 0 clean, 1 warm, 2 folded, 3 crushed, 4 bit flip, 5 ring, 6 wobble, 7 comb, 8 rungled |
+| 94 to 103 | envelopes of voice and answer (94 + who x 5 + k) | attack s, fall s (to -60 dB), level, fade s, length s |
+| 104 to 107 | kit lanes: low, middle, small, accent | 0 to 39, see `drums.h` |
+| 108 to 111 | pauses, ghost notes, tune comes late, kit turns | 0 to 1 |
+| 112 to 114 | tempo, root (MIDI), scale | scales: 0 Dorian, 1 Minor, 2 Phrygian, 3 Lydian, 4 Pentatonic, 5 Insen, 6 Hirajoshi, 7 Major, 8 Harmonic minor, 9 In |
+| 115 | chords | 0 Stay on one, 1 Two, slowly, 2 Four, out and back, 3 Four, wandering, 4 Three, long, 5 Royal road, 6 Noir turn, 7 Trading scales, 8 Tide chords, 9 One voice sinking, 10 The sigh |
+| 116 | how the answer answers | 0 as the tune writes it, 1 calls back, lower, 2 calls back, upside down, 3 long notes underneath, 4 shadows it, late and low |
+| 117, 118 | octave of voice and answer | -2 to 2 |
+| 119, 120 | echo and room level | 0 to 1.2 |
+| 121 to 124 | the four big faders | 0 to 1 |
+| 125 | rocker | -3 to 3 |
+| 126 to 129 | mute a strip | 0 or 1 |
+| 130 | loudness, set in advance | |
 
 ## The parts
 
 Points are percent of the nRF52840 at 64 MHz, from the cycle model (no flash wait states, cache or interrupts: the real
-SP-1 has run up to a fifth higher). Usual is the average with the faders in the middle; worst is the highest 2 ms with
-all four in the middle, up, or down. RAM is in bytes.
+SP-1 has run up to a fifth higher). Usual is the average; worst is the highest 2 ms with all four faders in the middle, up, or down.
+RAM is in bytes. A note maker is weighed inside the clock that calls it, so its figures are upper bounds.
 
-| Slot | Part | Faders (down to up) | Points, usual / worst | RAM |
+| Place | Part | Faders (down to up) | Points, usual / worst | RAM |
 |---|---|---|---|---|
-| RHY 3 | Fireflies | Pull (apart to together), Speed (slow to fast), Stubborn (alike to unlike), Startle (rarely to often) | 0.3 / 2.6 | 104 |
+| RHY 1 | Plain clock | Drums (none to all), Gaps (none to many), Breath (short to long), Late (straight to dragging) | 0.1 / 0.3 | 4 |
+| RHY 2 | Slow clock | Rests (none to many), Loose (on time to adrift), Kicks (one to three), Ticks (none to many) | 0.1 / 0.2 | 4 |
+| RHY 3 | Fireflies | Pull (apart to together), Speed (slow to fast), Stubborn (alike to unlike), Startle (rarely to often) | 0.3 / 2.8 | 104 |
 | RHY 4 | Sandpile | Sand (a grain to pouring), Slide (slow to fast), Reach (small to far), Slope (flat to downhill) | 0.1 / 3.2 | 84 |
 | RHY 5 | Staircase | Density (few to many), Magnet (free to sticky), Small hits (few to many), Late (straight to dragging) | 0.1 / 0.3 | 16 |
-| RHY 6 | Neurons | Nerves (calm to jumpy), Bursts (single to flurries), Manners (talk over to take turns), Speed (slow to fast) | 0.5 / 0.8 | 48 |
-| RHY 7 | Endless rush | Direction (slowing to rushing), Busy (sparse to full), Layers (one to all), Uneven (level to ragged) | 0.2 / 0.8 | 24 |
-| NOTE 3 | Bell ringers | Bells (three to eight), Calls (plain to shuffled), Rest (none to long), Steps (close to wide) | 0.1 / 0.5 | 16 |
-| NOTE 4 | Infinity series | Slow twin (silent to always), Range (narrow to wide), Partner (alone to answered), Rests (none to many) | 0.1 / 2.4 | 4 |
-| NOTE 5 | Number tune | Tread (walking to repeating), Range (narrow to wide), Rests (none to many), Return (wandering to homesick) | 0.1 / 0.5 | 4 |
-| NOTE 6 | Habit | Mood (habit to boredom), Memory (short to long), Leap (steps to jumps), Rests (none to many) | 0.1 / 0.9 | 48 |
-| VOX 2 | Scanned string | Tension (loose to tight), Damping (rings to muted), Pluck (broad to sharp), Twist (round to growling) | 9.6 / 9.6 | 1236 |
-| VOX 3 | Parabola | Bright (dark to bright), Slow (tone to drips), Bend (down to up), Ring (short to long) | 6.7 / 7.3 | 160 |
-| VOX 4 | Coherence, light | Healing (quick to slow), Apart (a little to wild), Grit (clean to torn), Edge (soft to sharp) | 12.4 / 12.8 | 112 |
-| VOX 5 | Throat | Rate (drips to sings), Vowel (oo to ee), Gaps (none to many), Breath (steady to shaky) | 6.3 / 6.8 | 180 |
-| VOX 6 | Two sines, one law | Law (lower to bits), Interval (octave to odd), Lean (first to second), Bright (dark to open) | 8.8 / 9.3 | 152 |
-| HIT 2 | Shrapnel | Crumble (whole to gravel), Weight (light to heavy), Bend (falling to rising), Length (ticks to trails) | 0.5 / 17.0 | 720 |
-| HIT 3 | Crumbs | Look back (just now to earlier), Speed (slow to fast), Length (crumbs to slices), Backwards (never to always) | 2.8 / 7.5 | 32928 |
-| HIT 4 | Lake ice | Distance (near to far), Thickness (thin to thick), Cracks (one to branching), Under (nothing to boom) | 3.3 / 8.2 | 392 |
-| AIR 1 | Bubbles | Flow (drip to boil), Size (small to big), Rise (level to rising), Tuned (wild to in key) | 1.9 / 23.4 | 392 |
+| RHY 6 | Neurons | Nerves (calm to jumpy), Bursts (single to flurries), Manners (talk over to take turns), Speed (slow to fast) | 0.5 / 0.9 | 48 |
+| RHY 7 | Endless rush | Direction (slowing to rushing), Busy (sparse to full), Layers (one to all), Uneven (level to ragged) | 0.2 / 0.9 | 24 |
+| RHY 8 | Rungler rhythm | Change (loops to rewrites), Loop (short to long), Density (few to many), Small hits (none to many) | 0.1 / 1.8 | 12 |
+| RHY 9 | Own 102 drums | Fills (none to all), Hats (few to all), Drop out (never to often), Swing (straight to dragging) | 0.1 / 1.1 | 4 |
+| NOTE 1 | Plain line | none | 0.1 / 0.4 | 4 |
+| NOTE 2 | Chord tones | none | 0.1 / 0.4 | 4 |
+| NOTE 3 | Bell ringers | Bells (three to eight), Calls (plain to shuffled), Rest (none to long), Steps (close to wide) | 0.1 / 0.7 | 16 |
+| NOTE 4 | Infinity series | Slow twin (silent to always), Range (narrow to wide), Partner (alone to answered), Rests (none to many) | 0.1 / 2.5 | 4 |
+| NOTE 5 | Number tune | Tread (walking to repeating), Range (narrow to wide), Rests (none to many), Return (wandering to homesick) | 0.1 / 0.7 | 4 |
+| NOTE 6 | Habit | Mood (habit to boredom), Memory (short to long), Leap (steps to jumps), Rests (none to many) | 0.1 / 1.1 | 48 |
+| NOTE 7 | Call and answer | Words (two to five), Silence (short to long), Answer (rarely to always), Ending (open to comes home) | 0.2 / 0.4 | 504 |
+| NOTE 8 | Slipping pair | Slip (slower to quicker), Notes (few to many), Change (a little to a lot), Spread (together to apart) | 0.1 / 0.8 | 20 |
+| NOTE 9 | Sinking line | Steps (half steps to in the scale), Top (almost silent to busy), Pace (two bars each to half a bar), Depth (four steps to eight) | 0.1 / 0.5 | 4 |
+| NOTE 10 | Returning hook | Changes (never to always), Space (little to whole bars), Lean in (rarely to often), Answer (rarely to always) | 0.2 / 0.2 | 516 |
+| NOTE 11 | Long landing | Run (two notes to eight), Speed (slow to quick), Held breath (never to always), Space (little to whole bars) | 0.1 / 0.4 | 500 |
+| NOTE 12 | Three loops | Five (few to all), Seven (few to all), Sixteen (few to all), Drift (with the chords to all the time) | 0.1 / 1.2 | 32 |
+| NOTE 13 | Own 102 loops | Flute (out to every time), Wait (none to long), Touch (even to as played), Notes (all to few) | 0.2 / 0.6 | 20 |
+| NOTE 14 | Shift register tune | Change (loops to wanders), Loop (short to long), Range (narrow to wide), Rests (none to many) | 0.1 / 0.3 | 4 |
+| VOX, ANS 1 | Pluck | Bright (dark to bright), Under (none to an octave down), Width (narrow to wide), Hard (soft to hard) | 4.3 / 6.7 | 264 |
+| VOX, ANS 2 | Scanned string | Tension (loose to tight), Damping (rings to muted), Pluck (broad to sharp), Twist (round to growling) | 8.6 / 10.1 | 1308 |
+| VOX, ANS 3 | Parabola | Bright (dark to bright), Slow (tone to drips), Bend (down to up), Ring (short to long) | 8.3 / 11.5 | 208 |
+| VOX, ANS 4 | Coherence, light | Healing (quick to slow), Apart (a little to wild), Grit (clean to torn), Edge (soft to sharp) | 13.4 / 13.9 | 120 |
+| VOX, ANS 5 | Throat | Rate (drips to sings), Vowel (oo to ee), Gaps (none to many), Breath (steady to shaky) | 5.1 / 7.2 | 216 |
+| VOX, ANS 6 | Two sines, one law | Law (lower to bits), Interval (octave to odd), Lean (first to second), Bright (dark to open) | 9.4 / 10.8 | 188 |
+| VOX, ANS 7 | Ribbon | Bright (muted to open), Nose (round to nasal), Scoop (straight to from below), Vibrato (none to late and wide) | 3.2 / 3.2 | 120 |
+| VOX, ANS 8 | Gendy | Wander (steady to wild), Uneven (even to lurching), Bright (dark to bright), Edge (ramps to steps) | 4.9 / 6.5 | 468 |
+| VOX, ANS 9 | Rungler | Chaos (in tune to torn), Ratio (low to high), Bright (dark to bright), Ring (dry to squelchy) | 3.3 / 3.4 | 128 |
+| VOX, ANS 10 | Glow | Bright (dark to warm), Bell (none to some), Breath (none to airy), Vibrato (still to moving) | 7.4 / 8.7 | 176 |
+| VOX, ANS 11 | Upright | Wood (dark to woody), Finger (soft to thump), Slide (none to from below), Octave (none to up front) | 6.7 / 7.9 | 144 |
+| VOX, ANS 12 | Flute | Breath (clean to airy), Blast (pure to overblown), Vibrato (none to late and wide), Distance (close to comes and goes) | 6.2 / 6.2 | 96 |
+| VOX, ANS 13 | Electric piano | Tine (none to ringing), Bark (soft to growling), Body (thin to warm), Tremolo (none to side to side) | 9.8 / 10.6 | 144 |
+| HIT 1 | Plain drums | none | 4.4 / 4.4 | 44 |
+| HIT 2 | Shrapnel | Crumble (whole to gravel), Weight (light to heavy), Bend (falling to rising), Length (ticks to trails) | 1.3 / 18.8 | 720 |
+| HIT 3 | Crumbs | Look back (just now to earlier), Speed (slow to fast), Length (crumbs to slices), Backwards (never to always) | 3.6 / 7.6 | 32928 |
+| HIT 4 | Lake ice | Distance (near to far), Thickness (thin to thick), Cracks (one to branching), Under (nothing to boom) | 5.0 / 7.6 | 392 |
+| HIT 5 | Kit | Tune (low to high), Length (short to long), Bright (dull to bright), Loose (exact to by hand) | 2.3 / 7.4 | 2436 |
+| AIR 1 | Bubbles | Flow (drip to boil), Size (small to big), Rise (level to rising), Tuned (wild to in key) | 15.6 / 23.0 | 392 |
 | AIR 2 | Creak | Load (light to heavy), Swell (slow to quick), Size (small to a hull), Hand (even to uneven) | 4.3 / 4.7 | 96 |
-| AIR 3 | Whistlers | Distance (near to far), Storms (few to many), Dawn (silent to busy), Pitch (low to high) | 4.6 / 5.9 | 408 |
-| AIR 4 | Dissolve | State (chord to wind), Tide (slow to quick), Light (dark to bright), Ripples (still to rippling) | 12.5 / 12.5 | 96 |
-| AIR 5 | Pond | Nerves (calm to jumpy), Call (croak to chatter), Size (small to huge), Crowd (one to many) | 6.2 / 7.7 | 124 |
+| AIR 3 | Whistlers | Distance (near to far), Storms (few to many), Dawn (silent to busy), Pitch (low to high) | 4.4 / 7.2 | 408 |
+| AIR 4 | Dissolve | State (chord to wind), Tide (slow to quick), Light (dark to bright), Ripples (still to rippling) | 12.6 / 12.6 | 96 |
+| AIR 5 | Pond | Nerves (calm to jumpy), Call (croak to chatter), Size (small to huge), Crowd (one to many) | 7.3 / 9.5 | 124 |
 | FX 1 | XOR tape | Trick (swap to stutter), Pieces (long to short), Mix (dry to all of it), Echo (once to repeating) | 3.6 / 3.9 | 32800 |
 | FX 2 | Wavesets | Repeats (once to twelve), Sines (original to all sines), Holes (none to many), Pieces (tiny to long) | 7.3 / 7.6 | 9068 |
 | FX 3 | Walkaway echo | Walk (sinking to climbing), Repeats (few to endless), Time (short to long), Dark (open to dark) | 10.6 / 10.6 | 32912 |
-| FX 4 | Collapse | Damage (a crack to ruin), Healing (quick to slow), How (frozen to torn), When (rarely to every kick) | 4.7 / 5.6 | 52 |
+| FX 4 | Collapse | Damage (a crack to ruin), Healing (quick to slow), How (frozen to torn), When (rarely to every kick) | 4.5 / 5.6 | 52 |
 | FX 5 | Undertow | Pull (none to inside out), Slow wave (clear to murky), Return (lazy to snappy), Below (none to octave down) | 6.4 / 6.5 | 28 |
+| FX 6 | Bit flips | Which bit (small to big), How often (now and then to always), Hold (clean to crushed), Mix (dry to all of it) | 7.3 / 7.6 | 32 |
+| FX 7 | Rungler filter | Clock (slow to quick), Depth (none to shut), Ring (soft to squelchy), Memory (repeats to forgets) | 2.9 / 3.0 | 32 |
+| FX 8 | Soggy comb | Wet (dry to soaked), Tune (low to two octaves up), Ring (short to long), Grit (clean to rough) | 8.2 / 8.2 | 8216 |
+| ECHO 1 | Plain echo | Time (short to long), Repeats (few to many), Dark (open to dark), Width (middle to wide) | 2.1 / 2.1 | echo tape |
+| ECHO 2 | Tape | Time (short to long), Repeats (few to many), Dark (open to dark), Wear (steady to worn) | 2.9 / 2.9 | echo tape |
+| ECHO 3 | Dub | Time (short to long), Repeats (few to endless), Dark (open to dark), Throws (everything to a few hits) | 2.4 / 2.4 | echo tape |
+| ECHO 4 | Backwards | Time (short to long), Repeats (few to many), Dark (open to dark), Overlap (with gaps to overlapping) | 5.5 / 5.5 | echo tape |
+| ECHO 5 | Crumbling | Time (short to long), Repeats (few to many), Dark (open to dark), Decay (whole to in crumbs) | 2.8 / 2.9 | echo tape |
+| ECHO 6 | Climbing | Time (short to long), Repeats (few to many), Dark (open to dark), Interval (octave down to octave up) | 3.4 / 3.4 | echo tape |
+| ECHO 7 | Scatter | Time (short to long), Repeats (few to many), Dark (open to dark), Moves (rarely to often) | 5.3 / 5.4 | echo tape |
+| ECHO 8 | Catch | Time (short to long), Hold (briefly to for bars), Dark (open to dark), Wear (stays to fades) | 2.6 / 2.6 | echo tape |
+| ROOM 1 | Small room | Size (small to big), Tail (short to long), Dark (open to dark), Width (narrow to wide) | 9.8 / 9.8 | room |
+| ROOM 2 | Hall | Size (small to big), Tail (short to long), Dark (open to dark), Late (at once to far behind) | 11.5 / 11.5 | room |
+| ROOM 3 | Chamber | Size (small to big), Tail (short to long), Dark (open to dark), Late (at once to far behind) | 11.4 / 11.4 | room |
+| ROOM 4 | Shimmer | Size (small to big), Tail (short to long), Dark (open to dark), Halo (none to bright) | 12.6 / 12.6 | room |
+| ROOM 5 | Bloom | Size (small to big), Tail (short to long), Dark (open to dark), Smear (grainy to smooth) | 12.9 / 12.9 | room |
+| ROOM 6 | Spring | Size (small to big), Tail (short to long), Dark (open to dark), Boing (soft to springy) | 10.4 / 10.5 | room |
+| ROOM 7 | Sand | Reach (just now to a second ago), Tail (short to long), Dark (open to dark), Grains (dust to pebbles) | 9.2 / 9.2 | room |
 
-A note maker is weighed inside the plain rhythm that calls it, so its figures are upper bounds.
-
-Whole mixes, with the bench's own echo and room: 27 to 57 points on average over the same three fader positions, 63 at worst.
+A strip costs 0.48 points, 1.4 more with low cut, 2.3 more with brightness, and a character adds: warm 2.6, folded 3.4, crushed 1.1, bit flip 3.6, ring 1.3, wobble 3.9, comb 2.5, rungled 2.9.
+Kit sounds cost 0.4 to 3.9 points each while they ring. The thirteen mixes take 38 to 65 points on average, 72 at worst.
 
 ## In a harbor
 
 - A rhythm maker calls `hit(lane, level, who)`: lanes 0 low, 1 middle, 2 small, 3 accent, 4 notes only. `hmask` and `nmask`
   say which lanes strike the kit and which ask the note maker for a note.
-- A note maker returns a MIDI note in the harbor's key, or -1 for a rest. The rhythm or note count and the deal are all it needs, so
-  no notes are stored. Number tune depends on the deal only; the harbor number can be its seed.
+- A note maker returns a MIDI note in the harbor's key, or -1 for a rest, or plays its own phrases (`call/answer`, `slipping pair`
+  and the others from 7 on). Notes are made as they are needed; only the 102 BPM loops are stored.
 - XOR tape, Walkaway echo and Crumbs each want 32 KB. In the firmware they should share the echo's tape, one at a time.
-- In the mixes: F1 the voice and the tune, F2 the rhythm and the wear on the drums, F3 the air, F4 the effect. Rocker up:
-  another deal of the same parts. Rocker down: slower, then the tune only, then mostly air.
+- In the mixes: F1 the voice and the tune, F2 the rhythm and the wear on the drums, F3 the air (or the answer), F4 the effect (or the
+  echo and room). Rocker up: another deal of the same parts. Rocker down: slower, then the tune only, then mostly air.
+- Changing a part or a character dips the mix for 2 ms so it doesn't click.
 
 ## Checked
 
-Every part at six sets of fader and rocker extremes under the address, undefined-behavior and float-cast sanitizers: clean.
-Peaks with the faders at either end: 0.88 or lower after the bench's limiter. Not yet heard on an SP-1.
+Every newer part at the ends of its faders and stops, and random harbors, 864 runs, under the address and undefined-behavior
+sanitizers: clean, nothing above 1.00 after the limiter. Every control was compared low against high to make sure it does something.
+Not yet heard on an SP-1.

@@ -1,11 +1,10 @@
-# match loudness in advance: every part to its target, nothing over 0.7
-import re; from rep import *
-def g(i):
-    r=one(i); x=np.fromfile(f'out/{i}.f32','<f4'); return r[3],np.percentile(np.abs(x),99.99)
+# match loudness in advance: every part to its target, nothing over 0.62 but the odd peak
+import re,subprocess,sys; from lib import *
+TG={**{i:-21 for i in range(33,76)},50:-24,48:-23,53:-23,**{i:-22 for i in range(54,69)},**{i:-19.5 for i in range(69,75)},75:-21}
+def g(i): x=ren(i,70,7); return loud(x),np.percentile(np.abs(x),99.99)
 if __name__=='__main__':
-    G=[float(v.strip().rstrip("f")) for v in re.search(r'\{(.*)\}',open('gain.h').read()).group(1).split(",")]
-    T=[-20]*17+[-24]*5+[-20]*5+[-19]*6; T[21]=-27; T[17]=-25; T[16]=-22
-    for k in range(2):
-        m=Pool(4).map(g,range(33)); G=[a*min(10**((t-l)/20),.62/p) for a,t,(l,p) in zip(G,T,m)]
-        open('gain.h','w').write("/* loudness, worked out in advance */\nstatic const float GAIN[33] = {"+", ".join("%.3f"%v+"f" for v in G)+"};\n"); subprocess.run("gcc -O2 -w -fno-builtin -o nat nat.c lab.c",shell=True,check=True)
-    print(open('gain.h').read())
+    G=[float(v.strip().rstrip("f")) for v in re.search(r'\{(.*)\}',open('../gain.h').read()).group(1).split(",")]
+    for k in range(3):
+        for i,(l,p) in zip(TG,Pool(4).map(g,TG)): G[i]=round(min(3.5,G[i]*min(10**((TG[i]-l)/20),.62/p)),3)
+        open('../gain.h','w').write("/* loudness, worked out in advance */\nstatic const float GAIN[%d] = {"%len(G)+", ".join("%.3f"%v+"f" for v in G)+"};\n"); subprocess.run("gcc -O2 -w -fno-builtin -I.. -o mk mk.c ../lab.c",shell=True,check=True)
+    print(G[33:]); print([ '%d %.1f %.2f'%(i,*x) for i,x in zip(TG,Pool(4).map(g,TG))])
