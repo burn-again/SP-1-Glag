@@ -20,12 +20,20 @@ firmware yet.
   `audible.py` checks that every control does something, `cost.sh` and `cost.py` count cycles;
   `stress_living.py`, `audible_living.py` and `cost_living.sh` do the same for the living part,
   and `stress_drive.py`, `audible_drive.py` and `cost_drive.sh` for the drums that drive.
+  `regions.py` finds the memory a take needs.
   `steady.py` follows every peak from frame to frame to see which sounds bend, and `cost_steady.sh` weighs the voices that don't.
 
 ## Codes
 
 The page's codes look like `LAB2|name|parts|#rig:id=value,id=value`. To play one: `lab_load(rig)`, then `lab_set(id, value)` and
 `lab_apply()` for each pair, in the order given. Whatever isn't named stays as the rig has it.
+A code can end in `|without=effect+sectionC+sectionD` (what was switched off with `lab_bypass`, as 1, 2 and 4) and in `|starred`.
+
+A code holds the numbers, not what the parts that improvise (Rungler rhythm, Sandpile, Shift register tune, Three loops and others)
+were up to: the same code plays its own way each time. The page therefore keeps a take beside each saved setting: a copy of the
+engine's memory without its sound buffers, 37 KB, squeezed to about 6. Load the code first, then put the take back, and it goes on
+exactly where it was. `host/regions.py` lists that memory from the linker's map. A take only fits the engine it came from, so
+`host/regions.json` keeps the names, places and sizes for each engine whose takes may still be around.
 
 | Numbers | What | Values |
 |---|---|---|

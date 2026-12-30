@@ -653,7 +653,7 @@ static void pick(int s, int m)
 {
 	static const unsigned char HM[10] = {0, 7, 15, 9, 15, 13, 13, 7, 15, 15}, NM[10] = {0, 16, 2, 2, 3, 2, 3, 8, 3, 2};
 	if (m < 0 || m >= COUNT[s]) m = 0; if (s == VOX && m == G.mod[ANS]) G.mod[ANS] = 0; if (s == ANS && m == G.mod[VOX]) m = 0;
-	G.mod[s] = m; G.dv[s] = 0; if (s == RHY) { G.hmask = HM[m]; G.nmask = NM[m]; if (!G.mod[HIT]) G.hmask = 0; } if (s == HIT && !G.hmask) G.hmask = HM[(int)G.mod[RHY]]; if (s == FX) G.gain = G.gain > 1.3f ? 1.3f : G.gain;
+	G.mod[s] = m; G.dv[s] = (signed char)(!MIXED && s == G.star ? rock : 0); if (s == RHY) { G.hmask = HM[m]; G.nmask = NM[m]; if (!G.mod[HIT]) G.hmask = 0; } if (s == HIT && !G.hmask) G.hmask = HM[(int)G.mod[RHY]]; if (s == FX) G.gain = G.gain > 1.3f ? 1.3f : G.gain;
 	levels(s); for (int k = 0; k < 4; k++) G.p[s][k] = DEF[s == ANS ? VOX : s][m][k]; if (!MIXED && s == G.star) for (int k = 0; k < 4; k++) fad[k] = G.p[s][k];
 	if (s == VOX || s == ANS) { renew = 1; for (int k = 0; k < 5; k++) G.ev[s == ANS][k] = ED[m][k]; } if (s == NOTE) nidx = 0; if (NT[(int)G.mod[NOTE]].next && !G.nmask) G.nmask = NM[(int)G.mod[RHY]]; if (s == ROOM) room_on(m); if (s == ECHO) { ZERO(ec); ec.g = ec.gt = 1; }
 	deals(); aim(); for (int k = 0; k < 4; k++) P[s][k] = T_[s][k]; starts(s);
