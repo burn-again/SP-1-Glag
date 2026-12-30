@@ -7,8 +7,8 @@ enum { LB = 5, L_FT = 0, L_CUT, L_RES, L_COL, L_DT, L_AMT, L_DCOL, L_ORD, L_CORD
 enum { D_CUT, D_RES, D_COL, D_AMT, D_DCOL, D_LEV, ND };
 enum { NFT = 10, NDT = 8, NLF = 12, NSRC = 13 };
 static struct { float g[3], m[4][5], b[LB][NL]; } Y;            /* everything one can set: life, speed, pull; oscillators; sounds */
-static float LIFEX = 1, LVL[4], LTOP[4], LPK[4], QUIET, VEL_[LB], PIT[LB] = {57, 45, 45, 57, 45}, CHN[LB], HUD[69];
-static int TRG[LB];
+static float LIFEX = 1, LVL[4], LTOP[4], LPK[4], QUIET, VEL_[LB], PIT[LB] = {57, 45, 45, 57, 45}, CHN[LB], HUD[73];
+static int TRG[LB]; static const float *drv_;                      /* drv_: what the drums add, see drive.h */
 /* its own dice, so that a filter never changes the tune */
 static u32 lsd = 0x2545F491u; static u32 lrnd(void) { lsd ^= lsd << 13; lsd ^= lsd >> 17; lsd ^= lsd << 5; return lsd; }
 static float lrf(void) { return (lrnd() >> 8) * (1.0f / 16777216); } static float lrb(void) { return 2 * lrf() - 1; }
@@ -165,6 +165,7 @@ static void live(int b, float *l, float *r)
 	float pk = 0, el = 0, er = 0, ei = 0; for (int i = 0; i < N; i += 4) { const float a = ab(l[i]), d = ab(r[i]); el += a; er += d; if (a + d > pk) pk = a + d; } pk *= 0.5f;
 	if (pk < 1e-5f) { if (++LV_[b].quiet > 1200) return; } else LV_[b].quiet = 0;
 	for (int c = 0; c < 4; c++) { const float *q = y + L_CORD + 3 * c; const int s = (int)q[0], to = (int)q[1]; if (!s) continue; const float d = cl((q[2] - 0.5f) * 2 * life, -1.6f, 1.6f), v = src_(s, b); if (to == D_LEV) { const float u = cl(two_sided(s) ? 0.5f + 0.5f * v : v, 0, 1), m = cl(d, -1, 1); lev_ *= m > 0 ? 1 - m * (1 - u) : 1 + m * u; } else if (to >= 0 && to < ND) off[to] += d * v; }
+	if (drv_) for (int k = 0; k < D_LEV; k++) off[k] += drv_[5 * b + k];
 #define GO(f, x, k) LV_[b].f += ((x) - LV_[b].f) * (k)
 	const float o0 = LV_[b].lc, o1 = o0 + (cl(7.2f * y[L_CUT] + 4 * off[D_CUT], -0.6f, 7.25f) - o0) * 0.45f; LV_[b].lc = o1; GO(res, cl(y[L_RES] + off[D_RES], 0, 1), 0.3f); GO(col, cl(y[L_COL] + off[D_COL], 0, 1), 0.3f); GO(amt, cl(y[L_AMT] + off[D_AMT], 0, 1), 0.3f); GO(dc, cl(y[L_DCOL] + off[D_DCOL], 0, 1), 0.3f);
 	if (el + er > 1e-4f) GO(bal, er / (el + er), 0.12f);

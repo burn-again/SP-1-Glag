@@ -460,9 +460,9 @@ static const struct { drum_def d; uint8_t note; } SND[] = {
 	{{BODY_, 0, 0, 186.0f, 0.63f, 0.11f, 0, 0, 0.5f, 0.01f, 0, 0}, 50},   /* 40 snare body */
 };
 #define NSND ((int)(sizeof SND / sizeof SND[0]))
-static struct { signed char s, l; float note, vel, ring, bright; } dline[8]; static int dfirst, dwait;
+static struct { signed char s, l, pit; float note, vel, ring, bright; } dline[8]; static int dfirst, dwait;
 static void drums_seed(void) { ZERO(DV); dused = dfirst = dwait = 0; drung.reg = 0x5B; drung.pa = drung.pb = 0; drung.dac = 0.4f; for (int i = 0; i < 6; i++) { dgendy.y[i] = 0.8f * rb(); dgendy.d[i] = 1; } dgendy.ph = 0; dgendy.i = 0; rn = rnd() | 1; }
-static void drum_put(int l, int s, float note, float vel, float ring, float bright) { if (dwait == 8 || s < 1 || s > NSND) return; const int i = (dfirst + dwait++) & 7; dline[i].s = s; dline[i].l = l; dline[i].note = note; dline[i].vel = vel; dline[i].ring = ring; dline[i].bright = bright; if (SND[s - 1].d.with) drum_put(l, SND[s - 1].d.with, note, vel, ring, bright); }
+static void drum_put(int l, int s, float note, float vel, float ring, float bright) { if (dwait == 8 || s < 1 || s > NSND) return; const int i = (dfirst + dwait++) & 7; dline[i].s = s; dline[i].l = l; dline[i].pit = 0; dline[i].note = note; dline[i].vel = vel; dline[i].ring = ring; dline[i].bright = bright; if (SND[s - 1].d.with) drum_put(l, SND[s - 1].d.with, note, vel, ring, bright); }
 /* the kit: four lanes, a sound each */
 static void kt_hit(int l, float v, int who)
 {
@@ -471,10 +471,16 @@ static void kt_hit(int l, float v, int who)
 	if (who > 20) { static const signed char TM[4] = {41, 45, 48, 52}; drum_put(1, 39, TM[(who - 21) & 3], v, ring, br); return; }      /* (the skins of their own fills) */
 	drum_put(l, s, n, v, ring, br);
 }
+/* the lane's own drum on a note: only for the ones that have a pitch */
+static void kt_tuned(int l, float v, float m)
+{
+	const float *p = P[HIT]; const int s = G.dl[l]; if (!s) return; const float n = SND[s - 1].note; while (m < n - 5) m += 12; while (m > n + 19) m -= 12;
+	NOTED(2, m, v, 0); const int i = (dfirst + dwait) & 7, was = dwait; drum_put(l, s, m, v, ex2((p[1] - 0.4f) * 3.6f), ex2((p[2] - 0.5f) * 2.4f)); if (dwait > was) dline[i].pit = 1;
+}
 static void kt_run(const float *p)
 {
 	(void)p; static void (*const RUN[8])(dvoice *, float *) = {0, dbody, dnoise, dmodes, dshaker, dstring, drungler, gendyn}; static const float PL[4] = {0.72f, 0.85f, 0.45f, 0.62f}, PR[4] = {0.72f, 0.55f, 0.95f, 0.82f};
-	if (dwait) { drum_def d = SND[dline[dfirst].s - 1].d; const int n = dfirst; const float up = (dline[n].note - SND[dline[n].s - 1].note) * (1.0f / 12); if (d.hz > 0) d.hz *= ex2(up); if (d.kind == NOISE_ && d.a >= 40) d.a *= ex2(up * 0.5f); if (d.kind == SHAKER_) d.b *= ex2(up * 0.4f);      /* (tuned, whatever it is made of) */ dstart(dline[n].l, &d, dline[n].note, dline[n].vel, dline[n].ring, dline[n].bright); dfirst = (dfirst + 1) & 7; dwait--; }
+	if (dwait) { drum_def d = SND[dline[dfirst].s - 1].d; const int n = dfirst; const float up = (dline[n].note - SND[dline[n].s - 1].note) * (1.0f / 12); if (dline[n].pit) d.hz = 0; else if (d.hz > 0) d.hz *= ex2(up); if (d.kind == NOISE_ && d.a >= 40) d.a *= ex2(up * 0.5f); if (d.kind == SHAKER_) d.b *= ex2(up * 0.4f);      /* (tuned, whatever it is made of) */ dstart(dline[n].l, &d, dline[n].note, dline[n].vel, dline[n].ring, dline[n].bright); dfirst = (dfirst + 1) & 7; dwait--; }
 	if (!dused) return;
 	for (int h = 0; h < 2; h++) for (int i = 0; i < VOICES; i++) { dvoice *v = &DV[i]; if (!v->kind) continue; TL(2 + v->kind); float o[DN] = {0}; RUN[v->kind](v, o); const float l = PL[v->bus], r = PR[v->bus]; for (int j = 0; j < DN; j++) { HL[h * DN + j] += o[j] * l; HR[h * DN + j] += o[j] * r; } if ((v->left -= DN) <= 0) { v->kind = 0; dused--; } }
 }

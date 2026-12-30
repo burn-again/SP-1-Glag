@@ -11,13 +11,15 @@ firmware yet.
   drums of Quadrants, `fx2.h` effects, `strip.h` a strip per part (level, low cut, brightness, character, sends), `space.h` echoes
   and rooms.
 - `living.h`: four slow oscillators, and for each sound and for the whole mix a filter, a distortion and four cords. See below.
+- `drive.h`: drum lanes that drive the rest, heard or silent: they move other parts, and play lines and arps. See below.
 - `rigs.h`, `dress.h`: 104 starting points. 0 to 26 and 33 to 68 star one part each; 27 to 32 and 69 to 74 are mixes; 75 is a small one to
   build on; 76 to 88 are mixes for the living part; 89 to 95 star the steady voices, and 96 to 103 are mixes of them that stay in key.
 - `gain.h`: loudness, worked out in advance by `host/gain.py`.
 - `web_glue.c`: what a page needs to run the same files as WebAssembly.
 - `host/`: `mk.c` renders to a file, `roll.c` prints the notes, `stress.py` runs extremes and random harbors under the sanitizers,
   `audible.py` checks that every control does something, `cost.sh` and `cost.py` count cycles;
-  `stress_living.py`, `audible_living.py` and `cost_living.sh` do the same for the living part.
+  `stress_living.py`, `audible_living.py` and `cost_living.sh` do the same for the living part,
+  and `stress_drive.py`, `audible_drive.py` and `cost_drive.sh` for the drums that drive.
   `steady.py` follows every peak from frame to frame to see which sounds bend, and `cost_steady.sh` weighs the voices that don't.
 
 ## Codes
@@ -37,7 +39,7 @@ The page's codes look like `LAB2|name|parts|#rig:id=value,id=value`. To play one
 | 108 to 111 | pauses, ghost notes, tune comes late, kit turns | 0 to 1 |
 | 112 to 114 | tempo, root (MIDI), scale | scales: 0 Dorian, 1 Minor, 2 Phrygian, 3 Lydian, 4 Pentatonic, 5 Insen, 6 Hirajoshi, 7 Major, 8 Harmonic minor, 9 In |
 | 115 | chords | 0 Stay on one, 1 Two, slowly, 2 Four, out and back, 3 Four, wandering, 4 Three, long, 5 Royal road, 6 Noir turn, 7 Trading scales, 8 Tide chords, 9 One voice sinking, 10 The sigh |
-| 116 | how the answer answers | 0 as the tune writes it, 1 calls back, lower, 2 calls back, upside down, 3 long notes underneath, 4 shadows it, late and low |
+| 116 | how the answer answers | 0 as the tune writes it, 1 calls back, lower, 2 calls back, upside down, 3 long notes underneath, 4 shadows it, late and low, 5 only when a drum lane plays it |
 | 117, 118 | octave of voice and answer | -2 to 2 |
 | 119, 120 | echo and room level | 0 to 1.2 |
 | 121 to 124 | the four big faders | 0 to 1 |
@@ -47,6 +49,9 @@ The page's codes look like `LAB2|name|parts|#rig:id=value,id=value`. To play one
 | 131 to 133 | the living part: how much (0 nothing moves), speed of all four oscillators, pull | 0 to 1 |
 | 134 to 153 | oscillators (134 + n x 5 + k) | kind, speed, shape, what hurries it (a source), by how much (0.5 is not at all) |
 | 154 to 253 | filters and distortions (154 + sound x 20 + k; sounds are voice, answer, hits, air, everything) | filter, cutoff, peak, its third knob, distortion, amount, its second knob, order (1 filters first), then four cords of source, destination, depth (0.5 is none) |
+
+| 254 | the drums that drive: how much their hits move | 0 to 1.5 |
+| 255 to 342 | the four drum lanes (255 + lane x 22 + k) | see "Drums that drive" |
 
 Setting a filter, a distortion or a kind of oscillator brings its own settings with it, so those go first. Sources: 0 nothing, 1 to 4
 the oscillators, 5 to 8 how loud the voice, answer, hits and air are, 9 velocity, 10 pitch, 11 silence, 12 a new number each note.
@@ -216,6 +221,36 @@ meters 0.48. RAM is about 500 bytes a sound, and 2 KB more for a comb.
 - The living part has its own random numbers. With it off, rigs 0 to 75 are the same to the last bit as before it was added.
 - `lab_live()` gives what it is doing right now, for a page or for the four lights.
 
+## Drums that drive
+
+Each of the four lanes has 22 settings (`W_` in `drive.h`), all 0 to begin with but where it says so:
+
+| k | What | Values |
+|---|---|---|
+| 0 | when it hits | 0 the rhythm’s own hits, 1 pulse, 2 3 in 8, 3 5 in 8, 4 5 in 12, 5 7 in 12, 6 7 in 16, 7 9 in 16, 8 golden, 9 golden, inside out, 10 fractal, 11 fractal, inside out, 12 on the rests, 13 between the notes, 14 contrapuntal, 15 with the tune |
+| 1 | rate | 0 to 6: every 4th, 3rd, 2nd step, every step (3, the default), 2, 3 or 4 times a step |
+| 2 | shift | 0 to 15 steps later |
+| 3 | combine | 0 as it is, 1 only on the tune's rests, 2 only on its notes, 3 turned around |
+| 4 | what is heard | 0 the drum, 1 nothing (it only drives), 2 round robin of its own kind, 3 round robin of the four lanes |
+| 5 to 8, 9 to 12 | two things a hit moves | target, amount (-1 to 1), shape (0 pump, 1 blip, 2 hold, 3 ramp), seconds (0.02 to 4) |
+| 13 | both at once, or in turn | 0, 1 |
+| 14 | who plays a note | 0 nobody, 1 voice, 2 answer, 3 the drum itself, in tune, 4 voice and answer in turn |
+| 15 | the note, from the tune's | 0 the tune’s note, 1 a third above, 2 a fifth above, 3 an octave above, 4 upside down, 5 against the tune, 6 the key note, 7 drifts around it, 8 a seventh above, 9 a ninth above |
+| 16 to 18 | arp, its notes, its range | 0 none, one note a hit, 1 up, 2 down, 3 up and down, 4 at random, 5 from the middle out; 0 the chord, 1 thirds up, 2 thirds down; 1 to 3 octaves |
+| 19 to 21 | octave, level, length | -2 to 2, 0 to 1, 0 to 1 |
+
+Targets: 1 everything but the drums, 2 to 5 the level of voice, answer, drums, air, 6 to 9 their brightness, 10 a throw to the echo,
+11 a throw to the room, 12 the echo's repeats, 13 leaves drum hits out, 14 to 33 the faders of voice, answer, hits, air and effect,
+34 to 58 the filters and distortions of the living part (34 + sound x 5 + cutoff, peak, third knob, amount, second knob).
+
+- A lane with a pattern of its own no longer plays the rhythm's hits. The rhythm still sends its notes to the tune.
+- An arp on the same chord starts one note further on after two bars, and again after two more.
+- The next drum in a round robin of one kind is played as loud as the lane's own, by a small table in `drive.h`.
+- On the cycle model, lanes with patterns of their own take 0.3 points together, one target 0.25, eight targets 1, a throw about 1, a
+  brightness that was fully open up to 3 (its filter comes in). Notes cost what the voice costs. A silent drum is not made at all, which
+  saves 1 to 4 points. RAM: about 1.2 KB.
+- With it off, every rig is the same to the last bit as before it was added.
+
 ## In a harbor
 
 - A rhythm maker calls `hit(lane, level, who)`: lanes 0 low, 1 middle, 2 small, 3 accent, 4 notes only. `hmask` and `nmask`
@@ -229,6 +264,6 @@ meters 0.48. RAM is about 500 bytes a sound, and 2 KB more for a comb.
 
 ## Checked
 
-Every newer part at the ends of its faders and stops, and random harbors, and 900 random settings of the living part, under the address and undefined-behavior
+Every newer part at the ends of its faders and stops, and random harbors, and 900 random settings of the living part and 990 of the drums that drive, under the address and undefined-behavior
 sanitizers: clean, nothing above 1.00 after the limiter. Every control was compared low against high to make sure it does something.
 Not yet heard on an SP-1.

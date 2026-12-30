@@ -4,7 +4,7 @@
 enum { K_LEV, K_LOW, K_BRI, K_AMT, K_COL, K_ECHO, K_ROOM, K_A, K_B, NK };
 static float SS[4][NK], ST_[4][NK];
 static struct { svs lo[2], hi[2]; float d[2], hc, hold[2], l1[2], env, gate, tide, ph, ph2, pa, pb, dac, dcs, vca, vt; u32 rp, reg; svs f[2]; int quiet; } str_[4];
-static int16_t sdl[4][1024]; static int sdw;
+static int16_t sdl[4][1024]; static int sdw, bri_[4];                /* bri_: a drum moves its brightness, so the filter stays in */
 static void strip(int b, float *l, float *r)
 {
 	const float *s = SS[b]; const int kind = G.ck[b]; float *c[2] = {l, r};
@@ -27,7 +27,7 @@ static void strip(int b, float *l, float *r)
 	case 8: { str_[b].pa += DT * mix(1.2f, 19, q * q); if (str_[b].pa >= 1) { str_[b].pa -= 1; str_[b].pb += 0.381f + 0.21f * str_[b].dac; if (str_[b].pb >= 1) str_[b].pb -= 1; str_[b].reg = (str_[b].reg << 1 | ((str_[b].pb > 0.5f) ^ (str_[b].reg >> 7 & 1))) & 255; str_[b].dac = (str_[b].reg & 7) / 7.0f; } str_[b].dcs += (str_[b].dac - str_[b].dcs) * 0.22f; svc k; sv_set(&k, 5200 * ex2(-a * 5.2f * (1 - str_[b].dcs)), 0.55f); for (int j = 0; j < 2; j++) for (int i = 0; i < N; i++) { float bp; const float y = sv_lp(&str_[b].f[j], &k, c[j][i], &bp); c[j][i] = mix(c[j][i], y + bp * 0.35f, cl(a * 3, 0, 1)); } break; }   /* rungler: a shift register works the filter */
 	}
 	if (s[K_LOW] > 0.012f) { const float f = 22 * ex2(s[K_LOW] * 6.6f), k = 1 - ex2(-f * 9.0647f / SR); for (int j = 0; j < 2; j++) { float z = str_[b].d[j]; svs *h = &str_[b].hi[j]; float z2 = h->a; for (int i = 0; i < N; i++) { z += (c[j][i] - z) * k; const float y = c[j][i] - z; z2 += (y - z2) * k; c[j][i] = y - z2; } str_[b].d[j] = z; h->a = z2; } }
-	if (s[K_BRI] < 0.988f) { svc k; sv_set(&k, 110 * ex2(s[K_BRI] * 6.3f), 1.25f); for (int j = 0; j < 2; j++) for (int i = 0; i < N; i++) c[j][i] = sv_lp(&str_[b].lo[j], &k, c[j][i], 0); }
+	if (s[K_BRI] < 0.988f || bri_[b]) { svc k; sv_set(&k, 110 * ex2(s[K_BRI] * 6.3f), 1.25f); for (int j = 0; j < 2; j++) for (int i = 0; i < N; i++) c[j][i] = sv_lp(&str_[b].lo[j], &k, c[j][i], 0); }
 	if (b == 2 && (s[K_A] > 0.01f || s[K_B] < 0.99f)) {      /* the drums' shape: each hit swells in, and is let go */
 		const float up = 48.0f / (SR * 0.002f * ex2(s[K_A] * 8)), T = 0.03f * ex2(s[K_B] * 6.5f), dn = ex2(-9.966f * DT / T); if (str_[b].gate > 0) { str_[b].vt += up; if (str_[b].vt >= 1) { str_[b].vt = 1; str_[b].gate = 0; } } else str_[b].vt *= s[K_B] < 0.99f ? dn : 1;
 		const float d = (str_[b].vt - str_[b].vca) / N; for (int i = 0; i < N; i++) { str_[b].vca += d; l[i] *= str_[b].vca; r[i] *= str_[b].vca; }

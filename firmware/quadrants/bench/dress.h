@@ -29,7 +29,7 @@ static void dress(int id, rig *g)
 	case 77: kit_(g, 6, 17, 26, 27); time_(g, 0.35f, 0.30f, 0.3f, 0.3f); s[1][LEV] = 0.58f; s[2][SE] = 0.4f; break;
 	case 78: kit_(g, 4, 21, 30, 36); time_(g, 0.40f, 0.25f, 0, 0.4f); s[0][SE] = 0; s[0][SR_] = 0.12f; s[2][SE] = 0.5f; s[2][SR_] = 0.8f; break;
 	case 79: kit_(g, 5, 23, 28, 38); time_(g, 0.40f, 0.20f, 0.5f, 0); s[0][SE] = 0.7f; s[1][LEV] = 0.52f; s[2][SR_] = 0.8f; break;
-	case 80: kit_(g, 3, 19, 28, 27); time_(g, 0.35f, 0.40f, 0.2f, 0.3f); s[1][SE] = 0; s[1][SR_] = 0.15f; break;
+	case 80: kit_(g, 3, 19, 28, 27); g->ak = 3; time_(g, 0.35f, 0.40f, 0.2f, 0.3f); s[1][SE] = 0; s[1][SR_] = 0.15f; break;
 	case 81: kit_(g, 5, 20, 29, 37); time_(g, 0.45f, 0.20f, 0.3f, 0); s[1][LEV] = 0.56f; s[1][SR_] = 0.8f; break;
 	case 82: kit_(g, 1, 22, 31, 24); time_(g, 0.35f, 0.35f, 0.3f, 0.3f); s[0][SE] = 0; s[0][SR_] = 0.12f; g->ak = 1; break;
 	case 83: kit_(g, 5, 21, 28, 37); time_(g, 0.35f, 0.20f, 0.3f, 0); g->ak = 4; s[1][LEV] = 0.42f; break;
