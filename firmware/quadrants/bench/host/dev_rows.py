@@ -80,7 +80,7 @@ mu.mem_write(ebss, b"\xa5" * (estack - ebss))            # the stack's paint
 @functools.lru_cache(maxsize=None)
 def block_cost(addr, size):
     c, last = 0, None
-    for ins in md.disasm(bytes(mu.mem_read(addr, size)), addr):
+    for ins in md.disasm(img[addr:addr + size], addr):
         c += weight(ins.mnemonic, ins.op_str)
         last = ins.mnemonic
     if last and last.split(".")[0] in BRANCHES:

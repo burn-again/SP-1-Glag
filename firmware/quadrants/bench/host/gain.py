@@ -1,6 +1,7 @@
 # match loudness in advance: every part to its target, nothing over 0.62 but the odd peak
 import re,subprocess,sys; from lib import *
-TG={**{i:-21 for i in range(33,76)},50:-24,48:-23,53:-23,**{i:-22 for i in range(54,69)},**{i:-19.5 for i in range(69,75)},75:-21}
+TG={**{i:-21 for i in range(33,76)},50:-24,48:-23,53:-23,**{i:-22 for i in range(54,69)},**{i:-19.5 for i in range(69,75)},75:-21,**{i:-20 for i in range(76,89)}}
+if len(sys.argv)>1: TG={i:TG[i] for i in range(int(sys.argv[1]),int(sys.argv[2]))}
 def g(i): x=ren(i,70,7); return loud(x),np.percentile(np.abs(x),99.99)
 if __name__=='__main__':
     G=[float(v.strip().rstrip("f")) for v in re.search(r'\{(.*)\}',open('../gain.h').read()).group(1).split(",")]

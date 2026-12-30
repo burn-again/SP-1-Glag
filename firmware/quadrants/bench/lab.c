@@ -55,7 +55,7 @@ static void later_n(float ms, int w, float vel, float midi, float steps) { for (
 static float stepf; static int stepn, newstep; static float stepms;
 
 static float P_T[4];                                           /* pauses, ghosts, late, kit turns */
-static struct { short i; float v; } pend[64]; static int npend;
+static struct { short i; float v; } pend[160]; static int npend;
 #include "env.h"
 
 /* ================================================================ WHEN */
@@ -584,6 +584,7 @@ int lab_ram(int s, int m)
 	return s == ANS ? RB[VOX][m] : RB[s][m];
 }
 #include "rigs.h"
+#include "living.h"
 /* what: 0 to 8, how many parts of that kind; 9 rigs; 10 drum sounds; 11 chords; 12 scales one can pick */
 int lab_n(int what) { return what < SLOTS ? COUNT[what] : what == 9 ? NRIG : what == 10 ? 39 : what == 11 ? NHARM : 10; }
 
@@ -594,7 +595,7 @@ static void sing_now(int w, float vel, float midi, float steps)
 {
 	const int c = w && G.mod[ANS], v = G.mod[c ? ANS : VOX]; if (!v || (G.mute >> c & 1)) return;
 	use(c); dur_ = steps > 0 ? steps * stepms * 0.001f : 99; midi += 12 * G.oc[c]; while (midi < 21) midi += 12; while (midi > 103) midi -= 12;
-	NOTED(c, midi, vel, steps);
+	NOTED(c, midi, vel, steps); struck_(c, vel, midi);
 	VT[v].play(midi, vel); use(0); ons[onn++ & 3] = cw; seen |= c ? 32 : 16;
 }
 static void sing(int w, float vel, float midi, float steps) { if (hush > 0) return; if (!w && G.ak) { an_hear(midi); if (G.ak == 4) later_n(stepms * 2, 1, vel * 0.62f, midi - 12, steps * 1.2f); } if (latems > 2 && !w) later_n(latems, w, vel, midi, steps); else sing_now(w, vel, midi, steps); }
@@ -605,7 +606,7 @@ static void hit(int lane, float vel, int who)
 	if (rock < 0 && MIXED && lane < 3) { if (rock == -1 && (rnd() & 256)) vel *= 0.35f; if (rock <= -2 && lane != 1) return; if (rock == -3 && (rnd() & 0x300)) return; }
 	if (G.nmask >> lane & 1) note(who, vel, -1);
 	if ((G.hmask >> lane & 1) && G.mod[HIT] && !(rock <= -2 && MIXED) && !(G.mute & 4)) {
-		const int to = lane && lane < 4 ? 1 + (lane - 1 + rot) % 3 : lane; HT[(int)G.mod[HIT]].play(to, vel, who); strip_strike(); if (lane == 1) throw_ = 1; seen |= 1 << lane;
+		const int to = lane && lane < 4 ? 1 + (lane - 1 + rot) % 3 : lane; HT[(int)G.mod[HIT]].play(to, vel, who); strip_strike(); struck_(2, vel, 0); if (lane == 1) throw_ = 1; seen |= 1 << lane;
 		const float gh = P_T[1]; if (gh > 0.01f && who < 30 && rf() < gh * 0.55f) { const int gl = rf() < 0.6f ? 2 : 1; later(rf() < 0.5f ? stepms * (1 + (rnd() >> 9) % 3) : 45 + 70 * rf(), gl, vel * (0.14f + 0.24f * rf()), 30, -1); }
 	}
 	if (lane == 4) return;
@@ -613,7 +614,7 @@ static void hit(int lane, float vel, int who)
 	if ((lane == 3 || lane == 0) && G.mod[FX] && XT[(int)G.mod[FX]].poke) XT[(int)G.mod[FX]].poke(vel);
 }
 void lab_hit(void) { const int h = hush; hush = 0; hit(3, 1, 0); hit(1, 0.9f, 2); hit(0, 0.95f, 0); hush = h; }
-void lab_strike(int lane) { const int h = hush, t = rot; hush = rot = 0; if (G.mod[HIT]) { HT[(int)G.mod[HIT]].play(lane & 3, 0.8f, 9); strip_strike(); } hush = h; rot = t; }      /* one lane, to hear it */
+void lab_strike(int lane) { const int h = hush, t = rot; hush = rot = 0; if (G.mod[HIT]) { HT[(int)G.mod[HIT]].play(lane & 3, 0.8f, 9); strip_strike(); struck_(2, 0.8f, 0); } hush = h; rot = t; }      /* one lane, to hear it */
 static u32 pew; static float elp, epl, epr, rpl, rpr; static int rp[4]; static float rl[4]; static float dcx[2], dcy[2], lim_e, lim_g = 1, dryenv, sendE, sendR, dip = 1;
 static void clear(void)
 {
@@ -621,14 +622,14 @@ static void clear(void)
 	ZERO(EV); ZERO(pk); ZERO(sc); ZERO(za); ZERO(zf); ZERO(co); ZERO(th); ZERO(lw); ZERO(lf); ZERO(ldc); ZERO(ldo); ZERO(dr); ZERO(gr); ZERO(sw); ZERO(cap); ZERO(cm); ZERO(ic); ZERO(bu); ZERO(ck); ZERO(sk); ZERO(dw); ZERO(ds); ZERO(po); ZERO(tape); ZERO(xs); ZERO(wk); ZERO(cx); ZERO(ud); ZERO(eb); ZERO(rl); cx.c = 1; cx.g = cx.gt = 1; cth = ibe = 0; skt = dwt = 0.3f; bug = 0; bur = 0; but = 2; stepf = 0; stepn = -1; nidx = vn = 0; cdeg = 0; ck.th = 1; ck.roll = 0.02f; wk.dl = 4000; elp = 0; ds.tide[1] = 0.3f; ds.tide[2] = 0.6f; ds.tide[3] = 0.8f; ds.tide[4] = 0.45f; ws_on();
 	ZERO(rb_); ZERO(gd); ZERO(rg); ZERO(gw); ZERO(ub); ZERO(fl_); ZERO(ep); gd_seed(); drums_seed(); ZERO(bf); ZERO(rf_); ZERO(sg); ZERO(str_); ZERO(sdl); ZERO(ec); ec.g = ec.gt = 1; ZERO(tl); ZERO(ln); ew = pew = 0; hush = rot = 0; chi = 0; chn = 0; throw_ = 0; epl = epr = rpl = rpr = 0; dryenv = 0; dip = 1; ZERO(rp); str_[2].vca = str_[3].vca = 1;
 }
-void lab_seed(u32 s) { rs = s | 1; }
+void lab_seed(u32 s) { rs = s | 1; lsd = (s * 2654435761u) | 1; }
 void lab_init(void) { for (int i = 0; i < 1026; i++) { double x = (double)(i & 1023) / 1024.0 * 6.283185307179586; if (x > 3.141592653589793) x -= 6.283185307179586; double t = x, s = x; for (int k = 1; k < 12; k++) { t *= -x * x / ((2 * k) * (2 * k + 1)); s += t; } sn[i] = (float)s; } lab_load(0); }
 static void starts(int s) { const int m = G.mod[s]; if (s == RHY && RT[m].on) RT[m].on(); if (s == NOTE) { ln.n = ln.i = 0; if (NT[m].on) NT[m].on(); } if (s == AIR && AT[m].on) AT[m].on(); if (s == FX && XT[m].on) XT[m].on(); }
 /* where the four faders go */
 static float SPACE = 1, gsm;
 static void aim(void)
 {
-	SPACE = 1;
+	SPACE = LIFEX = 1;
 	for (int s = 0; s < SLOTS; s++) for (int k = 0; k < 4; k++) T_[s][k] = G.p[s][k];
 	for (int b = 0; b < 4; b++) for (int k = 0; k < NK; k++) ST_[b][k] = G.st[b][k];
 	const float base[4] = {G.lv, G.l2, G.lh, G.la}; for (int b = 0; b < 4; b++) levT[b] = G.mute >> b & 1 ? 0 : base[b] * 4 * G.st[b][K_LEV] * G.st[b][K_LEV];
@@ -641,7 +642,7 @@ static void aim(void)
 	const float m0 = in[0] * (0.75f + 0.35f * fad[0]); levT[0] *= m0; levT[1] *= G.mod[AIR] || !G.mod[ANS] ? m0 : in[2] * (0.6f + 0.9f * fad[2]); levT[2] *= in[1] * (0.7f + 0.4f * fad[1]); levT[3] *= in[2] * (0.55f + 0.75f * fad[2]) * (rock < 0 ? 1.25f : 1);
 #define LEAN(s, k, x) T_[s][k] = cl(T_[s][k] + (x), 0, 1)
 	LEAN(VOX, 0, by[0]); LEAN(NOTE, 0, 0.5f * by[0]); LEAN(NOTE, 1, 0.4f * by[0]); LEAN(RHY, 0, by[1]); LEAN(HIT, 0, G.mod[HIT] == 5 ? 0 : 0.7f * by[1]); LEAN(HIT, 3, 0.5f * by[3]); LEAN(AIR, 0, by[2]); LEAN(AIR, 1, 0.5f * by[2]); LEAN(NOTE, 2, 0.35f * by[2]); LEAN(VOX, 1, 0.4f * by[3]); LEAN(ECHO, 1, 0.35f * by[3]); LEAN(ROOM, 1, 0.3f * by[3]);
-	switch (G.mod[FX]) { case 1: LEAN(FX, 1, 0.75f * by[3]); T_[FX][2] *= in[3]; break; case 3: LEAN(FX, 0, 0.5f * by[3]); LEAN(FX, 1, 0.95f * by[3]); break; case 5: LEAN(FX, 0, by[3]); LEAN(FX, 1, 0.8f * by[3]); break; case 2: LEAN(FX, 0, by[3]); LEAN(FX, 1, by[3]); break; case 0: SPACE = cl(1 + 1.9f * by[3], 0.05f, 2.2f); break; case 8: LEAN(FX, 0, by[3]); LEAN(FX, 2, 0.6f * by[3]); break; default: LEAN(FX, 0, by[3]); LEAN(FX, 1, 0.6f * by[3]); }
+	switch (G.mod[FX]) { case 1: LEAN(FX, 1, 0.75f * by[3]); T_[FX][2] *= in[3]; break; case 3: LEAN(FX, 0, 0.5f * by[3]); LEAN(FX, 1, 0.95f * by[3]); break; case 5: LEAN(FX, 0, by[3]); LEAN(FX, 1, 0.8f * by[3]); break; case 2: LEAN(FX, 0, by[3]); LEAN(FX, 1, by[3]); break; case 0: { const float x = 1 + 1.9f * by[3]; if (life_on()) LIFEX = cl(x < 1 ? (x - 0.24f) * 1.316f : x, 0, 2); else SPACE = cl(x, 0.05f, 2.2f); break; } case 8: LEAN(FX, 0, by[3]); LEAN(FX, 2, 0.6f * by[3]); break; default: LEAN(FX, 0, by[3]); LEAN(FX, 1, 0.6f * by[3]); }
 }
 static void deals(void) { for (int s = 0; s < SLOTS; s++) var[s] = G.dv[s] + 3; if (MIXED) { if (rock > 0) var[RHY] = var[HIT] = var[VOX] = var[NOTE] = rock + 3; if (rock < 0) var[AIR] = rock + 3; } else { var[(int)G.star] = rock + 3; if (G.star >= ECHO || (G.star == VOX && !((1 << G.mod[VOX]) & 0x37C))) var[NOTE] = var[RHY] = rock + 3; } }      /* (a voice with no versions of its own gets another tune to play; so do the echoes and rooms) */
 static void levels(int s) { const int m = G.mod[s]; if (s == VOX) G.lv = LVV[m]; if (s == ANS) G.l2 = LVV[m] * 0.8f; if (s == HIT) G.lh = LVH[m]; if (s == AIR) G.la = LVA[m]; }
@@ -656,12 +657,12 @@ static void pick(int s, int m)
 }
 void lab_load(int id)
 {
-	if (id < 0 || id >= NRIG) id = 0; G = rig_of(id); rock = 0; bypass = 0; if (!MIXED) for (int k = 0; k < 4; k++) fad[k] = G.p[(int)G.star][k]; else for (int k = 0; k < 4; k++) fad[k] = G.f[k];
-	clear(); deals(); aim(); for (int s = 0; s < SLOTS; s++) for (int k = 0; k < 4; k++) P[s][k] = T_[s][k]; for (int k = 0; k < 4; k++) lev[k] = levT[k]; memcpy(SS, ST_, sizeof SS); for (int k = 0; k < 4; k++) P_T[k] = G.tm[k]; gsm = 0; chord_at(0); chn = 0; room_on(G.mod[ROOM]); for (int s = 0; s < SLOTS; s++) starts(s); npend = 0;
+	if (id < 0 || id >= NRIG) id = 0; G = rig_of(id); if (id >= 76) creature(id - 76); else life_off(); rock = 0; bypass = 0; if (!MIXED) for (int k = 0; k < 4; k++) fad[k] = G.p[(int)G.star][k]; else for (int k = 0; k < 4; k++) fad[k] = G.f[k];
+	clear(); deals(); life_clear(); aim(); for (int s = 0; s < SLOTS; s++) for (int k = 0; k < 4; k++) P[s][k] = T_[s][k]; for (int k = 0; k < 4; k++) lev[k] = levT[k]; memcpy(SS, ST_, sizeof SS); for (int k = 0; k < 4; k++) P_T[k] = G.tm[k]; gsm = 0; chord_at(0); chn = 0; room_on(G.mod[ROOM]); for (int s = 0; s < SLOTS; s++) starts(s); npend = 0;
 }
 static void set_now(int i, float v)
 {
-	const int n = (int)(v + (v < 0 ? -0.5f : 0.5f));
+	const int n = (int)(v + (v < 0 ? -0.5f : 0.5f)); if (i >= I_LIFE) { lset(i - I_LIFE, v); aim(); return; }
 	if (i < I_DEAL) { pick(i, n); return; }
 	if (i < I_PAR) { const int s = i - I_DEAL; G.dv[s] = (signed char)cl(v, -3, 3); if (!MIXED && s == G.star) rock = G.dv[s]; deals(); starts(s); if (!MIXED && s == G.star && s != NOTE) starts(NOTE); }
 	else if (i < I_STR) { const int s = (i - I_PAR) >> 2, k = (i - I_PAR) & 3; G.p[s][k] = cl(v, 0, 1); if (!MIXED && s == G.star) fad[k] = G.p[s][k]; if (s == NOTE) renew = 1; }
@@ -679,16 +680,20 @@ static void set_now(int i, float v)
 	aim();
 }
 /* a new part, or a new character, comes in while the sound is down for a moment, so that nothing clicks */
-void lab_set(int i, float v) { if (i < 0 || i >= I_ALL) return; if ((i < I_DEAL || (i >= I_CHR && i < I_ENV)) || npend) { if (npend == 64) lab_apply(); pend[npend].i = i; pend[npend++].v = v; } else set_now(i, v); }
-void lab_apply(void) { for (int k = 0; k < npend; k++) set_now(pend[k].i, pend[k].v); npend = 0; }
+static int dips(int i) { if (i < I_DEAL || (i >= I_CHR && i < I_ENV)) return 1; i -= I_LIV; return i >= 0 && (i % NL == L_FT || i % NL == L_DT || i % NL == L_ORD); }
+void lab_set(int i, float v) { if (i < 0 || i >= I_ALL) return; if (dips(i) || npend) { if (npend == 160) lab_apply(); pend[npend].i = i; pend[npend++].v = v; } else set_now(i, v); }
+void lab_apply(void) { for (int k = 0; k < npend; k++) { if (pend[k].i < 0) bypass = (int)pend[k].v; else set_now(pend[k].i, pend[k].v); } npend = 0; }
 float lab_get(int i)
 {
+	if (i >= I_LIFE) return i < I_ALL ? lget(i - I_LIFE) : 0;
 	if (i < I_DEAL) return G.mod[i]; if (i < I_PAR) return G.dv[i - I_DEAL]; if (i < I_STR) return G.p[(i - I_PAR) >> 2][(i - I_PAR) & 3]; if (i < I_CHR) return G.st[(i - I_STR) / NK][(i - I_STR) % NK]; if (i < I_ENV) return G.ck[i - I_CHR]; if (i < I_DRUM) return G.ev[(i - I_ENV) / 5][(i - I_ENV) % 5]; if (i < I_TIME) return G.dl[i - I_DRUM]; if (i < I_BPM) return G.tm[i - I_TIME];
 	switch (i) { case I_BPM: return G.bpm; case I_ROOT: return G.root; case I_SCALE: return G.scale; case I_CHORDS: return G.prog; case I_ANSK: return G.ak; case I_OCT: return G.oc[0]; case I_OCT2: return G.oc[1]; case I_ELEV: return G.echo; case I_RLEV: return G.room; case I_GAIN: return G.gain; case I_ROCK: return rock; }
 	return i >= I_FAD && i < I_ROCK ? fad[i - I_FAD] : i >= I_MUTE && i < I_GAIN ? G.mute >> (i - I_MUTE) & 1 : 0;
 }
-void lab_bypass(int on) { bypass = on; }
+void lab_bypass(int on) { if (((on ^ bypass) & 2) && npend < 160) { pend[npend].i = -1; pend[npend++].v = on; } else bypass = on; }
 int lab_seen(void) { const int s = seen; seen = 0; return s; }
+/* for the picture: four oscillators, four loudnesses and the silence, then for each sound where its filter and distortion are now */
+const float *lab_live(void) { for (int k = 0; k < 4; k++) { HUD[k] = LF[k].y; HUD[4 + k] = LVL[k]; } HUD[8] = QUIET; for (int b = 0; b < LB; b++) for (int k = 0; k < 3; k++) { HUD[39 + 6 * b + k] = LV_[b].sm[k]; HUD[42 + 6 * b + k] = LV_[b].sp[k]; } return HUD; }
 static float tap_[4][N]; const float *lab_bus(int b) { return tap_[b & 3]; }
 /* pauses: now and then everything stops for a bar, and what is left is the echo */
 static void pauses(void) { if (hush > 0) { hush--; return; } const float a = P_T[0]; if (a < 0.01f || (stepn & 15) || stepn < 32 || ln.i < ln.n) return;      /* (never in the middle of a phrase) */
@@ -709,9 +714,10 @@ void lab_block(float *l, float *r)
 	MARK(ANS, 1); if (G.mod[ANS]) { use(1); VT[(int)G.mod[ANS]].run(P[ANS]); use(0); } MARK(ANS, 0);
 	MARK(AIR, 1); if (G.mod[AIR]) AT[(int)G.mod[AIR]].run(P[AIR]); MARK(AIR, 0);
 	MARK(HIT, 1); if (crumbs()) cm_cap(); if (G.mod[HIT]) HT[(int)G.mod[HIT]].run(P[HIT]); MARK(HIT, 0);
+	const int alive = life_on() && !(bypass & 2); if (alive) { MARK(22, 1); ears(); if (xors()) tops(); lfos(sps); MARK(22, 0); MARK(21, 1); for (int b = 0; b < 4; b++) if (G.mod[(int)PART_[b]] && lives(b)) live(b, BU[b][0], BU[b][1]); ldw += N; MARK(21, 0); }
 	MARK(20, 1); for (int b = 0; b < 4; b++) if (G.mod[b == 0 ? VOX : b == 1 ? ANS : b == 2 ? HIT : AIR]) strip(b, BU[b][0], BU[b][1]); sdw += N; MARK(20, 0);
-	float sum = 1e-6f, se = 0, sr_ = 0, se1[N], sr1[N]; const int fx = G.mod[FX] && !bypass; for (int i = 0; i < N; i++) { l[i] = r[i] = 0; se1[i] = sr1[i] = 0; }
-	for (int b = 0; b < 4; b++) { lev[b] += (levT[b] - lev[b]) * 0.05f; const float g = lev[b], e = SS[b][K_ECHO] * 2, o = SS[b][K_ROOM] * 2, gd2 = (dip1 - dip) / N; float dp = dip, pk = 0; const float *x = BU[b][0], *y = BU[b][1]; for (int i = 0; i < N; i++) { dp += gd2; const float u = x[i] * g * dp, v = y[i] * g * dp, m = (u + v) * 0.5f; l[i] += u; r[i] += v; se1[i] += m * e; sr1[i] += m * o; tap_[b][i] = m; if (ab(m) > pk) pk = ab(m); } sum += pk; se += pk * e; sr_ += pk * o; }
+	float sum = 1e-6f, se = 0, sr_ = 0, se1[N], sr1[N]; const int fx = G.mod[FX] && !(bypass & 1); for (int i = 0; i < N; i++) { l[i] = r[i] = 0; se1[i] = sr1[i] = 0; }
+	for (int b = 0; b < 4; b++) { lev[b] += (levT[b] - lev[b]) * 0.05f; const float g = lev[b], e = SS[b][K_ECHO] * 2, o = SS[b][K_ROOM] * 2, gd2 = (dip1 - dip) / N; float dp = dip, pk = 0; const float *x = BU[b][0], *y = BU[b][1]; for (int i = 0; i < N; i++) { dp += gd2; const float u = x[i] * g * dp, v = y[i] * g * dp, m = (u + v) * 0.5f; l[i] += u; r[i] += v; se1[i] += m * e; sr1[i] += m * o; tap_[b][i] = m; if (ab(m) > pk) pk = ab(m); } LPK[b] = pk; sum += pk; se += pk * e; sr_ += pk * o; }
 	dip = dip1; sendE += (se / sum - sendE) * 0.2f; sendR += (sr_ / sum - sendR) * 0.2f; dryenv += (sum - dryenv) * (sum > dryenv ? 0.4f : 0.02f);
 	MARK(FX, 1); if (fx) XT[(int)G.mod[FX]].run(l, r, P[FX]); MARK(FX, 0);
 	if (fx) for (int i = 0; i < N; i++) { const float in = (l[i] + r[i]) * 0.5f; se1[i] = in * sendE; sr1[i] = in * sendR; }
@@ -726,6 +732,7 @@ void lab_block(float *l, float *r)
 		for (int i = 0; i < N; i++) { float x[4], s = 0; for (int k = 0; k < 4; k++) { if (rp[k] >= len[k]) rp[k] = 0; x[k] = rv[k][rp[k]]; rl[k] += (x[k] - rl[k]) * dk; s += rl[k]; } s *= 0.5f; const float ri = (sr1[i] + (ol[i] + or_[i]) * 0.37f) * G.room * SPACE * 0.5f; for (int k = 0; k < 4; k++) { rv[k][rp[k]] = ri + (rl[k] - s) * fb; rp[k]++; } const float a = rl[0] - rl[2], b = rl[1] - rl[3], m = (a + b) * 0.5f; ol[i] += mix(m, a, wd) * 0.8f; or_[i] += mix(m, b, wd) * 0.8f; } }
 	else if (G.mod[ROOM]) { float in[NH], a[NH], b[NH]; for (int i = 0; i < NH; i++) in[i] = (sr1[2 * i] + sr1[2 * i + 1] + (ol[2 * i] + or_[2 * i + 1]) * 0.7f) * 0.25f * G.room * SPACE; room12(in, a, b, pr_, dryenv); for (int i = 0; i < NH; i++) { ol[2 * i] += (rpl + a[i]) * 0.5f; ol[2 * i + 1] += rpl = a[i]; or_[2 * i] += (rpr + b[i]) * 0.5f; or_[2 * i + 1] += rpr = b[i]; } }
 	MARK(ROOM, 0);
+	if (alive && lives(4)) { for (int i = 0; i < N; i++) { l[i] += ol[i]; r[i] += or_[i]; ol[i] = or_[i] = 0; } MARK(23, 1); live(4, l, r); MARK(23, 0); }
 	float pk2 = 0; if (gsm < 0.01f) gsm = G.gain; const float gdl = (G.gain - gsm) * 0.05f / N; for (int i = 0; i < N; i++) { gsm += gdl; const float a = l[i] + ol[i], b = r[i] + or_[i]; dcy[0] = a - dcx[0] + 0.996f * dcy[0]; dcx[0] = a; dcy[1] = b - dcx[1] + 0.996f * dcy[1]; dcx[1] = b; l[i] = dcy[0] * gsm; r[i] = dcy[1] * gsm; const float q = ab(l[i]) + ab(r[i]); if (q > pk2) pk2 = q; }
 	lim_e = pk2 > lim_e ? pk2 : lim_e * 0.996f; const float t = lim_e > 1.0f ? 1.0f / lim_e : 1; for (int i = 0; i < N; i++) { lim_g += (t - lim_g) * 0.02f; l[i] = soft(l[i] * lim_g); r[i] = soft(r[i] * lim_g); }
 	if (npend) lab_apply();

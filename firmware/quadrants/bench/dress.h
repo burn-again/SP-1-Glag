@@ -25,6 +25,19 @@ static void dress(int id, rig *g)
 	case 72: /* last bus */ kit_(g, 5, 20, 29, 37); time_(g, 0.35f, 0.25f, 0.6f, 0); s[1][SE] = 0; s[1][SR_] = 0.15f; s[2][SR_] = 0.6f; s[0][SE] = 0.7f; s[0][LEV] = 0.62f; s[2][LEV] = 0.48f; break;
 	case 73: /* tide table: their own chords */ kit_(g, 4, 22, 28, 27); time_(g, 0.25f, 0.20f, 0, 0.3f); s[1][SE] = 0.05f; s[1][SR_] = 0.2f; s[3][A_] = 0.5f; s[3][B_] = 0.3f; s[2][SE] = 0.3f; break;
 	case 74: /* a kind of radio */ kit_(g, 9, 12, 26, 11); time_(g, 0.40f, 0.35f, 0, 0.5f); g->ak = 1; s[0][BRI] = 0.74f; s[1][BRI] = 0.66f; s[2][LEV] = 0.45f; s[2][BRI] = 0.85f; s[3][A_] = 0.4f; break;
+	case 76: kit_(g, 5, 22, 29, 37); time_(g, 0.45f, 0.25f, 0.5f, 0); s[3][AMT] = 0; s[2][SR_] = 0.6f; break;
+	case 77: kit_(g, 6, 17, 26, 27); time_(g, 0.35f, 0.30f, 0.3f, 0.3f); s[1][LEV] = 0.58f; s[2][SE] = 0.4f; break;
+	case 78: kit_(g, 4, 21, 30, 36); time_(g, 0.40f, 0.25f, 0, 0.4f); s[0][SE] = 0; s[0][SR_] = 0.12f; s[2][SE] = 0.5f; s[2][SR_] = 0.8f; break;
+	case 79: kit_(g, 5, 23, 28, 38); time_(g, 0.40f, 0.20f, 0.5f, 0); s[0][SE] = 0.7f; s[1][LEV] = 0.52f; s[2][SR_] = 0.8f; break;
+	case 80: kit_(g, 3, 19, 28, 27); time_(g, 0.35f, 0.40f, 0.2f, 0.3f); s[1][SE] = 0; s[1][SR_] = 0.15f; break;
+	case 81: kit_(g, 5, 20, 29, 37); time_(g, 0.45f, 0.20f, 0.3f, 0); s[1][LEV] = 0.56f; s[1][SR_] = 0.8f; break;
+	case 82: kit_(g, 1, 22, 31, 24); time_(g, 0.35f, 0.35f, 0.3f, 0.3f); s[0][SE] = 0; s[0][SR_] = 0.12f; g->ak = 1; break;
+	case 83: kit_(g, 5, 21, 28, 37); time_(g, 0.35f, 0.20f, 0.3f, 0); g->ak = 4; s[1][LEV] = 0.42f; break;
+	case 84: kit_(g, 7, 16, 26, 35); time_(g, 0.40f, 0.30f, 0, 0.4f); break;
+	case 85: kit_(g, 9, 18, 25, 11); time_(g, 0.40f, 0.35f, 0, 0.5f); g->ak = 1; s[1][LEV] = 0.48f; s[2][BRI] = 0.85f; break;
+	case 86: kit_(g, 8, 20, 31, 39); time_(g, 0.35f, 0.30f, 0.4f, 0.3f); g->ak = 2; s[1][LEV] = 0.36f; break;
+	case 87: kit_(g, 5, 0, 29, 34); time_(g, 0.45f, 0, 0.3f, 0); s[3][A_] = 0.6f; s[3][B_] = 0.6f; break;
+	case 88: kit_(g, 8, 23, 33, 12); time_(g, 0.40f, 0.30f, 0.3f, 0.3f); s[1][LEV] = 0.52f; s[1][SR_] = 0.9f; s[2][BRI] = 0.8f; break;
 	}
 	{ static const float RL_[6] = {0.80f, 0.52f, 0.82f, 0.75f, 0.62f, 0.72f}; if (id >= 69 && id < 75) g->room = RL_[id - 69]; }
 	if (id == 72) { g->ck[2] = 1; s[2][AMT] = 0.25f; s[2][COL] = 0.55f; }

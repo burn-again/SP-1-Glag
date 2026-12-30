@@ -9,12 +9,14 @@ firmware yet.
   `beats.h` rhythms, `tunes.h` note makers, `chords.h` progressions, `voices2.h` voices, `env.h` envelopes, `drums.h` the 39 light
   drums of Quadrants, `fx2.h` effects, `strip.h` a strip per part (level, low cut, brightness, character, sends), `space.h` echoes
   and rooms.
-- `rigs.h`, `dress.h`: 76 starting points. 0 to 26 and 33 to 68 star one part each; 27 to 32 and 69 to 74 are mixes; 75 is a small one to
-  build on.
+- `living.h`: four slow oscillators, and for each sound and for the whole mix a filter, a distortion and four cords. See below.
+- `rigs.h`, `dress.h`: 89 starting points. 0 to 26 and 33 to 68 star one part each; 27 to 32 and 69 to 74 are mixes; 75 is a small one to
+  build on; 76 to 88 are mixes for the living part.
 - `gain.h`: loudness, worked out in advance by `host/gain.py`.
 - `web_glue.c`: what a page needs to run the same files as WebAssembly.
 - `host/`: `mk.c` renders to a file, `roll.c` prints the notes, `stress.py` runs extremes and random harbors under the sanitizers,
-  `audible.py` checks that every control does something, `cost.sh` and `cost.py` count cycles.
+  `audible.py` checks that every control does something, `cost.sh` and `cost.py` count cycles;
+  `stress_living.py`, `audible_living.py` and `cost_living.sh` do the same for the living part.
 
 ## Codes
 
@@ -40,6 +42,13 @@ The page's codes look like `LAB2|name|parts|#rig:id=value,id=value`. To play one
 | 125 | rocker | -3 to 3 |
 | 126 to 129 | mute a strip | 0 or 1 |
 | 130 | loudness, set in advance | |
+| 131 to 133 | the living part: how much (0 nothing moves), speed of all four oscillators, pull | 0 to 1 |
+| 134 to 153 | oscillators (134 + n x 5 + k) | kind, speed, shape, what hurries it (a source), by how much (0.5 is not at all) |
+| 154 to 253 | filters and distortions (154 + sound x 20 + k; sounds are voice, answer, hits, air, everything) | filter, cutoff, peak, its third knob, distortion, amount, its second knob, order (1 filters first), then four cords of source, destination, depth (0.5 is none) |
+
+Setting a filter, a distortion or a kind of oscillator brings its own settings with it, so those go first. Sources: 0 nothing, 1 to 4
+the oscillators, 5 to 8 how loud the voice, answer, hits and air are, 9 velocity, 10 pitch, 11 silence, 12 a new number each note.
+Destinations: 0 cutoff, 1 peak, 2 the filter's third knob, 3 and 4 the distortion's two, 5 level.
 
 ## The parts
 
@@ -120,7 +129,50 @@ RAM is in bytes. A note maker is weighed inside the clock that calls it, so its 
 | ROOM 7 | Sand | Reach (just now to a second ago), Tail (short to long), Dark (open to dark), Grains (dust to pebbles) | 9.2 / 9.2 | room |
 
 A strip costs 0.48 points, 1.4 more with low cut, 2.3 more with brightness, and a character adds: warm 2.6, folded 3.4, crushed 1.1, bit flip 3.6, ring 1.3, wobble 3.9, comb 2.5, rungled 2.9.
-Kit sounds cost 0.4 to 3.9 points each while they ring. The thirteen mixes take 38 to 65 points on average, 72 at worst.
+Kit sounds cost 0.4 to 3.9 points each while they ring. The 26 mixes take 38 to 65 points on average, 72 at worst.
+
+## The living part
+
+| | Kind | Knobs (down to up) | Points |
+|---|---|---|---|
+| Oscillator 1 | Tide | Speed, Shape (quick to rise to slow to rise) | 0.2 |
+| Oscillator 2 | Slope | Speed, Shape (strikes to swells) | 0.2 |
+| Oscillator 3 | Euclid | Speed, Shape (few to all sixteen) | 0.2 |
+| Oscillator 4 | Steps | Speed, Shape (loops to rewrites) | 0.2 |
+| Oscillator 5 | Wander | Speed, Shape (smooth to shaky) | 0.2 |
+| Oscillator 6 | Rungler | Speed, Shape (restless to locked) | 0.2 |
+| Oscillator 7 | Storm | Speed, Shape (mild to wild) | 0.2 |
+| Oscillator 8 | Bounce | Speed, Shape (dead to springy) | 0.2 |
+| Oscillator 9 | Nerve | Speed, Shape (sleepy to jumpy) | 0.2 |
+| Oscillator 10 | Breath | Speed, Shape (even to uneven) | 0.2 |
+| Oscillator 11 | Stairs | Speed, Shape (short to long) | 0.2 |
+| Filter 1 | Low pass | Cutoff (dark to open), Peak (flat to peaky), Slope (gentle to steep) | 1.7 |
+| Filter 2 | SEM | Cutoff (low to high), Peak (flat to peaky), Shape (low pass to high pass) | 1.7 |
+| Filter 3 | Polivoks | Cutoff (dark to open), Peak (flat to howling), Shape (low pass to band) | 2.0 |
+| Filter 4 | Resonant | Cutoff (dark to open), Whistle (none to sings), In key (free to on the scale) | 2.4 |
+| Filter 5 | Notch | Place (low to high), Ring (soft to hollow), Apart (together to far apart) | 1.6 |
+| Filter 6 | Comb | Note (low to high), Ring (short to long), Kind (hollow to full) | 2.7 |
+| Filter 7 | Low pass gate | Open (shut to open), Decay (short to long), Fades (only darker to quieter too) | 1.0 |
+| Filter 8 | Mouth | Size (big to small), Lips (loose to tight), Vowel (oo to ee) | 4.7 |
+| Filter 9 | Chord | Height (low to high), Ring (short to long), Turns (all at once to one at a time) | 5.1 |
+| Distortion 1 | Chebyshev | Amount, Harmonic (second to sixth) | 3.8 |
+| Distortion 2 | Fuzz | Amount, Starve (steady to sputters) | 3.6 |
+| Distortion 3 | XOR | Amount, Bits (a few to all) | 4.5 |
+| Distortion 4 | Through-zero FM | Amount, Ratio (an octave down to five times) | 3.6 |
+| Distortion 5 | Random alias | Amount, Steps (even to random) | 2.9 |
+| Distortion 6 | Divider | Amount, Counts (two to eight) | 3.9 |
+| Distortion 7 | Slew | Amount, Lean (even to lopsided) | 2.6 |
+
+Points are for one sound. A sound with anything on it costs 1.9 more, the whole mix 2.3 and then twice each figure, the four loudness
+meters 0.48. RAM is about 500 bytes a sound, and 2 KB more for a comb.
+
+- Everything reads levels that are measured against each sound's own recent loudest, so a cord means the same on a quiet voice as on a
+  loud one. Levels are taken after the filter: a cord from a sound to itself is a loop, and two sounds can hold each other down.
+- The oscillators find the nearest simple fraction of a bar, or of each other, and Pull draws them there. A hard drum can knock them out
+  again.
+- Under about 130 Hz a sound goes around its distortion. The makeup gain is worked out from what went in, so more distortion isn't louder.
+- The living part has its own random numbers. With it off, rigs 0 to 75 are the same to the last bit as before it was added.
+- `lab_live()` gives what it is doing right now, for a page or for the four lights.
 
 ## In a harbor
 
@@ -130,11 +182,11 @@ Kit sounds cost 0.4 to 3.9 points each while they ring. The thirteen mixes take 
   and the others from 7 on). Notes are made as they are needed; only the 102 BPM loops are stored.
 - XOR tape, Walkaway echo and Crumbs each want 32 KB. In the firmware they should share the echo's tape, one at a time.
 - In the mixes: F1 the voice and the tune, F2 the rhythm and the wear on the drums, F3 the air (or the answer), F4 the effect (or the
-  echo and room). Rocker up: another deal of the same parts. Rocker down: slower, then the tune only, then mostly air.
+  living part, or the echo and room). Rocker up: another deal of the same parts, and each cord moves to the next oscillator. Rocker down: slower, then the tune only, then mostly air.
 - Changing a part or a character dips the mix for 2 ms so it doesn't click.
 
 ## Checked
 
-Every newer part at the ends of its faders and stops, and random harbors, 864 runs, under the address and undefined-behavior
+Every newer part at the ends of its faders and stops, and random harbors, and 900 random settings of the living part, under the address and undefined-behavior
 sanitizers: clean, nothing above 1.00 after the limiter. Every control was compared low against high to make sure it does something.
 Not yet heard on an SP-1.
