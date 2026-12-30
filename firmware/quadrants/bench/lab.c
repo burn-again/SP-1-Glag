@@ -356,6 +356,7 @@ static void lw_run(const float *p)
 }
 
 #include "voices2.h"
+#include "voices3.h"
 
 /* ================================================================ HITS */
 /* plain: a dark thump, a soft snare, a small hat */
@@ -572,7 +573,7 @@ typedef struct { void (*play)(int, float, int); void (*run)(const float *); } mh
 typedef struct { void (*on)(void); void (*run)(float *, float *, const float *); void (*poke)(float); } mfx;
 static const mrun RT[] = {{0, 0}, {0, pl_run}, {0, sl_run}, {ff_on, ff_run}, {sp_on, sp_run}, {st_on, st_run}, {nr_on, nr_run}, {er_on, er_run}, {rr_on, rr_run}, {0, od_run}};
 static const mnote NT[] = {{0}, {0, plain_next}, {0, fly_next}, {cr_on, cr_next}, {0, in_next}, {0, nm_next}, {hb_on, hb_next}, {cq_on, 0, cq_run}, {rp_on, 0, rp_run}, {dn_on, 0, dn_run}, {hk_on, 0, hk_run}, {ld_on, 0, ld_run}, {t3_on, 0, t3_run}, {ow_on, 0, ow_run}, {sr_on, sr_next}};
-static const mvox VT[] = {{0, 0}, {pk_on, pk_run}, {sc_on, sc_run}, {za_on, za_run}, {co_on, co_run}, {th_on, th_run}, {lw_on, lw_run}, {rb_on, rb_run}, {gd_on, gd_run}, {rg_on, rg_run}, {gw_on, gw_run}, {ub_on, ub_run}, {fl_on, fl_run}, {ep_on, ep_run}};
+static const mvox VT[] = {{0, 0}, {pk_on, pk_run}, {sc_on, sc_run}, {za_on, za_run}, {co_on, co_run}, {th_on, th_run}, {lw_on, lw_run}, {rb_on, rb_run}, {gd_on, gd_run}, {rg_on, rg_run}, {gw_on, gw_run}, {ub_on, ub_run}, {fl_on, fl_run}, {ep_on, ep_run}, {fp_on, fp_run}, {db_on, db_run}, {gs_on, gs_run}, {pw_on, pw_run}, {ny_on, ny_run}, {un_on, un_run}, {cf_on, cf_run}};
 static const mhit HT[] = {{0, 0}, {dr_hit, dr_run}, {sh_hit, sh_run}, {cm_hit, cm_run}, {ic_hit, ic_run}, {kt_hit, kt_run}};
 static const mrun AT[] = {{0, 0}, {0, bu_run}, {0, ck_run}, {0, sk_run}, {0, ds_run}, {po_on, po_run}};
 static const mfx XT[] = {{0, 0, 0}, {0, xo_run, 0}, {ws_on, ws_run, 0}, {0, wk_run, 0}, {0, cx_run, cx_poke}, {0, ud_run, 0}, {0, bf_run, 0}, {rf_on, rf_run, 0}, {0, sg_run, 0}};
@@ -580,7 +581,7 @@ static const mfx XT[] = {{0, 0, 0}, {0, xo_run, 0}, {ws_on, ws_run, 0}, {0, wk_r
 static const int COUNT[SLOTS] = {CNT(RT), CNT(NT), CNT(VT), CNT(HT), CNT(AT), CNT(XT), CNT(VT), 9, 8};
 int lab_ram(int s, int m)
 {
-	static const int RB[SLOTS][16] = {{0, 4, 4, sizeof ff, sizeof sp, sizeof st, sizeof nr, sizeof er, sizeof rr, 4}, {0, 4, 4, sizeof cr, 4, 4, sizeof hb, sizeof cq + sizeof ln, sizeof rp_, sizeof dn_, sizeof hk + sizeof ln, sizeof ld + sizeof ln, sizeof tr3, sizeof ow, sizeof sr}, {0, sizeof pk, sizeof sc, sizeof za + sizeof zf, sizeof co, sizeof th, sizeof lw + 32, sizeof rb_, sizeof gd, sizeof rg, sizeof gw, sizeof ub, sizeof fl_, sizeof ep}, {0, sizeof dr, sizeof gr + sizeof sw, sizeof cap + sizeof cm + 32, sizeof ic, sizeof DV + sizeof string_ + sizeof dline}, {0, sizeof bu, sizeof ck, sizeof sk + sizeof dw, sizeof ds, sizeof po}, {0, sizeof tape + 32, sizeof ws, sizeof tape + sizeof wk, sizeof cx, sizeof ud, sizeof bf, sizeof rf_, sizeof sg}, {0}, {0, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb}, {0, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm}};
+	static const int RB[SLOTS][21] = {{0, 4, 4, sizeof ff, sizeof sp, sizeof st, sizeof nr, sizeof er, sizeof rr, 4}, {0, 4, 4, sizeof cr, 4, 4, sizeof hb, sizeof cq + sizeof ln, sizeof rp_, sizeof dn_, sizeof hk + sizeof ln, sizeof ld + sizeof ln, sizeof tr3, sizeof ow, sizeof sr}, {0, sizeof pk, sizeof sc, sizeof za + sizeof zf, sizeof co, sizeof th, sizeof lw + 32, sizeof rb_, sizeof gd, sizeof rg, sizeof gw, sizeof ub, sizeof fl_, sizeof ep, sizeof fp_, sizeof db_ + sizeof dbw, sizeof gs_, sizeof pw_, sizeof ny_ + sizeof nyb, sizeof un_, sizeof cf_ + sizeof cfg}, {0, sizeof dr, sizeof gr + sizeof sw, sizeof cap + sizeof cm + 32, sizeof ic, sizeof DV + sizeof string_ + sizeof dline}, {0, sizeof bu, sizeof ck, sizeof sk + sizeof dw, sizeof ds, sizeof po}, {0, sizeof tape + 32, sizeof ws, sizeof tape + sizeof wk, sizeof cx, sizeof ud, sizeof bf, sizeof rf_, sizeof sg}, {0}, {0, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb}, {0, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm}};
 	return s == ANS ? RB[VOX][m] : RB[s][m];
 }
 #include "rigs.h"
@@ -620,7 +621,7 @@ static void clear(void)
 {
 	lim_e = 0; lim_g = 1; ZERO(BU);
 	ZERO(EV); ZERO(pk); ZERO(sc); ZERO(za); ZERO(zf); ZERO(co); ZERO(th); ZERO(lw); ZERO(lf); ZERO(ldc); ZERO(ldo); ZERO(dr); ZERO(gr); ZERO(sw); ZERO(cap); ZERO(cm); ZERO(ic); ZERO(bu); ZERO(ck); ZERO(sk); ZERO(dw); ZERO(ds); ZERO(po); ZERO(tape); ZERO(xs); ZERO(wk); ZERO(cx); ZERO(ud); ZERO(eb); ZERO(rl); cx.c = 1; cx.g = cx.gt = 1; cth = ibe = 0; skt = dwt = 0.3f; bug = 0; bur = 0; but = 2; stepf = 0; stepn = -1; nidx = vn = 0; cdeg = 0; ck.th = 1; ck.roll = 0.02f; wk.dl = 4000; elp = 0; ds.tide[1] = 0.3f; ds.tide[2] = 0.6f; ds.tide[3] = 0.8f; ds.tide[4] = 0.45f; ws_on();
-	ZERO(rb_); ZERO(gd); ZERO(rg); ZERO(gw); ZERO(ub); ZERO(fl_); ZERO(ep); gd_seed(); drums_seed(); ZERO(bf); ZERO(rf_); ZERO(sg); ZERO(str_); ZERO(sdl); ZERO(ec); ec.g = ec.gt = 1; ZERO(tl); ZERO(ln); ew = pew = 0; hush = rot = 0; chi = 0; chn = 0; throw_ = 0; epl = epr = rpl = rpr = 0; dryenv = 0; dip = 1; ZERO(rp); str_[2].vca = str_[3].vca = 1;
+	ZERO(rb_); ZERO(gd); ZERO(rg); ZERO(gw); ZERO(ub); ZERO(fl_); ZERO(ep); ZERO(fp_); ZERO(db_); ZERO(dbw); ZERO(gs_); ZERO(pw_); ZERO(ny_); ZERO(nyb); ZERO(un_); ZERO(cf_); ZERO(cfg); gd_seed(); drums_seed(); ZERO(bf); ZERO(rf_); ZERO(sg); ZERO(str_); ZERO(sdl); ZERO(ec); ec.g = ec.gt = 1; ZERO(tl); ZERO(ln); ew = pew = 0; hush = rot = 0; chi = 0; chn = 0; throw_ = 0; epl = epr = rpl = rpr = 0; dryenv = 0; dip = 1; ZERO(rp); str_[2].vca = str_[3].vca = 1;
 }
 void lab_seed(u32 s) { rs = s | 1; lsd = (s * 2654435761u) | 1; }
 void lab_init(void) { for (int i = 0; i < 1026; i++) { double x = (double)(i & 1023) / 1024.0 * 6.283185307179586; if (x > 3.141592653589793) x -= 6.283185307179586; double t = x, s = x; for (int k = 1; k < 12; k++) { t *= -x * x / ((2 * k) * (2 * k + 1)); s += t; } sn[i] = (float)s; } lab_load(0); }
@@ -644,7 +645,7 @@ static void aim(void)
 	LEAN(VOX, 0, by[0]); LEAN(NOTE, 0, 0.5f * by[0]); LEAN(NOTE, 1, 0.4f * by[0]); LEAN(RHY, 0, by[1]); LEAN(HIT, 0, G.mod[HIT] == 5 ? 0 : 0.7f * by[1]); LEAN(HIT, 3, 0.5f * by[3]); LEAN(AIR, 0, by[2]); LEAN(AIR, 1, 0.5f * by[2]); LEAN(NOTE, 2, 0.35f * by[2]); LEAN(VOX, 1, 0.4f * by[3]); LEAN(ECHO, 1, 0.35f * by[3]); LEAN(ROOM, 1, 0.3f * by[3]);
 	switch (G.mod[FX]) { case 1: LEAN(FX, 1, 0.75f * by[3]); T_[FX][2] *= in[3]; break; case 3: LEAN(FX, 0, 0.5f * by[3]); LEAN(FX, 1, 0.95f * by[3]); break; case 5: LEAN(FX, 0, by[3]); LEAN(FX, 1, 0.8f * by[3]); break; case 2: LEAN(FX, 0, by[3]); LEAN(FX, 1, by[3]); break; case 0: { const float x = 1 + 1.9f * by[3]; if (life_on()) LIFEX = cl(x < 1 ? (x - 0.24f) * 1.316f : x, 0, 2); else SPACE = cl(x, 0.05f, 2.2f); break; } case 8: LEAN(FX, 0, by[3]); LEAN(FX, 2, 0.6f * by[3]); break; default: LEAN(FX, 0, by[3]); LEAN(FX, 1, 0.6f * by[3]); }
 }
-static void deals(void) { for (int s = 0; s < SLOTS; s++) var[s] = G.dv[s] + 3; if (MIXED) { if (rock > 0) var[RHY] = var[HIT] = var[VOX] = var[NOTE] = rock + 3; if (rock < 0) var[AIR] = rock + 3; } else { var[(int)G.star] = rock + 3; if (G.star >= ECHO || (G.star == VOX && !((1 << G.mod[VOX]) & 0x37C))) var[NOTE] = var[RHY] = rock + 3; } }      /* (a voice with no versions of its own gets another tune to play; so do the echoes and rooms) */
+static void deals(void) { for (int s = 0; s < SLOTS; s++) var[s] = G.dv[s] + 3; if (MIXED) { if (rock > 0) var[RHY] = var[HIT] = var[VOX] = var[NOTE] = rock + 3; if (rock < 0) var[AIR] = rock + 3; } else { var[(int)G.star] = rock + 3; if (G.star >= ECHO || (G.star == VOX && !((1 << G.mod[VOX]) & 0x8837C))) var[NOTE] = var[RHY] = rock + 3; } }      /* (a voice with no versions of its own gets another tune to play; so do the echoes and rooms) */
 static void levels(int s) { const int m = G.mod[s]; if (s == VOX) G.lv = LVV[m]; if (s == ANS) G.l2 = LVV[m] * 0.8f; if (s == HIT) G.lh = LVH[m]; if (s == AIR) G.la = LVA[m]; }
 static void pick(int s, int m)
 {
@@ -657,7 +658,7 @@ static void pick(int s, int m)
 }
 void lab_load(int id)
 {
-	if (id < 0 || id >= NRIG) id = 0; G = rig_of(id); if (id >= 76) creature(id - 76); else life_off(); rock = 0; bypass = 0; if (!MIXED) for (int k = 0; k < 4; k++) fad[k] = G.p[(int)G.star][k]; else for (int k = 0; k < 4; k++) fad[k] = G.f[k];
+	if (id < 0 || id >= NRIG) id = 0; G = rig_of(id); if (id >= 76 && id < 89) creature(id - 76); else if (id >= 96) creature(id - 83); else life_off(); rock = 0; bypass = 0; if (!MIXED) for (int k = 0; k < 4; k++) fad[k] = G.p[(int)G.star][k]; else for (int k = 0; k < 4; k++) fad[k] = G.f[k];
 	clear(); deals(); life_clear(); aim(); for (int s = 0; s < SLOTS; s++) for (int k = 0; k < 4; k++) P[s][k] = T_[s][k]; for (int k = 0; k < 4; k++) lev[k] = levT[k]; memcpy(SS, ST_, sizeof SS); for (int k = 0; k < 4; k++) P_T[k] = G.tm[k]; gsm = 0; chord_at(0); chn = 0; room_on(G.mod[ROOM]); for (int s = 0; s < SLOTS; s++) starts(s); npend = 0;
 }
 static void set_now(int i, float v)

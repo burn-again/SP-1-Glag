@@ -256,5 +256,22 @@ static void creature(int n)
 	case 12: /* the harbor master mumbles: the note picks the vowel, how hard it is played picks how wide the mouth opens */
 		mv_(0, WAND_, 0.52f, 0.5f, S_VOX, 0.65f); mv_(1, RUNG_, 0.64f, 0.6f, 0, 0.5f); ft_(0, F_MOUTH, 0.48f, 0.62f, 0.38f); cd_(0, 0, S_PIT, D_COL, 0.55f); cd_(0, 1, S_VEL, D_CUT, 0.22f); cd_(0, 2, S_L1, D_COL, 0.35f); cd_(0, 3, S_VOX, D_RES, -0.3f);
 		ft_(2, F_MOUTH, 0.42f, 0.5f, 0.3f); cd_(2, 0, S_L2, D_COL, 0.7f); cd_(2, 1, S_VEL, D_CUT, 0.3f); break;
+	/* eight that stay in key: no peaks that sweep, no vowels; what moves is loudness, plain brightness and whole overtones */
+	case 13: /* quiet upstairs: the brushes speak up only while the piano is quiet */
+		mv_(0, BRTH_, 0.34f, 0.5f, 0, 0.5f); mv_(1, TIDE_, 0.22f, 0.5f, 0, 0.5f); ft_(0, F_LOW, 0.50f, 0, 0.2f); cd_(0, 0, S_VEL, D_CUT, 0.45f); cd_(0, 1, S_L1, D_CUT, 0.12f); cd_(2, 0, S_VOX, D_LEV, -0.75f); cd_(2, 1, S_L2, D_LEV, 0.4f); break;
+	case 14: /* loom: three patterns open and shut the three parts */
+		mv_(0, EUCL_, 0.74f, 0.62f, 0, 0.5f); mv_(1, EUCL_, 0.66f, 0.30f, 0, 0.5f); mv_(2, EUCL_, 0.58f, 0.45f, 0, 0.5f); mv_(3, TIDE_, 0.18f, 0.5f, 0, 0.5f); cd_(0, 0, S_L1, D_LEV, 0.55f); ft_(1, F_LOW, 0.40f, 0, 0.3f); cd_(1, 0, S_L2, D_LEV, 0.85f); cd_(1, 1, S_L4, D_CUT, 0.25f); cd_(2, 0, S_L3, D_LEV, 0.6f); break;
+	case 15: /* basement organ: the bass and the kick push the organ down, and it swells back */
+		mv_(0, SLOPE_, 0.52f, 0.80f, 0, 0.5f); mv_(1, WAND_, 0.30f, 0.3f, 0, 0.5f); ft_(0, F_LOW, 0.42f, 0, 0.5f); cd_(0, 0, S_L1, D_CUT, 0.30f); cd_(0, 1, S_ANS, D_LEV, -0.45f); cd_(0, 2, S_HIT, D_LEV, -0.45f); cd_(2, 0, S_L2, D_LEV, 0.45f); break;
+	case 16: /* paper lanterns: one breath passes the light from one voice to the other */
+		mv_(0, BRTH_, 0.38f, 0.45f, S_VOX, 0.65f); mv_(1, TIDE_, 0.26f, 0.5f, 0, 0.5f); cd_(0, 0, S_L1, D_LEV, 0.85f); cd_(1, 0, S_L1, D_LEV, -0.85f); cd_(2, 0, S_L2, D_LEV, 0.7f); break;
+	case 17: /* late ferry: the kick ducks the pulse, and a harder touch adds the piano's second overtone */
+		mv_(0, TIDE_, 0.24f, 0.5f, 0, 0.5f); mv_(1, STRS_, 0.58f, 0.4f, 0, 0.5f); ft_(0, F_LOW, 0.50f, 0, 0.4f); cd_(0, 0, S_HIT, D_LEV, -0.65f); cd_(0, 1, S_L1, D_CUT, 0.25f); dt_(1, X_CHEB, 0.15f, 0.0f, 0); cd_(1, 0, S_VEL, D_AMT, 0.35f); break;
+	case 18: /* snow on the wire: every hit rings the chord, and the confetti thickens into the silence */
+		mv_(0, STRS_, 0.46f, 0.4f, 0, 0.5f); mv_(1, TIDE_, 0.20f, 0.5f, 0, 0.5f); ft_(2, F_CHORD, 0.40f, 0.60f, 0.9f); cd_(2, 0, S_VEL, D_RES, 0.30f); cd_(0, 0, S_ANS, D_LEV, -0.6f); cd_(0, 1, S_L2, D_LEV, 0.35f); break;
+	case 19: /* the long pew: whole overtones climb a staircase over the low notes */
+		mv_(0, STRS_, 0.56f, 0.5f, 0, 0.5f); mv_(1, TIDE_, 0.22f, 0.5f, 0, 0.5f); dt_(0, X_CHEB, 0.22f, 0.20f, 0); cd_(0, 0, S_L1, D_DCOL, 0.45f); cd_(0, 1, S_VOX, D_AMT, 0.25f); cd_(3, 0, S_L2, D_LEV, 1.0f); cd_(3, 1, S_VOX, D_LEV, -0.9f); break;
+	case 20: /* cut paper: the answer comes through the holes the piano leaves */
+		mv_(0, STEP_, 0.72f, 0.2f, 0, 0.5f); mv_(1, EUCL_, 0.72f, 0.5f, 0, 0.5f); ft_(0, F_GATE, 0.30f, 0.45f, 0.4f); cd_(0, 0, S_VEL, D_CUT, 0.3f); cd_(0, 1, S_L1, D_RES, 0.35f); cd_(1, 0, S_VOX, D_LEV, -0.5f); cd_(1, 1, S_L2, D_LEV, 0.4f); break;
 	}
 }

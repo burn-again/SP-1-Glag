@@ -6,17 +6,19 @@ firmware yet.
 
 - `lab.h`: how to drive it. Every setting has a number and goes through `lab_set` and `lab_get`.
 - `lab.c`: the first 27 parts, and the bench that joins one of each kind. It includes the rest:
-  `beats.h` rhythms, `tunes.h` note makers, `chords.h` progressions, `voices2.h` voices, `env.h` envelopes, `drums.h` the 39 light
+  `beats.h` rhythms, `tunes.h` note makers, `chords.h` progressions, `voices2.h` voices, `voices3.h` seven
+  that never bend, `env.h` envelopes, `drums.h` the 39 light
   drums of Quadrants, `fx2.h` effects, `strip.h` a strip per part (level, low cut, brightness, character, sends), `space.h` echoes
   and rooms.
 - `living.h`: four slow oscillators, and for each sound and for the whole mix a filter, a distortion and four cords. See below.
-- `rigs.h`, `dress.h`: 89 starting points. 0 to 26 and 33 to 68 star one part each; 27 to 32 and 69 to 74 are mixes; 75 is a small one to
-  build on; 76 to 88 are mixes for the living part.
+- `rigs.h`, `dress.h`: 104 starting points. 0 to 26 and 33 to 68 star one part each; 27 to 32 and 69 to 74 are mixes; 75 is a small one to
+  build on; 76 to 88 are mixes for the living part; 89 to 95 star the steady voices, and 96 to 103 are mixes of them that stay in key.
 - `gain.h`: loudness, worked out in advance by `host/gain.py`.
 - `web_glue.c`: what a page needs to run the same files as WebAssembly.
 - `host/`: `mk.c` renders to a file, `roll.c` prints the notes, `stress.py` runs extremes and random harbors under the sanitizers,
   `audible.py` checks that every control does something, `cost.sh` and `cost.py` count cycles;
   `stress_living.py`, `audible_living.py` and `cost_living.sh` do the same for the living part.
+  `steady.py` follows every peak from frame to frame to see which sounds bend, and `cost_steady.sh` weighs the voices that don't.
 
 ## Codes
 
@@ -94,6 +96,13 @@ RAM is in bytes. A note maker is weighed inside the clock that calls it, so its 
 | VOX, ANS 11 | Upright | Wood (dark to woody), Finger (soft to thump), Slide (none to from below), Octave (none to up front) | 6.7 / 7.9 | 144 |
 | VOX, ANS 12 | Flute | Breath (clean to airy), Blast (pure to overblown), Vibrato (none to late and wide), Distance (close to comes and goes) | 6.2 / 6.2 | 96 |
 | VOX, ANS 13 | Electric piano | Tine (none to ringing), Bark (soft to growling), Body (thin to warm), Tremolo (none to side to side) | 9.8 / 10.6 | 144 |
+| VOX, ANS 14 | Felt piano | Hammer (soft to hard), Thump (none to close by), Two strings (as one to beating), Octave below (none to under it) | 8.1 / 10.0 | 208 |
+| VOX, ANS 15 | Drawbars | Overtones (mellow to full), Hand (leaves them to keeps moving), Knock (none to on every note), Cabinet (stopped to fast) | 4.3 / 6.3 | 1204 |
+| VOX, ANS 16 | Stained glass | Color (clear to colored), Lighting up (all at once to one by one), Glow (fades to stays), Flicker (still to flickering) | 8.8 / 11.1 | 324 |
+| VOX, ANS 17 | Slow pulse | Bright (dark to open), Breathing (hollow to thin and back), Octave below (none to under it), Closes (stays open to as it goes on) | 9.9 / 10.0 | 120 |
+| VOX, ANS 18 | Nylon | Plucked with (a thumb to a nail), Ring (muted to long), Where (the middle to near the bridge), Brushed (plucked to brushed) | 7.7 / 10.2 | 4200 |
+| VOX, ANS 19 | Undertones | Tone (round to hollow), Swells (steady to in turn), Below (mostly the note to mostly under it), Each swell (short to long) | 8.0 / 9.9 | 168 |
+| VOX, ANS 20 | Confetti | How many (a few to a crowd), Pieces (dots to ribbons), Reach (one note to two octaves), Order (any to in turn) | 4.3 / 14.3 | 288 |
 | HIT 1 | Plain drums | none | 4.4 / 4.4 | 44 |
 | HIT 2 | Shrapnel | Crumble (whole to gravel), Weight (light to heavy), Bend (falling to rising), Length (ticks to trails) | 1.3 / 18.8 | 720 |
 | HIT 3 | Crumbs | Look back (just now to earlier), Speed (slow to fast), Length (crumbs to slices), Backwards (never to always) | 3.6 / 7.6 | 32928 |
@@ -129,7 +138,7 @@ RAM is in bytes. A note maker is weighed inside the clock that calls it, so its 
 | ROOM 7 | Sand | Reach (just now to a second ago), Tail (short to long), Dark (open to dark), Grains (dust to pebbles) | 9.2 / 9.2 | room |
 
 A strip costs 0.48 points, 1.4 more with low cut, 2.3 more with brightness, and a character adds: warm 2.6, folded 3.4, crushed 1.1, bit flip 3.6, ring 1.3, wobble 3.9, comb 2.5, rungled 2.9.
-Kit sounds cost 0.4 to 3.9 points each while they ring. The 26 mixes take 38 to 65 points on average, 72 at worst.
+Kit sounds cost 0.4 to 3.9 points each while they ring. The 34 mixes take 38 to 65 points on average, 72 at worst.
 
 ## The living part
 

@@ -10,7 +10,7 @@ def dist(A,B):
     d=lambda p,q: np.abs(p[0]-q[0]).mean()+abs(p[1]-q[1])+abs(p[2]-q[2])+20*np.abs(p[3]-q[3]).mean()+.15*abs(p[4]-q[4])+np.abs(p[5]-q[5]).mean()
     return min(d(p,q) for p,q in zip(A,B)), max(d(A[0],A[1]),d(B[0],B[1]))
 def job(j): n,rig,lo,hi=j; return n,dist(feat(rig,lo),feat(rig,hi))
-J=[]; N=[10,15,14,6,6,9,14,9,8]
+J=[]; N=[10,15,21,6,6,9,21,9,8]
 sel=sys.argv[1:] or ['par','strip','env','time','key']
 if 'par' in sel:
     for s,base in ((RHY,69),(NOTE,69),(VOX,69),(HIT,69),(AIR,69),(FX,69),(ECHO,69),(ROOM,69)):

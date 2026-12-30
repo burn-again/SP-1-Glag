@@ -37,6 +37,16 @@ static void dress(int id, rig *g)
 	case 85: kit_(g, 9, 18, 25, 11); time_(g, 0.40f, 0.35f, 0, 0.5f); g->ak = 1; s[1][LEV] = 0.48f; s[2][BRI] = 0.85f; break;
 	case 86: kit_(g, 8, 20, 31, 39); time_(g, 0.35f, 0.30f, 0.4f, 0.3f); g->ak = 2; s[1][LEV] = 0.36f; break;
 	case 87: kit_(g, 5, 0, 29, 34); time_(g, 0.45f, 0, 0.3f, 0); s[3][A_] = 0.6f; s[3][B_] = 0.6f; break;
+	case 92: s[0][SE] = 0.6f; break;
+	/* the ones in key */
+	case 96: /* quiet upstairs */ kit_(g, 4, 20, 28, 21); time_(g, 0.45f, 0.35f, 0.5f, 0); s[1][SE] = 0; s[1][SR_] = 0.15f; s[1][LEV] = 0.50f; s[2][SR_] = 0.55f; break;
+	case 97: /* loom */ kit_(g, 5, 22, 29, 32); time_(g, 0.40f, 0.20f, 0, 0.3f); s[1][LEV] = 0.55f; s[1][SR_] = 0.7f; break;
+	case 98: /* basement organ */ kit_(g, 6, 17, 26, 27); time_(g, 0.35f, 0.30f, 0.5f, 0); s[0][SE] = 0.9f; s[1][SE] = 0; s[1][SR_] = 0.12f; s[2][SE] = 0.45f; g->ev[0][2] = 0.5f; g->ev[0][3] = 0.10f; g->ev[0][4] = 0.16f; break;
+	case 99: /* paper lanterns */ kit_(g, 5, 22, 30, 27); time_(g, 0.60f, 0.10f, 0, 0); g->ev[0][4] = 1.3f; g->ev[1][4] = 1.6f; g->ev[1][3] = 0.8f; g->ak = 3; s[1][LEV] = 0.48f; s[2][SR_] = 0.8f; break;
+	case 100: /* late ferry */ g->ev[0][3] = 0.7f; g->ev[0][4] = 1.2f; kit_(g, 3, 16, 29, 32); time_(g, 0.55f, 0.25f, 0.4f, 0); s[1][LEV] = 0.46f; s[2][BRI] = 0.86f; break;
+	case 101: /* snow on the wire */ kit_(g, 5, 16, 20, 14); time_(g, 0.60f, 0.10f, 0, 0.3f); g->ak = 2; s[1][LEV] = 0.42f; s[1][SR_] = 0.7f; s[2][SR_] = 0.7f; break;
+	case 102: /* the long pew */ time_(g, 0.55f, 0, 0.4f, 0); s[1][LEV] = 0.75f; s[1][SR_] = 0.8f; s[3][A_] = 0.95f; s[3][B_] = 0.45f; break;
+	case 103: /* cut paper */ kit_(g, 5, 18, 31, 38); time_(g, 0.35f, 0.30f, 0, 0.4f); g->ak = 1; s[1][LEV] = 0.60f; break;
 	case 88: kit_(g, 8, 23, 33, 12); time_(g, 0.40f, 0.30f, 0.3f, 0.3f); s[1][LEV] = 0.52f; s[1][SR_] = 0.9f; s[2][BRI] = 0.8f; break;
 	}
 	{ static const float RL_[6] = {0.80f, 0.52f, 0.82f, 0.75f, 0.62f, 0.72f}; if (id >= 69 && id < 75) g->room = RL_[id - 69]; }

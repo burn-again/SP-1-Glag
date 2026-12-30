@@ -2,7 +2,7 @@
 from lib import *
 import random,sys
 subprocess.run("gcc -g -O1 -w -fno-builtin -fsanitize=address,undefined -fno-sanitize-recover=undefined -I.. -o mks mk.c ../lab.c",shell=True,check=True)
-CN=[10,15,14,6,6,9,14,9,8]
+CN=[10,15,21,6,6,9,21,9,8]
 def job(a):
     rig,sets=a; x=ren(rig,3.0,3,sets,exe='./mks'); return a,(len(x)<70000 or not np.isfinite(x).all()),float(np.abs(x).max()) if len(x) else 9
 J=[(i,[(ID['FAD']+k,f[k]) for k in range(4)]+[(ID['ROCK'],r)]) for i in range(33,76) for f,r in (((0,0,0,0),-3),((1,1,1,1),3),((0,1,0,1),-1),((1,0,1,0),1))]
