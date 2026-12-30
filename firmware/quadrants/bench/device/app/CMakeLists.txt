@@ -54,7 +54,7 @@ target_include_directories(app PRIVATE ${S} ${CMAKE_CURRENT_SOURCE_DIR}/src ${LL
 zephyr_library_named(bench)
 zephyr_library_sources(${LAB}/lab.c src/bp.c)
 zephyr_library_compile_options(-O2 -ffast-math -fno-finite-math-only -ffp-contract=off -funroll-loops --param=max-unroll-times=4 -w)
-zephyr_library_compile_definitions(LAB_LIBC LAB_HOT TB=16 WS=16)
+zephyr_library_compile_definitions(LAB_LIBC LAB_HOT LAB_NOTAP TB=16 WS=16)
 zephyr_library_include_directories(${LAB})
 set_source_files_properties(${LAB}/lab.c PROPERTIES COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/bp.h")
 target_link_libraries(app PRIVATE bench)

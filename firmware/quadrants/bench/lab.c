@@ -500,6 +500,25 @@ static void po_run(const float *p)
 	for (int i = 0; i < N; i++) { float x, y; sv_lp(&po.s[0], &lp, bl[i], &x); sv_lp(&po.s[1], &lp, br[i], &y); AL[i] += x; AR[i] += y; }
 }
 
+#ifdef LAB_RAIN                                                 /* (a proposal, as air part 6: off until it is asked for) */
+/* rain: pink noise, a different one on each side, darker the further off, in waves; and pats, the brighter part of it let out in short bursts.
+ * There is no note in it. At 12 kHz, as the rooms are */
+static struct { float a[2][3], y[2], z[2], e[2], o[2], t, g, w; } ra;
+static void ra_run(const float *p)
+{
+	ra.t += DT * (0.023f + 0.03f * hf(var[AIR], 1, 41)); if (ra.t >= 60) ra.t -= 60; const float t2 = ra.t * 1.6f, wv = 0.5f + 0.27f * sin_u(tu(ra.t - (int)ra.t)) + 0.23f * sin_u(tu(t2 - (int)t2) + 0x50000000u); ra.w += (wv - ra.w) * 0.02f;
+	const float w = 1 - p[3] * (1 - ra.w), g1 = 9.2e-6f * (0.15f + 0.85f * p[0]) * w, k = 1 - ex2(-9.0647f * 4200 * ex2(-3.6f * p[1]) * (0.7f + 0.5f * w) / 12000), kd = 0.835f - 0.08f * hf(var[AIR], 2, 41), g0 = ra.g, dg = (g1 - g0) * (2.0f / N);      /* (kd: 24 steps of it) */
+	const float rate = (2 + 46 * p[2] * p[2]) * (0.4f + 0.9f * p[0]) * w * DT; u32 s = rnd(); static u32 q[N / 2]; for (int i = 0; i < N / 2; i++) { s = s * 1664525u + 1013904223u; q[i] = s ^ (s >> 15); }
+	for (int c = 0; c < 2; c++) {
+		if (p[2] > 0.01f && rf() < rate) { const float v = rf(); ra.e[c] += p[2] * (0.4f + v * v * 2.1f); }
+		float a = ra.a[c][0], b = ra.a[c][1], y = ra.y[c], z = ra.z[c], o = ra.o[c], g = g0, *d = c ? AR : AL; const float e = ra.e[c], u = 1 + 0.25f * e, v = 0.35f * e; ra.e[c] = e * kd;
+		for (int i = 0; i < N / 2; i++) { const float in = (float)(short)(c ? q[i] : q[i] >> 16); g += dg; a = 0.9965f * a + in * 0.13f; b = 0.93f * b + in * 0.42f; const float x = a + b + in * 0.5f; y += (x - y) * k; z += (y - z) * 0.045f; const float n = (u * y - z + v * (x - y)) * g; *d++ += (o + n) * 0.5f; *d++ += n; o = n; }
+		ra.a[c][0] = a; ra.a[c][1] = b; ra.y[c] = y; ra.z[c] = z; ra.o[c] = o;
+	}
+	ra.g = g1;
+}
+#endif
+
 /* ================================================================ FX */
 #ifndef TB                                                       /* (a firmware that never plays the parts that use it makes it 16) */
 #define TB 16384
@@ -583,7 +602,11 @@ static const mrun RT[] = {{0, 0}, {0, pl_run}, {0, sl_run}, {ff_on, ff_run}, {sp
 static const mnote NT[] = {{0}, {0, plain_next}, {0, fly_next}, {cr_on, cr_next}, {0, in_next}, {0, nm_next}, {hb_on, hb_next}, {cq_on, 0, cq_run}, {rp_on, 0, rp_run}, {dn_on, 0, dn_run}, {hk_on, 0, hk_run}, {ld_on, 0, ld_run}, {t3_on, 0, t3_run}, {ow_on, 0, ow_run}, {sr_on, sr_next}};
 static const mvox VT[] = {{0, 0}, {pk_on, pk_run}, {sc_on, sc_run}, {za_on, za_run}, {co_on, co_run}, {th_on, th_run}, {lw_on, lw_run}, {rb_on, rb_run}, {gd_on, gd_run}, {rg_on, rg_run}, {gw_on, gw_run}, {ub_on, ub_run}, {fl_on, fl_run}, {ep_on, ep_run}, {fp_on, fp_run}, {db_on, db_run}, {gs_on, gs_run}, {pw_on, pw_run}, {ny_on, ny_run}, {un_on, un_run}, {cf_on, cf_run}};
 static const mhit HT[] = {{0, 0}, {dr_hit, dr_run}, {sh_hit, sh_run}, {cm_hit, cm_run}, {ic_hit, ic_run}, {kt_hit, kt_run}};
-static const mrun AT[] = {{0, 0}, {0, bu_run}, {0, ck_run}, {0, sk_run}, {0, ds_run}, {po_on, po_run}};
+static const mrun AT[] = {{0, 0}, {0, bu_run}, {0, ck_run}, {0, sk_run}, {0, ds_run}, {po_on, po_run},
+#ifdef LAB_RAIN
+	{0, ra_run},
+#endif
+};
 static const mfx XT[] = {{0, 0, 0}, {0, xo_run, 0}, {ws_on, ws_run, 0}, {0, wk_run, 0}, {0, cx_run, cx_poke}, {0, ud_run, 0}, {0, bf_run, 0}, {rf_on, rf_run, 0}, {0, sg_run, 0}};
 #define CNT(a) ((int)(sizeof a / sizeof a[0]))
 static const int COUNT[SLOTS] = {CNT(RT), CNT(NT), CNT(VT), CNT(HT), CNT(AT), CNT(XT), CNT(VT), 9, 8};
@@ -630,6 +653,9 @@ static u32 pew; static float elp, epl, epr, rpl, rpr; static int rp[4]; static f
 static void clear(void)
 {
 	lim_e = 0; lim_g = 1; ZERO(BU);
+#ifdef LAB_RAIN
+	ZERO(ra); ra.w = 0.5f;
+#endif
 	ZERO(EV); ZERO(pk); ZERO(sc); ZERO(za); ZERO(zf); ZERO(co); ZERO(th); ZERO(lw); ZERO(lf); ZERO(ldc); ZERO(ldo); ZERO(dr); ZERO(gr); ZERO(sw); ZERO(cap); ZERO(cm); ZERO(ic); ZERO(bu); ZERO(ck); ZERO(sk); ZERO(dw); ZERO(ds); ZERO(po); ZERO(tape); ZERO(xs); ZERO(wk); ZERO(cx); ZERO(ud); ZERO(eb); ZERO(rl); cx.c = 1; cx.g = cx.gt = 1; cth = ibe = 0; skt = dwt = 0.3f; bug = 0; bur = 0; but = 2; stepf = 0; stepn = -1; nidx = vn = 0; cdeg = 0; ck.th = 1; ck.roll = 0.02f; wk.dl = 4000; elp = 0; ds.tide[1] = 0.3f; ds.tide[2] = 0.6f; ds.tide[3] = 0.8f; ds.tide[4] = 0.45f; ws_on();
 	ZERO(rb_); ZERO(gd); ZERO(rg); ZERO(gw); ZERO(ub); ZERO(fl_); ZERO(ep); ZERO(fp_); ZERO(db_); ZERO(dbw); ZERO(gs_); ZERO(pw_); ZERO(ny_); ZERO(nyb); ZERO(un_); ZERO(cf_); ZERO(cfg); gd_seed(); drums_seed(); ZERO(bf); ZERO(rf_); ZERO(sg); ZERO(str_); ZERO(sdl); ZERO(ec); ec.g = ec.gt = 1; ZERO(tl); ZERO(ln); ew = pew = 0; hush = rot = 0; chi = 0; chn = 0; throw_ = 0; epl = epr = rpl = rpr = 0; dryenv = 0; dip = 1; ZERO(rp); str_[2].vca = str_[3].vca = 1;
 }
@@ -705,7 +731,12 @@ void lab_bypass(int on) { if (((on ^ bypass) & 4) && !(on & 4)) drive_mark(); if
 int lab_seen(void) { const int s = seen; seen = 0; return s; }
 /* for the picture: four oscillators, four loudnesses and the silence, then for each sound where its filter and distortion are now */
 const float *lab_live(void) { for (int k = 0; k < 4; k++) { HUD[k] = LF[k].y; HUD[4 + k] = LVL[k]; } HUD[8] = QUIET; for (int l = 0; l < 4; l++) { float y = Z.w[l][W_T1] + Z.w[l][W_T2] > 0 ? RG[l][0].y > RG[l][1].y ? RG[l][0].y : RG[l][1].y : LN_[l].fl; HUD[69 + l] = y; } for (int b = 0; b < LB; b++) for (int k = 0; k < 3; k++) { HUD[39 + 6 * b + k] = LV_[b].sm[k]; HUD[42 + 6 * b + k] = LV_[b].sp[k]; } return HUD; }
+#ifdef LAB_NOTAP                                                 /* (a firmware has no picture of the four sounds to draw) */
+#define TAPS(x)
+#else
+#define TAPS(x) x
 static float tap_[4][N]; const float *lab_bus(int b) { return tap_[b & 3]; }
+#endif
 /* pauses: now and then everything stops for a bar, and what is left is the echo */
 static void pauses(void) { if (hush > 0) { hush--; return; } const float a = P_T[0]; if (a < 0.01f || (stepn & 15) || stepn < 32 || ln.i < ln.n) return;      /* (never in the middle of a phrase) */
 	 const int b = stepn >> 4; if (rf() < a * ((b & 3) == 3 ? 0.80f : (b & 1) ? 0.22f : 0.04f)) hush = rf() < 0.35f + 0.3f * a ? 32 : 16; }
@@ -729,7 +760,7 @@ void lab_block(float *l, float *r)
 	const int alive = life_on() && !(bypass & 2); if (alive) { MARK(22, 1); ears(); if (xors()) tops(); lfos(sps); MARK(22, 0); MARK(21, 1); for (int b = 0; b < 4; b++) if (G.mod[(int)PART_[b]] && lives(b)) live(b, BU[b][0], BU[b][1]); ldw += N; MARK(21, 0); }
 	MARK(20, 1); for (int b = 0; b < 4; b++) if (G.mod[b == 0 ? VOX : b == 1 ? ANS : b == 2 ? HIT : AIR]) strip(b, BU[b][0], BU[b][1]); sdw += N; MARK(20, 0);
 	float sum = 1e-6f, se = 0, sr_ = 0, se1[N], sr1[N]; const int fx = G.mod[FX] && !(bypass & 1); for (int i = 0; i < N; i++) { l[i] = r[i] = 0; se1[i] = sr1[i] = 0; }
-	for (int b = 0; b < 4; b++) { lev[b] += (levT[b] - lev[b]) * 0.05f; const float g = lev[b], e = SS[b][K_ECHO] * 2, o = SS[b][K_ROOM] * 2, a0 = DLV[b], a1 = DLV[b] = dz && mlev ? duck_(b) : 1, gd2 = (dip1 * a1 - dip * a0) / N; float dp = dip * a0, pk = 0; const float *x = BU[b][0], *y = BU[b][1]; for (int i = 0; i < N; i++) { dp += gd2; const float u = x[i] * g * dp, v = y[i] * g * dp, m = (u + v) * 0.5f; l[i] += u; r[i] += v; se1[i] += m * e; sr1[i] += m * o; tap_[b][i] = m; if (ab(m) > pk) pk = ab(m); } LPK[b] = pk; sum += pk; se += pk * e; sr_ += pk * o; }
+	for (int b = 0; b < 4; b++) { lev[b] += (levT[b] - lev[b]) * 0.05f; const float g = lev[b], e = SS[b][K_ECHO] * 2, o = SS[b][K_ROOM] * 2, a0 = DLV[b], a1 = DLV[b] = dz && mlev ? duck_(b) : 1, gd2 = (dip1 * a1 - dip * a0) / N; float dp = dip * a0, pk = 0; const float *x = BU[b][0], *y = BU[b][1]; if (!G.mod[(int)PART_[b]] || str_[b].quiet > 700) { TAPS(for (int i = 0; i < N; i++) tap_[b][i] = 0;) LPK[b] = 0; continue; } for (int i = 0; i < N; i++) { dp += gd2; const float u = x[i] * g * dp, v = y[i] * g * dp, m = (u + v) * 0.5f; l[i] += u; r[i] += v; se1[i] += m * e; sr1[i] += m * o; TAPS(tap_[b][i] = m;) if (ab(m) > pk) pk = ab(m); } LPK[b] = pk; sum += pk; se += pk * e; sr_ += pk * o; }
 	dip = dip1; sendE += (se / sum - sendE) * 0.2f; sendR += (sr_ / sum - sendR) * 0.2f; dryenv += (sum - dryenv) * (sum > dryenv ? 0.4f : 0.02f);
 	MARK(FX, 1); if (fx) XT[(int)G.mod[FX]].run(l, r, P[FX]); MARK(FX, 0);
 	if (fx) for (int i = 0; i < N; i++) { const float in = (l[i] + r[i]) * 0.5f; se1[i] = in * sendE; sr1[i] = in * sendR; }

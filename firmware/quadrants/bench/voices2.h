@@ -106,7 +106,9 @@ static void ep_run(const float *p)
 	for (int j = 0; j < 4; j++) {
 		if (RESTS(ep[j])) continue; const float m = ep[j].m; RAMP(ep[j], ex2((60 - m) * 0.025f))
 		ep[j].t += DT; const float hz = mtof(m), vel = ep[j].en.g * 1.8f, bk = (0.12f + 1.5f * p[1] * vel) * ex2(-ep[j].t * 2.2f) * cl(2 - hz * 0.0015f, 0.2f, 1) * 6.8e8f, bell = p[0] * 0.22f * vel * ex2(-ep[j].t * 9) * cl((3800 - 7 * hz) * 0.001f, 0, 1), wm = p[2] * 0.35f; const u32 ic = inc_hz(hz), ib = inc_hz(hz * 7); u32 a = ep[j].a, b = ep[j].b;
-		for (int i = 0; i < N; i++) { e += de; const float s = sin_u(a), y = (sin_u(a + (u32)(int32_t)(s * bk)) + bell * sin_u(b) + wm * sin_u(2u * a)) * e; a += ic; b += ib; VL[i] += y * gl; VR[i] += y * gr; }
+		float *const vl = VL, *const vr = VR;
+		if (bell > 3e-5f) for (int i = 0; i < N; i++) { e += de; const float s = sin_u(a), y = (sin_u(a + (u32)(int32_t)(s * bk)) + bell * sin_u(b) + wm * sin_u(2u * a)) * e; a += ic; b += ib; vl[i] += y * gl; vr[i] += y * gr; }
+		else { for (int i = 0; i < N; i++) { e += de; const float s = sin_u(a), y = (sin_u(a + (u32)(int32_t)(s * bk)) + wm * sin_u(2u * a)) * e; a += ic; vl[i] += y * gl; vr[i] += y * gr; } b += ib * N; }
 		ep[j].a = a; ep[j].b = b;
 	}
 }
