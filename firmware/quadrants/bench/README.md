@@ -138,7 +138,40 @@ RAM is in bytes. A note maker is weighed inside the clock that calls it, so its 
 | ROOM 7 | Sand | Reach (just now to a second ago), Tail (short to long), Dark (open to dark), Grains (dust to pebbles) | 9.2 / 9.2 | room |
 
 A strip costs 0.48 points, 1.4 more with low cut, 2.3 more with brightness, and a character adds: warm 2.6, folded 3.4, crushed 1.1, bit flip 3.6, ring 1.3, wobble 3.9, comb 2.5, rungled 2.9.
-Kit sounds cost 0.4 to 3.9 points each while they ring. The 34 mixes take 38 to 65 points on average, 72 at worst.
+Kit sounds cost 0.4 to 3.9 points each while they ring. The 33 mixes take 41 to 67 points on average, 72 at worst.
+
+### By what rings
+
+A voice or a kit costs what rings in it, so the same part can cost three times as much in one harbor as in another. Built with `-DTALLY`
+(the page is, the firmware needn't be), `lab_tally()` counts the ringing notes, bubbles and drums block by block: 0 the voice, 1 its answer,
+2 bubbles, 3 to 9 drums by how they are made. Over 20 seconds of a harbor, its cost is then 16 points for what holds it together, plus:
+
+| Voice | At rest | Each ringing note |
+|---|---|---|
+| pluck | 0.2 | 3.3 |
+| scanned string | 3.8 | 3.7 |
+| parabola | 4.0 | 3.5 |
+| coherence | 0.1 | 13.6 |
+| throat | 0.1 | 2.8 |
+| two sines | 3.5 | 3.0 |
+| ribbon | 0.1 | 3.0 |
+| gendy | 0.7 | 2.5 |
+| rungler | 0.2 | 3.1 |
+| glow | 0.7 | 4.0 |
+| upright | 0.1 | 3.8 |
+| flute | 2.0 | 2.5 |
+| electric piano | 0.1 | 3.3 |
+| felt piano | 0.1 | 2.3 |
+| drawbars | 2.6 | 1.6 |
+| stained glass | 0.1 | 2.8 |
+| slow pulse | 0.1 | 3.8 |
+| nylon | 0.1 | 2.5 |
+| undertones | 3.8 | 2.5 |
+| confetti | 0.1 | 3.0 |
+
+Drums are counted twice a block, once for each half. Each count costs: body 1.4, noise 1.4, modes 0.9, shaker 1.2, string 0.8, rungler 1.9, gendy 2.6. So a ringing low drum is 2.8 points. Each bubble: 2.6. Everything else costs what the table above says. Against the cycle model
+this came within 4 points on 20 harbors, eight mixes slimmed down and twelve random ones.
+The figures come from `host/ringing.sh`.
 
 ## The living part
 

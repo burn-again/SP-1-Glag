@@ -437,7 +437,7 @@ static void bu_run(const float *p)
 	const float rate = 0.7f * w[1] * ex2(p[0] * 6.6f) * (0.25f + 1.1f * tide * tide), top = 3400 * w[0] * ex2(-3.1f * p[1]);
 	bug += rate * DT; while (bug > 0) { bug -= -0.69f * 1.44f * (ex2(-rf() * 0.0f) * 0 - 1) * (0.05f + 1.9f * rf()); const float u = rf(), f = top * (0.22f + 0.78f * u * u), g = 0.30f * (0.35f + 0.65f * rf()) * (1.35f - 0.7f * u) * ex2(-2.7f * p[0]); bub(f, g, p); if (rf() < w[2] * (0.6f + p[1])) { bur = 3 + (rnd() >> 8) % 6; buf_ = f * (w[3] > 1 ? 0.6f : 1.5f); buq = 0; } }
 	if (bur) { buq -= DT; if (buq <= 0) { bub(buf_, 0.30f * ex2(-1.8f * p[0]), p); buf_ *= w[3] * (0.95f + 0.10f * rf()); buq = 0.05f + 0.06f * rf(); bur--; } }
-	for (int j = 0; j < 14; j++) { if (bu[j].e < 2e-4f) continue; u32 ph = bu[j].ph, inc = bu[j].inc; float e = bu[j].e; for (int i = 0; i < N; i++) { const float y = sin_u(ph) * e; AL[i] += y * bu[j].pl; AR[i] += y * bu[j].pr; ph += inc; inc += (u32)bu[j].di; e *= bu[j].k; } bu[j].ph = ph; bu[j].inc = inc; bu[j].e = e; }
+	for (int j = 0; j < 14; j++) { if (bu[j].e < 2e-4f) continue; TL(2); u32 ph = bu[j].ph, inc = bu[j].inc; float e = bu[j].e; for (int i = 0; i < N; i++) { const float y = sin_u(ph) * e; AL[i] += y * bu[j].pl; AR[i] += y * bu[j].pr; ph += inc; inc += (u32)bu[j].di; e *= bu[j].k; } bu[j].ph = ph; bu[j].inc = inc; bu[j].e = e; }
 }
 /* creak: a rope pulled over wood sticks, gives, and sticks again */
 static struct { float roll, x, th, amp, hand; svs s[3]; svc c[3]; int left; } ck;
@@ -739,3 +739,7 @@ void lab_block(float *l, float *r)
 	if (npend) lab_apply();
 	MARK(99, 0);
 }
+#ifdef TALLY
+/* 0 the voice, 1 its answer, 2 bubbles, 3 to 9 drums by how they are made; -1 starts over */
+int lab_tally(int i) { if (i < 0) { for (int k = 0; k < 10; k++) tl_[k] = 0; return 0; } return tl_[i]; }
+#endif
