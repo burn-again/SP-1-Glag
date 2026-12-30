@@ -36,21 +36,25 @@ python3 firmware/living_lfo/device/tools/ci/check_image.py build --name bench-sp
 
 The parts XOR tape, Walkaway echo and Wavesets are in none of these settings, and their 41 KB of buffers are left out (`TB`, `WS` in `CMakeLists.txt`). A setting with one of them needs its buffer back.
 
-## What it should cost
+## What it costs
 
-In % of a 2 ms block, on the cycle model, average / longest, as saved, on the speaker and on headphones. The SP-1 has come to between 0.9 and 1.25 times this model with other engines; this one hasn't been measured.
+In % of a 2 ms block, average / longest, each setting as saved. The SP-1's figures are the first log, of 2026-12-30: 40 s each, on the speaker (`bench-sp1-494bd8f.bin`). The cycle model's are 10 s of other notes, so a setting that improvises can differ.
 
-| | setting | speaker | headphones |
-|---|---|---|---|
-| 1 | Staircase, felt piano, shimmer | 48 / 53 | 52 / 53 |
-| 2 | Sandpile, glow, rungler answers | 48 / 55 | 53 / 55 |
-| 3 | Sandpile, glow, pluck answers | 50 / 54 | 50 / 50 |
-| 4 | Slow clock, nylon, scatter | 54 / 58 | 59 / 60 |
-| 5 | Neurons, nylon, sand | 35 / 39 | 40 / 43 |
-| 6 | Falling in step, slow clock | 72 / 80 | 81 / 89 |
-| 7 | Falling in step, 41 changes | 72 / 77 | 84 / 85 |
-| 8 | Falling in step, 27 changes | 63 / 68 | 70 / 71 |
-| 9 | Moored, two sines, undertow | 48 / 56 | 52 / 58 |
-| 10 | Number tune | 38 / 40 | 43 / 45 |
+| | setting | SP-1 | model, speaker | model, headphones |
+|---|---|---|---|---|
+| 1 | Staircase, felt piano, shimmer | 53 / 65 | 50 / 55 | |
+| 2 | Sandpile, glow, rungler answers | 57 / 77 | 60 / 75 | |
+| 3 | Sandpile, glow, pluck answers | 70 / 90 | 61 / 70 | 62 / 71 |
+| 4 | Slow clock, nylon, scatter | 61 / 77 | 54 / 66 | |
+| 5 | Neurons, nylon, sand | 37 / 50 | 37 / 47 | |
+| 6 | Falling in step, slow clock | 77 / 96 | 76 / 90 | 83 / 94 |
+| 7 | Falling in step, 41 changes | 89 / 97 | 80 / 84 | 88 / 92 |
+| 8 | Falling in step, 27 changes | 77 / 87 | 71 / 75 | 73 / 77 |
+| 9 | Moored, two sines, undertow | 55 / 71 | 50 / 59 | |
+| 10 | Number tune | 44 / 54 | 40 / 42 | |
 
-The dearest place is setting 7 with the rocker up: 84 on the speaker.
+- The SP-1 takes 1.07 times the model on average (0.95 to 1.15), and 1.16 times in the longest blocks (1.03 to 1.29).
+- Weigh a setting for 10 s at least. The first table here came from 3 s, before the echoes and answers were all in, and was up to 12 points too low.
+- All 90 places played without a break: 6 blocks took longer than their 2 ms, all in setting 7, and the sound was never behind.
+- Setting 7 is too heavy. It averaged 85 to 92 at every stop, went to `EASED` at three, and left so little time that the 5 s log lines came up to 7.6 s apart, so the lights and buttons must have lagged too. It has not been tried on headphones, which cost more.
+- With the rocker down, Sandpile is quiet for long: on a computer the first grain comes after about 7 s at -2 and 20 s at -3, and two to four fifths of the time is silent. That is why the log has 2 and 3 at -72 dB and below.

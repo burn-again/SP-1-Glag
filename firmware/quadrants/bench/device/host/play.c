@@ -4,7 +4,7 @@
  *   play tour [LOAD]    the whole tour, its log on stdout, with a made-up load (over 0.94 it eases off)
  *   play hands          buttons and sliders pressed at random for ten minutes, every sample checked
  *   play wav N SEC F    a setting as a stereo WAV file
- * cc -std=gnu99 -O2 -w -I../app/src -I../.. play.c -include ../app/src/bp.h ../app/src/bp.c ../../lab.c -lm -o play */
+ * cc -DLAB_LIBC -std=gnu99 -O2 -w -I../app/src -I../.. play.c -include ../app/src/bp.h ../app/src/bp.c ../../lab.c -lm -o play */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
