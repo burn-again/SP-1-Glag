@@ -49,8 +49,8 @@ execute_process(COMMAND git -C ${LAB} rev-parse --short=7 HEAD OUTPUT_VARIABLE B
 target_compile_definitions(app PRIVATE BENCH_COMMIT="${BENCH_COMMIT}" SP1_SPK_MONO SP1_AUDIO_STACK=5120)
 target_include_directories(app PRIVATE ${S} ${CMAKE_CURRENT_SOURCE_DIR}/src ${LL}/glag)
 
-# the engine and its player, with the options the cycle count uses (../host/cost.sh). TB, WS: buffers of parts none of these settings has (the effects Bit
-# flips, Walkaway echo and Wavesets). A setting with one of them needs its own size back (lab.c), and the RAM for it
+# the engine and its player, with the options the cycle count uses (../host/cost.sh). TB, WS: buffers of parts none of these settings has (the effects XOR
+# tape, Walkaway echo and Wavesets). A setting with one of them needs its own size back (lab.c), and the RAM for it
 zephyr_library_named(bench)
 zephyr_library_sources(${LAB}/lab.c src/bp.c)
 zephyr_library_compile_options(-O2 -ffast-math -fno-finite-math-only -ffp-contract=off -funroll-loops --param=max-unroll-times=4 -w)

@@ -34,7 +34,7 @@ west build -p always -b stem_player firmware/quadrants/bench/device/app -- -DBOA
 python3 firmware/living_lfo/device/tools/ci/check_image.py build --name bench-sp1
 ```
 
-The parts Bit flips, Walkaway echo and Wavesets are in none of these settings, and their 41 KB of buffers are left out (`TB`, `WS` in `CMakeLists.txt`). A setting with one of them needs its buffer back.
+The parts XOR tape, Walkaway echo and Wavesets are in none of these settings, and their 41 KB of buffers are left out (`TB`, `WS` in `CMakeLists.txt`). A setting with one of them needs its buffer back.
 
 ## What it should cost
 
