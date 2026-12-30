@@ -14,6 +14,7 @@ test firmware that plays ten settings starred on the page.
 - `drive.h`: drum lanes that drive the rest, heard or silent: they move other parts, and play lines and arps. See below.
 - `rigs.h`, `dress.h`: 104 starting points. 0 to 26 and 33 to 68 star one part each; 27 to 32 and 69 to 74 are mixes; 75 is a small one to
   build on; 76 to 88 are mixes for the living part; 89 to 95 star the steady voices, and 96 to 103 are mixes of them that stay in key.
+- `tight.h`: fifteen very small parts, off unless built with `-DLAB_TIGHT`. See Tight ones below.
 - `gain.h`: loudness, worked out in advance by `host/gain.py`.
 - `web_glue.c`: what a page needs to run the same files as WebAssembly.
 - `host/`: `mk.c` renders to a file, `roll.c` prints the notes, `stress.py` runs extremes and random harbors under the sanitizers,
@@ -258,6 +259,35 @@ Targets: 1 everything but the drums, 2 to 5 the level of voice, answer, drums, a
   brightness that was fully open up to 3 (its filter comes in). Notes cost what the voice costs. A silent drum is not made at all, which
   saves 1 to 4 points. RAM: about 1.2 KB.
 - With it off, every rig is the same to the last bit as before it was added.
+
+## Tight ones
+
+Fifteen parts in `tight.h`, each built on one trick with shifts, XOR and AND, or on a random walk between two walls. They are off: build
+with `-DLAB_RAIN -DLAB_TIGHT` to get them. Without the flags all 104 rigs are the same to the last bit as before. The ideas are old and
+well known (HAKMEM 149, Karplus and Strong, Xenakis' GENDYN, Hordijk's rungler and Benjolin, delta modulation, octave dividers, Gray
+code, rule 90, Schroeder's rooms). The code was written from scratch.
+
+| Part | What | Faders | Points | Bytes |
+|---|---|---|---|---|
+| RHY 10 | Folding row: rule 90 on sixteen cells, burns out within eight bars, then rests | hats, back beat, rest, late | 0.1 | 4 |
+| RHY 11 | Walking clock: a bar in uneven pieces whose cuts wander | wander, pieces, lopsided, pull to the grid | 0.1 | 16 |
+| NOTE 15 | Walking tune: eight notes, each on its own walk along the scale | notes move, lengths move, reach, gaps | 0.1 | 19 |
+| NOTE 16 | One at a time: a chord in Gray code, one voice moves at each step | pace, gaps, length, register | 0.1 | 0 |
+| NOTE 17 | Two registers clocking each other | turns over, busy, reach, low answers | 0.1 | 3 |
+| VOX, ANS 21 | One-bit strings: Karplus and Strong with a coin toss for the average | pluck, damping, bow, width | 8.5 | 400 |
+| VOX, ANS 22 | The register is the wave: 32 bits read round at the note's pitch | turns over, changes, bright, width | 6.5 | 148 |
+| HIT 6 | Kick from two numbers in a circle, snare from a random word, hat from its XOR | dark, length, knock, grain | 3.5 | 44 |
+| AIR 7 | Drops on the chord: ANDed random words, five ringing circles | rain, ring, octave, splash | 4.8 | 92 |
+| AIR 8 | Surf that finds its note: Xenakis' walk, calm or wild | finds it, size, octave, waves | 8.0 | 112 |
+| AIR 9 | Eight bits, eight strings of the chord | pace, ring, octave, turns over | 3.8 | 172 |
+| FX 9 | Flip-flop octave | amount, follows, second octave, dry | 3.5 | 32 |
+| FX 10 | Shifted: up one to three bits and folded, when a register says so | how far, how often, sample rate, amount | 3.3 | 32 |
+| ECHO 9 | One-bit echo: 1.4 seconds in 4 KB | time, repeats, dark, rough | 4.6 | 4140 |
+| ROOM 8 | Shift room: whole numbers, every gain a shift | size, length, dark, width | 4.4 | 7316 |
+
+Points are % of a 2 ms block on the cycle model, on top of the same setting without the part. A voice's strip and filter are in them.
+`lab_told()` and `lab_line()` hand a page the parts' own bits to draw; `-DLAB_NOTAP` leaves them out. `host/stress_tight.py` runs all of
+them at the ends of their faders and in random harbors under the sanitizers: clean. Not yet heard on an SP-1.
 
 ## In a harbor
 

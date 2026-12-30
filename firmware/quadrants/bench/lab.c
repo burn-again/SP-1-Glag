@@ -592,27 +592,34 @@ static void ud_run(float *l, float *r, const float *p)
 #include "strip.h"
 #include "space.h"
 
+#ifdef LAB_TIGHT
+#include "tight.h"
+#define TIGHT(...) __VA_ARGS__
+#else
+#define TIGHT(...)
+#endif
 /* ================================================================ the tables */
 typedef struct { void (*on)(void); void (*run)(const float *); } mrun;
 typedef struct { void (*on)(void); float (*next)(int); void (*run)(const float *); } mnote;
 typedef struct { void (*play)(float, float); void (*run)(const float *); } mvox;
 typedef struct { void (*play)(int, float, int); void (*run)(const float *); } mhit;
 typedef struct { void (*on)(void); void (*run)(float *, float *, const float *); void (*poke)(float); } mfx;
-static const mrun RT[] = {{0, 0}, {0, pl_run}, {0, sl_run}, {ff_on, ff_run}, {sp_on, sp_run}, {st_on, st_run}, {nr_on, nr_run}, {er_on, er_run}, {rr_on, rr_run}, {0, od_run}};
-static const mnote NT[] = {{0}, {0, plain_next}, {0, fly_next}, {cr_on, cr_next}, {0, in_next}, {0, nm_next}, {hb_on, hb_next}, {cq_on, 0, cq_run}, {rp_on, 0, rp_run}, {dn_on, 0, dn_run}, {hk_on, 0, hk_run}, {ld_on, 0, ld_run}, {t3_on, 0, t3_run}, {ow_on, 0, ow_run}, {sr_on, sr_next}};
-static const mvox VT[] = {{0, 0}, {pk_on, pk_run}, {sc_on, sc_run}, {za_on, za_run}, {co_on, co_run}, {th_on, th_run}, {lw_on, lw_run}, {rb_on, rb_run}, {gd_on, gd_run}, {rg_on, rg_run}, {gw_on, gw_run}, {ub_on, ub_run}, {fl_on, fl_run}, {ep_on, ep_run}, {fp_on, fp_run}, {db_on, db_run}, {gs_on, gs_run}, {pw_on, pw_run}, {ny_on, ny_run}, {un_on, un_run}, {cf_on, cf_run}};
-static const mhit HT[] = {{0, 0}, {dr_hit, dr_run}, {sh_hit, sh_run}, {cm_hit, cm_run}, {ic_hit, ic_run}, {kt_hit, kt_run}};
+static const mrun RT[] = {{0, 0}, {0, pl_run}, {0, sl_run}, {ff_on, ff_run}, {sp_on, sp_run}, {st_on, st_run}, {nr_on, nr_run}, {er_on, er_run}, {rr_on, rr_run}, {0, od_run} TIGHT(, {0, ca_run}, {gk_on, gk_run})};
+static const mnote NT[] = {{0}, {0, plain_next}, {0, fly_next}, {cr_on, cr_next}, {0, in_next}, {0, nm_next}, {hb_on, hb_next}, {cq_on, 0, cq_run}, {rp_on, 0, rp_run}, {dn_on, 0, dn_run}, {hk_on, 0, hk_run}, {ld_on, 0, ld_run}, {t3_on, 0, t3_run}, {ow_on, 0, ow_run}, {sr_on, sr_next} TIGHT(, {gn_on, 0, gn_run}, {0, 0, gc_run}, {bj_on, 0, bj_run})};
+static const mvox VT[] = {{0, 0}, {pk_on, pk_run}, {sc_on, sc_run}, {za_on, za_run}, {co_on, co_run}, {th_on, th_run}, {lw_on, lw_run}, {rb_on, rb_run}, {gd_on, gd_run}, {rg_on, rg_run}, {gw_on, gw_run}, {ub_on, ub_run}, {fl_on, fl_run}, {ep_on, ep_run}, {fp_on, fp_run}, {db_on, db_run}, {gs_on, gs_run}, {pw_on, pw_run}, {ny_on, ny_run}, {un_on, un_run}, {cf_on, cf_run} TIGHT(, {ob_on, ob_run}, {rw_on, rw_run})};
+static const mhit HT[] = {{0, 0}, {dr_hit, dr_run}, {sh_hit, sh_run}, {cm_hit, cm_run}, {ic_hit, ic_run}, {kt_hit, kt_run} TIGHT(, {tk_hit, tk_run})};
 static const mrun AT[] = {{0, 0}, {0, bu_run}, {0, ck_run}, {0, sk_run}, {0, ds_run}, {po_on, po_run},
 #ifdef LAB_RAIN
 	{0, ra_run},
 #endif
+	TIGHT({0, wr_run}, {0, gt_run}, {0, rh_run})
 };
-static const mfx XT[] = {{0, 0, 0}, {0, xo_run, 0}, {ws_on, ws_run, 0}, {0, wk_run, 0}, {0, cx_run, cx_poke}, {0, ud_run, 0}, {0, bf_run, 0}, {rf_on, rf_run, 0}, {0, sg_run, 0}};
+static const mfx XT[] = {{0, 0, 0}, {0, xo_run, 0}, {ws_on, ws_run, 0}, {0, wk_run, 0}, {0, cx_run, cx_poke}, {0, ud_run, 0}, {0, bf_run, 0}, {rf_on, rf_run, 0}, {0, sg_run, 0} TIGHT(, {0, oc_run, 0}, {0, sf_run, 0})};
 #define CNT(a) ((int)(sizeof a / sizeof a[0]))
-static const int COUNT[SLOTS] = {CNT(RT), CNT(NT), CNT(VT), CNT(HT), CNT(AT), CNT(XT), CNT(VT), 9, 8};
+static const int COUNT[SLOTS] = {CNT(RT), CNT(NT), CNT(VT), CNT(HT), CNT(AT), CNT(XT), CNT(VT), 9 TIGHT(+ 1), 8 TIGHT(+ 1)};
 int lab_ram(int s, int m)
 {
-	static const int RB[SLOTS][21] = {{0, 4, 4, sizeof ff, sizeof sp, sizeof st, sizeof nr, sizeof er, sizeof rr, 4}, {0, 4, 4, sizeof cr, 4, 4, sizeof hb, sizeof cq + sizeof ln, sizeof rp_, sizeof dn_, sizeof hk + sizeof ln, sizeof ld + sizeof ln, sizeof tr3, sizeof ow, sizeof sr}, {0, sizeof pk, sizeof sc, sizeof za + sizeof zf, sizeof co, sizeof th, sizeof lw + 32, sizeof rb_, sizeof gd, sizeof rg, sizeof gw, sizeof ub, sizeof fl_, sizeof ep, sizeof fp_, sizeof db_ + sizeof dbw, sizeof gs_, sizeof pw_, sizeof ny_ + sizeof nyb, sizeof un_, sizeof cf_ + sizeof cfg}, {0, sizeof dr, sizeof gr + sizeof sw, sizeof cap + sizeof cm + 32, sizeof ic, sizeof DV + sizeof string_ + sizeof dline}, {0, sizeof bu, sizeof ck, sizeof sk + sizeof dw, sizeof ds, sizeof po}, {0, sizeof tape + 32, sizeof ws, sizeof tape + sizeof wk, sizeof cx, sizeof ud, sizeof bf, sizeof rf_, sizeof sg}, {0}, {0, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb}, {0, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm}};
+	static const int RB[SLOTS][24] = {{0, 4, 4, sizeof ff, sizeof sp, sizeof st, sizeof nr, sizeof er, sizeof rr, 4 TIGHT(, sizeof ca, sizeof gk)}, {0, 4, 4, sizeof cr, 4, 4, sizeof hb, sizeof cq + sizeof ln, sizeof rp_, sizeof dn_, sizeof hk + sizeof ln, sizeof ld + sizeof ln, sizeof tr3, sizeof ow, sizeof sr TIGHT(, sizeof gn, 0, sizeof bj)}, {0, sizeof pk, sizeof sc, sizeof za + sizeof zf, sizeof co, sizeof th, sizeof lw + 32, sizeof rb_, sizeof gd, sizeof rg, sizeof gw, sizeof ub, sizeof fl_, sizeof ep, sizeof fp_, sizeof db_ + sizeof dbw, sizeof gs_, sizeof pw_, sizeof ny_ + sizeof nyb, sizeof un_, sizeof cf_ + sizeof cfg TIGHT(, sizeof ob + sizeof obz, sizeof rw + sizeof rwz + 4)}, {0, sizeof dr, sizeof gr + sizeof sw, sizeof cap + sizeof cm + 32, sizeof ic, sizeof DV + sizeof string_ + sizeof dline TIGHT(, sizeof tk)}, {0, sizeof bu, sizeof ck, sizeof sk + sizeof dw, sizeof ds, sizeof po TIGHT(, 32, sizeof wr, sizeof gt, sizeof rh)}, {0, sizeof tape + 32, sizeof ws, sizeof tape + sizeof wk, sizeof cx, sizeof ud, sizeof bf, sizeof rf_, sizeof sg TIGHT(, sizeof oc_, sizeof sf)}, {0}, {0, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb, sizeof eb TIGHT(, sizeof oe + sizeof oq)}, {0, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm, sizeof rm TIGHT(, 2 * 3648 + sizeof xr)}};
 	return s == ANS ? RB[VOX][m] : RB[s][m];
 }
 #include "rigs.h"
@@ -652,6 +659,7 @@ void lab_strike(int lane) { const int h = hush, t = rot; hush = rot = 0; if (lan
 static u32 pew; static float elp, epl, epr, rpl, rpr; static int rp[4]; static float rl[4]; static float dcx[2], dcy[2], lim_e, lim_g = 1, dryenv, sendE, sendR, dip = 1;
 static void clear(void)
 {
+	TIGHT(tight_clear();)
 	lim_e = 0; lim_g = 1; ZERO(BU);
 #ifdef LAB_RAIN
 	ZERO(ra); ra.w = 0.5f;
@@ -681,15 +689,15 @@ static void aim(void)
 	LEAN(VOX, 0, by[0]); LEAN(NOTE, 0, 0.5f * by[0]); LEAN(NOTE, 1, 0.4f * by[0]); LEAN(RHY, 0, by[1]); LEAN(HIT, 0, G.mod[HIT] == 5 ? 0 : 0.7f * by[1]); LEAN(HIT, 3, 0.5f * by[3]); LEAN(AIR, 0, by[2]); LEAN(AIR, 1, 0.5f * by[2]); LEAN(NOTE, 2, 0.35f * by[2]); LEAN(VOX, 1, 0.4f * by[3]); LEAN(ECHO, 1, 0.35f * by[3]); LEAN(ROOM, 1, 0.3f * by[3]);
 	switch (G.mod[FX]) { case 1: LEAN(FX, 1, 0.75f * by[3]); T_[FX][2] *= in[3]; break; case 3: LEAN(FX, 0, 0.5f * by[3]); LEAN(FX, 1, 0.95f * by[3]); break; case 5: LEAN(FX, 0, by[3]); LEAN(FX, 1, 0.8f * by[3]); break; case 2: LEAN(FX, 0, by[3]); LEAN(FX, 1, by[3]); break; case 0: { const float x = 1 + 1.9f * by[3]; if (life_on()) LIFEX = cl(x < 1 ? (x - 0.24f) * 1.316f : x, 0, 2); else SPACE = cl(x, 0.05f, 2.2f); break; } case 8: LEAN(FX, 0, by[3]); LEAN(FX, 2, 0.6f * by[3]); break; default: LEAN(FX, 0, by[3]); LEAN(FX, 1, 0.6f * by[3]); }
 }
-static void deals(void) { for (int s = 0; s < SLOTS; s++) var[s] = G.dv[s] + 3; if (MIXED) { if (rock > 0) var[RHY] = var[HIT] = var[VOX] = var[NOTE] = rock + 3; if (rock < 0) var[AIR] = rock + 3; } else { var[(int)G.star] = rock + 3; if (G.star >= ECHO || (G.star == VOX && !((1 << G.mod[VOX]) & 0x8837C))) var[NOTE] = var[RHY] = rock + 3; } }      /* (a voice with no versions of its own gets another tune to play; so do the echoes and rooms) */
+static void deals(void) { for (int s = 0; s < SLOTS; s++) var[s] = G.dv[s] + 3; if (MIXED) { if (rock > 0) var[RHY] = var[HIT] = var[VOX] = var[NOTE] = rock + 3; if (rock < 0) var[AIR] = rock + 3; } else { var[(int)G.star] = rock + 3; if (G.star >= ECHO || (G.star == VOX && !((1 << G.mod[VOX]) & (0x8837C TIGHT(| 0x600000))))) var[NOTE] = var[RHY] = rock + 3; } }      /* (a voice with no versions of its own gets another tune to play; so do the echoes and rooms) */
 static void levels(int s) { const int m = G.mod[s]; if (s == VOX) G.lv = LVV[m]; if (s == ANS) G.l2 = LVV[m] * 0.8f; if (s == HIT) G.lh = LVH[m]; if (s == AIR) G.la = LVA[m]; }
 static void pick(int s, int m)
 {
-	static const unsigned char HM[10] = {0, 7, 15, 9, 15, 13, 13, 7, 15, 15}, NM[10] = {0, 16, 2, 2, 3, 2, 3, 8, 3, 2};
+	static const unsigned char HM[12] = {0, 7, 15, 9, 15, 13, 13, 7, 15, 15, 15, 7}, NM[12] = {0, 16, 2, 2, 3, 2, 3, 8, 3, 2, 2, 2};
 	if (m < 0 || m >= COUNT[s]) m = 0; if (s == VOX && m == G.mod[ANS]) G.mod[ANS] = 0; if (s == ANS && m == G.mod[VOX]) m = 0;
 	G.mod[s] = m; G.dv[s] = (signed char)(!MIXED && s == G.star ? rock : 0); if (s == RHY) { G.hmask = HM[m]; G.nmask = NM[m]; if (!G.mod[HIT]) G.hmask = 0; } if (s == HIT && !G.hmask) G.hmask = HM[(int)G.mod[RHY]]; if (s == FX) G.gain = G.gain > 1.3f ? 1.3f : G.gain;
 	levels(s); for (int k = 0; k < 4; k++) G.p[s][k] = DEF[s == ANS ? VOX : s][m][k]; if (!MIXED && s == G.star) for (int k = 0; k < 4; k++) fad[k] = G.p[s][k];
-	if (s == VOX || s == ANS) { renew = 1; for (int k = 0; k < 5; k++) G.ev[s == ANS][k] = ED[m][k]; } if (s == NOTE) nidx = 0; if (NT[(int)G.mod[NOTE]].next && !G.nmask) G.nmask = NM[(int)G.mod[RHY]]; if (s == ROOM) room_on(m); if (s == ECHO) { ZERO(ec); ec.g = ec.gt = 1; }
+	if (s == VOX || s == ANS) { renew = 1; for (int k = 0; k < 5; k++) G.ev[s == ANS][k] = ED[m][k]; } if (s == NOTE) nidx = 0; if (NT[(int)G.mod[NOTE]].next && !G.nmask) G.nmask = NM[(int)G.mod[RHY]]; if (s == ROOM) room_on(m); if (s == ECHO) { ZERO(ec); ec.g = ec.gt = 1; TIGHT(oe_on();) }
 	deals(); aim(); for (int k = 0; k < 4; k++) P[s][k] = T_[s][k]; starts(s);
 }
 void lab_load(int id)
@@ -770,12 +778,15 @@ void lab_block(float *l, float *r)
 	const float *pe = P[ECHO], *pr_ = P[ROOM]; float ol[N], or_[N];
 	MARK(ECHO, 1);
 	if (G.mod[ECHO] == 1) { float want = stepms * ESTEP[(int)(pe[0] * 7.99f)] * 0.001f * SR; while (want > EB - 100) want *= 0.5f; if (want < 2000) want = 2000; const u32 ed = (u32)want; const float fb = pe[1] * 0.98f, dk = cl(0.91f - 0.9f * pe[2], 0.09f, 1), wd = pe[3]; for (int i = 0; i < N; i++) { const float e = eb[(ew - ed) & (EB - 1)] * (1 / 26000.0f); elp += (e - elp) * dk; eb[ew++ & (EB - 1)] = (int16_t)(soft(se1[i] * G.echo * SPACE + elp * fb) * 26000); ol[i] = elp * 0.75f; or_[i] = elp * mix(0.75f, 0.45f, wd); } }
+#ifdef LAB_TIGHT
+	else if (G.mod[ECHO] == 9) oe_run(se1, ol, or_, pe, G.echo * SPACE);
+#endif
 	else if (G.mod[ECHO]) { float in[NH], a[NH], b[NH]; for (int i = 0; i < NH; i++) in[i] = (se1[2 * i] + se1[2 * i + 1]) * 0.5f * G.echo * SPACE; echo12(in, a, b, pe, dryenv); for (int i = 0; i < NH; i++) { ol[2 * i] = (epl + a[i]) * 0.5f; ol[2 * i + 1] = epl = a[i]; or_[2 * i] = (epr + b[i]) * 0.5f; or_[2 * i + 1] = epr = b[i]; } }
 	else for (int i = 0; i < N; i++) ol[i] = or_[i] = 0;
 	MARK(ECHO, 0); MARK(ROOM, 1);
 	if (G.mod[ROOM] == 1) { static const short RD[4] = {1103, 1327, 1559, 1801}; int len[4]; for (int k = 0; k < 4; k++) len[k] = (int)(RD[k] * (0.28f + 0.72f * cl(pr_[0] * 1.0f, 0, 1))); const float fb = 0.60f + 0.37f * pr_[1], dk = 0.90f - 0.8f * pr_[2], wd = pr_[3] * 1.6f;
 		for (int i = 0; i < N; i++) { float x[4], s = 0; for (int k = 0; k < 4; k++) { if (rp[k] >= len[k]) rp[k] = 0; x[k] = rv[k][rp[k]]; rl[k] += (x[k] - rl[k]) * dk; s += rl[k]; } s *= 0.5f; const float ri = (sr1[i] + (ol[i] + or_[i]) * 0.37f) * G.room * SPACE * 0.5f; for (int k = 0; k < 4; k++) { rv[k][rp[k]] = ri + (rl[k] - s) * fb; rp[k]++; } const float a = rl[0] - rl[2], b = rl[1] - rl[3], m = (a + b) * 0.5f; ol[i] += mix(m, a, wd) * 0.8f; or_[i] += mix(m, b, wd) * 0.8f; } }
-	else if (G.mod[ROOM]) { float in[NH], a[NH], b[NH]; for (int i = 0; i < NH; i++) in[i] = (sr1[2 * i] + sr1[2 * i + 1] + (ol[2 * i] + or_[2 * i + 1]) * 0.7f) * 0.25f * G.room * SPACE; room12(in, a, b, pr_, dryenv); for (int i = 0; i < NH; i++) { ol[2 * i] += (rpl + a[i]) * 0.5f; ol[2 * i + 1] += rpl = a[i]; or_[2 * i] += (rpr + b[i]) * 0.5f; or_[2 * i + 1] += rpr = b[i]; } }
+	else if (G.mod[ROOM]) { float in[NH], a[NH], b[NH]; for (int i = 0; i < NH; i++) in[i] = (sr1[2 * i] + sr1[2 * i + 1] + (ol[2 * i] + or_[2 * i + 1]) * 0.7f) * 0.25f * G.room * SPACE; if (G.mod[ROOM] == 8) { TIGHT(xr_run(in, a, b, pr_);) } else room12(in, a, b, pr_, dryenv); for (int i = 0; i < NH; i++) { ol[2 * i] += (rpl + a[i]) * 0.5f; ol[2 * i + 1] += rpl = a[i]; or_[2 * i] += (rpr + b[i]) * 0.5f; or_[2 * i + 1] += rpr = b[i]; } }
 	MARK(ROOM, 0);
 	if (alive && !LAB_PLAIN && lives(4)) { for (int i = 0; i < N; i++) { l[i] += ol[i]; r[i] += or_[i]; ol[i] = or_[i] = 0; } MARK(23, 1); live(4, l, r); MARK(23, 0); }
 	float pk2 = 0; if (gsm < 0.01f) gsm = G.gain; const float gdl = (G.gain - gsm) * 0.05f / N; for (int i = 0; i < N; i++) { gsm += gdl; const float a = l[i] + ol[i], b = r[i] + or_[i]; dcy[0] = a - dcx[0] + 0.996f * dcy[0]; dcx[0] = a; dcy[1] = b - dcx[1] + 0.996f * dcy[1]; dcx[1] = b; l[i] = dcy[0] * gsm; r[i] = dcy[1] * gsm; const float q = ab(l[i]) + ab(r[i]); if (q > pk2) pk2 = q; }
