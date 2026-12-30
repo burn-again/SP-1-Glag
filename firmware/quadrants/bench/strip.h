@@ -5,7 +5,7 @@ enum { K_LEV, K_LOW, K_BRI, K_AMT, K_COL, K_ECHO, K_ROOM, K_A, K_B, NK };
 static float SS[4][NK], ST_[4][NK];
 static struct { svs lo[2], hi[2]; float d[2], hc, hold[2], l1[2], env, gate, tide, ph, ph2, pa, pb, dac, dcs, vca, vt; u32 rp, reg; svs f[2]; int quiet; } str_[4];
 static int16_t sdl[4][1024]; static int sdw, bri_[4];                /* bri_: a drum moves its brightness, so the filter stays in */
-static void strip(int b, float *l, float *r)
+HOT static void strip(int b, float *l, float *r)
 {
 	const float *s = SS[b]; const int kind = G.ck[b]; float *c[2] = {l, r};
 	float pk = 0; for (int i = 0; i < N; i += 3) { const float a = ab(l[i]) + ab(r[i]); if (a > pk) pk = a; }

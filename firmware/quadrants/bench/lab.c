@@ -19,7 +19,7 @@ static inline u32 tu(float x) { return (u32)(int32_t)(x * 1073741824.0f) * 4u; }
 static inline float cl(float x, float a, float b) { return x < a ? a : x > b ? b : x; }
 static inline float ab(float x) { return x < 0 ? -x : x; }
 static inline float mix(float a, float b, float t) { return a + (b - a) * t; }
-static float ex2(float x) { x = cl(x, -30, 30); int i = (int)x; if (x < i) i--; const float f = x - i; union { u32 u; float f; } v; v.u = (u32)(i + 127) << 23; return v.f * (1 + f * (0.695976f + f * (0.224941f + f * 0.079083f))); }
+HOT static float ex2(float x) { x = cl(x, -30, 30); int i = (int)x; if (x < i) i--; const float f = x - i; union { u32 u; float f; } v; v.u = (u32)(i + 127) << 23; return v.f * (1 + f * (0.695976f + f * (0.224941f + f * 0.079083f))); }
 static float mtof(float m) { return 440.0f * ex2((m - 69) * (1.0f / 12)); }
 static inline u32 inc_hz(float f) { return (u32)(int32_t)(f * 178956.97f); }
 static float decay_k(float sec) { return ex2(-9.966f / (sec * SR)); }        /* to -60 dB */
@@ -28,8 +28,12 @@ typedef struct { float a, b; } svs;
 typedef struct { float a1, a2, a3, k; } svc;
 static void sv_set(svc *c, float f, float q) { const float x = 3.14159265f * cl(f, 15, 9000) / SR, x2 = x * x, g = x * (1 + x2 * (0.3333f + x2 * 0.1333f)); c->k = q; c->a1 = 1 / (1 + g * (g + q)); c->a2 = g * c->a1; c->a3 = g * c->a2; }
 static inline float sv_lp(svs *s, const svc *c, float x, float *bp) { const float v3 = x - s->b, v1 = c->a1 * s->a + c->a2 * v3, v2 = s->b + c->a2 * s->a + c->a3 * v3; s->a = 2 * v1 - s->a; s->b = 2 * v2 - s->b; if (bp) *bp = v1; return v2; }
+#ifndef LAB_LIBC                                                /* (LAB_LIBC: someone else brings these) */
 void *memset(void *d, int c, __SIZE_TYPE__ n) { unsigned char *p = d; while (n--) *p++ = (unsigned char)c; return d; }
 void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) { unsigned char *p = d; const unsigned char *q = s; while (n--) *p++ = *q++; return d; }
+#else
+#include <string.h>
+#endif
 #define ZERO(x) memset(&(x), 0, sizeof(x))
 
 /* ---------------------------------------------------------------- the bench */
@@ -497,7 +501,9 @@ static void po_run(const float *p)
 }
 
 /* ================================================================ FX */
+#ifndef TB                                                       /* (a firmware that never plays the parts that use it makes it 16) */
 #define TB 16384
+#endif
 static int16_t tape[TB]; static u32 tw_; static float xs[8];
 static inline float tr(u32 i) { return tape[i & (TB - 1)] * (1.0f / 26000); }
 static inline void tput(u32 i, float x) { tape[i & (TB - 1)] = (int16_t)(soft(x) * 26000); }
@@ -511,7 +517,9 @@ static void xo_run(float *l, float *r, const float *p)
 	for (int i = 0; i < N; i++) { const u32 n = tw_++; const u32 at = kind == 4 ? n & ~M : (n ^ M) - D; const u32 q = kind == 4 ? n & ((1u << (b - 1)) - 1) : n & (bl - 1), lim = kind == 4 ? 1u << (b - 1) : bl; const u32 dd = q < lim - q ? q : lim - q; const float in = (l[i] + r[i]) * 0.5f, x = tr(at) * (dd < W ? dd * iw : 1); xs[0] += (x - xs[0]) * 0.55f; tput(n, in + xs[0] * fb); l[i] += (xs[0] * 1.25f - l[i]) * wet; r[i] += (xs[0] * 1.25f - r[i]) * wet; }
 }
 /* wavesets (Wishart): cut where the wave crosses zero; say each piece again, leave some out, or put a sine in its place */
+#ifndef WS                                                       /* (a firmware that never plays the parts that use it makes it 16) */
 #define WS 1500
+#endif
 static struct { int16_t b[3][WS]; int rec, ply, rdy, n, len[3], rep, reps, omit; float pk[3], last, pkp, s, pos; } ws;
 static void ws_on(void) { ZERO(ws); ws.ply = 1; ws.rdy = -1; ws.rec = 0; ws.len[1] = 100; }
 static void ws_run(float *l, float *r, const float *p)
@@ -738,7 +746,7 @@ void lab_block(float *l, float *r)
 		for (int i = 0; i < N; i++) { float x[4], s = 0; for (int k = 0; k < 4; k++) { if (rp[k] >= len[k]) rp[k] = 0; x[k] = rv[k][rp[k]]; rl[k] += (x[k] - rl[k]) * dk; s += rl[k]; } s *= 0.5f; const float ri = (sr1[i] + (ol[i] + or_[i]) * 0.37f) * G.room * SPACE * 0.5f; for (int k = 0; k < 4; k++) { rv[k][rp[k]] = ri + (rl[k] - s) * fb; rp[k]++; } const float a = rl[0] - rl[2], b = rl[1] - rl[3], m = (a + b) * 0.5f; ol[i] += mix(m, a, wd) * 0.8f; or_[i] += mix(m, b, wd) * 0.8f; } }
 	else if (G.mod[ROOM]) { float in[NH], a[NH], b[NH]; for (int i = 0; i < NH; i++) in[i] = (sr1[2 * i] + sr1[2 * i + 1] + (ol[2 * i] + or_[2 * i + 1]) * 0.7f) * 0.25f * G.room * SPACE; room12(in, a, b, pr_, dryenv); for (int i = 0; i < NH; i++) { ol[2 * i] += (rpl + a[i]) * 0.5f; ol[2 * i + 1] += rpl = a[i]; or_[2 * i] += (rpr + b[i]) * 0.5f; or_[2 * i + 1] += rpr = b[i]; } }
 	MARK(ROOM, 0);
-	if (alive && lives(4)) { for (int i = 0; i < N; i++) { l[i] += ol[i]; r[i] += or_[i]; ol[i] = or_[i] = 0; } MARK(23, 1); live(4, l, r); MARK(23, 0); }
+	if (alive && !LAB_PLAIN && lives(4)) { for (int i = 0; i < N; i++) { l[i] += ol[i]; r[i] += or_[i]; ol[i] = or_[i] = 0; } MARK(23, 1); live(4, l, r); MARK(23, 0); }
 	float pk2 = 0; if (gsm < 0.01f) gsm = G.gain; const float gdl = (G.gain - gsm) * 0.05f / N; for (int i = 0; i < N; i++) { gsm += gdl; const float a = l[i] + ol[i], b = r[i] + or_[i]; dcy[0] = a - dcx[0] + 0.996f * dcy[0]; dcx[0] = a; dcy[1] = b - dcx[1] + 0.996f * dcy[1]; dcx[1] = b; l[i] = dcy[0] * gsm; r[i] = dcy[1] * gsm; const float q = ab(l[i]) + ab(r[i]); if (q > pk2) pk2 = q; }
 	lim_e = pk2 > lim_e ? pk2 : lim_e * 0.996f; const float t = lim_e > 1.0f ? 1.0f / lim_e : 1; for (int i = 0; i < N; i++) { lim_g += (t - lim_g) * 0.02f; l[i] = soft(l[i] * lim_g); r[i] = soft(r[i] * lim_g); }
 	if (mfn) moved(); if (npend) lab_apply();

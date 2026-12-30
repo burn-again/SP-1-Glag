@@ -3,6 +3,10 @@
  * for the whole mix one filter, one distortion and four cords. A cord takes an oscillator, a loudness, a velocity, a pitch or a
  * silence to a filter, a distortion or a level. Levels are taken after the filter, so a cord from a sound to itself is a loop.
  * B: 0 the voice, 1 its answer, 2 the drums, 3 the air (one channel each, put back where they stood), 4 everything (two). */
+#ifndef LAB_MONO                                                /* (a firmware's: true while one small speaker plays, and the sum's filter need not be worked out twice) */
+#define LAB_MONO 0
+#define LAB_PLAIN 0                                             /* (and this: true when the chip can't keep up, and the sum's filter is left out) */
+#endif
 enum { LB = 5, L_FT = 0, L_CUT, L_RES, L_COL, L_DT, L_AMT, L_DCOL, L_ORD, L_CORD, NL = 20 };
 enum { D_CUT, D_RES, D_COL, D_AMT, D_DCOL, D_LEV, ND };
 enum { NFT = 10, NDT = 8, NLF = 12, NSRC = 13 };
@@ -134,7 +138,7 @@ static void filter_(int b, int ch, int t, float *x, float o0, float o1)
 	}
 }
 /* the bass stays as it is: everything under about 130 Hz goes round the distortion */
-static void dirt_(int b, int ch, int t, float *x, const float *other)
+HOT static void dirt_(int b, int ch, int t, float *x, const float *other)
 {
 	chan *c = &LV_[b].c[ch]; const float am = LV_[b].amt, col = LV_[b].dc, e1 = LV_[b].env < 0.02f ? 0.02f : LV_[b].env, ie = 1 / e1; float lw = c->lw, h[N], *y = h; for (int i = 0; i < N; i++) { lw += (x[i] - lw) * 0.034f; h[i] = x[i] - lw; x[i] = lw; } c->lw = lw;
 	switch (t) {
@@ -171,10 +175,10 @@ static void live(int b, float *l, float *r)
 	if (el + er > 1e-4f) GO(bal, er / (el + er), 0.12f);
 	/* in here everything is as loud as the loudest it has been, so loud and soft mean the same for every sound */
 	const float t0 = LV_[b].top, t1 = pk > t0 ? t0 + (pk - t0) * 0.6f : (t0 * 0.9996f > 0.02f ? t0 * 0.9996f : 0.02f), i0 = 1 / t0, i1 = 1 / t1; LV_[b].top = t1; const float pn = cl(pk * i1, 0, 1.5f); GO(env, pn, pn > LV_[b].env ? 0.7f : 0.03f);
-	float A[2][N]; const int chn_ = b == 4 ? 2 : 1; float in = i0; const float di = (i1 - i0) * (4.0f / N);
-	if (b == 4) for (int i = 0; i < N; i += 4) { in += di; for (int j = i; j < i + 4; j++) { A[0][j] = l[j] * in; A[1][j] = r[j] * in; } }
+	float A[2][N]; const int chn_ = b == 4 && !LAB_MONO ? 2 : 1; float in = i0; const float di = (i1 - i0) * (4.0f / N);
+	if (chn_ == 2) for (int i = 0; i < N; i += 4) { in += di; for (int j = i; j < i + 4; j++) { A[0][j] = l[j] * in; A[1][j] = r[j] * in; } }
 	else for (int i = 0; i < N; i += 4) { in += di; const float h = in * 0.5f; A[0][i] = (l[i] + r[i]) * h; A[0][i + 1] = (l[i + 1] + r[i + 1]) * h; A[0][i + 2] = (l[i + 2] + r[i + 2]) * h; A[0][i + 3] = (l[i + 3] + r[i + 3]) * h; }
-	float oth[N]; if (dt == 3) { if (b == 4) memcpy(oth, A[1], sizeof oth); else { const int w = b == 0 ? (G.mod[ANS] ? 1 : 2) : 0; const float g = 1 / RTOP[w]; if (RTOP[w] > 0.021f) for (int i = 0; i < N; i++) oth[i] = (w == 0 && b ? raw_[i] : (BU[w][0][i] + BU[w][1][i]) * 0.5f) * g; else { static u32 op; const u32 ic = inc_hz(mtof(G.root)); for (int i = 0; i < N; i++) { op += ic; oth[i] = sin_u(op) * LV_[b].env; } } } }
+	float oth[N]; if (dt == 3) { if (b == 4) memcpy(oth, chn_ == 2 ? A[1] : r, sizeof oth); else { const int w = b == 0 ? (G.mod[ANS] ? 1 : 2) : 0; const float g = 1 / RTOP[w]; if (RTOP[w] > 0.021f) for (int i = 0; i < N; i++) oth[i] = (w == 0 && b ? raw_[i] : (BU[w][0][i] + BU[w][1][i]) * 0.5f) * g; else { static u32 op; const u32 ic = inc_hz(mtof(G.root)); for (int i = 0; i < N; i++) { op += ic; oth[i] = sin_u(op) * LV_[b].env; } } } }
 	const float px = pn;
 	for (int ch = 0; ch < chn_; ch++) {
 		float *x = A[ch];
@@ -186,7 +190,7 @@ static void live(int b, float *l, float *r)
 	/* a filter may whistle, but never louder than what went in; the narrow ones are helped up */
 	static const float UP[NFT] = {1, 1.1f, 1.1f, 1.2f, 1.3f, 1.7f, 1.2f, 1.5f, 3, 9}; float py = 0; for (int i = 1; i < N; i += 4) { const float a = ab(A[0][i]); if (a > py) py = a; } if (px > 0.12f) { GO(envo, py / px, 0.02f); } float gt = cl(0.95f / (LV_[b].envo + 0.02f), 0.15f, UP[ft]);
 	const float g0 = LV_[b].mk; float g1 = g0 + (gt - g0) * 0.04f; if (py * g1 > 1.15f) g1 = 1.15f / py; const float l0 = LV_[b].lev, l1 = l0 + (lev_ - l0) * 0.35f; LV_[b].mk = g1; LV_[b].lev = l1; float g = g0 * l0 * t0; const float dg = (g1 * l1 * t1 - g) * (4.0f / N), gl = 2 * (1 - LV_[b].bal), gr = 2 * LV_[b].bal;
-	if (b == 4) for (int i = 0; i < N; i += 4) { g += dg; for (int j = i; j < i + 4; j++) { l[j] = A[0][j] * g; r[j] = A[1][j] * g; } }
+	if (chn_ == 2) for (int i = 0; i < N; i += 4) { g += dg; for (int j = i; j < i + 4; j++) { l[j] = A[0][j] * g; r[j] = A[1][j] * g; } }
 	else for (int i = 0; i < N; i += 4) { g += dg; const float u = g * gl, v = g * gr, *x = A[0] + i; const float a = x[0], d = x[1], e = x[2], f = x[3]; l[i] = a * u; l[i + 1] = d * u; l[i + 2] = e * u; l[i + 3] = f * u; r[i] = a * v; r[i + 1] = d * v; r[i + 2] = e * v; r[i + 3] = f * v; }
 	float *q = HUD + 9 + 6 * b; q[0] = HZ_(o1); if (ft == 4) q[0] = mtof(LV_[b].c[0].ps); if (ft == 6) q[0] = mtof(LV_[b].note); if (ft == 7) q[0] = HZ_(0.2f + 6.9f * LV_[b].c[0].s[2]); q[1] = LV_[b].res; q[2] = LV_[b].col; q[3] = LV_[b].amt; q[4] = LV_[b].dc; q[5] = l1;
 }

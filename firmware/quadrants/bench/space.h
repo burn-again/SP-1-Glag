@@ -47,7 +47,7 @@ static inline int16_t q16(float x) { int v = (int)(x * 20000); return (int16_t)(
 static inline float al_(dline_ *d, float x, float g) { int16_t *b = rm.i + d->at; const float y = b[d->n] * (1 / 20000.0f), v = x + y * g; b[d->n] = (int16_t)(cl(v, -1.6f, 1.6f) * 20000); if (++d->n >= d->len) d->n = 0; return y - v * g; }
 static const struct { short pre, a[6], l[4]; float gain; } RM[8] = {{0}, {0}, {2000, {142, 379, 107, 277, 0, 0}, {1777, 2137, 2557, 2999}, 1.15f}, {1400, {113, 251, 89, 199, 0, 0}, {761, 941, 1103, 1327}, 0.95f}, {1200, {142, 379, 107, 277, 0, 0}, {1693, 2053, 2381, 2749}, 0.85f}, {400, {613, 797, 1021, 1291, 1559, 1823}, {1423, 1601, 1867, 2131}, 1.2f}, {60, {0}, {1187, 1427, 0, 0}, 0.8f}, {13000, {97, 211, 0, 0, 0, 0}, {0}, 1.0f}};
 static void room_on(int k) { ZERO(rm); ZERO(ro); ro.kind = k; if (k < 2) return; int at = 0, q = 0; const int len[11] = {RM[k].pre, RM[k].a[0], RM[k].a[1], RM[k].a[2], RM[k].a[3], RM[k].a[4], RM[k].a[5], RM[k].l[0], RM[k].l[1], RM[k].l[2], RM[k].l[3]}; for (q = 0; q < 11; q++) { ro.d[q].at = at; ro.d[q].len = len[q]; at += len[q]; } }
-static void room12(const float *in, float *l, float *r, const float *p, float dry)
+HOT static void room12(const float *in, float *l, float *r, const float *p, float dry)
 {
 	const int k = ro.kind; const float size = 0.35f + 0.65f * p[0], T = 0.25f * ex2(p[1] * 5.3f), dk = 0.95f - 0.80f * p[2], la = p[3];
 	ro.wb += DT * 0.6f; if (ro.wb > 1) ro.wb -= 1; int len[4]; float g[4]; for (int j = 0; j < 4; j++) { len[j] = (int)(RM[k].l[j] * size); g[j] = ex2(-9.966f * len[j] / (12000 * T)); }

@@ -1,8 +1,8 @@
 # The sound bench
 
 Small sounds for the SP-1 and everything needed to shape them, in C: no malloc, no libm, float, 24 kHz, blocks of 48 frames
-(2 ms). Nine places in a harbor (RHY, NOTE, VOX, ANS, HIT, AIR, FX, ECHO, ROOM), each filled by any one of its parts. Not in any
-firmware yet.
+(2 ms). Nine places in a harbor (RHY, NOTE, VOX, ANS, HIT, AIR, FX, ECHO, ROOM), each filled by any one of its parts. `device/` is a
+test firmware that plays ten settings starred on the page.
 
 - `lab.h`: how to drive it. Every setting has a number and goes through `lab_set` and `lab_get`.
 - `lab.c`: the first 27 parts, and the bench that joins one of each kind. It includes the rest:
