@@ -705,7 +705,7 @@ All of it is off unless the options are defined, and the Living LFO's Glag compi
 before.
 
 Firmware: 504 KB of flash (57%), 249,708 of 262,144 B of RAM (95%); the tour's, 508 KB and 250,860 B. With side C, the crossings and
-the tour of open water: 698 KB (78%) and 257,132 B (98%).
+the tour of open water: 699 KB (78%) and 257,132 B (98%).
 
 ## Files
 
