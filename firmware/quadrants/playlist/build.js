@@ -1,7 +1,7 @@
 // node build.js: site/index.html, app.js, qt1.js (names, pieces, the Harbor tuner's code reader), engines.js (the C code as WebAssembly and the worklet)
 const fs=require('fs'),S=process.env.WORK+'/',R=f=>fs.readFileSync(f),src=R(S+'fw/quadrants/web/tuner_page.html','utf8').toString(),line=n=>{const i=src.indexOf('\nconst '+n);if(i<0)throw n;return src.slice(i+1,src.indexOf('\n',i+1))},until=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);if(i<0||j<0)throw a;return src.slice(i,j+b.length)};
 const FIX={};for(const f of fs.readdirSync(S+'fw/quadrants/web/tuner_fix'))FIX[f.slice(0,-5)]=JSON.parse(R(S+'fw/quadrants/web/tuner_fix/'+f));
-const P=JSON.parse(R('pieces.json')),HN=Object.fromEntries(P.filter(p=>p.k==='A').map(p=>[p.set,p.name]));HN[9]='Doom strums and Bouncing';
+const P=JSON.parse(R('pieces.json')),HN=Object.fromEntries(P.filter(p=>p.k==='A'&&!p.noir).map(p=>[p.set,p.name]));HN[9]='Doom strums and Bouncing';
 /* reading QT1: the Harbor tuner's own tables and its own reader, cut out of its page */
 const parts=`const parts = (s) => { const d = DESC[s & 15]; return d ? d[s > 15 ? 1 : 0].map(([name, type], q) => ({ q, name, type, desc: 1, key: \`ch\${q}(\${name})\` })) : [[0, "arp", "line"], [1, "drums", "drums"], [3, "pad", "chords"], [2, "texture", "tex"]].map(([q, key, type]) => ({ q, type, key })); };`;
 const qt=`/* made by build.js */
@@ -20,7 +20,7 @@ const NAMES = {}; VOICE.forEach((n, i) => { NAMES[n.toLowerCase()] = i; }); AIR.
 const KITNO = {}; for (const k of Object.keys(KIT)) KITNO[KIT[k].toLowerCase()] = +k;
 ${until('function parse(l) {','\n}\n')}
 const HN = ${JSON.stringify(HN)};
-return { any: false, n: 0, tunes: (s) => tunes(s), has: (p) => p.k === "A" && touched(p.set), load(txt) { const ok = String(txt).split(/\\n+/).filter((l) => l.trim()).map(parse).filter(Boolean); E = {}; for (const g of ok) { delete E[g.s]; for (const q of Object.keys(g.out)) if (+q === 5) writeRoom(g.s, g.out[5]); else write(g.s, +q, g.out[q]); } if (ok.length) this.any = true; this.n++; return { n: ok.length, names: ok.map((g) => HN[g.s]), odd: ok.flatMap((g) => g.odd) }; } };
+return { any: false, n: 0, tunes: (s) => tunes(s), has: (p) => p.k === "A" && !p.noir && touched(p.set), load(txt) { const ok = String(txt).split(/\\n+/).filter((l) => l.trim()).map(parse).filter(Boolean); E = {}; for (const g of ok) { delete E[g.s]; for (const q of Object.keys(g.out)) if (+q === 5) writeRoom(g.s, g.out[5]); else write(g.s, +q, g.out[q]); } if (ok.length) this.any = true; this.n++; return { n: ok.length, names: ok.map((g) => HN[g.s]), odd: ok.flatMap((g) => g.odd) }; } };
 })();
 `;
 fs.writeFileSync('site/qt1.js',qt);

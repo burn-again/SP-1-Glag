@@ -19,7 +19,7 @@ class Voice {
     this.m = mods; this.rate = rate; this.e = {}; this.p = null; this.ready = false; this.job = null; this.at = new Float32Array(4); this.L = new Float32Array(128); this.R = new Float32Array(128);
     this.n = Math.round(12 * rate); this.rl = new Float32Array(this.n); this.rr = new Float32Array(this.n); this.hop = Math.round(rate / 20); this.en = new Float32Array(240);
   }
-  begin(p, id, lead) { this.p = p; this.lead = lead || 0; this.id = id; this.ready = false; this.job = this.load(p); }
+  begin(p, id, lead) { this.p = p; this.lead = lead || p.pre || 0; this.id = id; this.ready = false; this.job = this.load(p); }
   /* a slice of the work; true when there is no more */
   work() { if (this.job && this.job.next().done) { this.job = null; this.ready = true; } return this.ready; }
   *load(p) {
@@ -30,6 +30,8 @@ class Voice {
       if (p.tune) e.cmd({ t: "tune", a: p.tune });
       w.qw_init(p.seed); w.qw_lean(1); this.sliders(); w.qw_wake(p.seed); w.qw_rock(p.stop); yield;
       if (p.dark) { for (let i = 0; i < 26; i++) { w.qw_skip(100); yield; } for (let i = 0; i < 1200 && e.st()[84] !== 3; i++) { w.qw_skip(100); yield; } for (let i = 0; i < 3; i++) { w.qw_skip(100); yield; } }
+      /* the way down to noir stays unheard: played, since its band has a clock of its own, a few blocks at a time */
+      if (p.noir && p.stop < 0) for (let i = 0, z = (p.stop === -3 ? 18 : 60) * this.rate / 128; i < z && w.qw_noir() !== 3; i++) { e.run(this.L, this.R); if (i % 8 === 7) yield; }
       w.qw_log_take(); e.g = 0;
     } else if (p.k === "C") {
       if (!this.e.C) { this.e.C = new TCore({ top: 9, l: this.m.l, q: this.m.q, rate: this.rate, vol: 1, first: [] }); yield; }
