@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Harbor playlist</title>
+<meta name="claude:search" content="A playlist player for 41 generated pieces for the SP-1 stem player: 13 from side C, 18 from the Harbor tuner and 10 noise experiments. Rate each piece, sort or drag the list into order, and set 1 to 3 minutes for each. At the end of a piece four virtual sliders move to the next one while an echo, a frozen room, grains or another glue joins them. It also has the seven rocker stops.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7faf7,#0c1a20);--sea:light-dark(#c3e2ea,#14323d);--ink:light-dark(#13242e,#e6ebe4);--soft:light-dark(#43565f,#a9bbbd);--mark:light-dark(#b30f64,#ff7ab8);--onmark:light-dark(#fff,#2b0418);--line:light-dark(#a9bfc4,#33505a);--now:light-dark(#1f7f76,#6fd0c3);--deep:#07161e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding:16px 0 96px;overflow-anchor:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:84px}
+.band{padding-block:clamp(22px,3.4vw,44px);padding-inline:max(4.4vw,16px)}.in{max-width:1180px;margin:auto}
+.sea{background:var(--sea);--line:light-dark(#7fb3c1,#3a6370);--soft:var(--ink)}
+h1{font-size:clamp(31px,4vw,42px);line-height:1.05;margin:0 0 8px;font-weight:800}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.12;margin:0 0 12px;font-weight:800}
+h3{font-size:17px;line-height:1.35;margin:0;font-weight:800}
+p{margin:0 0 12px;max-width:68ch}.note{font-size:15px;line-height:1.45;color:var(--soft)}
+button,select,textarea{font:600 16px/1.25 Overpass,sans-serif;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}button{cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+textarea{display:block;width:100%;min-height:96px;font-weight:400;resize:vertical}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.f{display:flex;flex-wrap:wrap;gap:8px}
+/* the player */
+#main{display:grid;gap:0}
+#deck{display:grid;gap:12px}
+#deck h2{margin:0;font-size:24px}#sub{margin:2px 0 0;min-height:1.45em}
+#bay{position:relative;height:clamp(150px,24vh,210px);border-radius:8px;background:var(--deep);overflow:hidden}
+#water{position:absolute;inset:0;width:100%;height:100%}
+#sls{position:absolute;inset:12px 0;display:grid;grid-template-columns:repeat(4,1fr)}
+.sl{position:relative;touch-action:none;cursor:ns-resize}
+.sl i{position:absolute;left:50%;top:calc((1 - var(--v,0))*100%);width:min(64px,68%);height:20px;margin:-10px 0 0;transform:translateX(-50%);border-radius:5px;background:#f2f6f0;box-shadow:inset 0 -5px 0 #b9c7c4,inset 0 0 0 1px #8ba09f}
+.sl i::after{content:"";position:absolute;inset:7px 14% auto;height:2px;background:#13242e}
+.sl:focus-visible{outline-offset:-3px;border-radius:8px}
+#labs{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:15px;font-weight:600;margin-top:-6px}
+#how{margin:0;min-height:1.45em}#line{height:8px;border-radius:4px;background:var(--line);overflow:hidden}#line i{display:block;height:100%;width:0;background:var(--now)}#deck.x #line i{background:var(--mark)}
+#clock{display:flex;justify-content:space-between;gap:12px;margin:-4px 0 0;max-width:none;font-variant-numeric:tabular-nums}#clock span:last-child{text-align:end}
+#tr{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}#tr button{padding:8px 4px}#go,#bgo{background:var(--mark);color:var(--onmark);border-color:var(--mark);font-weight:800}
+.seg{display:flex}.seg button{flex:1;padding:6px 3px;border-radius:0;margin-inline-start:-1px;font-variant-numeric:tabular-nums}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+.pk{display:grid;gap:5px}.pk>b,.pk>span:first-child{font-weight:600;font-size:15px}.pk select{width:100%}
+#rkh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15px}
+#rkn{margin:0}#rkn:empty{display:none}
+#mine{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+/* stars */
+.st{display:flex;margin-inline-start:-8px}.st button{width:40px;height:44px;padding:0;border:0;background:none;color:var(--soft);display:grid;place-items:center}
+.st svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}.st .on{color:var(--mark)}.st .on svg{fill:currentColor}
+/* the list */
+#tools{display:grid;gap:14px;margin-bottom:14px}#said{min-height:1.45em;margin:0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}#said button{min-height:44px;padding:4px 12px}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:44px minmax(0,1fr) 46px 44px;gap:0 6px;align-items:center;border-bottom:1px solid var(--line);padding:5px 0;background:var(--bg);position:relative}
+li.off .t,li.off .g{opacity:.5}li.now{background:var(--sea)}li.now .t b{color:var(--mark)}
+li.lift{z-index:4;box-shadow:0 6px 20px #0006}ol.drag li:not(.lift){transition:transform .16s}ol.drag{user-select:none;-webkit-user-select:none}
+.g{border:0;background:none;padding:0;touch-action:none;cursor:grab;display:grid;justify-items:center;gap:3px;color:var(--soft);font-variant-numeric:tabular-nums;font-size:15px;height:52px;align-content:center;-webkit-touch-callout:none}
+.g svg{width:20px;height:10px;fill:currentColor}
+.t{grid-column:2/4;border:0;background:none;padding:6px 4px 6px 0;text-align:start;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;border-radius:4px}
+.t b{font-size:18px;font-weight:800;line-height:1.25}.t span{grid-column:1/3;font-weight:400;line-height:1.35;color:var(--soft)}.t svg{grid-column:2;width:34px;height:28px}
+.st.r{grid-column:2}.t span{font-size:14px}.t .bars{grid-row:1;height:22px;align-self:start}.ln{grid-column:3/5;grid-row:2;padding:4px 2px 4px 8px;min-height:44px}.mo{grid-column:4;grid-row:1;padding:0;border:0;background:none;color:var(--soft)}.mo svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mo[aria-expanded=true] svg{transform:rotate(180deg)}
+.d{grid-column:1/5;padding:6px 0 12px 50px;display:grid;gap:10px}.d p{margin:0;font-size:15px;line-height:1.45}.d button{font-size:15px}
+/* the bar on a phone */
+#bar{position:fixed;inset:auto 0 0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px max(4.4vw,16px) calc(8px + env(safe-area-inset-bottom));display:grid;grid-template-columns:74px minmax(0,1fr) 74px;gap:8px}
+#bar button{min-height:52px;padding:5px 8px}#bmid{border:0;background:none;text-align:start;display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 10px;align-items:center}
+#bmid b,#bmid span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#bmid b{font-weight:800}#bmid span{font-weight:400;font-size:14px;color:var(--soft)}#bmid svg{width:34px;height:32px;grid-row:1/3}
+.bars rect{fill:var(--line)}.bars .v{fill:var(--now)}
+#deck.sheet{position:fixed;inset:auto 0 calc(69px + env(safe-area-inset-bottom));z-index:5;background:var(--sea);padding:14px max(4.4vw,16px) 16px;border-top:1px solid var(--line);max-height:calc(100vh - 90px);max-height:calc(100dvh - 90px);overflow-y:auto;overscroll-behavior:contain}
+#close{display:none}.sheet #close{display:block}#head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 34px;margin:0}dt{font-weight:800}dd{margin:0;font-size:16px;line-height:1.45}
+.two{display:grid;gap:30px}
+@media(min-width:620px){#tools{grid-template-columns:repeat(2,minmax(0,1fr))}#tools .w{grid-column:1/-1}li{grid-template-columns:48px minmax(0,1fr) 200px 92px 44px}.t{grid-column:2;grid-row:1}.t span{grid-column:1;font-size:15px}.t .bars{grid-row:1/3;height:28px;align-self:center}.st.r{grid-column:3}.ln{grid-column:4;grid-row:1}.mo{grid-column:5}.d{grid-column:1/6}#deck:not(.sheet){grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px 28px}#deck:not(.sheet) #head,#deck:not(.sheet) #how{grid-column:1/-1}#left,#right{display:grid;gap:12px;align-content:start}}
+@media(max-width:619px){#left,#right{display:contents}}
+@media(min-width:1000px){body{padding-bottom:0}#bar{display:none}#main{grid-template-columns:392px minmax(0,1fr);gap:44px;align-items:start}#hold{position:sticky;background:var(--sea);padding:22px 24px 24px;top:12px}#deck:not(.sheet){grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:1fr 1fr}.wide{padding-block:0 40px}.wide .top{padding:26px 0 24px}#hold{border-radius:10px}}
+@media(max-width:999px){.wide{padding:0}.wide #hold{background:var(--sea);padding:0 max(4.4vw,16px) 24px;--line:light-dark(#7fb3c1,#3a6370);--soft:var(--ink)}.wide #lists{padding:24px max(4.4vw,16px) 34px}.wide .top{background:var(--sea);padding:22px max(4.4vw,16px) 14px}}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="band wide"><div class="in" id="shell">
+<div class="top"><h1>Harbor playlist</h1>
+<p style="margin:0">Your 13 from side C, the Harbor tuner’s 18 and the 10 noise experiments. A piece plays for its time, then the sliders travel to the next one and a glue carries the sound across.</p></div>
+<div id="main">
+<div id="hold"><section id="deck" aria-label="Player">
+ <div id="head"><div><h2 id="name"></h2><p class="note" id="sub"></p></div><button id="close">Close</button></div>
+ <div id="left">
+ <div id="bay"><canvas id="water" aria-hidden="true"></canvas><div id="sls"></div></div>
+ <div id="labs" aria-hidden="true"></div>
+ </div>
+ <div id="right">
+ <div class="pk"><div id="line" role="progressbar" aria-label="How far into the piece" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+ <p id="clock" class="note"><span id="left_"></span><span id="next"></span></p>
+ <div id="tr"><button id="prev">Previous</button><button id="go" disabled>Loading</button><button id="skip">Next</button></div>
+ <div class="pk"><div id="rkh"><b style="font-weight:600">Rocker</b><span>slower to the left, busier to the right</span></div><div class="seg" id="rk" role="group" aria-label="Rocker"></div></div>
+ <p class="note" id="rkn"></p>
+ <div id="mine"><div class="st" id="dst" role="group" aria-label="Rate this piece"></div><button id="home" hidden>Sliders home</button><button id="keepst" hidden></button></div>
+ </div>
+ <p class="note" id="how" aria-live="polite"></p>
+</section></div>
+<div id="lists">
+ <div id="tools">
+  <label class="pk" for="sort"><b>Order</b><select id="sort"></select></label>
+  <label class="pk" for="glue"><b>Glue between pieces</b><select id="glue"></select></label>
+  <div class="pk" role="group" aria-label="Each piece plays"><b>Each piece plays, minutes</b><div class="seg" id="mins"></div></div>
+  <div class="pk" role="group" aria-label="The crossing takes"><b>The crossing takes, seconds</b><div class="seg" id="xs"></div></div>
+  <div class="note w" id="said" aria-live="polite"></div>
+ </div>
+ <p class="note" id="sum" style="margin:0 0 10px"></p>
+ <ol id="list" aria-label="The playlist"></ol>
+ <div class="f" style="margin-top:16px"><button id="shuffle">Shuffle the order</button><button id="copy">Copy the list with ratings</button></div>
+ <p class="note" id="where" style="margin:12px 0 0"></p>
+</div></div></div></div>
+<div class="band sea"><div class="in two">
+<div><h2>What the star after a name means</h2>
+<p>* Two pieces share one harbor on the SP-1, and the rocker is what separates them. Here each has its own line and starts at its own stop.</p>
+<p>Doom strums sits at 1/8 and 1/4, Bouncing at ×4, and the stops between are something of both. Glass Tower and Last Ferry Home each go down to a dark half from 1/4.</p>
+<p>Side C’s thirteen share their sliders with a side A harbor too: on the SP-1, FFWD once past ×4 turns the harbor over. Open a line to see which one.</p>
+<p style="margin:0">The % after each piece is its average share of the SP-1’s processor, read on your own device. Glass Tower and Last Ferry Home haven’t been in a firmware, so they have none.</p></div>
+<div><h2>The eight glues</h2><dl id="glues"></dl></div>
+</div></div>
+<div class="band"><div class="in two">
+<div><h2>Bring your own Harbor tuner changes</h2>
+<p>Side A plays here as the Harbor tuner opens. If you changed harbors there, press its “Copy all” and paste the QT1 lines here.</p>
+<label class="pk" for="paste"><span>QT1 lines</span><textarea id="paste" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="QT1|1110A|arp=…"></textarea></label>
+<div class="f" style="margin-top:10px"><button id="use">Use these</button><button id="drop" hidden>Back to as it was</button></div>
+<p class="note" id="usaid" aria-live="polite" style="margin:10px 0 0;min-height:1.45em"></p></div>
+<div><h2>Good to know</h2>
+<p>You can pull the four sliders by hand while a piece plays. On side C, pulling one away and back deals the notes anew, as the instrument does. A piece that arrives on its own always starts with the deal you tuned.</p>
+<p style="margin:0">Side A has no ×8 in the tuner, so that stop is off there. Every piece is set to about the same loudness here. A phone stops the sound when its screen locks, and this page isn’t allowed to keep the screen on. For a long listen, set the phone’s auto-lock to Never.</p></div>
+</div></div>
+<div id="bar"><button id="bgo" disabled>Wait</button><button id="bmid" aria-expanded="false" aria-controls="deck"></button><button id="bskip">Next</button></div>
+<script src="qt1.js"></script>
+<script src="app.js"></script>
+</body></html>

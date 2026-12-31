@@ -1,0 +1,7 @@
+// K-weighted loudness at 48 kHz, gated (BS.1770), and other readings
+const bq=(b0,b1,b2,a1,a2)=>x=>{const o=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<x.length;i++){const v=x[i],y=b0*v+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=v;y2=y1;y1=y;o[i]=y}return o};
+const s=bq(1.53512485958697,-2.69169618940638,1.19839281085285,-1.69065929318241,.73248077421585),h=bq(1,-2,1,-1.99004745483398,.99007225036621),K=x=>h(s(x)),db=v=>10*Math.log10(v+1e-12);
+exports.blocks=(L,R,win=19200,hop=4800)=>{const l=K(L),r=K(R),p=[];for(let i=0;i+win<=l.length;i+=hop){let e=0;for(let j=i;j<i+win;j++)e+=l[j]*l[j]+r[j]*r[j];p.push(e/win)}return p};
+exports.lufs=(L,R)=>{const p=exports.blocks(L,R),k=v=>-.691+db(v);let q=p.filter(v=>k(v)>-70);if(!q.length)return-99;const m=q.reduce((a,b)=>a+b)/q.length;q=q.filter(v=>k(v)>k(m)-10);return k(q.reduce((a,b)=>a+b)/q.length)};
+exports.db=db;
+exports.wav=(f,l,r)=>{const n=l.length,b=Buffer.alloc(44+n*4);b.write('RIFF',0);b.writeUInt32LE(36+n*4,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(48000,24);b.writeUInt32LE(192000,28);b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*4,40);for(let i=0;i<n;i++){b.writeInt16LE(Math.max(-32767,Math.min(32767,l[i]*32767|0)),44+4*i);b.writeInt16LE(Math.max(-32767,Math.min(32767,r[i]*32767|0)),46+4*i)}require('fs').writeFileSync(f,b)};
