@@ -16,7 +16,7 @@ enum { RHY, NOTE, VOX, HIT, AIR, FX, ANS, ECHO, ROOM, SLOTS };
 #else
 #define HOT
 #endif
-enum { I_MOD = 0, I_DEAL = 9, I_PAR = 18, I_STR = 54, I_CHR = 90, I_ENV = 94, I_DRUM = 104, I_TIME = 108, I_BPM = 112, I_ROOT, I_SCALE, I_CHORDS, I_ANSK, I_OCT, I_OCT2, I_ELEV, I_RLEV, I_FAD, I_ROCK = 125, I_MUTE = 126, I_GAIN = 130, I_LIFE = 131, I_LFO = 134, I_LIV = 154, I_DRIVE = 254, I_ALL = 343 };
+enum { I_MOD = 0, I_DEAL = 9, I_PAR = 18, I_STR = 54, I_CHR = 90, I_ENV = 94, I_DRUM = 104, I_TIME = 108, I_BPM = 112, I_ROOT, I_SCALE, I_CHORDS, I_ANSK, I_OCT, I_OCT2, I_ELEV, I_RLEV, I_FAD, I_ROCK = 125, I_MUTE = 126, I_GAIN = 130, I_LIFE = 131, I_LFO = 134, I_LIV = 154, I_DRIVE = 254, I_ALL = 343, I_TIGHT = 343 };
 void lab_init(void);
 void lab_load(int id);
 void lab_set(int id, float v);

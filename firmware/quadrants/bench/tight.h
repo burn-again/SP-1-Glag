@@ -20,18 +20,21 @@ static void tell_(int k, u32 w) { tolds_[toldn_ & 63] = k; told_[toldn_++ & 63] 
 static u32 wide_(u32 x, int n) { u32 o = 0; for (int i = 0; i < n; i++) if (x >> i & 1) o |= ((1u << (32 / n)) - 1 - (n < 32)) << (i * 32 / n); return o; }
 static unsigned char tick_[15];
 #endif
+#include "arp.h"
 
 /* ---------------------------------------------------------------- weather */
 /* drops on the chord: 32 chances in one random word, and every AND with another word leaves half as many. What is left falls on four
  * strings of the chord, each of them two numbers going round in a circle (HAKMEM 149) */
-static struct { float x[5], y[5], c[5], g[5], z, o[2]; } wr;
+static struct { float x[5], y[5], c[5], g[5], z, o[2], m; signed char j; } wr;
 static void wr_run(const float *p)
 {
 	const int deep = 11 - (int)(p[0] * 5.99f); u32 w = rnd(); w ^= w << 13; for (int k = 0; k < deep - 1; k++) { const u32 q = rnd(); w &= q ^ rotl_(q, 7); } w &= 0xffffff;
+	const int arp = AR_AIR, own = qq[Q_RATE] == 0, now = arp && !own && ar_tick(); if (now) w |= 1u << 23;
 	if (w) TELL(0, w | w << 24);
 	static const signed char WH[7][5] = {{0, 1, 2, 3, 4}, {0, 0, 1, 2, 2}, {1, 2, 3, 4, 5}, {0, 2, 1, 3, 2}, {0, 1, 1, 4, 5}, {2, 1, 0, 1, 2}, {0, 3, 1, 4, 5}};
 	const float r = ex2(-9.966f / (12000 * 0.10f * ex2(p[1] * 5.2f))), spl = p[3]; float tick[NH]; for (int i = 0; i < NH; i++) tick[i] = 0;
-	while (w) { const int i = ctz_(w); w &= w - 1; const u32 q = rnd(); const int j = (q >> 9) % 5; const float v = 0.25f + 0.75f * (float)(q >> 24) * (1 / 255.0f), f = mtof(chord(WH[var[AIR]][j]) + 12 + 12 * (int)(p[2] * 1.99f)); wr.c[j] = 2 * sin_u((u32)(f * (4294967296.0f / 24000))); wr.g[j] = r; wr.y[j] += v * (1 - 0.7f * spl); tick[i] += v; }
+	while (w) { const int i = ctz_(w); w &= w - 1; const u32 q = rnd(); int j = (q >> 9) % 5; float v = 0.25f + 0.75f * (float)(q >> 24) * (1 / 255.0f), m = chord(WH[var[AIR]][j]) + 12 * (int)(p[2] * 1.99f);
+		if (arp) { int fst = 0; if (own || (now && i == 23)) { m = ar_air(&fst); if (m < 0) continue; wr.m = m; wr.j = wr.j > 3 ? 0 : wr.j + 1; v = fst ? 1.6f : 1.2f; } else { m = wr.m + ((q >> 13 & 3) == 0) * 12; v *= 0.35f; } j = wr.j; m += 12 * (int)(p[2] * 1.99f) - 12; } m += 12 + OCT_; if (WIDE_) v *= tilt_(m) * tilt_(m); const float f = mtof(m); wr.c[j] = 2 * sin_u((u32)(f * (4294967296.0f / 24000))); wr.g[j] = r; wr.y[j] += v * (1 - 0.7f * spl); tick[i] += v; }
 	float bl[NH], br[NH]; float z = wr.z; for (int i = 0; i < NH; i++) { z += (tick[i] * spl * 3 - z) * 0.32f; bl[i] = br[i] = z; } wr.z = z;
 	for (int j = 0; j < 5; j++) { float x = wr.x[j], y = wr.y[j]; if (ab(x) + ab(y) < 1e-4f) { wr.x[j] = wr.y[j] = 0; continue; } const float c = wr.c[j], g = wr.g[j], l = 0.25f + 0.15f * j, q = 1 - l; for (int i = 0; i < NH; i++) { x += c * y; y = (y - c * x) * g; x *= g; bl[i] += x * l; br[i] += x * q; } wr.x[j] = x; wr.y[j] = y; }
 	for (int i = 0; i < NH; i++) { AL[2 * i] += (wr.o[0] + bl[i]) * 0.5f; AL[2 * i + 1] += wr.o[0] = bl[i]; AR[2 * i] += (wr.o[1] + br[i]) * 0.5f; AR[2 * i + 1] += wr.o[1] = br[i]; }
@@ -39,14 +42,15 @@ static void wr_run(const float *p)
 /* a surf that finds the note: Xenakis' walk (GENDYN), one bend after another, but the time between two bends is a twelfth of a note
  * of the chord. While every bend is new it is dark noise. When it starts to remember the last round, it is that note */
 #define GTN 12
-static struct { signed char a[3][GTN]; float y[3], inc[3], left[3], T[3], th[3], g[3]; signed char k[3]; } gt;
+static struct { signed char a[3][GTN]; float y[3], inc[3], left[3], T[3], th[3], g[3], m[3], e[3]; signed char k[3], n, up[3]; } gt;
 static void gt_run(const float *p)
 {
 	static const signed char WHO[7][3] = {{0, 2, 1}, {0, 1, 4}, {0, 1, 2}, {0, 2, 4}, {0, 0, 2}, {1, 2, 4}, {0, 4, 5}};
-	const float wt = 0.02f + 0.98f * p[1];
+	const float wt = 0.02f + 0.98f * p[1]; const int arp = AR_AIR, own = qq[Q_RATE] == 0; if (arp && !own && ar_tick()) { int fst; const float m = ar_air(&fst); if (m >= 0) { gt.n = gt.n > 1 ? 0 : gt.n + 1; gt.m[gt.n] = m; gt.e[gt.n] = 1; } }
 	for (int j = 0; j < 3; j++) {
-		gt.th[j] += DT * (0.05f + 0.013f * j); if (gt.th[j] >= 1) gt.th[j] -= 1; const float s = 0.5f + 0.5f * sin_u(tu(gt.th[j]) + 0x55555555u * j), loose = cl(1.65f - 1.1f * p[0] - s * s * (0.2f + 1.7f * p[0]), 0, 1), walk = (0.10f + 1.3f * loose) * wt;
-		float m = chord(WHO[var[AIR]][j]) - 12 + 12 * (j > 0) + 12 * (int)(p[2] * 2.49f); const float T = SR / (GTN * mtof(m)), gg = (1 - p[3] * (1 - (0.5f + 0.5f * sin_u(tu(gt.th[j]) + 0x40000000u + 0x55555555u * j)))) * (0.42f + 0.25f * loose), dg = (gg - gt.g[j]) / N, l = j == 1 ? 0.25f : j ? 0.85f : 0.6f, r = j == 1 ? 0.85f : j ? 0.25f : 0.6f;
+		gt.th[j] += DT * (0.05f + 0.013f * j); if (gt.th[j] >= 1) gt.th[j] -= 1; const float s = 0.5f + 0.5f * sin_u(tu(gt.th[j]) + 0x55555555u * j), loose = cl(1.65f - 1.1f * p[0] - s * s * (0.2f + 1.7f * p[0]), 0, 1), walk = (0.10f + 1.3f * loose) * wt * (arp ? 0.6f : 1);
+		if (arp && own) { const int up = s < 0.25f; if ((up && !gt.up[j]) || gt.m[j] == 0) { int fst; const float q = ar_air(&fst); if (q >= 0) gt.m[j] = q; } gt.up[j] = up; } gt.e[j] *= 0.9985f - 0.004f * (stepms < 200);
+		const float m = (arp && gt.m[j] > 0 ? gt.m[j] - 12 : chord(WHO[var[AIR]][j]) - 12 + 12 * (j > 0)) + 12 * (int)(p[2] * 2.49f) + OCT_; const float T = SR / (GTN * mtof(m)), gg = (1 - p[3] * (1 - (0.5f + 0.5f * sin_u(tu(gt.th[j]) + 0x40000000u + 0x55555555u * j)))) * (0.42f + 0.25f * loose) * (arp && !own ? 0.35f + 1.2f * gt.e[j] : 1), dg = (gg - gt.g[j]) / N, l = j == 1 ? 0.25f : j ? 0.85f : 0.6f, r = j == 1 ? 0.85f : j ? 0.25f : 0.6f;
 		int i = 0; float y = gt.y[j], g = gt.g[j]; gt.g[j] = gg;
 		while (i < N) {
 			if (gt.left[j] < 1) { int k = gt.k[j]; y = gt.a[j][k] * (1 / 127.0f); if (++k >= GTN) k = 0; gt.k[j] = k; if (rf() < loose * loose + 0.004f * wt) gt.a[j][k] = (signed char)(mirror_(gt.a[j][k] * (1 / 127.0f) + rb() * walk, 1) * 127); gt.left[j] += T; gt.inc[j] = (gt.a[j][k] * (1 / 127.0f) - y) / gt.left[j]; }
@@ -59,14 +63,16 @@ static void gt_run(const float *p)
 #endif
 }
 /* eight bits, eight strings: a shift register, and each of its bits is a note of the chord. Where a one arrives, that note is touched */
-static struct { float x[8], y[8], c[8], a[8], t[8], o[2]; unsigned char r; } rh;
+static struct { float x[8], y[8], c[8], a[8], t[8], o[2]; unsigned char r, j; } rh;
+static void rh_touch(int i, float m, float v) { m += OCT_; if (WIDE_) v *= tilt_(m); if (rh.a[i] < 0.02f || AR_AIR) { rh.c[i] = 2 * sin_u((u32)(mtof(m) * (4294967296.0f / 24000))); if (rh.a[i] < 0.02f) { rh.x[i] = 0; rh.y[i] = 1; } } rh.t[i] = v; }
 static void rh_run(const float *p)
 {
 	static const unsigned char EV_[6] = {16, 8, 4, 3, 2, 1}, SEED[7] = {0x05, 0x11, 0x29, 0x01, 0x47, 0x93, 0x21}; const int ev = EV_[(int)(p[0] * 5.99f)];
 	if (newstep && hush <= 0 && stepn % ev == 0) {
 		if (!rh.r) rh.r = SEED[var[AIR]]; const int out = rh.r >> 7 & 1, tap = rh.r >> 4 & 1, was = rh.r; rh.r = (unsigned char)(rh.r << 1 | (rf() < p[3] ? out ^ tap ^ (rnd() >> 12 & 1) : out)); const u32 come = rh.r & ~was; TELL(2, wide_(rh.r, 8)); int n = 0;
-		for (int i = 0; i < 8; i++) if (come >> i & 1) { if (n++ > 2) break; const float m = chord(i & 3) + 12 * (i >> 2) + 12 * (int)(p[2] * 1.99f); if (rh.a[i] < 0.02f) { rh.c[i] = 2 * sin_u((u32)(mtof(m) * (4294967296.0f / 24000))); rh.x[i] = 0; rh.y[i] = 1; } rh.t[i] = (0.75f - 0.06f * i) * (0.6f + 0.4f * rf()); }
+		if (!AR_AIR || qq[Q_RATE] == 0) for (int i = 0; i < 8; i++) if (come >> i & 1) { if (n++ > 2) break; float m = chord(i & 3) + 12 * (i >> 2); int fst, k = i; if (AR_AIR) { m = ar_air(&fst); if (m < 0) continue; k = rh.j = (rh.j + 1) & 7; } rh_touch(k, m + 12 * (int)(p[2] * 1.99f), (0.75f - 0.06f * k) * (0.6f + 0.4f * rf())); }
 	}
+	if (AR_AIR && qq[Q_RATE] != 0 && ar_tick()) { int fst; const int was = ar.i; const float m = ar_air(&fst); if (m >= 0 && (fst || (rh.r >> (was & 7) & 1))) rh_touch(rh.j = (rh.j + 1) & 7, m + 12 * (int)(p[2] * 1.99f), fst ? 0.9f : 0.7f); }
 	const float dn = ex2(-9.966f * DT / (0.35f * ex2(p[1] * 4.6f))); float bl[NH] = {0}, br[NH] = {0};
 	for (int i = 0; i < 8; i++) {
 		const float a0 = rh.a[i]; float a1; if (rh.t[i] > 0) { a1 = a0 + (rh.t[i] - a0) * 0.22f; if (a1 > rh.t[i] * 0.93f) rh.t[i] = 0; } else a1 = a0 * dn; if (a1 < 5e-4f) { rh.a[i] = 0; continue; } rh.a[i] = a1;
@@ -91,8 +97,9 @@ static struct { env en; u32 w[OBW]; float T; float m; int pos; } ob[4]; static f
 static inline u32 ob16(const u32 *w, int at) { const int i = at >> 5 & (OBW - 1), s = at & 31; u32 v = w[i] >> s; if (s > 16) v |= w[(i + 1) & (OBW - 1)] << (32 - s); return v & 0xffff; }
 static void ob_on(float m, float v)
 {
-	int j = vn++ & 3; float hz = mtof(m); while (hz > 1050) hz *= 0.5f; while (hz < 50) hz *= 2; ob[j].T = SR / hz; ob[j].m = m;
+	int j = vn++ & 3; float hz = mtof(m); int rep = 0; while (hz > 1050) { hz *= 0.5f; rep++; } while (hz < 50) hz *= 2; ob[j].T = SR / hz; ob[j].m = m;
 	const int soft_ = (int)(VP[0] * 3.99f); for (int i = 0; i < OBW; i++) { u32 q = rnd(); q ^= q >> 11; switch (soft_) { case 0: break; case 1: q = (q & 0x11111111u) * 15; break; case 2: q = (q & 0x01010101u) * 255; break; default: q = (q & 0x00010001u) * 0xffff; } ob[j].w[i] = q; }
+	if (rep && WIDE_) { if (rep > 2) rep = 2; const float per = ob[j].T / (1 << rep); u32 q = rnd() >> 7; const int half = (int)(per * 0.5f); if (soft_ > 1 || !(q & ((1u << half) - 1))) q = (1u << half) - 1; q &= (1u << (int)per) - 1; for (int k = 1; k < 52; k++) { const float x = k / per; const int b = (int)((x - (int)x) * per), i = (32 * OBW - k) >> 5, s = (32 * OBW - k) & 31; ob[j].w[i] = (ob[j].w[i] & ~(1u << s)) | (q >> b & 1) << s; } }      /* above that, the same loop holds its wave two or four times */
 	ob[j].pos = 0; en_on(&ob[j].en, v * 0.5f);
 }
 static void ob_run(const float *p)
@@ -118,10 +125,11 @@ static void ob_run(const float *p)
 }
 /* the register is the wave: 32 bits, read round and round at the pitch of the note. On the beat they move up by one, and the bit that
  * falls out comes back in, or its opposite */
-static struct { env en; u32 ph, w; float hz; } rw[4]; static float rwz[4]; static float rwt;
+static struct { env en; u32 ph, w; float hz; signed char rep; } rw[4];
+static u32 rw_word(u32 w, int rep) { if (!rep) return w; w = rep == 1 ? (w & 0xffff) * 0x10001u : (w & 255) * 0x01010101u; return w && ~w ? w : rep == 1 ? 0x00ff00ffu : 0x0f0f0f0fu; }      /* an octave up is the same word with half of it written twice */ static float rwz[4]; static float rwt;
 static void rw_on(float m, float v)
 {
-	static const u32 SEED[7] = {0x0000ffffu, 0x00ff0fffu, 0x003fffc0u, 0x0f0fffffu, 0x000fff3fu, 0x01ff01ffu, 0x0007ffe7u}; const int j = vn++ & 3; float hz = mtof(m); while (hz > 700) hz *= 0.5f; if (RESTS(rw[j])) rw[j].ph = 0; rw[j].hz = hz; rw[j].w = SEED[VV]; en_on(&rw[j].en, v * 0.5f);
+	static const u32 SEED[7] = {0x0000ffffu, 0x00ff0fffu, 0x003fffc0u, 0x0f0fffffu, 0x000fff3fu, 0x01ff01ffu, 0x0007ffe7u}; const int j = vn++ & 3; float hz = mtof(m); int rep = 0; while (hz > 700) { hz *= 0.5f; rep++; } rw[j].rep = WIDE_ ? rep > 2 ? 2 : rep : 0; if (RESTS(rw[j])) rw[j].ph = 0; rw[j].hz = hz; rw[j].w = SEED[VV]; en_on(&rw[j].en, v * 0.5f);
 }
 static void rw_run(const float *p)
 {
@@ -129,7 +137,7 @@ static void rw_run(const float *p)
 	const u32 off = (u32)(p[3] * (1.0f + 0.5f * sin_u(tu(rwt))) * 0.33f * 4294967296.0f);
 	for (int j = 0; j < 4; j++) {
 		if (RESTS(rw[j])) continue; any = 1; if (newstep && stepn % ev == 0) { for (int q = 0; q < more; q++) { const u32 o = rw[j].w >> 31; rw[j].w = rw[j].w << 1 | (rf() < p[0] ? o ^ 1 : o); } if (rw[j].w == 0 || rw[j].w == ~0u) rw[j].w = 0xffff; if (j == ((vn - 1) & 3)) TELL(4, rw[j].w); }
-		RAMP(rw[j], 1) u32 a = rw[j].ph; const u32 w = rw[j].w, inc = inc_hz(rw[j].hz); int t[4];
+		RAMP(rw[j], 1) u32 a = rw[j].ph; const u32 w = rw_word(rw[j].w, rw[j].rep), inc = inc_hz(rw[j].hz); int t[4];
 		for (int q = 0; q < 3; q++) { int *m = mx + q * 16; e += 16 * de; two_set(t, e); for (int i = 0; i < 16; i++) { a += inc; __asm__("" : "+r"(a)); m[i] += t[(w >> (a >> 27) & 1) | (w >> ((a + off) >> 27) & 1) << 1]; } } rw[j].ph = a;
 	}
 	if (!any && ab(rwz[0]) + ab(rwz[1]) + ab(rwz[2]) + ab(rwz[3]) < 1e-5f) return;

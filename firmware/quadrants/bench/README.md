@@ -15,6 +15,7 @@ test firmware that plays ten settings starred on the page.
 - `rigs.h`, `dress.h`: 104 starting points. 0 to 26 and 33 to 68 star one part each; 27 to 32 and 69 to 74 are mixes; 75 is a small one to
   build on; 76 to 88 are mixes for the living part; 89 to 95 star the steady voices, and 96 to 103 are mixes of them that stay in key.
 - `tight.h`: fifteen very small parts, off unless built with `-DLAB_TIGHT`. See Tight ones below.
+- `arp.h`: key, scale, octave and tuning for everything with a pitch, and one arpeggiator (with `-DLAB_TIGHT`).
 - `gain.h`: loudness, worked out in advance by `host/gain.py`.
 - `web_glue.c`: what a page needs to run the same files as WebAssembly.
 - `host/`: `mk.c` renders to a file, `roll.c` prints the notes, `stress.py` runs extremes and random harbors under the sanitizers,
@@ -287,7 +288,33 @@ code, rule 90, Schroeder's rooms). The code was written from scratch.
 
 Points are % of a 2 ms block on the cycle model, on top of the same setting without the part. A voice's strip and filter are in them.
 `lab_told()` and `lab_line()` hand a page the parts' own bits to draw; `-DLAB_NOTAP` leaves them out. `host/stress_tight.py` runs all of
-them at the ends of their faders and in random harbors under the sanitizers: clean. Not yet heard on an SP-1.
+them at the ends of their faders and in random harbors under the sanitizers: clean. `arp.h` is part of the same runs. Not yet heard on an SP-1.
+
+### Key, tuning and the arpeggiator
+
+`arp.h` adds fifteen settings, which `lab_load` puts back to rest. At rest every part plays as it did before, to the last bit.
+
+| Number | What | Values |
+|---|---|---|
+| 343 | scale for everything | -1 the setting's own, else 0 to 17: the ten above, 10 Harmonic major, 11 Mixolydian, 12 Major pentatonic, 13 Yo, 14 Phrygian dominant, 15 Double harmonic, 16 Blues, 17 Whole tone |
+| 344 | octave | -2 to 2 |
+| 345 | tuning, counted from the key note | 0 equal, 1 just, 2 Pythagoras, 3 mean tone, 4 overtones, 5 sevens, 6 seven equal steps, 7 slendro, 8 pelog |
+| 346 | fine tuning in cents | -120 to 120 |
+| 347 | arpeggiator | 0 off, 1 the voice plays it, 2 the air part plays it (AIR 7, 8 and 9) |
+| 348 | order | 0 up, 1 down, 2 up and down, 3 centre out, 4 centre in, 5 patterned |
+| 349 | octaves | 1 to 4 |
+| 350 | which way the octaves go, or which end the other orders start from | 0 up, 1 down |
+| 351 | moves by | 0 notes, 1 octave jumps |
+| 352 | speed | 0 the part's own rhythm, 1 1/4, 2 1/8, 3 1/8 triplets, 4 1/16, 5 1/16 triplets, 6 1/32, 7 every hit of the rhythm |
+| 353 | runs through | 0 three notes of the chord, 1 four, 2 root and fifth, 3 the scale |
+| 354 | starts over | 0 when it's through, else after that many notes, up to 16 |
+| 355, 356 | note length, gaps | 0 to 1 |
+| 357 | pattern | 0 two up and one back, 1 low note in between, 2 bits read backwards, 3 Gray code, 4 infinity series, 5 rungler, 6 every third note, 7 random, never the same twice |
+
+The order is worked out from the number of the step, so nothing is stored. The chord's inversion turns every two bars and follows the note
+the tune last held, so it doesn't sit on one figure. On the cycle model an arpeggio costs 0.2 points where a voice plays already, up to
+4 octaves at 1/32. On a setting with only drums it needs a voice first: the folding row with an arpeggio took 3.5 points more than with
+the same voice playing its tune.
 
 ## In a harbor
 
