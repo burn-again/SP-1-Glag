@@ -673,7 +673,7 @@ void lab_strike(int lane) { const int h = hush, t = rot; hush = rot = 0; if (lan
 static u32 pew; static float elp, epl, epr, rpl, rpr; static int rp[4]; static float rl[4]; static float dcx[2], dcy[2], lim_e, lim_g = 1, dryenv, sendE, sendR, dip = 1;
 static void clear(void)
 {
-	TIGHT(tight_clear();)
+	TIGHT({ const u32 r0 = rs; tight_clear(); rs = r0; })      /* (its dice are its own: what plays without these parts comes out the same) */
 	lim_e = 0; lim_g = 1; ZERO(BU);
 #ifdef LAB_RAIN
 	ZERO(ra); ra.w = 0.5f;

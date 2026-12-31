@@ -84,6 +84,7 @@ static const float BASE[LG_N][4] = {
 	{0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}, {0.2f, 0.3f, 0.5f, 0.5f}};
 static const uint8_t CTL[LG_N] = {LC_PAD, LC_BASS, LC_LEAD, LC_LEAD, LC_LEAD, LC_BASS, LC_COMP, LC_LEAD, LC_DRUMS, LC_HATS, LC_WIND, LC_SIREN, LC_N, LC_N, LC_N, LC_N, LC_N};
 float lt_ev[LT_EVN * LT_EVW], lt_ctl[10 * LC_N], lt_space[6];     /* (as the other engine left them, a tick at a time) */
+float lq_pan[LG_N], lq_far[LG_N], lq_wet[LG_N], lq_snd[LG_N], lq_near[LG_N];     /* where each part is from moment to moment, on top of its dials: side to side, darker, more of the room, of the echo, louder. All 0 but in the composer */
 static int room_kind = -1, echo_kind = -1;    /* one of Glag's four rooms or the small one (4), one of its nine echoes; -1 as it was, 9 none */
 static float room_size = 1.0f, room_tail = 1.0f;
 void gl_rooms(float size, float tail, float level);
@@ -587,7 +588,7 @@ static void patch(void)
 		c[CP_LENGTH] = is_kit(v) ? 0.5f : clamp01(base_(g, 3) + t->f[F_LEN]);
 		c[CP_ECHO] = base_(g, 0);
 		c[CP_VERB] = base_(g, 1);
-		c[CP_PAN] = base_(g, 2);
+		c[CP_PAN] = lq_pan[g] != 0.0f ? clamp01(base_(g, 2) + lq_pan[g]) : base_(g, 2);
 		c[CP_CHAR] = t->f[F_CHR] >= 0.0f ? t->f[F_CHR] : base_(g, 5);
 		c[CP_LEVEL] = 0.7f;
 		if (v == GV_KIT)
@@ -596,14 +597,14 @@ static void patch(void)
 			const int x = t->ch - 4;
 			const float l = t->f[F_LEN];
 			hx_wear(x, v);
-			hx_set(x, c, t->f[F_GAIN], t->f[F_LP], t->f[F_HP], t->f[F_TONE] + t->tdyn, t->f[F_ECHO], t->f[F_VERB], hushed(g));
+			hx_set(x, c, t->f[F_GAIN] * (1.0f + lq_near[g]), t->f[F_LP], t->f[F_HP], t->f[F_TONE] + t->tdyn - lq_far[g], t->f[F_ECHO] + lq_snd[g], t->f[F_VERB] + lq_wet[g], hushed(g));
 			if (g == LG_PAD)
 				hx_held(x, 0.35f, 2.0f, 0.85f, 1.4f);
 			else
 				hx_held(x, 0.02f + 0.2f * l * (l > 0.0f), 0.6f, 0.75f, 0.35f + 0.8f * clamp01(0.5f + l));
 			continue;
 		}
-		gl_tune(t->ch, t->f[F_GAIN], t->f[F_LP], t->f[F_HP], t->f[F_TONE] + t->tdyn, t->f[F_ECHO], t->f[F_VERB], hushed(g));
+		gl_tune(t->ch, t->f[F_GAIN] * (1.0f + lq_near[g]), t->f[F_LP], t->f[F_HP], t->f[F_TONE] + t->tdyn - lq_far[g], t->f[F_ECHO] + lq_snd[g], t->f[F_VERB] + lq_wet[g], hushed(g));
 		if (g == LG_PAD)
 			gl_held(t->ch, 0.35f, 2.0f, 0.85f, 1.4f, 4);
 		else

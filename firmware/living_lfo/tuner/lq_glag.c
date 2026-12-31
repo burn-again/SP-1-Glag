@@ -16,3 +16,6 @@ void lq_roomless(int off)
 	if (cap < 1.0f && rv.fade > cap - 0.0125f)
 		rv.fade = cap - 0.0125f;
 }
+/* how long the echo goes on, on top of its dial (1 as Glag has it): the composer's hand on it */
+void gl_echo_x(float x);
+void gl_echo_x(float x) { echo_x = x; }

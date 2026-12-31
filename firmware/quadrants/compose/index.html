@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Harbor composer</title>
-<meta name="claude:search" content="A music composer for the SP-1 that plays three synth engines together: Glag, Quadrants and the Sound bench. Ten lines each take a sound and a compositional trick, such as phasing loops, rotating kits, arpeggios, tempo shifts and dungeon tunes. A person starts from a style, slots in kits, noises and soundscapes sorted by processor cost, watches an estimate of the load, and saves pieces. Also a sequencer, groovebox or generative music maker. Sea-blue bands with a rolling view of every line's notes.">
+<meta name="claude:search" content="A music composer for the SP-1 that plays three synth engines together: Glag, Quadrants and the Sound bench. Ten lines each take a sound and a trick. A person starts from a piece, such as a dusty attic, a washing machine, a murmur under a flute, an echo kit, a forest of 303 acid basslines or a roller rink that circles the head, or from starred parts pasted in. A touch pad plays the echo live. It estimates processor load and saves pieces. Also a sequencer, groovebox or generative music maker. Sea-blue bands, a rolling view of the notes.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
@@ -14,13 +14,19 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,"Sego
 h1{font-size:clamp(32px,4vw,44px);line-height:1.05;margin:0 0 8px;font-weight:800}
 h2{font-size:clamp(24px,3vw,30px);line-height:1.12;margin:0 0 12px;font-weight:800}h3{font-size:19px;line-height:1.25;margin:0;font-weight:800}
 p{margin:0 0 12px;max-width:68ch}.note{font-size:15px;line-height:1.45;color:var(--soft)}
-button,select,input[type=text]{font:600 16px/1.25 Overpass,sans-serif;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto}button{cursor:pointer}select{width:100%;padding-inline:10px;text-overflow:ellipsis}input[type=text]{font-weight:400}
+button,select,textarea,input[type=text]{font:600 16px/1.25 Overpass,sans-serif;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto}button{cursor:pointer}select{width:100%;padding-inline:10px;text-overflow:ellipsis}input[type=text],textarea{font-weight:400}textarea{width:100%;resize:vertical}
 button:disabled{cursor:default;opacity:.55}:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 /* where to start */
-#pre{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0 0}#pre button{text-align:start;font-weight:800;min-height:48px}
-#why{margin:12px 0 0;min-height:3em}
+.pre{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}.pre button{text-align:start;font-weight:800;min-height:48px}
+#pre{margin-top:16px}#starts details:first-of-type{margin-top:16px}#why{margin:12px 0 0;min-height:4.4em}#starts h3{font-size:16px}
+#tp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}#tp label{grid-column:1/-1}
+/* the echo under a finger */
+#pad{position:relative;height:210px;border:1px solid var(--line);border-radius:9px;background:var(--bg);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:crosshair;overflow:hidden}
+#cols{display:grid;height:100%}#cols span{border-inline-start:1px solid var(--line);display:flex;align-items:end;justify-content:center;padding-bottom:10px;font-size:14px;font-weight:600}#cols span:first-child{border:0}#cols .on{background:var(--full)}
+#pad i{position:absolute;width:36px;height:36px;margin:-18px;border-radius:50%;pointer-events:none}#ring{border:3px solid var(--ink)}#dot{background:var(--mark)}#pad.live #ring{opacity:.35}
+#toss{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;min-width:110px;min-height:52px}#latch{min-height:52px}
 /* the lines: each one's last bars go by behind its name */
 #desk{display:grid;gap:20px}
 .ln{border-top:1px solid var(--line)}.ln:last-child{border-bottom:1px solid var(--line)}
@@ -39,7 +45,7 @@ input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink) var(--p),var(--line) var(--p))}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink) var(--p),var(--line) var(--p))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink);border:4px solid var(--bg)}input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);border:4px solid var(--bg)}
 .hr{border-top:1px solid var(--line);padding-top:12px}
-details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;min-height:52px;display:flex;align-items:center;gap:10px;list-style:none;font-weight:800}summary::-webkit-details-marker{display:none}summary::before{content:"";width:8px;height:8px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none}details[open]>summary::before{transform:rotate(45deg)}summary span{font-weight:400;font-size:15px;color:var(--soft);margin-inline-start:auto;text-align:end;line-height:1.3}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;min-height:52px;display:flex;align-items:center;gap:10px;list-style:none;font-weight:800}summary::-webkit-details-marker{display:none}summary::before{content:"";width:8px;height:8px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none}details[open]>summary::before{transform:rotate(45deg)}summary b{flex:none;font-weight:800}summary span{font-weight:400;font-size:15px;color:var(--soft);margin-inline-start:auto;text-align:end;line-height:1.3}
 details>div{padding:4px 0 16px;display:grid;gap:12px}
 /* the load */
 #load{display:grid;gap:14px}#big{font-size:clamp(40px,7vw,60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
@@ -58,21 +64,38 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,
 #bar>div{max-width:1180px;margin:auto;display:grid;grid-template-columns:68px minmax(0,1fr) 54px 58px;gap:8px;align-items:center}#bar button{min-height:52px;padding:5px 2px}
 .go{background:var(--mark);color:var(--onmark);border-color:var(--mark);font-weight:800}.go[aria-pressed=true]{background:var(--mark);color:var(--onmark);border-color:var(--mark)}
 #now b,#now span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#now b{font-weight:800;font-size:16px;line-height:1.3}#now span{font-size:14px;line-height:1.35;color:var(--soft)}
-@media(min-width:620px){#pre{grid-template-columns:repeat(4,minmax(0,1fr))}#why{min-height:1.5em}#bar>div{grid-template-columns:110px minmax(0,1fr) 84px 84px}.rw canvas{height:36px}#ed{padding:18px}#ed .two{grid-template-columns:repeat(4,minmax(0,1fr))}#ed .two.w2{grid-template-columns:repeat(2,minmax(0,1fr))}details .two{grid-template-columns:repeat(4,minmax(0,1fr))}dialog{margin:auto;border-radius:12px}}
+@media(min-width:620px){.pre{grid-template-columns:repeat(3,minmax(0,1fr))}#pre4{grid-template-columns:repeat(4,minmax(0,1fr))}#why{min-height:3em}#pad{height:240px}#bar>div{grid-template-columns:110px minmax(0,1fr) 84px 84px}.rw canvas{height:36px}#ed{padding:18px}#ed .two{grid-template-columns:repeat(4,minmax(0,1fr))}#ed .two.w2{grid-template-columns:repeat(2,minmax(0,1fr))}details .two{grid-template-columns:repeat(4,minmax(0,1fr))}dialog{margin:auto;border-radius:12px}}
 @media(min-width:1000px){#desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 44px;align-items:start}#side{position:sticky;top:20px}#ed{margin:0}#ed .two{grid-template-columns:repeat(2,minmax(0,1fr))}#load{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 44px}#load>:last-child{grid-row:1/3;grid-column:2}}
 [hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div class="band sea"><div class="in">
 <h1>Harbor composer</h1>
-<p style="margin:0">Glag, Quadrants and the Sound bench play together here. Start from a style, then give each line a sound and a trick.</p>
-<div id="pre" role="group" aria-label="Start from a style"></div>
+<p style="margin:0">Glag, Quadrants and the Sound bench play together here. Start from a piece, then give each line a sound and a trick.</p>
+<div id="starts">
+<div class="pre" id="pre" role="group" aria-label="New pieces"></div>
 <p id="why" class="note" aria-live="polite"></p>
+<button id="topad" hidden style="margin-top:10px">Go to the echo pad</button>
+<details id="g-tight"><summary><b>From Fifteen tight parts</b><span id="s-tight"></span></summary><div>
+<div class="pre" id="pre2" role="group" aria-label="The six mixes"></div>
+<div id="mystars" hidden><h3 style="margin-bottom:8px">Your stars</h3><div class="pre" id="pre3" role="group" aria-label="Your stars"></div><button id="tx" type="button" style="margin-top:8px">Take the stars off this page</button></div>
+<form id="tp"><label for="tt"><span>Paste your stars</span></label><textarea id="tt" rows="2" placeholder="TIGHT PARTS…"></textarea><button>Add</button></form>
+<p class="note" id="tsay" aria-live="polite" style="margin:0"></p>
+<p class="note" style="margin:0">Your stars live in your browser, on the other page. Open <a href="https://claude.ai/artifact/T7aQzab4kcabGjiwbk1nnG" target="_blank" rel="noopener">Fifteen tight parts</a>, tap “Copy my stars” and paste them here. Each becomes a piece with its sound, faders, notes, key and echo. The Sound bench’s living filters and unusual tunings don’t come along, and arpeggios only roughly.</p>
+</div></details>
+<details id="g-old"><summary><b>Eight styles</b></summary><div><div class="pre" id="pre4" role="group" aria-label="Styles"></div></div></details>
+</div>
 </div></div>
 <div class="band" style="padding-bottom:clamp(16px,2vw,24px)"><div class="in">
 <h2>Ten lines</h2>
 <div id="desk"><div id="lines"></div><div id="side"></div></div>
 </div></div>
-<div class="band" style="padding-top:8px"><div class="in">
+<div class="band sea" id="padband"><div class="in">
+<h2>Play the echo</h2>
+<p class="note">Left and right sets the time between repeats. At the top they go on and on, at the bottom you hear one. Hold “Throw” to send everything into the echo.</p>
+<div id="pad" tabindex="0" role="slider" aria-label="Echo: arrow keys set its time and its repeats" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><div id="cols"></div><i id="ring"></i><i id="dot" hidden></i></div>
+<div class="f" style="margin-top:10px"><button id="toss" aria-pressed="false">Throw</button><button id="latch" aria-pressed="false">Stay where I let go</button><p class="note" id="padsay" style="margin:0;flex:1 1 200px"></p></div>
+</div></div>
+<div class="band"><div class="in">
 <h2>The whole piece</h2>
 <div id="all"></div>
 </div></div>
@@ -92,16 +115,17 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,
 <p class="note" id="where" style="margin:14px 0 0"></p>
 <h2 style="margin-top:38px">What to know</h2>
 <dl>
-<div><dt>How sure the load is</dt><dd>It adds up what each part measured on its own. For each engine alone, your SP-1 read up to 7% higher, so I add 6%. All three in one firmware haven’t been tried yet.</dd></div>
-<div><dt>What can play at once</dt><dd>Four Glag voices or kits. Two Sound bench voices and one of its kits. One light pad, one light kit, one texture and one bench noise. The list of sounds tells you when a place is taken.</dd></div>
+<div><dt>How sure the load is</dt><dd>It adds up what each part measured on its own. For each engine alone, your SP-1 read up to 7% higher, so I add 6%. The new kits, noises and 303s were only measured on a model of the chip. All three engines in one firmware haven’t been tried yet.</dd></div>
+<div><dt>What can play at once</dt><dd>Four Glag voices or kits. Two Sound bench voices and one of its kits. Six 303s. One light pad, one light kit, one texture, one bench noise and one new noise. The list of sounds tells you when a place is taken.</dd></div>
 <div><dt>What a firmware would hold</dt><dd>Only the Sound bench parts your pieces use. The whole bench is too big to fit beside side C.</dd></div>
+<div><dt>The echo pad</dt><dd>It belongs to this page. A saved piece keeps its own echo, and the hand that plays it, but not what you do on the pad. On the SP-1 it could sit on a fader.</dd></div>
 <div><dt>What I left out</dt><dd>Creak and Whistlers, the ducks and the whistling. Toms too, even the ones in your own 102 drums.</dd></div>
-<div><dt>Not heard yet</dt><dd>I set the levels and checked the notes by measuring them. Nobody has listened to these pieces.</dd></div>
+<div><dt>Not heard yet</dt><dd>I set the levels and checked the notes by measuring them. Nobody has listened to the six new pieces, or to the six mixes as they play here.</dd></div>
 </dl></div></div>
 <dialog id="pk" aria-labelledby="pt"><div id="ph"><div><h3 id="pt"></h3><div class="f" style="flex-wrap:nowrap"><button id="pp" class="go">Play</button><button id="px">Done</button></div></div>
 <div class="seg" role="group" aria-label="Which sounds" id="pf"><button data-v="mine">From your tracks</button><button data-v="all">Everything</button></div>
 <div class="seg" role="group" aria-label="Sort" id="ps"><button data-v="cost">Cheapest first</button><button data-v="kind">By kind</button></div><p class="note" style="margin:0">The % is what a sound takes while it plays all the time.</p></div><div id="pl"></div></dialog>
 <div id="bar"><div><button id="go" class="go" disabled>Loading</button><div id="now"><b></b><span></span></div><button id="deal">Deal</button><button id="undo" disabled>Undo</button></div></div>
-<script src="sounds.js"></script><script src="tricks.js"></script><script src="presets.js"></script><script src="data.js"></script>
+<script src="sounds.js"></script><script src="tricks.js"></script><script src="tight.js"></script><script src="presets.js"></script><script src="data.js"></script>
 <script src="app.js"></script>
 </body></html>

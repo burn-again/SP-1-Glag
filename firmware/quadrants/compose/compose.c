@@ -4,18 +4,22 @@
 #define LAB_LIBC
 #define LAB_RAIN
 #define LAB_NOTAP
+#define LAB_TIGHT                       /* the fifteen tight parts too */
 #define TALLY
 static int cx_hit_(int lane, float vel, int who);
 static int cx_sing_(int w, float vel, float midi, float steps);
 #define LAB_HIT_TO cx_hit_              /* what the bench's rhythm and tune makers play goes to a line instead */
 #define LAB_SING_TO cx_sing_
+#define tk tight_kit_
 #include "../bench/lab.c"
+#undef tk
 #undef K_LEV
 #undef L_FT
 #include "cx.h"
 #include "../../living_lfo/tuner/lt.h"
 #include "bcost.h"
 #include "bset.h"
+#include "own.h"
 #define EXPORT __attribute__((visibility("default")))
 int lq_set(int g, int f, float v);
 void lq_init(uint32_t seed);
@@ -23,6 +27,7 @@ void lq_world(int k, float v);
 float *lq_tick(int evn);
 float *lq_now(void);
 void lq_cost_begin(void);
+extern float lq_pan[LG_N], lq_far[LG_N], lq_wet[LG_N], lq_snd[LG_N], lq_near[LG_N]; void gl_echo_x(float);
 int lq_channel(int g);
 extern void (*gl_ext_pre)(float *, float *, float *, float *, int);
 static void (*glag_pre)(float *, float *, float *, float *, int);
@@ -35,7 +40,7 @@ static float gp[GK], lp_[NL][LK];
 static const int8_t LG_OF[NL] = {LG_DRUMS, LG_HATS, LG_BASS, LG_ARP, LG_LOW, LG_COMP, LG_MEL, LG_ANS, LG_PAD, LG_WIND};
 static const short STEPT[13] = {6, 8, 12, 16, 18, 24, 32, 36, 48, 72, 96, 144, 192};
 static int got[NL];                     /* 1: the line has the player it asked for; 0: none was free; -1: there is none to ask for */
-static int slot_[NL];                   /* the bench's slot it plays in: 0 1 voices, 2 hits, 3 air; 4 side A's texture; or -1 */
+static int slot_[NL];                   /* the bench's slot it plays in: 0 1 voices, 2 hits, 3 air; 4 side A's texture; 5 an acid voice, 6 a kit, 7 a noise of our own; or -1 */
 static float pres[NL], want_[NL];       /* how far in it is, and where that is going */
 static float vu[NL];
 
@@ -90,6 +95,7 @@ typedef struct { int wait; int8_t l, kind; int16_t a; float b, c, d; } onway;   
 static onway Q[128];
 static float nlog[4 * 256]; static int nlogn;  /* the last notes, for the page to draw: line, note or drum, how hard, its tick */
 static void put(int l, int kind, int a, float b, float c, float d, int wait) { if (kind < 3) { float *o = &nlog[4 * (nlogn++ & 255)]; o[0] = (float)l; o[1] = kind == 2 ? b : (float)a; o[2] = kind == 2 ? c : b; o[3] = (float)tk; } for (int i = 0; i < 128; i++) if (Q[i].kind < 0) { Q[i] = (onway){wait, (int8_t)l, (int8_t)kind, (int16_t)a, b, c, d}; return; } }
+static long busy_;                      /* till when the tune sounds */
 static int quiet_(int l) { return X(K_OFF) != 0 || got[l] < 1 || pres[l] < 0.05f; }
 /* what was played last, for the answer */
 static struct { float m[16], v[16]; long at[16]; int n; long said; } ear_;
@@ -101,12 +107,12 @@ static void play(int l, float m, float v, float ticks, int wait)
 	if (quiet_(l) || v < 0.03f || tk < hush_until) return;
 	m += 12 * (int)X(K_OCT); while (m < 26) m += 12; while (m > 98) m -= 12;
 	v *= 0.35f + 0.65f * pres[l]; v *= 0.94f + 0.12f * R();
-	if (l == lead()) { const int i = ear_.n++ & 15; ear_.m[i] = m; ear_.v[i] = v; ear_.at[i] = tk; }
+	if (l == lead()) { const long to_ = tk + (long)ticks; if (to_ > busy_) busy_ = to_; const int i = ear_.n++ & 15; ear_.m[i] = m; ear_.v[i] = v; ear_.at[i] = tk; }
 	put(l, 0, (int)(m + 0.5f), v, ticks * tick_s(), 0, at_ + swing_wait() + (wait > 0 ? wait : 0));
 	vu[l] = vu[l] > v ? vu[l] : v;
 }
 /* a drum: 0 kick, 1 snare, 2 ghost, 3 hat, 4 long hat, 5 the odd one */
-static long struck_at[2]; static int turn_[2];
+static long struck_at[2]; static int turn_[2]; static float okpan_[2];      /* (where our own kits put a hit) */
 static void strike(int l, int role, float v, int wait)
 {
 	if (quiet_(l) || v < 0.03f || tk < hush_until) return;
@@ -115,7 +121,7 @@ static void strike(int l, int role, float v, int wait)
 	if (role && X(K_TURN) > 0 && (int)X(K_SND) < 500) { static const int8_t W[3][6] = {{0, 1, 2, 3, 4, 5}, {0, 3, 2, 1, 5, 4}, {0, 4, 3, 2, 1, 5}}; role = W[turn_[l] % 3][role]; }
 	if (role == 0) kickage = 0;
 	struck_at[l] = tk;
-	put(l, 1, role, v, 0, 0, at_ + swing_wait() + (wait > 0 ? wait : 0));
+	put(l, 1, role, v, okpan_[l], 0, at_ + swing_wait() + (wait > 0 ? wait : 0));
 	vu[l] = vu[l] > v ? vu[l] : v;
 }
 
@@ -140,7 +146,7 @@ static void form_bar(long b)
 		static const uint8_t SIDE[NL] = {1, 2, 1, 1, 2, 2, 2, 1, 2, 3}; const int p = (int)(b % (2 * e)), half = p >= e, both = p % e >= e - (int)(deep * e * 0.5f + 0.01f);
 		for (int k = 0; k < n; k++) want_[ord[k]] = both || SIDE[ord[k]] >> half & 1 ? 1 : 0;
 	}
-	/* (stop and go is in stops()) */
+	/* (stop and go is in stops(); near and far is in place_()) */
 	for (int l = 0; l < NL; l++) if (X(K_ALWAYS)) want_[l] = 1;
 }
 /* everything stops, and what is left is the echo */
@@ -322,7 +328,7 @@ static int playing_for;                 /* the line whose maker is at work */
 static void clock_for(int n, int st, int fresh) { stepn = n; stepf = (float)(tk % st) / st; newstep = fresh; stepms = st * tick_s() * 1000; }
 static int cx_sing_(int w, float vel, float midi, float steps)
 {
-	const int l = bt.l < 0 ? playing_for : bt.l; float m = midi; if (l == L_BASS && !w) m -= 12; if (l != L_BASS && w && m < 45) m += 12;
+	int l = bt.l < 0 ? playing_for : bt.l; float m = midi; if (w && l != L_ANS && (int)lp_[L_ANS][K_TRICK] == 21 && is_in(L_ANS)) { play(L_ANS, m, vel * 1.05f, (steps > 0 ? steps : 3) * STEPT[(int)X(K_STEP)], 0); return 1; } if (l == L_BASS && !w) m -= 12; if (l != L_BASS && w && m < 45) m += 12;
 	play(l, m, vel * 1.05f, (steps > 0 ? steps : 3) * STEPT[(int)X(K_STEP)], 0); return 1;
 }
 static int cx_hit_(int lane, float vel, int who)
@@ -346,7 +352,7 @@ static void bench_rhythm(int l, int k, int st)
 	var[RHY] = (int)X(K_ROLL) % 7; for (int i = 0; i < 4; i++) P[RHY][i] = DL(i); clock_for(n, st, fresh); if (fresh) RT[k].run(P[RHY]);
 }
 /* those that keep their own time run every two milliseconds, not on the steps */
-static int own_time(int k) { return k == 3 || k == 4 || k == 6 || k == 7; }
+static int own_time(int k) { return k == 3 || k == 4 || k == 6 || k == 7 || k == 11; }
 
 /* ================================================================ tricks for drums */
 static void d_two(int l, int n)          /* liquid's two-step, with its ghosts, and a fill every eighth bar */
@@ -463,6 +469,7 @@ static void air_move(int l, int w)
 	case 4: g = tk < hush_until || !(want_[L_KIT] > 0.5f) ? 1 : 1 - deep; c = 0.5f + (tk < hush_until ? 0.4f : 0) * DL(3); break;                             /* it fills the pauses */
 	case 5: { const int st = STEPT[(int)X(K_STEP)], q = (int)(tk / st) & 7; g = q == 0 || q == 3 || q == 6 ? 1 : 1 - deep; c = 0.5f + (q == 0 ? 0.4f : 0) * DL(3); break; }      /* chopped, three three two */
 	}
+	if (tr == 6) { const float to = tk < busy_ ? 1 - deep : 1; M[l].x += (to - M[l].x) * (to > M[l].x ? 0.004f + 0.02f * DL(1) : 0.03f); g = M[l].x; c = 0.5f + (M[l].x - 0.6f) * DL(3); }      /* under the tune: it comes up where the tune rests */
 	if (DL(2) > 0.02f && tr < 3 && (tk / 192) % (4 * bars) >= (long)(4 * bars * (1 - 0.5f * DL(2)))) g = 0;             /* and stays away for a while */
 	if (tk < hush_until && tr != 4 && !X(K_ALWAYS)) g *= 0.5f; airg[w] = g; airc[w] = cl(c + X(K_TONE), 0, 1);
 }
@@ -478,34 +485,37 @@ static float dbx(float d) { return ex2(d * 0.1660964f); }
 static float bnow[4], tnow;             /* what each of them takes now, hundredths of the SP-1's processor */
 static float capin[N]; static int cappos;
 static float bo[4][N];
+static struct { float pan, far, snd, l, r; } pl_[4] = {{0, 0, 0, 1, 1}, {0, 0, 0, 1, 1}, {0, 0, 0, 1, 1}, {0, 0, 0, 1, 1}};      /* where each of its four is */
+static int step16;                      /* a sixteenth has begun since the last block */
 static int bench_on(void) { return G.mod[VOX] || G.mod[ANS] || G.mod[HIT] || G.mod[AIR]; }
 static void bench_block(void)
 {
 	for (int i = 0; i < N; i++) bo[0][i] = bo[1][i] = bo[2][i] = bo[3][i] = 0;
 	for (int k = 0; k < 4; k++) bnow[k] = 0;
-	if (!bench_on()) { for (int i = 0; i < 64; i++) if (BQ[i].kind >= 0 && BQ[i].due <= bms) BQ[i].kind = -1; return; }
+	if (!bench_on()) { for (int i = 0; i < 64; i++) if ((BQ[i].kind == 0 || BQ[i].kind == 1) && BQ[i].due <= bms) BQ[i].kind = -1; return; }
 	static const uint8_t SL_[4] = {VOX, ANS, HIT, AIR};
 	for (int b = 0; b < 4; b++) {
 		for (int k = 0; k < 4; k++) P[SL_[b]][k] += (sl[b].p[k] - P[SL_[b]][k]) * 0.05f;
-		const float to[NK] = {0.5f, sl[b].low, sl[b].bri, sl[b].amt, sl[b].col, sl[b].ech, sl[b].rom, 0, 1}; for (int k = 0; k < NK; k++) SS[b][k] += (to[k] - SS[b][k]) * 0.08f;
+		const float far_ = pl_[b].far, to[NK] = {0.5f, sl[b].low, sl[b].bri * (1 - 0.62f * far_), sl[b].amt, sl[b].col, cl(sl[b].ech + pl_[b].snd, 0, 1), cl(sl[b].rom + 0.4f * far_, 0, 1), 0, 1}; for (int k = 0; k < NK; k++) SS[b][k] += (to[k] - SS[b][k]) * 0.08f;
 	}
 	ZERO(BU); vibp += inc_hz(5.2f) * N; vib_ = sin_u(vibp);
 	for (int c = 0; c < 2; c++) { const float *e = sl[c].e; EC[c].a = DT / (e[0] < DT ? DT : e[0]); EC[c].d = -9.966f * DT / (e[1] < 0.01f ? 0.01f : e[1]); EC[c].s = e[2]; EC[c].r = -9.966f * DT / (e[3] < 0.01f ? 0.01f : e[3]); EC[c].gate = e[4]; }
 	for (int k = 0; k < 10; k++) tl_[k] = 0;
-	for (int i = 0; i < 64; i++) if (BQ[i].kind >= 0 && BQ[i].due <= bms) {
+	for (int i = 0; i < 64; i++) if ((BQ[i].kind == 0 || BQ[i].kind == 1) && BQ[i].due <= bms) {
 		if (BQ[i].kind == 0) { const int c = BQ[i].who, v = G.mod[c ? ANS : VOX]; if (v) { use(c); dur_ = BQ[i].c; VT[v].play(BQ[i].a, BQ[i].b); use(0); ons[onn++ & 3] = cw; } }
 		else if (G.mod[HIT]) { static const uint8_t LANE[6] = {0, 1, 1, 2, 3, 3}; const int ro = BQ[i].who; HT[(int)G.mod[HIT]].play(LANE[ro], BQ[i].a * (ro == 2 ? 0.55f : ro == 4 ? 0.7f : 1), ro == 2 ? 11 : (int)(BQ[i].b * 7)); strip_strike(); }
 		BQ[i].kind = -1;
 	}
-	use(0); if (G.mod[VOX]) VT[(int)G.mod[VOX]].run(P[VOX]);
-	if (G.mod[ANS]) { use(1); VT[(int)G.mod[ANS]].run(P[ANS]); use(0); }
+	/* (the voice whose register moves on the beat goes by the piece's sixteenths, whatever plays it) */
+	const int was_ = newstep, n0_ = stepn; for (int c = 0; c < 2; c++) { const int v = G.mod[c ? ANS : VOX]; if (!v) continue; use(c); if (v == 22) newstep = step16, stepn = (int)(tk / 12); VT[v].run(P[c ? ANS : VOX]); newstep = was_; stepn = n0_; } use(0);
 	if (G.mod[HIT] == 3) { for (int i = 0; i < N; i++) cap[(cw + i) & (CB - 1)] = (int16_t)(cl(capin[i], -1, 1) * 32000); cw += N; ons[onn++ & 3] = cw; }
 	if (G.mod[HIT]) HT[(int)G.mod[HIT]].run(P[HIT]);
+	if (G.mod[AIR] >= 7) { const int was = newstep, n0 = stepn; const float m0 = stepms; newstep = step16; stepn = (int)(tk / 12); stepms = 12 * tick_s() * 1000; AT[(int)G.mod[AIR]].run(P[AIR]); newstep = was; stepn = n0; stepms = m0; } else
 	if (G.mod[AIR]) AT[(int)G.mod[AIR]].run(P[AIR]);
 	for (int b = 0; b < 4; b++) {
 		const int m = G.mod[SL_[b]]; if (!m) { lev[b] = 0; continue; }
-		strip(b, BU[b][0], BU[b][1]); const float g0 = lev[b]; lev[b] += (levT[b] - lev[b]) * 0.08f;
-		if (str_[b].quiet <= 700) { const float dg = (lev[b] - g0) / N, e = SS[b][K_ECHO] * 2, o = SS[b][K_ROOM] * 2; float g = g0; for (int i = 0; i < N; i++) { g += dg; const float x = BU[b][0][i] * g, y = BU[b][1][i] * g, q = (x + y) * 0.5f; bo[0][i] += x; bo[1][i] += y; bo[2][i] += q * e; bo[3][i] += q * o; } }
+		strip(b, BU[b][0], BU[b][1]); const float g0 = lev[b]; lev[b] += (levT[b] * (1 - 0.55f * pl_[b].far) - lev[b]) * 0.08f; const float pl = pl_[b].l, pr = pl_[b].r; pl_[b].l += (1 - cl(pl_[b].pan, 0, 1) - pl) * 0.1f; pl_[b].r += (1 + cl(pl_[b].pan, -1, 0) - pr) * 0.1f; const int side = pl != 1 || pr != 1;
+		if (str_[b].quiet <= 700) { const float dg = (lev[b] - g0) / N, e = SS[b][K_ECHO] * 2, o = SS[b][K_ROOM] * 2; float g = g0; for (int i = 0; i < N; i++) { g += dg; float x = BU[b][0][i] * g, y = BU[b][1][i] * g; if (side) x *= pl, y *= pr; const float q = (x + y) * 0.5f; bo[0][i] += x; bo[1][i] += y; bo[2][i] += q * e; bo[3][i] += q * o; } }
 		/* what that took */
 		float c = 0; if (b < 2) c = BC_V[m][0] + BC_V[m][1] * tl_[b]; else if (b == 2) { if (m == 5) { c = BC_D[7]; for (int k = 0; k < 7; k++) c += BC_D[k] * tl_[3 + k]; } else c = str_[2].quiet > 60 ? BC_H[m][0] * 0.4f : BC_H[m][0]; } else c = levT[3] < 0.002f && lev[3] < 0.002f ? 0 : BC_A[m][0];
 		if (str_[b].quiet <= 700) c += 0.48f + (sl[b].low > 0.012f ? 1.4f : 0) + (sl[b].bri < 0.988f ? 2.3f : 0) + (G.ck[b] && sl[b].amt > 0.004f ? BC_CH[(int)G.ck[b]] : 0);
@@ -513,20 +523,77 @@ static void bench_block(void)
 	}
 	sdw += N;
 }
+/* ---- our own players, beside the bench's ---- */
+static struct { float to, g, l, r, ech, rom, pan, far, snd, low, hp[2]; int pts; } ol_[NL];      /* a line's level, sends and place */
+static float onow[NL], xnow, enow, upnow; static signed char acof[NAC] = {-1, -1, -1, -1}, okkit[2] = {-1, -1}; static int oair = -1, oairl; static float okat[2], okpn[2];
+#include "ownc.h"
+static int own_on(void) { for (int v = 0; v < NAC; v++) if (acof[v] >= 0) return 1; return okkit[0] >= 0 || okkit[1] >= 0 || oair >= 0; }
+static float hbus[4][NH], hl_[4]; static int hbs;     /* what is made at 12 kHz, together */
+static void mixh_(int l, const float *x, const float *y)
+{
+	const float pan = cl(ol_[l].pan, -1, 1), g = ol_[l].g += (ol_[l].to * (1 - 0.55f * ol_[l].far) - ol_[l].g) * 0.06f, l1 = g * (pan > 0 ? 1 - pan : 1), r1 = g * (pan < 0 ? 1 + pan : 1), l0 = ol_[l].l, r0 = ol_[l].r, dl = (l1 - l0) / NH, dr = (r1 - r0) / NH, e = cl(ol_[l].ech + ol_[l].snd, 0, 1.2f) * 1.0f, o = cl(ol_[l].rom + 0.4f * ol_[l].far, 0, 1.2f) * 0.5f;
+	if (!hbs) { hbs = 1; for (int c = 0; c < 4; c++) for (int i = 0; i < NH; i++) hbus[c][i] = 0; }
+	float a = l0, b = r0; ol_[l].l = l1; ol_[l].r = r1; const float low = ol_[l].low, k = low > 0.01f ? poleh_(30 + 900 * low * low) : 0; float p = ol_[l].hp[0], q = ol_[l].hp[1];
+	if (k > 0) for (int i = 0; i < NH; i++) { a += dl; b += dr; p += (x[i] - p) * k; q += (y[i] - q) * k; const float u = (x[i] - p) * a, w = (y[i] - q) * b, m = u + w; hbus[0][i] += u; hbus[1][i] += w; hbus[2][i] += m * e; hbus[3][i] += m * o; }
+	else for (int i = 0; i < NH; i++) { a += dl; b += dr; const float u = x[i] * a, w = y[i] * b, m = u + w; hbus[0][i] += u; hbus[1][i] += w; hbus[2][i] += m * e; hbus[3][i] += m * o; }
+	ol_[l].hp[0] = p; ol_[l].hp[1] = q;
+}
+static void mixk_(int l, const float *x)        /* a kit: 24 kHz, and one sound in the middle */
+{
+	const float pan = cl(ol_[l].pan, -1, 1), g = ol_[l].g += (ol_[l].to * (1 - 0.55f * ol_[l].far) - ol_[l].g) * 0.06f, l1 = g * (pan > 0 ? 1 - pan : 1), r1 = g * (pan < 0 ? 1 + pan : 1), dl = (l1 - ol_[l].l) / N, dr = (r1 - ol_[l].r) / N, e = cl(ol_[l].ech + ol_[l].snd, 0, 1.2f) * 2.4f * g, o = cl(ol_[l].rom + 0.4f * ol_[l].far, 0, 1.2f) * g;
+	float a = ol_[l].l, b = ol_[l].r, p = ol_[l].hp[0]; ol_[l].l = l1; ol_[l].r = r1; const float low = ol_[l].low, k = low > 0.01f ? pole_(30 + 900 * low * low) : 0; float *c = bo[0], *d = bo[1], *s = bo[2], *v = bo[3];
+	if (k > 0) for (int i = 0; i < N; i++) { a += dl; b += dr; p += (x[i] - p) * k; const float u = x[i] - p; c[i] += u * a; d[i] += u * b; s[i] += u * e; v[i] += u * o; }
+	else for (int i = 0; i < N; i++) { a += dl; b += dr; const float u = x[i]; c[i] += u * a; d[i] += u * b; s[i] += u * e; v[i] += u * o; }
+	ol_[l].hp[0] = p;
+}
+static void half_up(void)               /* and up to 24 */
+{
+	if (!hbs) { hl_[0] = hl_[1] = hl_[2] = hl_[3] = 0; return; } hbs = 0; for (int c = 0; c < 4; c++) { float p = hl_[c], *o = bo[c]; const float *x = hbus[c]; for (int i = 0; i < NH; i++) { const float q = x[i]; o[2 * i] += (p + q) * 0.5f; o[2 * i + 1] += p = q; } hl_[c] = p; }
+}
+static void own_block(void)
+{
+	nzok = 0; upnow = 0; for (int l = 0; l < NL; l++) onow[l] = 0; if (!own_on()) { for (int i = 0; i < 64; i++) if (BQ[i].kind > 1 && BQ[i].due <= bms) BQ[i].kind = -1; return; }
+	for (int i = 0; i < 64; i++) if (BQ[i].kind > 1 && BQ[i].due <= bms) { const int w = BQ[i].who; if (BQ[i].kind == 2) ac_on(w, BQ[i].a, BQ[i].b, BQ[i].c); else { const int a = w >> 3, ro = w & 7, tn = (turn_[a] + 3 - (ro & 3)) / 4; if (okkit[a] >= 0) ok_hit(a, (okkit[a] + (lp_[a][K_TURN] > 0 ? tn : 0)) % 3, ro, BQ[i].a, BQ[i].b); okat[a] = BQ[i].c; } BQ[i].kind = -1; }
+	float x[NH]; for (int v = 0; v < NAC; v++) if (acof[v] >= 0) { const int l = acof[v]; if (ac_run(v, x)) { mixh_(l, x, x); onow[l] = OC_AC[(int)ac[v].hollow] + OC_MIXH + (ol_[l].low > 0.01f ? OC_LOW : 0); } }
+	if (okkit[0] >= 0 || okkit[1] >= 0) {
+		int nt[2] = {0, 0}, np[2] = {0, 0}; for (int j = 0; j < NTH; j++) if (th_[j].e > 3e-4f) nt[(int)th_[j].at]++; for (int j = 0; j < NPF; j++) if (pf_[j].e > 3e-4f) np[(int)pf_[j].at]++;
+		ok_run(); for (int a = 0; a < 2; a++) if (okused[a]) { const float p0 = ol_[a].pan; okpn[a] += (okat[a] - okpn[a]) * 0.05f; ol_[a].pan = cl(p0 + okpn[a] * 0.8f, -1, 1); mixk_(a, okb[a]); ol_[a].pan = p0; onow[a] = OC_KIT + OC_TH * nt[a] + (np[a] ? OC_NZ + OC_PF * np[a] : 0) + (ol_[a].low > 0.01f ? OC_LOW : 0); }
+	}
+	if (oair >= 0 && (ol_[oairl].to > 1e-4f || ol_[oairl].g > 1e-4f)) { for (int i = 0; i < NH; i++) OL[i] = OR[i] = 0; OA_[oair](); mixh_(oairl, OL, OR); onow[oairl] = OC_AIR[oair] + OC_MIXH; }
+	upnow = hbs ? OC_UP : 0; half_up();
+}
+/* the bench's two small effects, on what the bench and our own players make */
+static int fxwas; static void fx_block(void)
+{
+	const int f = (int)gp[G_FX]; if (f != fxwas) { fxwas = f; ZERO(oc_); ZERO(sf); } xnow = 0; if (!f || (!bench_on() && !own_on())) return; for (int k = 0; k < 4; k++) P[FX][k] += (gp[G_FX0 + k] - P[FX][k]) * 0.05f; xnow = OC_FX[f];
+	if (f == 1) oc_run(bo[0], bo[1], P[FX]); else { const int was = newstep; newstep = step16; sf_run(bo[0], bo[1], P[FX]); newstep = was; }
+}
+/* the one-bit echo and the room of shifts, for the whole of it, in place of Glag's: a block behind, which nobody hears */
+static float ein[2][N], eot[4][N], ehand = 1, erep = 0.5f; static int ewas = -1, rwas = -1;
+static float echo_ticks(void);
+static void space_block(void)
+{
+	const int e1 = gp[G_ETYPE] > 0.5f && gp[G_ECHO] < 8.5f, r1 = gp[G_ROOM] > 9.5f; if (e1 != ewas) { ewas = e1; oe_on(); } if (r1 != rwas) { rwas = r1; ZERO(xr); ZERO(rm); } enow = 0;
+	for (int i = 0; i < N; i++) eot[0][i] = eot[1][i] = 0; if (e1) { const float m0 = stepms; stepms = echo_ticks() * tick_s() * 1000; const float p[4] = {0, erep, gp[G_EDARK], gp[G_EROUGH]}; oe_run(ein[0], eot[0], eot[1], p, 2.2f); stepms = m0; const float g = 0.40f * cl(gp[G_ELEV] * 1.6f, 0, 1.4f) / 2.2f; for (int i = 0; i < N; i++) eot[0][i] *= g, eot[1][i] *= g; enow += OC_ECHO; }
+	if (r1) { float in[NH], a[NH], b[NH]; for (int i = 0; i < NH; i++) in[i] = (ein[1][2 * i] + ein[1][2 * i + 1] + (eot[0][2 * i] + eot[1][2 * i + 1]) * 0.5f) * 0.5f; const float p[4] = {gp[G_RSIZE], 0.1f + 0.45f * gp[G_RSIZE], 0.5f, 0.8f}, g = 1.0f * gp[G_RLEV]; xr_run(in, a, b, p); static float la, lb; for (int i = 0; i < NH; i++) { eot[0][2 * i] += (la + a[i]) * 0.5f * g; eot[0][2 * i + 1] += (la = a[i]) * g; eot[1][2 * i] += (lb + b[i]) * 0.5f * g; eot[1][2 * i + 1] += (lb = b[i]) * g; } enow += OC_ROOM; }
+}
 static void my_pre(float *hl, float *hr, float *e, float *v, int n)
 {
 	glag_pre(hl, hr, e, v, n);
 	for (int i = 0; i < 24; i++) capin[cappos + i] = (hl[i] + hr[i]) * 1.4f;
 	cappos ^= 24;
-	const int o = (int)(bms & 1) * 24; if (!o) bench_block(); bms++;
+	const int o = (int)(bms & 1) * 24, sp = gp[G_ETYPE] > 0.5f || gp[G_ROOM] > 9.5f; if (!o) { bench_block(); own_block(); fx_block(); if (sp) space_block(); step16 = 0; } bms++;
 	for (int i = 0; i < 24; i++) { hl[i] += bo[0][o + i]; hr[i] += bo[1][o + i]; e[i] += bo[2][o + i]; v[i] += bo[3][o + i]; }
 	cx_tex_ms(hl, hr, e, v);
+	{ static float th; const float to = gp[G_LTHROW] > 0.5f ? (gp[G_ETYPE] > 0.5f ? 0.9f : 1.8f) * (0.3f + 0.7f * ehand) : 0, d = (to - th) * (1.0f / 24), e1 = ehand; static float e0 = 1; const float de = (e1 - e0) * (1.0f / 24); if (to || th > 1e-3f || e1 != 1 || e0 != 1) for (int i = 0; i < 24; i++) { th += d; e0 += de; e[i] = e[i] * e0 + (hl[i] + hr[i]) * th; } th = to; e0 = e1; }
+	if (sp) { const int e1 = gp[G_ETYPE] > 0.5f && gp[G_ECHO] < 8.5f, r1 = gp[G_ROOM] > 9.5f; for (int i = 0; i < 24; i++) { ein[0][o + i] = e[i]; ein[1][o + i] = v[i]; if (e1) e[i] = 0; if (r1) v[i] = 0; hl[i] += eot[0][o + i]; hr[i] += eot[1][o + i]; } }
 }
 
 /* ---- who plays what. Each sound has its own place in one of the three engines, and a place can be taken ---- */
 static float lvb[4], roomkind = 1, echokind = 0;      /* (the bench's levels before a line's own movement) */
 static int windl = -1;                  /* the line that has the wind */
 static int texk = -1;
+static float sl_own[NL];                /* (our own players' levels as the dials have them) */
 static const signed char MKIT[9][4] = {{5, 22, 29, 37}, {4, 20, 28, 21}, {9, 12, 25, 11}, {6, 17, 26, 27}, {3, 15, 25, 32}, {8, 13, 33, 14}, {8, 23, 31, 25}, {2, 34, 38, 35}, {1, 24, 33, 36}};
 static void kit_lanes(void)             /* a turning kit of the bench's: one drum after another comes from the next kit */
 {
@@ -541,12 +608,20 @@ static void dials(int l)                /* a line's dials, to whoever plays it *
 	}
 	if (slot_[l] == 4) { sl[3].gain_ = gain_; return; }
 	const int b = slot_[l]; float base[2] = {0.36f, 0.45f};
+#define VF(k, d) (X(K_V0 + (k)) >= 0 ? X(K_V0 + (k)) : (d))
+	if (b >= 5) {                           /* our own: 5 acid, 6 a kit, 7 a noise */
+		const float hi = X(K_HIGH), tn = X(K_TONE);
+		if (b == 5) { int v = 0; while (v < NAC - 1 && acof[v] != l) v++; const int h_ = s == 901; ac[v].hollow = (signed char)h_; acp[v].cut = cl(VF(0, h_ ? 0.36f : 0.34f) * (1 - 0.6f * hi) + 0.5f * tn, 0, 1); acp[v].res = VF(1, h_ ? 0.62f : 0.55f); acp[v].dep = VF(2, 0.50f) * (1 - 0.4f * hi); acp[v].dec = cl(VF(3, h_ ? 0.34f : 0.40f) + 0.4f * lf, 0, 1); acp[v].acc = 0.8f; base[0] = 0.22f; base[1] = 0.22f; }
+		else if (b == 6) { okp[l].size = VF(0, 0.5f); okp[l].dust = VF(1, 0.5f); okp[l].len = lf; okp[l].tone = tn - 0.6f * hi; base[0] = s == 912 ? 0.34f : 0.06f; base[1] = s == 910 ? 0.34f : 0.2f; }
+		else { static const float OD_[4][4] = {{0.5f, 0.6f, 0, 0}, {0.55f, 0.4f, 0.5f, 0}, {0.55f, 0.55f, 0.35f, 0.35f}, {0.7f, 0.4f, 0.5f, 0.45f}}; for (int k = 0; k < 4; k++) oap[k] = VF(k, OD_[s - 920][k]); oa_dark = tn - 0.5f * hi; base[0] = s == 922 ? 0.25f : 0.05f; base[1] = 0.35f; }
+		const float lv = b == 5 ? 0.30f : b == 6 ? 0.42f : 0.30f; sl_own[l] = lv * gain_; if (b != 7) ol_[l].to = sl_own[l]; ol_[l].low = X(K_LOWC); ol_[l].ech = cl(base[0] + 0.9f * X(K_ECH), 0, 1.2f); ol_[l].rom = cl(base[1] + 0.9f * X(K_ROM), 0, 1.2f); return;
+	}
 	if (b < 2) {
 		const bvoice *w = s < 600 + NBV ? &BV_[s - 600] : 0; const int m = G.mod[b ? ANS : VOX];
-		for (int k = 0; k < 4; k++) sl[b].p[k] = w ? w->p[k] : DEF[VOX][m][k]; const float *e = w ? w->e : ED[m], f = ex2(1.6f * lf);
+		for (int k = 0; k < 4; k++) sl[b].p[k] = VF(k, w ? w->p[k] : DEF[VOX][m][k]); const float *e = w ? w->e : ED[m], f = ex2(1.6f * lf);
 		sl[b].e[0] = e[0]; sl[b].e[1] = e[1] * f; sl[b].e[2] = e[2]; sl[b].e[3] = e[3] * f; sl[b].e[4] = e[4] * f; sl[b].amt = w ? w->amt : 0; sl[b].col = w ? w->col : 0.5f; sl[b].bri = w ? w->bri : 1; levT[b] = lvb[b] = LVV[m] * TO_GLAG * gain_;
-	} else if (b == 2) { const bhits *w = &BH_[s - 500]; for (int k = 0; k < 4; k++) sl[2].p[k] = w->p[k]; sl[2].p[1] = cl(w->p[1] + 0.3f * lf, 0, 1); sl[2].amt = w->amt; sl[2].col = w->col; sl[2].bri = w->bri; levT[2] = LVH[(int)G.mod[HIT]] * TO_GLAG * gain_; base[0] = 0.12f; base[1] = 0.26f; }
-	else { const bair *w = &BA_[s - 700]; for (int k = 0; k < 4; k++) sl[3].p[k] = w->p[k]; sl[3].amt = 0; sl[3].col = 0.5f; sl[3].bri = 1; sl[3].gain_ = gain_; base[0] = 0.05f; base[1] = 0.3f; }
+	} else if (b == 2) { const bhits *w = &BH_[s - 500]; for (int k = 0; k < 4; k++) sl[2].p[k] = VF(k, w->p[k]); sl[2].p[1] = cl(sl[2].p[1] + 0.3f * lf, 0, 1); sl[2].amt = w->amt; sl[2].col = w->col; sl[2].bri = w->bri; levT[2] = LVH[(int)G.mod[HIT]] * TO_GLAG * gain_; base[0] = 0.12f; base[1] = 0.26f; }
+	else { const bair *w = &BA_[s - 700]; for (int k = 0; k < 4; k++) sl[3].p[k] = VF(k, w->p[k]); sl[3].amt = 0; sl[3].col = 0.5f; sl[3].bri = 1; sl[3].gain_ = gain_; base[0] = 0.05f; base[1] = 0.3f; }
 	sl[b].bri = cl(sl[b].bri * (1 - 0.72f * X(K_HIGH)), 0.05f, 1); sl[b].low = X(K_LOWC) * 0.75f; sl[b].ech = cl(base[0] + 0.6f * X(K_ECH), 0, 1); sl[b].rom = cl(base[1] + 0.6f * X(K_ROM), 0, 1);
 }
 static void wear(int slot, int m, int ck)
@@ -559,11 +634,15 @@ static void deal(void)                  /* after any sound has changed */
 	int slots[4] = {-1, -1, -1, -1}, tex_ = -1, air_ = 0, kit_ = -1, light_ = 0; static int was[NL];
 	/* first let go of what is no longer asked for */
 	for (int l = 0; l < NL; l++) { const int s = (int)X(K_SND); if (s == was[l]) continue; if (slot_[l] < 0) { lq_set(was[l] == 401 ? LG_HAMMER : was[l] == 400 ? LG_WIND : LG_OF[l], F_INST, -2); } if (l == L_PAD) { for (int i = 0; i < 4; i++) PAD_.on[i] = 0; PAD_.again = 1; } for (int i = 0; i < 128; i++) if (Q[i].l == l) Q[i].kind = -1; ZERO(M[l]); M[l].chord = -1; }
-	int newtex = -1; windl = -1;
+	int newtex = -1; windl = -1; int acn = 0; signed char wasac[NAC]; for (int v = 0; v < NAC; v++) { wasac[v] = acof[v]; acof[v] = -1; } const int oawas = oair, oalwas = oairl; okkit[0] = okkit[1] = -1; oair = -1; oairl = L_AIR;
+	for (int v = 0; v < NAC; v++) if (wasac[v] >= 0 && ((int)lp_[(int)wasac[v]][K_SND] == 900 || (int)lp_[(int)wasac[v]][K_SND] == 901)) acof[v] = wasac[v];      /* (who has one keeps it) */
 	for (int l = 0; l < NL; l++) {
 		const int s = (int)X(K_SND); slot_[l] = -1; got[l] = 0;
 		if (s < 0) { got[l] = -1; if (l != L_AIR || windl < 0) lq_set(LG_OF[l], F_INST, -2); was[l] = s; continue; }
-		if (s >= 800) { if (tex_ < 0) { tex_ = l; newtex = s - 800; slot_[l] = 4; got[l] = 1; } }
+		if (s >= 920) { if (oair < 0 && l >= L_PAD) { oair = s - 920; oairl = l; slot_[l] = 7; got[l] = 1; if (oawas != oair || oalwas != l) { ZERO(oa); ZERO(mu); shv.len = 0; ol_[l].g = ol_[l].l = ol_[l].r = 0; } } }
+		else if (s >= 910) { if (l < 2) { okkit[l] = (signed char)(s - 910); slot_[l] = 6; got[l] = 1; } }
+		else if (s >= 900) { int v = -1; for (int q = 0; q < NAC; q++) if (acof[q] == l) v = q; if (v < 0) for (int q = NAC - 1; q >= 0; q--) if (acof[q] < 0) v = q; if (v >= 0 && l > 1 && l < L_PAD) { if (acof[v] != l) { ZERO(ac[v]); ac[v].rest = 99; ol_[l].g = ol_[l].l = ol_[l].r = 0; } acof[v] = (signed char)l; slot_[l] = 5; got[l] = 1; } }
+		else if (s >= 800) { if (tex_ < 0) { tex_ = l; newtex = s - 800; slot_[l] = 4; got[l] = 1; } }
 		else if (s >= 700) { if (slots[3] < 0) { slots[3] = l; slot_[l] = 3; got[l] = 1; } }
 		else if (s >= 600) { const int m = s < 600 + NBV ? BV_[s - 600].mod : s - 630; int b = slots[0] < 0 ? 0 : slots[1] < 0 ? 1 : -1; if (b == 1) { const int s0 = (int)lp_[slots[0]][K_SND]; if ((s0 < 600 + NBV ? BV_[s0 - 600].mod : s0 - 630) == m) b = -1; } if (b >= 0) { slots[b] = l; slot_[l] = b; got[l] = 1; } }
 		else if (s >= 500) { if (slots[2] < 0) { slots[2] = l; slot_[l] = 2; got[l] = 1; } }
@@ -572,16 +651,21 @@ static void deal(void)                  /* after any sound has changed */
 		else if (s >= 200) { const int light = s >= 230, own = s < 220; if ((light && light_) || (own && kit_ >= 0 && kit_ != s)) { lq_set(LG_OF[l], F_INST, -2); } else { got[l] = lq_set(LG_OF[l], F_INST, s); if (got[l]) { light_ |= light; if (own) kit_ = s; } } }
 		else if (s >= 100) { if (air_) lq_set(LG_OF[l], F_INST, -2); else { got[l] = lq_set(LG_OF[l], F_INST, s); air_ = 1; } }
 		else got[l] = lq_set(LG_OF[l], F_INST, s);
+		if (s >= 500 && got[l] < 1) lq_set(LG_OF[l], F_INST, -2);
 		if (s < 200) lq_set(LG_OF[l], F_REF, 0.7f); was[l] = s;
 	}
 	for (int b = 0; b < 4; b++) { const int l = slots[b]; if (l < 0) { wear(b, 0, 0); continue; } const int s = (int)X(K_SND); if (b < 2) wear(b, s < 600 + NBV ? BV_[s - 600].mod : s - 630, s < 600 + NBV ? BV_[s - 600].ck : 0); else if (b == 2) { kitk = s - 500; wear(2, BH_[kitk].mod, BH_[kitk].ck); turned_ = 0; kit_lanes(); } else wear(3, BA_[s - 700].mod, 0); }
 	if (newtex != texk) { texk = newtex; cx_tex_kind(texk, (u32)gp[G_SEED] + 5); }
 	if (bt.l >= 0 && (int)lp_[bt.l][K_TRICK] < 40) bt.l = -1; for (int l = 0; l < NL; l++) dials(l);
 }
+static struct { long next, until; int what, who, ek; float rep; } hd = {0, 0, 0, -1, -1, 0};      /* the hand on the echo */
+static const uint8_t LT_[9] = {5, 6, 7, 0, 1, 2, 3, 4, 8};
+static int echo_kind_(void) { const int k = (int)cl(gp[G_ECHO], 0, 9); if (k == 9) return 9; if (gp[G_LIVE] > 0.5f) return LT_[(int)cl(gp[G_LTIME], 0, 7)]; return hd.ek >= 0 ? hd.ek : k; }
+static float echo_ticks(void) { static const float B_[10] = {1.5f, 2, 3, 4, 8, 0.5f, 0.75f, 1, 0.5f, 0.75f}; return B_[echo_kind_()] * 48; }
 static void space_(void)
 {
 	lt_space[0] = gp[G_ELEV]; lt_space[1] = gp[G_EFB]; lt_space[2] = 6; lt_space[3] = gp[G_RLEV]; lt_space[4] = 0.6f; lt_space[5] = gp[G_BPM];
-	if (roomkind != gp[G_ROOM]) { roomkind = gp[G_ROOM]; lq_world(3, roomkind); } static const signed char HALF_[10] = {6, 7, 0, 1, 3, 5, 6, 5, 8, 9}; const float ek = gp[G_BPM] > 120 ? HALF_[(int)cl(gp[G_ECHO], 0, 9)] : gp[G_ECHO];      /* (Glag's echo knows tempos up to 120: past that it counts at half) */
+	if (roomkind != gp[G_ROOM]) { roomkind = gp[G_ROOM]; lq_world(3, roomkind > 9 ? 9 : roomkind); } static const signed char HALF_[10] = {6, 7, 0, 1, 3, 5, 6, 5, 8, 9}; const int ek0 = echo_kind_(); const float ek = gp[G_ETYPE] > 0.5f && ek0 < 9 ? 9 : gp[G_BPM] > 120 ? HALF_[ek0] : ek0;      /* (Glag's echo knows tempos up to 120: past that it counts at half) */
 	if (echokind != ek) { echokind = ek; lq_world(4, echokind); } lq_world(5, 0.5f + gp[G_RSIZE]);
 }
 
@@ -589,21 +673,24 @@ static void space_(void)
 static int want_deal = 1, want_chords, evn; static float now_pts;
 static void bar_(void)
 {
-	const long b = tk / bar_ticks; bar_no = b; G.root = (signed char)(48 + ((int)gp[G_KEY] + 6) % 12 - 6); G.scale = (signed char)cl(gp[G_SCALE], 0, 9); G.prog = 0;
+	const long b = tk / bar_ticks; bar_no = b; G.root = (signed char)(48 + ((int)gp[G_KEY] + 6) % 12 - 6); G.scale = (signed char)cl(gp[G_SCALE], 0, 17); G.prog = 0;
 	if (want_chords) { want_chords = 0; go_chord(0); }
 	cell_next(); tempo_bar(b); stops(b); form_bar(b); if (gp[G_TEMPO] == 1 && cell == 'T') half_stop = tk + 96;
 	static const uint8_t EV_[5] = {0, 8, 4, 2, 1}; for (int l = 0; l < 2; l++) { const int e = EV_[(int)cl(X(K_TURN), 0, 4)]; if (e && b && b % e == 0) { turn_[l]++; if (slot_[l] == 2) { turned_++; kit_lanes(); } } }
 }
+#include "ownt.h"
+
 static void one_tick(void)
 {
 	newchord = 0; if (tk % bar_ticks == 0) bar_(); if (half_stop && tk >= half_stop) { half_stop = 0; hush_until = (tk / bar_ticks + 1) * bar_ticks; }
-	if (cleft <= 0) go_chord(chi + 1); if (tk % 12 == 0) cx_tex_step((u32)(tk / 12), (int)(cage / 12), (int)(clen / 12), 12 * tick_s() * 1000);
+	if (cleft <= 0) go_chord(chi + 1); if (tk % 12 == 0) step16 = 1; if (newchord) own_chord(); hand_(); wsh.driven = 0; if (tk % 12 == 0) cx_tex_step((u32)(tk / 12), (int)(cage / 12), (int)(clen / 12), 12 * tick_s() * 1000);
 	for (int l = 0; l < NL; l++) {
 		const int t = (int)X(K_TRICK), st = STEPT[(int)cl(X(K_STEP), 0, 12)], s = (int)X(K_SND), n = (int)(tk / st), on_ = tk % st == 0; if (s < 0 || got[l] < 1) continue; playing_for = l;
 		if (l == L_PAD && pad_snd()) { pad_tick(); continue; } if (l >= L_PAD) { air_move(l, l - L_PAD); continue; }
-		if (l < 2) { if (t >= 40) { if (!own_time(t - 40)) bench_rhythm(l, t - 40, st); continue; } if (!on_) continue; switch (t) { case 1: d_two(l, n); break; case 2: d_cells(l, n); break; case 3: d_march(l, n); break; case 4: d_clap(l, n); break; case 5: d_own(l, n); break; case 6: d_sparse(l, n); break; case 7: d_broken(l, n); break; case 8: d_dub(l, n); break; case 9: d_hats(l, n); break; case 10: d_holes(l, n); break; case 11: d_ticks(l, n); break; } continue; }
+		if (l < 2 && t == 13) { d_tumble(l); continue; }
+		if (l < 2) { if (t >= 40) { if (!own_time(t - 40)) bench_rhythm(l, t - 40, st); continue; } if (!on_) continue; switch (t) { case 1: d_two(l, n); break; case 2: d_cells(l, n); break; case 3: d_march(l, n); break; case 4: d_clap(l, n); break; case 5: d_own(l, n); break; case 6: d_sparse(l, n); break; case 7: d_broken(l, n); break; case 8: d_dub(l, n); break; case 9: d_hats(l, n); break; case 10: d_holes(l, n); break; case 11: d_ticks(l, n); break; case 12: d_clamber(l, n); break; case 14: d_waltz(l, n); break; case 15: d_fill(l, n); break; } continue; }
 		if (t >= 40) { bench_tune(l, t - 40, st); continue; } if (t == 16 || t == 17) { t_own(l, t - 16); continue; } if (t == 9) { t_answer(l, n, st); continue; } if (!on_) continue;
-		switch (t) { case 1: t_arp(l, n, st); break; case 2: t_berlin(l, n, st); break; case 3: t_pair(l, n, st); break; case 4: t_ground(l, n, st); break; case 5: t_add(l, n, st); break; case 6: t_dungeon(l, n, st); break; case 7: t_roll(l, n, st); break; case 8: t_root(l, n, st); break; case 10: t_kilter(l, n, st); break; case 11: t_sink(l, n, st); break; case 12: t_stab(l, n, st); break; case 13: t_fall(l, n, st); break; }
+		switch (t) { case 1: t_arp(l, n, st); break; case 2: t_berlin(l, n, st); break; case 3: t_pair(l, n, st); break; case 4: t_ground(l, n, st); break; case 5: t_add(l, n, st); break; case 6: t_dungeon(l, n, st); break; case 7: t_roll(l, n, st); break; case 8: t_root(l, n, st); break; case 10: t_kilter(l, n, st); break; case 11: t_sink(l, n, st); break; case 12: t_stab(l, n, st); break; case 13: t_fall(l, n, st); break; case 18: t_waltz(l, n, st); break; case 19: t_skate(l, n, st); break; case 20: t_acid(l, n, st); break; case 22: t_between(l, n, st); break; }
 	}
 	tk++; cleft--; cage++;
 }
@@ -617,8 +704,8 @@ static void emit(void)
 		onway *q = &Q[due[k]]; const int l = q->l, s = (int)X(K_SND), b = slot_[l]; float *o = &lt_ev[LT_EVW * e]; const int kind = q->kind; q->kind = -1; if (e >= LT_EVN - 1 || got[l] < 1) continue;
 		for (int j = 0; j < LT_EVW; j++) o[j] = 0; o[0] = (float)q->wait; o[2] = LG_OF[l];
 		if (kind == 2 && (b == 0 || b == 1)) { bput(q->wait, 0, b, q->b + 12 * (int)X(K_OCT), q->c, (float)cleft * tick_s() + 0.3f); continue; }
-		if (kind == 0) { if (b == 0 || b == 1) { bput(q->wait, 0, b, q->a, q->b, q->c); continue; } if (b >= 0) continue; o[1] = LE_ON; o[3] = q->a; o[4] = q->b; o[5] = q->c; o[7] = q->b; e++; }
-		else if (kind == 1) { static const uint8_t GM[6] = {36, 38, 37, 42, 46, 46}; if (b == 2) { bput(q->wait, 1, q->a, q->b, R(), 0); continue; } if (s == 401) { if (q->a > 1 && q->a < 5) continue; o[1] = LE_HAMMER; o[2] = LG_HAMMER; o[3] = q->a == 0 ? 46 : 69; o[4] = q->b * 0.9f; e++; continue; } o[1] = LE_GDRUM; o[3] = GM[q->a]; o[4] = q->b; e++; }
+		if (kind == 0) { if (b == 0 || b == 1) { bput(q->wait, 0, b, q->a, q->b, q->c); continue; } if (b == 5) { int v = 0; while (v < NAC - 1 && acof[v] != l) v++; bput(q->wait, 2, v, q->a, q->b, q->c); continue; } if (b >= 0) continue; o[1] = LE_ON; o[3] = q->a; o[4] = q->b; o[5] = q->c; o[7] = q->b; e++; }
+		else if (kind == 1) { static const uint8_t GM[6] = {36, 38, 37, 42, 46, 46}; if (b == 2) { bput(q->wait, 1, q->a, q->b, R(), 0); continue; } if (b == 6) { bput(q->wait, 3, l * 8 + q->a, q->b, R(), q->c); continue; } if (s == 401) { if (q->a > 1 && q->a < 5) continue; o[1] = LE_HAMMER; o[2] = LG_HAMMER; o[3] = q->a == 0 ? 46 : 69; o[4] = q->b * 0.9f; e++; continue; } o[1] = LE_GDRUM; o[3] = GM[q->a]; o[4] = q->b; e++; }
 		else if (kind == 2) { o[1] = LE_ON; o[3] = q->b + 12 * (int)X(K_OCT); o[4] = q->c; o[5] = 2.0e5f; o[6] = 500 + q->a; o[7] = q->c; e++; }
 		else { o[1] = LE_OFF; o[6] = 500 + q->a; e++; }
 	}
@@ -634,15 +721,15 @@ EXPORT float *cx_tick(void)
 	for (int i = 0; i < 40; i++) if (EV[i].t && (EV[i].t -= 5) <= 0) { EV[i].t = 0; at_ = 0; if (EV[i].lane == 9) cx_sing_(EV[i].who, EV[i].vel, EV[i].midi, EV[i].len); else cx_hit_(EV[i].lane, EV[i].vel, EV[i].who); }
 	/* what is held or always there, and how loud it is now */
 	PAD_.gate += (PAD_.sw - PAD_.gate) * (PAD_.sw > PAD_.gate ? 0.10f : 0.07f); const float pad = PAD_.gate * PAD_.gate * pres[L_PAD]; float *c = lt_ctl;
-	for (int l = L_PAD; l < NL; l++) { const int w = l - L_PAD, b = slot_[l]; const float g = airg[w] * pres[l]; if (b == 3) { levT[3] = LVA[(int)G.mod[AIR]] * TO_GLAG * sl[3].gain_ * g; if (G.mod[AIR] == 4) sl[3].p[2] = 0.05f + 0.42f * airc[w]; else sl[3].p[1] = cl(0.85f - 0.6f * airc[w], 0, 1); } else if (b == 4) { tnow = g > 0.02f ? 5.0f : 0.3f; cx_tex_level(0.35f + 0.65f * airc[w], g * sl[3].gain_); } }
+	for (int l = L_PAD; l < NL; l++) { const int w = l - L_PAD, b = slot_[l]; const float g = airg[w] * pres[l]; if (b == 7) { ol_[l].to = sl_own[l] * g; oa_dark = X(K_TONE) - 0.5f * X(K_HIGH) + (airc[w] - 0.5f - X(K_TONE)) * 0.6f - 0.3f * ol_[l].far; } else if (b == 3) { levT[3] = LVA[(int)G.mod[AIR]] * TO_GLAG * sl[3].gain_ * g; if (G.mod[AIR] >= 7 || X(K_V0 + (G.mod[AIR] == 4 ? 2 : 1)) >= 0) sl[3].bri = cl((0.62f + 0.5f * airc[w]) * (1 - 0.72f * X(K_HIGH)), 0.05f, 1); else if (G.mod[AIR] == 4) sl[3].p[2] = 0.05f + 0.42f * airc[w]; else sl[3].p[1] = cl(0.85f - 0.6f * airc[w], 0, 1); } else if (b == 4) { tnow = g > 0.02f ? 5.0f : 0.3f; cx_tex_level(0.35f + 0.65f * airc[w], g * sl[3].gain_); } }
 	if (texk < 0) tnow = 0; const int wi = windl == L_PAD ? 0 : 1; const float wg = windl >= 0 && !lp_[windl][K_OFF] ? airg[wi] * pres[windl] * 0.16f : 0;
 	if (slot_[L_PAD] == 0 || slot_[L_PAD] == 1) levT[slot_[L_PAD]] = lvb[slot_[L_PAD]] * pad;
 	for (int m = 0; m < 10; m++, c += LC_N) { for (int k = 0; k < LC_N; k++) c[k] = 1; c[LC_PAD] = pad; c[LC_PAD_OPEN] = 3.5f; c[LC_PAD_TREM] = 0; c[LC_WIND] = wg; c[LC_WIND_HZ] = 170 * ex2(3.2f * airc[wi]); c[LC_WIND_LOW] = 0.8f; c[LC_WIND_BAND] = 0.45f; c[LC_SIREN] = 0; c[LC_SIREN_HZ] = 200; c[LC_OPEN] = c[LC_STIR] = 0; }
-	emit(); float *o = lq_tick(evn);
+	place_(); emit(); float *o = lq_tick(evn);
 	/* what it took */
-	const float *now = lq_now(); static const float RM[10] = {25, 13, 22, 21.5f, 6.6f, 0, 0, 0, 0, 0}; space_pts = 36 - 13 + RM[(int)cl(gp[G_ROOM], 0, 9)] - (gp[G_ECHO] >= 9 ? 5.6f : 0) + C_OWN + (bench_on() ? C_BENCH : 0);
-	float all = now[LG_N] - 36 + space_pts + bnow[0] + bnow[1] + bnow[2] + bnow[3] + tnow; now_pts = all; CO.sum += all; CO.top = all > CO.top ? all : CO.top; CO.n++;
-	for (int l = 0; l < NL; l++) { const int b = slot_[l]; CO.part[l] += got[l] < 1 ? 0 : b == 4 ? tnow : b >= 0 ? bnow[b] : X(K_SND) == 401 ? now[LG_HAMMER] : l == windl ? now[LG_WIND] : now[LG_OF[l]]; }
+	const float *now = lq_now(); static const float RM[10] = {25, 13, 22, 21.5f, 6.6f, 0, 0, 0, 0, 0}; space_pts = 36 - 13 + RM[(int)cl(gp[G_ROOM], 0, 9)] - (gp[G_ECHO] >= 9 || gp[G_ETYPE] > 0.5f ? 5.6f : 0) + (gp[G_ETYPE] > 0.5f || gp[G_ROOM] > 9.5f ? enow : 0) + xnow + upnow + C_OWN + (bench_on() ? C_BENCH : 0) + (own_on() ? OC_ON : 0);
+	float all = now[LG_N] - 36 + space_pts + bnow[0] + bnow[1] + bnow[2] + bnow[3] + tnow; for (int l = 0; l < NL; l++) all += onow[l]; now_pts = all; CO.sum += all; CO.top = all > CO.top ? all : CO.top; CO.n++;
+	for (int l = 0; l < NL; l++) { const int b = slot_[l]; CO.part[l] += got[l] < 1 ? 0 : b == 4 ? tnow : b >= 5 ? onow[l] : b >= 0 ? bnow[b] : X(K_SND) == 401 ? now[LG_HAMMER] : l == windl ? now[LG_WIND] : now[LG_OF[l]]; }
 	return o;
 }
 EXPORT float cx_now(void) { return now_pts; }
@@ -663,9 +750,9 @@ EXPORT float cx_get(int i) { return i < GK ? gp[i] : lp_[(i - GK) / LK % NL][(i 
 EXPORT void cx_set(int i, float v)
 {
 	if (i < 0 || i >= GK + NL * LK) return;
-	if (i < GK) { const float was = gp[i]; gp[i] = v; if (was == v) return; if (i == G_CHORDS || i == G_CSPEED || i == G_KEY || i == G_SCALE) want_chords = 1; if (i >= G_ECHO && i <= G_RSIZE) space_(); if (i == G_BPM) space_(); if (i == G_LEVEL && !want_deal) for (int l = 0; l < NL; l++) dials(l); return; }
+	if (i < GK) { const float was = gp[i]; gp[i] = v; if (was == v) return; if (i == G_CHORDS || i == G_CSPEED || i == G_KEY || i == G_SCALE) want_chords = 1; if ((i >= G_ECHO && i <= G_RSIZE) || i == G_ETYPE || i == G_LIVE || i == G_LTIME) space_(); if (i == G_BPM) space_(); if (i == G_LEVEL && !want_deal) for (int l = 0; l < NL; l++) dials(l); return; }
 	const int l = (i - GK) / LK, k = (i - GK) % LK; const float was = X(k); X(k) = v; if (was == v) return;
-	if (k == K_SND) want_deal = 1; else if (k <= K_ROM || k == K_TRIM || k == K_OFF || k == K_TONE) { if (!want_deal) dials(l); if (l == L_PAD && (k == K_OCT || k == K_OFF)) PAD_.again = 1; if (k == K_OCT) dials(l); } else if (k == K_ROLL || k == K_TRICK) { ZERO(M[l]); M[l].chord = -1; if (l == L_PAD) PAD_.again = 1; if (bt.l == l) bt.l = -1; if (br.l == l) br.l = -1; }
+	if (k == K_SND) want_deal = 1; else if (k <= K_ROM || k == K_TRIM || k == K_OFF || k >= K_TONE) { if (!want_deal) dials(l); if (l == L_PAD && (k == K_OCT || k == K_OFF)) PAD_.again = 1; if (k == K_OCT) dials(l); } else if (k == K_ROLL || k == K_TRICK) { ZERO(M[l]); M[l].chord = -1; if (l < 2) okpan_[l] = 0; if (l == L_PAD) PAD_.again = 1; if (bt.l == l) bt.l = -1; if (br.l == l) br.l = -1; }
 	if (l == L_PAD && k >= K_D0 && k <= K_D3) PAD_.again = k == K_D0 || k == K_D3;
 }
 EXPORT void cx_apply(void) { if (want_deal) { want_deal = 0; deal(); } }
@@ -673,13 +760,13 @@ EXPORT void cx_apply(void) { if (want_deal) { want_deal = 0; deal(); } }
 EXPORT void cx_start(void)
 {
 	const u32 seed = (u32)gp[G_SEED] * 2654435761u + 12345; if (want_deal) { want_deal = 0; deal(); } lq_init(seed | 1); glag_pre = gl_ext_pre; gl_ext_pre = my_pre;
-	dice = seed ^ 0x9E3779B9u; lab_seed(seed); clear(); ZERO(M); ZERO(PAD_); ZERO(ear_); ZERO(CO); for (int i = 0; i < 128; i++) Q[i].kind = -1; for (int i = 0; i < 64; i++) BQ[i].kind = -1; ZERO(EV);
-	for (int l = 0; l < NL; l++) { M[l].chord = -1; pres[l] = 0; vu[l] = 0; want_[l] = 1; } tk = 0; now_t = 0; bms = 0; hush_until = half_stop = 0; mult = wantmult = 1; turn_[0] = turn_[1] = turned_ = 0; kickage = 9; cell_song = (int)(R() * 3.99f); cell_i = cell_left = 0; bt.l = br.l = -1; PAD_.again = 1; chords_seen = 0;
-	G.root = (signed char)(48 + ((int)gp[G_KEY] + 6) % 12 - 6); G.scale = (signed char)cl(gp[G_SCALE], 0, 9); go_chord(0); want_chords = 0; space_(); kit_lanes(); form_bar(0); for (int l = 0; l < NL; l++) { pres[l] = want_[l]; dials(l); } if (texk >= 0) cx_tex_kind(texk, seed);
+	dice = seed ^ 0x9E3779B9u; lab_seed(seed); clear(); own_clear(); ZERO(ol_); ZERO(hl_); ZERO(okpn); ZERO(okat); ZERO(ein); ZERO(eot); ewas = rwas = -1; ehand = 1; hd.next = hd.until = 0; hd.what = 0; hd.who = hd.ek = -1; hd.rep = 0; gl_echo_x(1); busy_ = 0; step16 = 0; okpan_[0] = okpan_[1] = 0; ZERO(M); ZERO(PAD_); ZERO(ear_); ZERO(CO); for (int i = 0; i < 128; i++) Q[i].kind = -1; for (int i = 0; i < 64; i++) BQ[i].kind = -1; ZERO(EV);
+	for (int l = 0; l < NL; l++) { M[l].chord = -1; pres[l] = 0; vu[l] = 0; want_[l] = 1; } tk = 0; now_t = 0; bms = 0; hush_until = half_stop = 0; mult = wantmult = 1; turn_[0] = turn_[1] = turned_ = 0; kickage = 9; cell_song = (int)(R() * 3.99f); cell_i = cell_left = 0; bt.l = br.l = -1; PAD_.again = 1; chords_seen = 0; for (int b = 0; b < 4; b++) pl_[b].pan = pl_[b].far = pl_[b].snd = 0, pl_[b].l = pl_[b].r = 1; placed = 1;
+	G.root = (signed char)(48 + ((int)gp[G_KEY] + 6) % 12 - 6); G.scale = (signed char)cl(gp[G_SCALE], 0, 17); go_chord(0); own_chord(); want_chords = 0; space_(); kit_lanes(); form_bar(0); for (int l = 0; l < NL; l++) { pres[l] = want_[l]; dials(l); } if (texk >= 0) cx_tex_kind(texk, seed);
 }
 EXPORT void cx_init(void)
 {
-	lab_init(); G.star = SLOTS; drive_off(); life_off(); for (int s = 0; s < SLOTS; s++) G.mod[s] = 0, var[s] = 3; clear(); lq_init(1); lq_world(3, 1); lq_world(4, 0);
-	static const float D_[LK] = {-1, 1, 0, 0, 2, 0.5f, 0, 0, 0, 0, 0.5f, 0.5f, 0.5f, 0.5f}; for (int l = 0; l < NL; l++) { for (int k = 0; k < LK; k++) lp_[l][k] = D_[k]; slot_[l] = -1; got[l] = -1; }
-	gp[G_BPM] = 100; gp[G_CSPEED] = 2; gp[G_ROOM] = 1; gp[G_ELEV] = 0.4f; gp[G_EFB] = 0.4f; gp[G_RLEV] = 0.5f; gp[G_RSIZE] = 0.5f; gp[G_FEVERY] = 2; gp[G_FDEPTH] = 0.5f; gp[G_TFAR] = 0.6f; gp[G_SEED] = 1; cx_start();
+	lab_init(); q_clear(); G.star = SLOTS; drive_off(); life_off(); for (int s = 0; s < SLOTS; s++) G.mod[s] = 0, var[s] = 3; clear(); lq_init(1); lq_world(3, 1); lq_world(4, 0);
+	static const float D_[LK] = {-1, 1, 0, 0, 2, 0.5f, 0, 0, 0, 0, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1}; for (int l = 0; l < NL; l++) { for (int k = 0; k < LK; k++) lp_[l][k] = D_[k]; slot_[l] = -1; got[l] = -1; }
+	gp[G_BPM] = 100; gp[G_CSPEED] = 2; gp[G_ROOM] = 1; gp[G_ELEV] = 0.4f; gp[G_EFB] = 0.4f; gp[G_RLEV] = 0.5f; gp[G_RSIZE] = 0.5f; gp[G_FEVERY] = 2; gp[G_FDEPTH] = 0.5f; gp[G_TFAR] = 0.6f; gp[G_SEED] = 1; gp[G_ASPEED] = 1; gp[G_AWIDE] = 0.7f; gp[G_HFAR] = 0.6f; gp[G_HOFT] = 1; gp[G_FX0] = gp[G_FX1] = 0.45f; gp[G_FX2] = 0.2f; gp[G_FX3] = 0.3f; gp[G_EDARK] = 0.5f; gp[G_EROUGH] = 0.35f; gp[G_LREP] = 0.5f; cx_start();
 }

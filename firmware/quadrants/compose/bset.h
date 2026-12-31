@@ -33,8 +33,10 @@ static const bhits BH_[] = {
 	{5, {8, 23, 31, 25}, {0.5f, 0.4f, 0.5f, 0.2f}, 0, 0, 0.5f, 1},                  /* 512 hands (a hat for its skin: no toms) */
 	{5, {2, 34, 38, 35}, {0.5f, 0.4f, 0.5f, 0.2f}, 0, 0, 0.5f, 1},                  /* 513 iron and breath */
 	{5, {1, 24, 33, 36}, {0.5f, 0.4f, 0.5f, 0.2f}, 0, 0, 0.5f, 1},                  /* 514 water */
+	{6, {0, 0, 0, 0}, {0.45f, 0.45f, 0.45f, 0}, 0, 0, 0.5f, 1},                     /* 515 a kit in 44 bytes */
 };
 #define NBH ((int)(sizeof BH_ / sizeof BH_[0]))
 typedef struct { signed char mod; float p[4]; } bair;
-static const bair BA_[] = {{4, {0.4f, 0.45f, 0.3f, 0.25f}}, {6, {0.6f, 0.5f, 0.35f, 0.6f}}, {5, {0.45f, 0.35f, 0.6f, 0.45f}}, {1, {0.4f, 0.4f, 0.4f, 0.4f}}};      /* 700 dissolve, 701 rain, 702 pond, 703 bubbles */
+static const bair BA_[] = {{4, {0.4f, 0.45f, 0.3f, 0.25f}}, {6, {0.6f, 0.5f, 0.35f, 0.6f}}, {5, {0.45f, 0.35f, 0.6f, 0.45f}}, {1, {0.4f, 0.4f, 0.4f, 0.4f}},
+	{7, {0.35f, 0.6f, 0.3f, 0.12f}}, {8, {0.55f, 0.5f, 0.1f, 0.5f}}, {9, {0.45f, 0.55f, 0.2f, 0.3f}}};      /* 700 dissolve, 701 rain, 702 pond, 703 bubbles, 704 drops on the chord, 705 surf, 706 eight strings */
 #define NBA ((int)(sizeof BA_ / sizeof BA_[0]))
