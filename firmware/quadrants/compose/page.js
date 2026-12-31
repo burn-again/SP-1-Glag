@@ -1,0 +1,5 @@
+// node page.js: site/ with the page's files, and data.js: the engines (gzipped), what runs them, each sound's cost and its level
+const fs=require('fs'),z=require('zlib');fs.mkdirSync(__dirname+'/site',{recursive:true});const R=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+const cost=JSON.parse(R('cost.json')),trim=JSON.parse(R('trim.json')),eng=R('engine.js').replace(/\nif \(typeof module.*\n?$/,'\n');
+fs.writeFileSync(__dirname+'/site/data.js','/* made by page.js: the three engines as WebAssembly (gzipped), what runs them, and what each sound costs and how loud it is (b bass, n notes, h held, k kit, a and p always there) */\nlet CX = "'+z.gzipSync(fs.readFileSync(__dirname+'/build/cx.wasm'),{level:9}).toString('base64')+'";\nconst ENGINE = '+JSON.stringify(eng)+';\nconst COST = '+JSON.stringify(cost)+';\nconst TRIM = '+JSON.stringify(trim)+';\n');
+for(const f of ['sounds.js','tricks.js','presets.js','app.js','index.html'])fs.copyFileSync(__dirname+'/'+f,__dirname+'/site/'+f);for(const f of fs.readdirSync(__dirname+'/site'))console.log(f,fs.statSync(__dirname+'/site/'+f).size);

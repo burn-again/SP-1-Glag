@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Harbor composer</title>
+<meta name="claude:search" content="A music composer for the SP-1 that plays three synth engines together: Glag, Quadrants and the Sound bench. Ten lines each take a sound and a compositional trick, such as phasing loops, rotating kits, arpeggios, tempo shifts and dungeon tunes. A person starts from a style, slots in kits, noises and soundscapes sorted by processor cost, watches an estimate of the load, and saves pieces. Also a sequencer, groovebox or generative music maker. Sea-blue bands with a rolling view of every line's notes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7faf7,#0c1a20);--sea:light-dark(#c3e2ea,#14323d);--ink:light-dark(#13242e,#e6ebe4);--soft:light-dark(#43565f,#a9bbbd);--mark:light-dark(#b30f64,#ff7ab8);--onmark:light-dark(#fff,#2b0418);--line:light-dark(#a9bfc4,#33505a);--full:light-dark(#8fd3c8,#1d6d66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{overflow-anchor:none;scroll-padding:16px 0 100px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.band{padding-block:clamp(24px,3.4vw,44px);padding-inline:max(4.4vw,16px)}.in{max-width:1180px;margin:auto}
+.sea{background:var(--sea);--line:light-dark(#7fb3c1,#3a6370);--soft:var(--ink)}
+h1{font-size:clamp(32px,4vw,44px);line-height:1.05;margin:0 0 8px;font-weight:800}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.12;margin:0 0 12px;font-weight:800}h3{font-size:19px;line-height:1.25;margin:0;font-weight:800}
+p{margin:0 0 12px;max-width:68ch}.note{font-size:15px;line-height:1.45;color:var(--soft)}
+button,select,input[type=text]{font:600 16px/1.25 Overpass,sans-serif;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:auto}button{cursor:pointer}select{width:100%;padding-inline:10px;text-overflow:ellipsis}input[type=text]{font-weight:400}
+button:disabled{cursor:default;opacity:.55}:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* where to start */
+#pre{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0 0}#pre button{text-align:start;font-weight:800;min-height:48px}
+#why{margin:12px 0 0;min-height:3em}
+/* the lines: each one's last bars go by behind its name */
+#desk{display:grid;gap:20px}
+.ln{border-top:1px solid var(--line)}.ln:last-child{border-bottom:1px solid var(--line)}
+.rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0}
+.rw>button{border:0;background:none;padding:4px 0;text-align:start;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;border-radius:4px}
+.rw b{font-weight:800;line-height:1.25}.rw i{font-style:normal;font-variant-numeric:tabular-nums;font-weight:600;font-size:15px}.rw small{grid-column:1/-1;font-size:14px;font-weight:400;line-height:1.35;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rw canvas{grid-column:1/-1;display:block;width:100%;height:30px;margin-top:3px;color:var(--ink)}
+.ln.no b{font-weight:600;color:var(--soft)}.ln.off canvas,.ln.off small{opacity:.4}
+.ln.now>.rw b{color:var(--mark)}
+.rw .mu{border:1px solid var(--line);padding:4px;width:64px;display:block;text-align:center;font-size:14px}.rw .mu[aria-pressed=true]{background:var(--ink)}
+/* one line's own settings */
+#ed{background:var(--sea);--line:light-dark(#7fb3c1,#3a6370);--soft:var(--ink);border-radius:9px;padding:14px;margin:2px 0 14px;display:grid;gap:14px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-items:end}.pick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;text-align:start;width:100%}.pick span{font-weight:400;font-size:15px}
+label,.lb{display:grid;gap:3px;font-size:15px;font-weight:600;line-height:1.3}label>span,.lb>span{display:flex;justify-content:space-between;gap:8px}label output{font-weight:400;color:var(--soft);text-align:end}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink) var(--p),var(--line) var(--p))}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink);border:4px solid var(--bg)}input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);border:4px solid var(--bg)}
+.hr{border-top:1px solid var(--line);padding-top:12px}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;min-height:52px;display:flex;align-items:center;gap:10px;list-style:none;font-weight:800}summary::-webkit-details-marker{display:none}summary::before{content:"";width:8px;height:8px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(-45deg);flex:none}details[open]>summary::before{transform:rotate(45deg)}summary span{font-weight:400;font-size:15px;color:var(--soft);margin-inline-start:auto;text-align:end;line-height:1.3}
+details>div{padding:4px 0 16px;display:grid;gap:12px}
+/* the load */
+#load{display:grid;gap:14px}#big{font-size:clamp(40px,7vw,60px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#gr{width:100%;height:150px;display:block}#gr text{font:13px Overpass,sans-serif;fill:var(--ink)}
+#parts{display:grid;gap:5px;margin:0;padding:0;list-style:none}#parts li{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:10px;align-items:center;font-size:15px;line-height:1.3;position:relative;padding:4px 0}#parts li::after{content:"";position:absolute;inset:auto auto 0 0;height:4px;width:var(--w);background:var(--full);border-radius:2px}#parts i{font-style:normal;text-align:end;font-variant-numeric:tabular-nums;font-weight:600}
+#kept{list-style:none;margin:14px 0;padding:0}#kept li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}#kept li:last-child{border-bottom:1px solid var(--line)}#kept b{display:block;font-weight:800;line-height:1.25}#kept small{font-size:14px;color:var(--soft)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px 40px;margin:0}dt{font-weight:800;font-size:18px;line-height:1.3;margin-bottom:3px}dd{margin:0;font-size:16px;line-height:1.5}
+/* the sounds, by what they cost */
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,100vw);max-width:none;max-height:min(82vh,760px);margin:auto auto 0;border-radius:12px 12px 0 0;overflow:hidden}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:rgb(4 14 18/.45)}
+#ph{padding:14px 16px 10px;display:grid;gap:10px;border-bottom:1px solid var(--line)}#ph>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.seg{display:flex}.seg button{flex:1;padding:6px 4px;border-radius:0;margin-inline-start:-1px;font-size:15px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+#pl{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px calc(16px + env(safe-area-inset-bottom))}#pl h4{margin:14px 0 2px;font-size:15px}
+#pl button{width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:start;display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:0 10px;padding:9px 0;background:none;color:var(--ink);position:relative;align-items:center}#pl b{font-weight:800}#pl small{display:block;font-size:14px;font-weight:400;line-height:1.35;color:var(--soft)}#pl i{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
+#pl button::after{content:"";position:absolute;inset:auto auto 0 0;height:4px;width:var(--w);background:var(--full);border-radius:2px}#pl button[aria-pressed=true] b{color:var(--mark)}
+#bar{position:fixed;inset:auto 0 0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px max(4.4vw,16px) calc(8px + env(safe-area-inset-bottom))}
+#bar>div{max-width:1180px;margin:auto;display:grid;grid-template-columns:68px minmax(0,1fr) 54px 58px;gap:8px;align-items:center}#bar button{min-height:52px;padding:5px 2px}
+.go{background:var(--mark);color:var(--onmark);border-color:var(--mark);font-weight:800}.go[aria-pressed=true]{background:var(--mark);color:var(--onmark);border-color:var(--mark)}
+#now b,#now span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#now b{font-weight:800;font-size:16px;line-height:1.3}#now span{font-size:14px;line-height:1.35;color:var(--soft)}
+@media(min-width:620px){#pre{grid-template-columns:repeat(4,minmax(0,1fr))}#why{min-height:1.5em}#bar>div{grid-template-columns:110px minmax(0,1fr) 84px 84px}.rw canvas{height:36px}#ed{padding:18px}#ed .two{grid-template-columns:repeat(4,minmax(0,1fr))}#ed .two.w2{grid-template-columns:repeat(2,minmax(0,1fr))}details .two{grid-template-columns:repeat(4,minmax(0,1fr))}dialog{margin:auto;border-radius:12px}}
+@media(min-width:1000px){#desk{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 44px;align-items:start}#side{position:sticky;top:20px}#ed{margin:0}#ed .two{grid-template-columns:repeat(2,minmax(0,1fr))}#load{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 44px}#load>:last-child{grid-row:1/3;grid-column:2}}
+[hidden]{display:none!important}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="band sea"><div class="in">
+<h1>Harbor composer</h1>
+<p style="margin:0">Glag, Quadrants and the Sound bench play together here. Start from a style, then give each line a sound and a trick.</p>
+<div id="pre" role="group" aria-label="Start from a style"></div>
+<p id="why" class="note" aria-live="polite"></p>
+</div></div>
+<div class="band" style="padding-bottom:clamp(16px,2vw,24px)"><div class="in">
+<h2>Ten lines</h2>
+<div id="desk"><div id="lines"></div><div id="side"></div></div>
+</div></div>
+<div class="band" style="padding-top:8px"><div class="in">
+<h2>The whole piece</h2>
+<div id="all"></div>
+</div></div>
+<div class="band sea"><div class="in">
+<h2>Load on the SP-1</h2>
+<div id="load">
+<div class="f" style="gap:6px 18px;align-items:end"><div id="big">…</div><p style="margin:0;flex:1 1 200px" id="fit" aria-live="polite"></p><button id="mk" hidden>Make it fit</button></div>
+<div><svg id="gr" role="img" aria-label="The load, half a second at a time"></svg><p class="note" style="margin:6px 0 0" id="grn"></p></div>
+<ul id="parts" aria-label="Load by line"></ul>
+</div></div></div>
+<div class="band"><div class="in">
+<h2>Keep it</h2>
+<form class="f" id="sv"><input type="text" id="nm" maxlength="60" placeholder="Name this piece" aria-label="Name this piece" style="flex:1 1 200px"><button>Save</button><button type="button" id="cp">Copy its code</button></form>
+<ul id="kept"></ul>
+<p class="note" id="said" aria-live="polite" style="min-height:1.5em"></p>
+<form class="f" id="ld"><input type="text" id="cd" placeholder="Paste a code that starts with HC1" aria-label="Paste a code" style="flex:1 1 200px"><button>Load the code</button></form>
+<p class="note" id="where" style="margin:14px 0 0"></p>
+<h2 style="margin-top:38px">What to know</h2>
+<dl>
+<div><dt>How sure the load is</dt><dd>It adds up what each part measured on its own. For each engine alone, your SP-1 read up to 7% higher, so I add 6%. All three in one firmware haven’t been tried yet.</dd></div>
+<div><dt>What can play at once</dt><dd>Four Glag voices or kits. Two Sound bench voices and one of its kits. One light pad, one light kit, one texture and one bench noise. The list of sounds tells you when a place is taken.</dd></div>
+<div><dt>What a firmware would hold</dt><dd>Only the Sound bench parts your pieces use. The whole bench is too big to fit beside side C.</dd></div>
+<div><dt>What I left out</dt><dd>Creak and Whistlers, the ducks and the whistling. Toms too, even the ones in your own 102 drums.</dd></div>
+<div><dt>Not heard yet</dt><dd>I set the levels and checked the notes by measuring them. Nobody has listened to these pieces.</dd></div>
+</dl></div></div>
+<dialog id="pk" aria-labelledby="pt"><div id="ph"><div><h3 id="pt"></h3><div class="f" style="flex-wrap:nowrap"><button id="pp" class="go">Play</button><button id="px">Done</button></div></div>
+<div class="seg" role="group" aria-label="Which sounds" id="pf"><button data-v="mine">From your tracks</button><button data-v="all">Everything</button></div>
+<div class="seg" role="group" aria-label="Sort" id="ps"><button data-v="cost">Cheapest first</button><button data-v="kind">By kind</button></div><p class="note" style="margin:0">The % is what a sound takes while it plays all the time.</p></div><div id="pl"></div></dialog>
+<div id="bar"><div><button id="go" class="go" disabled>Loading</button><div id="now"><b></b><span></span></div><button id="deal">Deal</button><button id="undo" disabled>Undo</button></div></div>
+<script src="sounds.js"></script><script src="tricks.js"></script><script src="presets.js"></script><script src="data.js"></script>
+<script src="app.js"></script>
+</body></html>

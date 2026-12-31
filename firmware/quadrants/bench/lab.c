@@ -643,11 +643,19 @@ static void sing_now(int w, float vel, float midi, float steps)
 	NOTED(c, midi, vel, steps); struck_(c, vel, midi); if (!w && !(own_ & 4)) { sung_ = 1; sungv = vel; }
 	VT[v].play(midi, vel); use(0); ons[onn++ & 3] = cw; seen |= c ? 32 : 16;
 }
-static void sing(int w, float vel, float midi, float steps) { if (hush > 0) return; TIGHT(if (!w && AR_VOICE) { ar_take(vel, midi, steps); return; }) if (!w) heard_(midi); if (!w && G.ak) { an_hear(midi); if (G.ak == 4) later_n(stepms * 2, 1, vel * 0.62f, midi - 12, steps * 1.2f); } if (latems > 2 && !w) later_n(latems, w, vel, midi, steps); else sing_now(w, vel, midi, steps); }
+#ifdef LAB_SING_TO                                               /* (the composer: another player has the tune, or the beat) */
+#define TO_SING(...) if (LAB_SING_TO(__VA_ARGS__)) return;
+#define TO_HIT(...) if (LAB_HIT_TO(__VA_ARGS__)) return;
+#else
+#define TO_SING(...)
+#define TO_HIT(...)
+#endif
+static void sing(int w, float vel, float midi, float steps) { if (hush > 0) return; TO_SING(w, vel, midi, steps) TIGHT(if (!w && AR_VOICE) { ar_take(vel, midi, steps); return; }) if (!w) heard_(midi); if (!w && G.ak) { an_hear(midi); if (G.ak == 4) later_n(stepms * 2, 1, vel * 0.62f, midi - 12, steps * 1.2f); } if (latems > 2 && !w) later_n(latems, w, vel, midi, steps); else sing_now(w, vel, midi, steps); }
 static void note(int who, float vel, float midi) { if (!G.mod[NOTE] || (!G.mod[VOX] && midi < 0)) return; if (midi < 0) { if (!NT[(int)G.mod[NOTE]].next) return; midi = NT[(int)G.mod[NOTE]].next(who); if (midi < 0) return; } sing(0, vel, midi, 0); }
 static void hit(int lane, float vel, int who)
 {
 	if (hush > 0) return;
+	TO_HIT(lane, vel, who)
 	if (rock < 0 && MIXED && lane < 3) { if (rock == -1 && (rnd() & 256)) vel *= 0.35f; if (rock <= -2 && lane != 1) return; if (rock == -3 && (rnd() & 0x300)) return; }
 	if ((G.nmask >> lane & 1) && own_ != 1) note(who, vel, -1);
 	TIGHT(ar_struck(lane, vel);)
