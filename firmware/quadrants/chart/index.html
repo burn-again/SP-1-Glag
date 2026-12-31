@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Harbor chart</title>
+<meta name="claude:search" content="A playable chart that places 31 tracks, and five stand-ins, in the sixteen harbors of the SP-1 stem player: a song at the top of each harbor's rocker, an ambience at the bottom, a dark half between. Tap a harbor or flip one of four sliders to travel and hear one piece turn into the next. Pieces can be swapped, keys matched or left as tuned, and the chart copied as text.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7faf7,#0c1a20);--sea:light-dark(#c3e2ea,#14323d);--ink:light-dark(#13242e,#e6ebe4);--soft:light-dark(#43565f,#a9bbbd);--mark:light-dark(#b30f64,#ff7ab8);--onmark:light-dark(#fff,#2b0418);--line:light-dark(#a9bfc4,#33505a);--full:light-dark(#8fd3c8,#1d6d66)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{overflow-anchor:none;scroll-padding:16px 0 100px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+.band{padding-block:clamp(24px,3.4vw,46px);padding-inline:max(4.4vw,16px)}.in{max-width:1180px;margin:auto}
+.sea{background:var(--sea);--line:light-dark(#7fb3c1,#3a6370);--soft:var(--ink)}
+h1{font-size:clamp(32px,4vw,44px);line-height:1.05;margin:0 0 8px;font-weight:800}
+h2{font-size:clamp(24px,3vw,30px);line-height:1.12;margin:0 0 12px;font-weight:800}
+p{margin:0 0 12px;max-width:68ch}.note{font-size:15px;line-height:1.45;color:var(--soft)}
+button,select,.sw{font:600 16px/1.25 Overpass,sans-serif;min-height:44px;padding:8px 13px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}button{cursor:pointer}
+button:disabled{cursor:default}:focus-visible,.sw:focus-within{outline:3px solid var(--mark);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#top{display:grid;gap:22px}
+/* the chart: neighbors differ by one slider, and so do its opposite edges */
+#map{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#map button{position:relative;overflow:hidden;display:grid;grid-template-rows:1fr auto;gap:3px;align-items:start;text-align:start;padding:7px 7px 6px;min-height:92px;border-radius:9px;background:light-dark(#dff0f4,#1a3d49);border-color:transparent}
+#map button.near{background:var(--bg);border-color:var(--ink)}
+#map i{position:absolute;inset:auto 0 0;height:calc(var(--p,0)*100%);background:var(--full)}
+#map button.here{border:2px solid var(--mark);padding:6px 6px 5px}
+#map b,#map span{position:relative;line-height:1.16}#map b{font-size:14px;font-weight:800;overflow-wrap:break-word;hyphens:manual}#map span{font-size:13px;font-weight:400}#map em{display:none}
+#map u{text-decoration:none;white-space:nowrap;font-weight:600;color:var(--mark)}
+#map .here u{color:inherit}
+#deck{display:grid;gap:14px}#deck h2{margin:0}
+.lv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.lv+.lv{margin-top:6px}
+.lv>button{display:grid;grid-template-columns:42px minmax(0,1fr);gap:0 8px;text-align:start;min-height:62px;align-items:center;position:relative;overflow:hidden}
+.lv>button>*{position:relative}.lv>button>i{position:absolute;inset:0 auto 0 0;width:calc(var(--p,0)*100%);background:var(--full)}
+.lv strong{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}.lv b{display:block;font-weight:800;line-height:1.2}.lv small{display:block;font-size:14px;font-weight:400;line-height:1.35;margin-top:2px;color:var(--soft)}
+.lv .on{border:2px solid var(--mark);padding:7px 12px}.lv>button:disabled{background:none;border-style:dashed}
+.sw{position:relative;display:grid;place-items:center;cursor:pointer}.sw select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+/* four sliders: a flip goes to that neighbor */
+#sls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#sls button{display:grid;grid-template-rows:auto 64px 1fr auto;gap:5px;justify-items:center;text-align:center;padding:8px 4px 7px;font-size:15px}
+#sls i{position:relative;width:8px;height:64px;border-radius:4px;background:var(--line)}#sls i::after{content:"";position:absolute;left:50%;top:calc((1 - var(--v))*48px);width:34px;height:16px;transform:translateX(-50%);border-radius:4px;background:var(--ink)}
+#sls b{font-size:14px;font-weight:800;line-height:1.18}#sls small{font-size:13px;font-weight:400;line-height:1.25;color:var(--soft)}
+.opt{display:grid;gap:12px}.pk{display:grid;gap:5px}.pk>b{font-weight:600;font-size:15px}
+.seg{display:flex}.seg button{flex:1;padding:6px 4px;border-radius:0;margin-inline-start:-1px;font-size:15px}.seg button:first-child{border-radius:6px 0 0 6px;margin:0}.seg button:last-child{border-radius:0 6px 6px 0}
+.f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px 40px;margin:0}dt{font-weight:800;font-size:18px;line-height:1.3;margin-bottom:3px}dd{margin:0;font-size:16px;line-height:1.5}
+.open{list-style:none;margin:0 0 18px;padding:0;border-top:1px solid var(--line)}.open li{display:grid;grid-template-columns:minmax(0,1fr);gap:2px 24px;padding:12px 0;border-bottom:1px solid var(--line)}.open b{font-weight:800}.open button{justify-self:start;margin-top:6px}
+#bar{position:fixed;inset:auto 0 0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:8px max(4.4vw,16px) calc(8px + env(safe-area-inset-bottom))}
+#bar>div{max-width:1180px;margin:auto;display:grid;grid-template-columns:78px minmax(0,1fr) 58px 58px;gap:8px;align-items:center}#bar button{min-height:52px;padding:5px 4px}
+#go{background:var(--mark);color:var(--onmark);border-color:var(--mark);font-weight:800}#go:disabled{opacity:.6}
+#now b,#now span{display:block;overflow:hidden;text-overflow:ellipsis}#now b{font-weight:800;white-space:nowrap}#now span{font-size:14px;line-height:1.3;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+@media(min-width:620px){#map button{min-height:112px;padding:10px}#map button.here{padding:9px}#map b{font-size:17px}#map span{font-size:14px}#map{gap:8px}#map em{display:block;position:relative;font-style:normal;font-size:14px;font-weight:400;line-height:1.25}#map button{grid-template-rows:auto 1fr auto}#bar>div{grid-template-columns:110px minmax(0,1fr) 84px 84px}.opt{grid-template-columns:1fr 1fr}.open li{grid-template-columns:200px minmax(0,1fr) auto;align-items:center}.open button{margin:0}#now span{-webkit-line-clamp:1}}
+@media(min-width:1000px){#top{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px 40px;align-items:start}#top>header{grid-column:1/-1}#map button{min-height:138px}}
+@media(max-width:384px){#map button,#map button.here{padding-inline:5px}#map b{font-size:13px}}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="band sea"><div class="in" id="top">
+<header><h1>Harbor chart</h1>
+<p style="margin:0">Your 30 tracks from 4 stars up and Full bloom’s noir half, placed in the sixteen harbors. Each harbor has a song at ×8 and an ambience at 1/8. Press Play, then tap a harbor to travel there.</p></header>
+<div><div id="map" role="group" aria-label="The sixteen harbors"></div>
+<p class="note" style="margin:10px 0 0">Outlined harbors are one slider away. The left and right edges meet, and so do top and bottom.</p></div>
+<section id="deck" aria-label="The harbor you are in">
+<h2 id="name"></h2>
+<div id="lvs" role="group" aria-label="Rocker"></div>
+<div id="sls" role="group" aria-label="Sliders"></div>
+<div class="opt">
+<div class="pk" role="group" aria-label="Travel"><b>Travel</b><div class="seg" id="o-way"></div></div>
+<div class="pk" role="group" aria-label="Keys"><b>Keys</b><div class="seg" id="o-keys"></div></div>
+<div class="pk" role="group" aria-label="A crossing takes, seconds"><b>A crossing takes, seconds</b><div class="seg" id="o-x"></div></div>
+<div class="pk" role="group" aria-label="Go on by itself after, minutes"><b>Go on by itself after, minutes</b><div class="seg" id="o-drift"></div></div>
+</div></section></div></div>
+<div class="band"><div class="in">
+<h2>What holds it together</h2>
+<dl>
+<div><dt>A piece stays on its own sliders</dt><dd>So the sliders keep their meaning. Only Fog and Lamplight moved, because Bouncing and Bells and skins have the same number. Each went one slider over.</dd></div>
+<div><dt>The rocker goes from ambience to song</dt><dd>1/8 is the ambience alone and ×8 the whole song. ×1 is the dark half, in the four harbors that have one. Side A’s Room tone and Off-world sit with the songs, because they have chords of their own.</dd></div>
+<div><dt>The ambience takes the song’s key</dt><dd>I compared the notes that really sound in each pair and moved the ambience to where they agree best. Most moved by one to five half steps. Tide is your own score, so it stays as it is.</dd></div>
+<div><dt>You travel through the ambience</dt><dd>The next harbor’s ambience comes in first and brings the new key. Then its song rises out of it. Two songs never overlap, so their tempos can’t clash.</dd></div>
+<div><dt>Neighbors share most of their notes</dt><dd>Four songs moved to get there: Fog and Full bloom down one half step, Lamplight down three, Off-world up one. Two neighbors now share <span id="avg"></span> of 7 notes on average. As tuned it was <span id="avg0"></span>.</dd></div>
+</dl></div></div>
+<div class="band sea"><div class="in">
+<h2>Five places are still open</h2>
+<p>Three-star pieces of yours stand in there for now. A new piece or an edit would finish the chart.</p>
+<ul class="open" id="open"></ul>
+<p>After that, dark halves are the best thing to make. Only four harbors have one, and both of your five-star tracks belong to those four.</p>
+<p class="note" id="left" style="margin:0"></p>
+</div></div>
+<div class="band"><div class="in">
+<h2>Make it yours</h2>
+<p>Swap puts any of the 43 tracks in a place, and its key is matched again. <span id="where"></span></p>
+<div class="f"><button id="copy">Copy the chart</button><button id="back" hidden>Back to the proposal</button><span class="note" id="said" aria-live="polite"></span></div>
+<h2 style="margin-top:34px">Not checked yet</h2>
+<p>Nobody has heard these pairs: I matched them by measured notes. The % beside a track is its own load on your SP-1. All three engines in one firmware haven’t been tried. The noise pieces would bring only the parts they use, because the whole Sound bench is too big to fit beside side C.</p>
+</div></div>
+<div id="bar"><div><button id="go" disabled>Loading</button><div id="now" aria-live="polite"><b></b><span></span></div><button id="rwd" aria-label="RWD: down the rocker">RWD</button><button id="ffwd" aria-label="FFWD: up the rocker">FFWD</button></div></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body></html>

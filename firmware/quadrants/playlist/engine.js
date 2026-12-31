@@ -1,7 +1,7 @@
 /* The three benches behind one door, and the crossing from one piece to the next. Runs in an AudioWorklet, and in node for the checks (test.js) */
 class BenchCore {
   constructor(o) { const w = this.w = new WebAssembly.Instance(o.wasm, {}).exports; w.lab_seed(11); w.lab_init(); const F = (p) => new Float32Array(w.memory.buffer, p, 48); this.L = F(w.lab_l()); this.R = F(w.lab_r()); this.st = 24000 / o.rate; this.h = new Float32Array(8); }
-  go(p) { const w = this.w; w.lab_seed(11); w.lab_load(p.rig); for (const [i, v] of p.sets) { w.lab_set(i, v); w.lab_apply(); } this.k = 48; this.p = 0; this.g = 0; this.h.fill(0); }
+  go(p) { const w = this.w; w.lab_seed(11); w.lab_load(p.rig); const root = (p.tr || 0) + ((p.sets.find((s) => s[0] === 113) || [0, w.lab_get(113)])[1]); for (const [i, v] of p.sets) { w.lab_set(i, i === 113 ? root : v); w.lab_apply(); } if (p.tr) { w.lab_set(113, root); w.lab_apply(); } this.k = 48; this.p = 0; this.g = 0; this.h.fill(0); }
   run(a, b) {
     const h = this.h, L = this.L, R = this.R;
     for (let i = 0; i < a.length; i++) {
@@ -28,6 +28,7 @@ class Voice {
       if (!this.e.A) { this.e.A = new QDCore({ wasm: this.m.a, rate: this.rate, vol: 1, first: [] }); yield; }
       const e = this.e.A, w = e.w; e.n = e.pos = e.r = e.since = e.skip = 0; e.f.fill(0);
       if (p.tune) e.cmd({ t: "tune", a: p.tune });
+      if (parseInt(p.code, 2) < 16) this.keyA(w, parseInt(p.code, 2), p.tr || 0);
       w.qw_init(p.seed); w.qw_lean(1); this.sliders(); w.qw_wake(p.seed); w.qw_rock(p.stop); yield;
       if (p.dark) { for (let i = 0; i < 26; i++) { w.qw_skip(100); yield; } for (let i = 0; i < 1200 && e.st()[84] !== 3; i++) { w.qw_skip(100); yield; } for (let i = 0; i < 3; i++) { w.qw_skip(100); yield; } }
       /* the way down to noir stays unheard: played, since its band has a clock of its own, a few blocks at a time */
@@ -35,9 +36,15 @@ class Voice {
       w.qw_log_take(); e.g = 0;
     } else if (p.k === "C") {
       if (!this.e.C) { this.e.C = new TCore({ top: 9, l: this.m.l, q: this.m.q, rate: this.rate, vol: 1, first: [] }); yield; }
-      const e = this.e.C; e.n = e.pos = e.r = e.since = 0; e.f.fill(0); e.lk = 0; e.fv = null; e.cmd(this.lead ? { ...p.go, at: this.lead } : p.go); while (e.skip) { e.run(this.L, this.R); yield; }
+      const e = this.e.C; e.n = e.pos = e.r = e.since = 0; e.f.fill(0); e.lk = 0; e.fv = null; const oc = this.keyC(e.l, p.go.h, p.tr || 0), go = { ...p.go, at: this.lead || p.go.at }; if (oc) go.a = go.a.map((x, i) => i < 8 ? { ...x, f: x.f.map((v, k) => k === 4 ? v + oc : v) } : x); e.cmd(go); while (e.skip) { e.run(this.L, this.R); yield; }
     } else { if (!this.e.B) { this.e.B = new BenchCore({ wasm: this.m.b, rate: this.rate }); yield; } this.e.B.go(p); }
   }
+  /* p.tr: the whole piece up or down by so many semitones, by its entry in the instrument's own table of keys (the Sound bench has a setting for it) */
+  keyA(w, h, tr) { if (!this.ka) { const u = new Uint32Array(w.memory.buffer), n = w.qw_harbor(0, 0), s = w.qw_harbor(0, 1); let i = 0; while (i < u.length && !(u[i] === n && u[i + 1] === s)) i++; this.ka = { at: i * 4, by: {} }; }
+    const b = new Uint8Array(w.memory.buffer), step = this.ks || (this.ks = (() => { const u = new Uint32Array(w.memory.buffer), n = w.qw_harbor(1, 0); let i = this.ka.at / 4 + 1; while (u[i] !== n) i++; return i * 4 - this.ka.at; })()), at = this.ka.at + h * step + 8;
+    if (this.ka.by[h] === undefined) this.ka.by[h] = b[at]; b[at] = (this.ka.by[h] + tr + 12) % 12; }
+  keyC(l, h, tr) { const b = new Uint8Array(l.memory.buffer), T = [2, 0, 4, 6, 4, 9, 5, 8, 1, 10, 6, 11, 7, 4, 3, 1]; if (!this.kc) { let i = 0; while (!T.every((x, k) => b[i + k] === x)) i++; this.kc = i; }
+    b[this.kc + h] = (T[h] + tr + 12) % 12; const was = (T[h] + 3) % 12; return Math.round((was + tr - (was + tr + 12) % 12) / 12); }      /* (v23 keeps a key between A and G sharp: the octaves that takes away) */
   /* a slider stops just short of its other end: with all four at another harbor, that one would come in */
   aim(i) { const v = this.at[i]; return this.p.k === "B" ? v : this.p.f[i] > 0.5 ? Math.max(v, 0.05) : Math.min(v, 0.95); }
   sliders() { const k = this.p.k, e = this.e[k]; if (k === "A") for (let i = 0; i < 4; i++) e.w.qw_fader(i, this.aim(i)); else if (k === "C") e.fv = [0, 1, 2, 3].map((i) => this.aim(i)); else for (let i = 0; i < 4; i++) e.w.lab_set(121 + i, this.aim(i)); }

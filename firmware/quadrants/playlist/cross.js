@@ -1,5 +1,5 @@
 // node cross.js part of: crossings between pieces, as the page plays them. Level through the crossing, clicks, bad numbers, work per block
-const N=require('./node.js'),A=require('./ana.js'),fs=require('fs');const[k,of]=process.argv.slice(2).map(Number),P=JSON.parse(fs.readFileSync('pieces.json')),mods=N.mods();
+const N=require('./node.js'),A=require('./ana.js'),fs=require('fs');const[k,of]=process.argv.slice(2).map(Number),P=JSON.parse(fs.readFileSync(process.env.FILE||'pieces.json')),mods=N.mods();
 let sd=7;const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff};Math.random=rnd;
 const o=P.map((_,i)=>i);for(let i=o.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[o[i],o[j]]=[o[j],o[i]]}const G=N.GLUES,PAIRS=process.env.PAIRS&&process.env.PAIRS.split(',').map(x=>x.split('>').map(y=>P.findIndex(p=>p.id===y))),ONLY=process.env.ONLY,PRE=+process.env.PRE||9,X=+process.env.X||16,POST=5,wav=process.env.WAV;
 for(let i=0;i<(PAIRS||o).length;i++){if(i%of!==k)continue;const p=P[PAIRS?PAIRS[i][0]:o[i]],q=P[PAIRS?PAIRS[i][1]:o[(i+1)%o.length]],gl=ONLY||G[i%G.length],ev=[];const pl=new N.Player({mods,rate:48000,post:m=>{if(m.e)ev.push(m)}});pl.len=PRE;pl.x=X;
