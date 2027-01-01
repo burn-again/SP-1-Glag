@@ -20,6 +20,7 @@ static int cx_sing_(int w, float vel, float midi, float steps);
 #include "bcost.h"
 #include "bset.h"
 #include "own.h"
+#include "meld.h"
 #define EXPORT __attribute__((visibility("default")))
 int lq_set(int g, int f, float v);
 void lq_init(uint32_t seed);
@@ -27,7 +28,7 @@ void lq_world(int k, float v);
 float *lq_tick(int evn);
 float *lq_now(void);
 void lq_cost_begin(void);
-extern float lq_pan[LG_N], lq_far[LG_N], lq_wet[LG_N], lq_snd[LG_N], lq_near[LG_N]; void gl_echo_x(float);
+extern float lq_pan[LG_N], lq_far[LG_N], lq_wet[LG_N], lq_snd[LG_N], lq_near[LG_N], lq_drums[24]; extern int lq_drums_on; void gl_echo_x(float);
 int lq_channel(int g);
 extern void (*gl_ext_pre)(float *, float *, float *, float *, int);
 static void (*glag_pre)(float *, float *, float *, float *, int);
@@ -98,8 +99,8 @@ static void put(int l, int kind, int a, float b, float c, float d, int wait) { i
 static long busy_;                      /* till when the tune sounds */
 static int quiet_(int l) { return X(K_OFF) != 0 || got[l] < 1 || pres[l] < 0.05f; }
 /* what was played last, for the answer */
-static struct { float m[16], v[16]; long at[16]; int n; long said; } ear_;
-static int lead(void) { for (int k = 0; k < 4; k++) { static const int8_t W[4] = {L_TUNE, L_LOOP, L_ARP, L_ARP2}; const int l = W[k]; if (!quiet_(l)) return l; } return -1; }
+static struct { float m[16], v[16]; long at[16]; int n; long said; float len[16]; int late[16]; } ear_;
+static int lead(void) { for (int k = 0; k < 4; k++) { static const int8_t W[4] = {L_TUNE, L_LOOP, L_ARP, L_ARP2}; const int l = W[k]; if (!quiet_(l) && (int)X(K_TRICK) != 25) return l; } return -1; }
 static int swing_wait(void) { return tk % 24 == 12 ? (int)(gp[G_SWING] * 0.36f * 12 * tick_s() * 48000) : 0; }
 /* a note: how long in ticks, how much later in samples */
 static void play(int l, float m, float v, float ticks, int wait)
@@ -107,7 +108,7 @@ static void play(int l, float m, float v, float ticks, int wait)
 	if (quiet_(l) || v < 0.03f || tk < hush_until) return;
 	m += 12 * (int)X(K_OCT); while (m < 26) m += 12; while (m > 98) m -= 12;
 	v *= 0.35f + 0.65f * pres[l]; v *= 0.94f + 0.12f * R();
-	if (l == lead()) { const long to_ = tk + (long)ticks; if (to_ > busy_) busy_ = to_; const int i = ear_.n++ & 15; ear_.m[i] = m; ear_.v[i] = v; ear_.at[i] = tk; }
+	if (l == lead()) { const long to_ = tk + (long)ticks; if (to_ > busy_) busy_ = to_; const int i = ear_.n++ & 15; ear_.m[i] = m; ear_.v[i] = v; ear_.at[i] = tk; ear_.len[i] = ticks; ear_.late[i] = wait > 0 ? wait : 0; }
 	put(l, 0, (int)(m + 0.5f), v, ticks * tick_s(), 0, at_ + swing_wait() + (wait > 0 ? wait : 0));
 	vu[l] = vu[l] > v ? vu[l] : v;
 }
@@ -426,7 +427,7 @@ static void d_own(int l, int n)          /* the owner's own drums at 102, five b
 /* ================================================================ pads: up to four voices that move as little as they can */
 static struct { int note[4], on[4]; long next, gapat; int chord, again; float open, gate, sw; } PAD_;
 static int most_(float snd) { return snd >= 100 && snd < 200 ? 3 : 4; }      /* how many voices a pad has */
-static int pad_snd(void) { const int s = (int)lp_[L_PAD][K_SND]; return s >= 0 && (s < 200 || (s >= 600 && s < 700)); }
+static int pad_snd(void) { const int s = (int)lp_[L_PAD][K_SND]; return s >= 0 && (s < 200 || (s >= 600 && s < 700) || (s >= 902 && s < 910)); }
 static void pad_voice(int i, float m) { const int l = L_PAD; if (PAD_.on[i]) put(l, 3, i, 0, 0, 0, at_); PAD_.on[i] = 0; if (m > 0 && !quiet_(l)) { PAD_.note[i] = (int)m; PAD_.on[i] = 1; put(l, 2, i, m, 0.62f, 0, at_ + 60); } }
 static void pad_off(void) { for (int i = 0; i < 4; i++) if (PAD_.on[i]) pad_voice(i, 0); }
 static void pad_chord(int k, float wide, int colour)
@@ -488,6 +489,8 @@ static float bo[4][N];
 static struct { float pan, far, snd, l, r; } pl_[4] = {{0, 0, 0, 1, 1}, {0, 0, 0, 1, 1}, {0, 0, 0, 1, 1}, {0, 0, 0, 1, 1}};      /* where each of its four is */
 static int step16;                      /* a sixteenth has begun since the last block */
 static int bench_on(void) { return G.mod[VOX] || G.mod[ANS] || G.mod[HIT] || G.mod[AIR]; }
+static float hear24[N], lightd[N], hearp_, hear_w;       /* (hear_w: how much of what isn't a drum) */ static int benchl = -1, lightl[2];
+static float fader_(int l) { const float g = dbx(X(K_DB) + gp[G_LEVEL]); return X(K_OFF) ? 0 : 1 / (g < 0.03f ? 0.03f : g); }
 static void bench_block(void)
 {
 	for (int i = 0; i < N; i++) bo[0][i] = bo[1][i] = bo[2][i] = bo[3][i] = 0;
@@ -514,7 +517,7 @@ static void bench_block(void)
 	if (G.mod[AIR]) AT[(int)G.mod[AIR]].run(P[AIR]);
 	for (int b = 0; b < 4; b++) {
 		const int m = G.mod[SL_[b]]; if (!m) { lev[b] = 0; continue; }
-		strip(b, BU[b][0], BU[b][1]); const float g0 = lev[b]; lev[b] += (levT[b] * (1 - 0.55f * pl_[b].far) - lev[b]) * 0.08f; const float pl = pl_[b].l, pr = pl_[b].r; pl_[b].l += (1 - cl(pl_[b].pan, 0, 1) - pl) * 0.1f; pl_[b].r += (1 + cl(pl_[b].pan, -1, 0) - pr) * 0.1f; const int side = pl != 1 || pr != 1;
+		strip(b, BU[b][0], BU[b][1]); if (hearing && b == 2 && benchl >= 0) { const float g = levT[2] * fader_(benchl) * 0.5f; for (int i = 0; i < N; i++) hear24[i] += (BU[2][0][i] + BU[2][1][i]) * g; } if (hearing && b < 2 && hear_w > 0.02f) { const float g = levT[b] * hear_w; for (int i = 0; i < N; i++) hear24[i] += (BU[b][0][i] + BU[b][1][i]) * g; } const float g0 = lev[b]; lev[b] += (levT[b] * (1 - 0.55f * pl_[b].far) - lev[b]) * 0.08f; const float pl = pl_[b].l, pr = pl_[b].r; pl_[b].l += (1 - cl(pl_[b].pan, 0, 1) - pl) * 0.1f; pl_[b].r += (1 + cl(pl_[b].pan, -1, 0) - pr) * 0.1f; const int side = pl != 1 || pr != 1;
 		if (str_[b].quiet <= 700) { const float dg = (lev[b] - g0) / N, e = SS[b][K_ECHO] * 2, o = SS[b][K_ROOM] * 2; float g = g0; for (int i = 0; i < N; i++) { g += dg; float x = BU[b][0][i] * g, y = BU[b][1][i] * g; if (side) x *= pl, y *= pr; const float q = (x + y) * 0.5f; bo[0][i] += x; bo[1][i] += y; bo[2][i] += q * e; bo[3][i] += q * o; } }
 		/* what that took */
 		float c = 0; if (b < 2) c = BC_V[m][0] + BC_V[m][1] * tl_[b]; else if (b == 2) { if (m == 5) { c = BC_D[7]; for (int k = 0; k < 7; k++) c += BC_D[k] * tl_[3 + k]; } else c = str_[2].quiet > 60 ? BC_H[m][0] * 0.4f : BC_H[m][0]; } else c = levT[3] < 0.002f && lev[3] < 0.002f ? 0 : BC_A[m][0];
@@ -527,7 +530,8 @@ static void bench_block(void)
 static struct { float to, g, l, r, ech, rom, pan, far, snd, low, hp[2]; int pts; } ol_[NL];      /* a line's level, sends and place */
 static float onow[NL], xnow, enow, upnow; static signed char acof[NAC] = {-1, -1, -1, -1}, okkit[2] = {-1, -1}; static int oair = -1, oairl; static float okat[2], okpn[2];
 #include "ownc.h"
-static int own_on(void) { for (int v = 0; v < NAC; v++) if (acof[v] >= 0) return 1; return okkit[0] >= 0 || okkit[1] >= 0 || oair >= 0; }
+static int meon;                         /* somebody has one of meld.h's voices */
+static int own_on(void) { for (int v = 0; v < NAC; v++) if (acof[v] >= 0) return 1; return okkit[0] >= 0 || okkit[1] >= 0 || oair >= 0 || meon; }
 static float hbus[4][NH], hl_[4]; static int hbs;     /* what is made at 12 kHz, together */
 static void mixh_(int l, const float *x, const float *y)
 {
@@ -550,16 +554,24 @@ static void half_up(void)               /* and up to 24 */
 {
 	if (!hbs) { hl_[0] = hl_[1] = hl_[2] = hl_[3] = 0; return; } hbs = 0; for (int c = 0; c < 4; c++) { float p = hl_[c], *o = bo[c]; const float *x = hbus[c]; for (int i = 0; i < NH; i++) { const float q = x[i]; o[2 * i] += (p + q) * 0.5f; o[2 * i + 1] += p = q; } hl_[c] = p; }
 }
+static float sl_own[NL];                /* (our own players' levels as the dials have them) */
+/* what the listeners hear: the drums as loud as if their faders stood in the middle, so they can be turned all the way down and still be heard */
+static void hear_(void)
+{
+	int any = okkit[0] >= 0 || okkit[1] >= 0 || benchl >= 0; for (int a = 0; a < 2; a++) if (lightl[a]) { any = 1; const float g = fader_(a) * 0.5f; for (int i = 0; i < N; i++) hear24[i] += lightd[i] * g; } for (int i = 0; i < N; i++) lightd[i] = 0;
+	const float w = hear_w = any ? oap[3] : 1; if (w > 0.02f) for (int i = 0; i < N; i++) hear24[i] += capin[i] * w * 0.6f; float most = 0; for (int i = 0; i < NH; i++) { const float x = hear[i] = (hear24[2 * i] + hear24[2 * i + 1]) * 0.5f + (hbs ? (hbus[0][i] + hbus[1][i]) * w : 0); most = ab(x) > most ? ab(x) : most; } hearp_ = most > hearp_ ? hearp_ + (most - hearp_) * 0.2f : hearp_ * 0.9993f; const float g = 0.8f / (hearp_ + 0.035f); for (int i = 0; i < NH; i++) hear[i] = cl(hear[i] * g, -2, 2); for (int i = 0; i < N; i++) hear24[i] = 0;
+}
 static void own_block(void)
 {
 	nzok = 0; upnow = 0; for (int l = 0; l < NL; l++) onow[l] = 0; if (!own_on()) { for (int i = 0; i < 64; i++) if (BQ[i].kind > 1 && BQ[i].due <= bms) BQ[i].kind = -1; return; }
-	for (int i = 0; i < 64; i++) if (BQ[i].kind > 1 && BQ[i].due <= bms) { const int w = BQ[i].who; if (BQ[i].kind == 2) ac_on(w, BQ[i].a, BQ[i].b, BQ[i].c); else { const int a = w >> 3, ro = w & 7, tn = (turn_[a] + 3 - (ro & 3)) / 4; if (okkit[a] >= 0) ok_hit(a, (okkit[a] + (lp_[a][K_TURN] > 0 ? tn : 0)) % 3, ro, BQ[i].a, BQ[i].b); okat[a] = BQ[i].c; } BQ[i].kind = -1; }
+	for (int i = 0; i < 64; i++) if (BQ[i].kind > 1 && BQ[i].due <= bms) { const int w = BQ[i].who; if (BQ[i].kind == 2) ac_on(w, BQ[i].a, BQ[i].b, BQ[i].c); else if (BQ[i].kind == 4) { if (slot_[w] == 8) me_on(w, (int)lp_[w][K_SND] - 902, BQ[i].a, BQ[i].b, BQ[i].c); } else { const int a = w >> 3, ro = w & 7, tn = (turn_[a] + 3 - (ro & 3)) / 4; if (okkit[a] >= 0) ok_hit(a, (okkit[a] + (lp_[a][K_TURN] > 0 ? tn : 0)) % 3, ro, BQ[i].a, BQ[i].b); okat[a] = BQ[i].c; } BQ[i].kind = -1; }
 	float x[NH]; for (int v = 0; v < NAC; v++) if (acof[v] >= 0) { const int l = acof[v]; if (ac_run(v, x)) { mixh_(l, x, x); onow[l] = OC_AC[(int)ac[v].hollow] + OC_MIXH + (ol_[l].low > 0.01f ? OC_LOW : 0); } }
+	if (meon) { int heard_nz = 0; me_beat = 48 * tick_s(); for (int l = 0; l < NL; l++) meused[l] = 0; for (int v = 0; v < NME; v++) if (me_[v].amp > 0) me_run(v); for (int l = 2; l < L_AIR; l++) if (meused[l]) { mixh_(l, meb[l], meb[l]); onow[l] = OC_MIXH + (ol_[l].low > 0.01f ? OC_LOW : 0); for (int k = 0; k < 6; k++) onow[l] += OC_ME[k] * men[l][k]; if ((men[l][0] || men[l][1] || men[l][5]) && !heard_nz) { heard_nz = 1; onow[l] += OC_NZ; } } else if (slot_[l] == 8) ol_[l].g += (ol_[l].to - ol_[l].g) * 0.06f; }
 	if (okkit[0] >= 0 || okkit[1] >= 0) {
 		int nt[2] = {0, 0}, np[2] = {0, 0}; for (int j = 0; j < NTH; j++) if (th_[j].e > 3e-4f) nt[(int)th_[j].at]++; for (int j = 0; j < NPF; j++) if (pf_[j].e > 3e-4f) np[(int)pf_[j].at]++;
-		ok_run(); for (int a = 0; a < 2; a++) if (okused[a]) { const float p0 = ol_[a].pan; okpn[a] += (okat[a] - okpn[a]) * 0.05f; ol_[a].pan = cl(p0 + okpn[a] * 0.8f, -1, 1); mixk_(a, okb[a]); ol_[a].pan = p0; onow[a] = OC_KIT + OC_TH * nt[a] + (np[a] ? OC_NZ + OC_PF * np[a] : 0) + (ol_[a].low > 0.01f ? OC_LOW : 0); }
+		ok_run(); for (int a = 0; a < 2; a++) if (okused[a]) { if (hearing) { const float g = sl_own[a] * fader_(a); for (int i = 0; i < N; i++) hear24[i] += okb[a][i] * g; } const float p0 = ol_[a].pan; okpn[a] += (okat[a] - okpn[a]) * 0.05f; ol_[a].pan = cl(p0 + okpn[a] * 0.8f, -1, 1); mixk_(a, okb[a]); ol_[a].pan = p0; onow[a] = OC_KIT + OC_TH * nt[a] + (np[a] ? OC_NZ + OC_PF * np[a] : 0) + (ol_[a].low > 0.01f ? OC_LOW : 0); }
 	}
-	if (oair >= 0 && (ol_[oairl].to > 1e-4f || ol_[oairl].g > 1e-4f)) { for (int i = 0; i < NH; i++) OL[i] = OR[i] = 0; OA_[oair](); mixh_(oairl, OL, OR); onow[oairl] = OC_AIR[oair] + OC_MIXH; }
+	if (oair >= 0 && (ol_[oairl].to > 1e-4f || ol_[oairl].g > 1e-4f)) { for (int i = 0; i < NH; i++) OL[i] = OR[i] = 0; if (hearing) { hear_(); if (oair == 4) oa_strings(); else oa_vocoder(); } else OA_[oair](); mixh_(oairl, OL, OR); onow[oairl] = OC_AIR[oair] + OC_MIXH; }
 	upnow = hbs ? OC_UP : 0; half_up();
 }
 /* the bench's two small effects, on what the bench and our own players make */
@@ -579,7 +591,8 @@ static void space_block(void)
 }
 static void my_pre(float *hl, float *hr, float *e, float *v, int n)
 {
-	glag_pre(hl, hr, e, v, n);
+	lq_drums_on = hearing && (lightl[0] || lightl[1]); glag_pre(hl, hr, e, v, n);
+	if (lq_drums_on) { const int k = (int)(bms & 1) * 24; for (int i = 0; i < 24; i++) lightd[k + i] = lq_drums[i]; }
 	for (int i = 0; i < 24; i++) capin[cappos + i] = (hl[i] + hr[i]) * 1.4f;
 	cappos ^= 24;
 	const int o = (int)(bms & 1) * 24, sp = gp[G_ETYPE] > 0.5f || gp[G_ROOM] > 9.5f; if (!o) { bench_block(); own_block(); fx_block(); if (sp) space_block(); step16 = 0; } bms++;
@@ -593,7 +606,6 @@ static void my_pre(float *hl, float *hr, float *e, float *v, int n)
 static float lvb[4], roomkind = 1, echokind = 0;      /* (the bench's levels before a line's own movement) */
 static int windl = -1;                  /* the line that has the wind */
 static int texk = -1;
-static float sl_own[NL];                /* (our own players' levels as the dials have them) */
 static const signed char MKIT[9][4] = {{5, 22, 29, 37}, {4, 20, 28, 21}, {9, 12, 25, 11}, {6, 17, 26, 27}, {3, 15, 25, 32}, {8, 13, 33, 14}, {8, 23, 31, 25}, {2, 34, 38, 35}, {1, 24, 33, 36}};
 static void kit_lanes(void)             /* a turning kit of the bench's: one drum after another comes from the next kit */
 {
@@ -613,8 +625,9 @@ static void dials(int l)                /* a line's dials, to whoever plays it *
 		const float hi = X(K_HIGH), tn = X(K_TONE);
 		if (b == 5) { int v = 0; while (v < NAC - 1 && acof[v] != l) v++; const int h_ = s == 901; ac[v].hollow = (signed char)h_; acp[v].cut = cl(VF(0, h_ ? 0.36f : 0.34f) * (1 - 0.6f * hi) + 0.5f * tn, 0, 1); acp[v].res = VF(1, h_ ? 0.62f : 0.55f); acp[v].dep = VF(2, 0.50f) * (1 - 0.4f * hi); acp[v].dec = cl(VF(3, h_ ? 0.34f : 0.40f) + 0.4f * lf, 0, 1); acp[v].acc = 0.8f; base[0] = 0.22f; base[1] = 0.22f; }
 		else if (b == 6) { okp[l].size = VF(0, 0.5f); okp[l].dust = VF(1, 0.5f); okp[l].len = lf; okp[l].tone = tn - 0.6f * hi; base[0] = s == 912 ? 0.34f : 0.06f; base[1] = s == 910 ? 0.34f : 0.2f; }
-		else { static const float OD_[4][4] = {{0.5f, 0.6f, 0, 0}, {0.55f, 0.4f, 0.5f, 0}, {0.55f, 0.55f, 0.35f, 0.35f}, {0.7f, 0.4f, 0.5f, 0.45f}}; for (int k = 0; k < 4; k++) oap[k] = VF(k, OD_[s - 920][k]); oa_dark = tn - 0.5f * hi; base[0] = s == 922 ? 0.25f : 0.05f; base[1] = 0.35f; }
-		const float lv = b == 5 ? 0.30f : b == 6 ? 0.42f : 0.30f; sl_own[l] = lv * gain_; if (b != 7) ol_[l].to = sl_own[l]; ol_[l].low = X(K_LOWC); ol_[l].ech = cl(base[0] + 0.9f * X(K_ECH), 0, 1.2f); ol_[l].rom = cl(base[1] + 0.9f * X(K_ROM), 0, 1.2f); return;
+		else if (b == 8) { static const float MD_[6][4] = {{0.75f, 0.6f, 0.25f, 0.35f}, {0.3f, 0.375f, 0.35f, 0.25f}, {0.6f, 0.45f, 0.15f, 0.3f}, {0.5f, 0.6f, 0.45f, 0.4f}, {0.5f, 0.15f, 0.25f, 0.45f}, {0.7f, 0.45f, 0.5f, 0.2f}}; for (int k = 0; k < 4; k++) mep[l][k] = VF(k, MD_[s - 902][k]); melen[l] = lf; metone[l] = tn - 0.6f * hi; base[0] = 0.25f; base[1] = 0.32f; }
+		else { static const float OD_[6][4] = {{0.5f, 0.6f, 0, 0}, {0.55f, 0.4f, 0.5f, 0}, {0.55f, 0.55f, 0.35f, 0.35f}, {0.7f, 0.4f, 0.5f, 0.45f}, {0.55f, 0.5f, 0.25f, 0}, {0.45f, 0.6f, 0.45f, 0}}; for (int k = 0; k < 4; k++) oap[k] = VF(k, OD_[s - 920][k]); oa_dark = tn - 0.5f * hi; base[0] = s == 922 ? 0.25f : 0.05f; base[1] = 0.35f; }
+		const float lv = b == 5 ? 0.30f : b == 6 ? 0.42f : 0.30f; sl_own[l] = lv * gain_; if (b != 7 && !(b == 8 && l == L_PAD)) ol_[l].to = sl_own[l]; ol_[l].low = X(K_LOWC); ol_[l].ech = cl(base[0] + 0.9f * X(K_ECH), 0, 1.2f); ol_[l].rom = cl(base[1] + 0.9f * X(K_ROM), 0, 1.2f); return;
 	}
 	if (b < 2) {
 		const bvoice *w = s < 600 + NBV ? &BV_[s - 600] : 0; const int m = G.mod[b ? ANS : VOX];
@@ -633,29 +646,30 @@ static void deal(void)                  /* after any sound has changed */
 {
 	int slots[4] = {-1, -1, -1, -1}, tex_ = -1, air_ = 0, kit_ = -1, light_ = 0; static int was[NL];
 	/* first let go of what is no longer asked for */
-	for (int l = 0; l < NL; l++) { const int s = (int)X(K_SND); if (s == was[l]) continue; if (slot_[l] < 0) { lq_set(was[l] == 401 ? LG_HAMMER : was[l] == 400 ? LG_WIND : LG_OF[l], F_INST, -2); } if (l == L_PAD) { for (int i = 0; i < 4; i++) PAD_.on[i] = 0; PAD_.again = 1; } for (int i = 0; i < 128; i++) if (Q[i].l == l) Q[i].kind = -1; ZERO(M[l]); M[l].chord = -1; }
-	int newtex = -1; windl = -1; int acn = 0; signed char wasac[NAC]; for (int v = 0; v < NAC; v++) { wasac[v] = acof[v]; acof[v] = -1; } const int oawas = oair, oalwas = oairl; okkit[0] = okkit[1] = -1; oair = -1; oairl = L_AIR;
+	for (int l = 0; l < NL; l++) { const int s = (int)X(K_SND); if (s == was[l]) continue; me_off(l); if (slot_[l] < 0) { lq_set(was[l] == 401 ? LG_HAMMER : was[l] == 400 ? LG_WIND : LG_OF[l], F_INST, -2); } if (l == L_PAD) { for (int i = 0; i < 4; i++) PAD_.on[i] = 0; PAD_.again = 1; } for (int i = 0; i < 128; i++) if (Q[i].l == l) Q[i].kind = -1; ZERO(M[l]); M[l].chord = -1; }
+	int newtex = -1; windl = -1; int acn = 0; signed char wasac[NAC]; for (int v = 0; v < NAC; v++) { wasac[v] = acof[v]; acof[v] = -1; } const int oawas = oair, oalwas = oairl; okkit[0] = okkit[1] = -1; oair = -1; oairl = L_AIR; meon = 0; benchl = -1; lightl[0] = lightl[1] = 0;
 	for (int v = 0; v < NAC; v++) if (wasac[v] >= 0 && ((int)lp_[(int)wasac[v]][K_SND] == 900 || (int)lp_[(int)wasac[v]][K_SND] == 901)) acof[v] = wasac[v];      /* (who has one keeps it) */
 	for (int l = 0; l < NL; l++) {
 		const int s = (int)X(K_SND); slot_[l] = -1; got[l] = 0;
 		if (s < 0) { got[l] = -1; if (l != L_AIR || windl < 0) lq_set(LG_OF[l], F_INST, -2); was[l] = s; continue; }
-		if (s >= 920) { if (oair < 0 && l >= L_PAD) { oair = s - 920; oairl = l; slot_[l] = 7; got[l] = 1; if (oawas != oair || oalwas != l) { ZERO(oa); ZERO(mu); shv.len = 0; ol_[l].g = ol_[l].l = ol_[l].r = 0; } } }
+		if (s >= 920) { if (oair < 0 && l >= L_PAD) { oair = s - 920; oairl = l; slot_[l] = 7; got[l] = 1; if (oawas != oair || oalwas != l) { if (oair > 3) for (int i = 0; i < NST; i++) sts[i].m = 0, sts[i].g = 0; ZERO(oa); ZERO(mu); shv.len = 0; ol_[l].g = ol_[l].l = ol_[l].r = 0; } } }
 		else if (s >= 910) { if (l < 2) { okkit[l] = (signed char)(s - 910); slot_[l] = 6; got[l] = 1; } }
+		else if (s >= 902) { if (l > 1 && l < L_AIR) { if (was[l] != s) ol_[l].g = ol_[l].l = ol_[l].r = 0; slot_[l] = 8; got[l] = 1; meon = 1; } }
 		else if (s >= 900) { int v = -1; for (int q = 0; q < NAC; q++) if (acof[q] == l) v = q; if (v < 0) for (int q = NAC - 1; q >= 0; q--) if (acof[q] < 0) v = q; if (v >= 0 && l > 1 && l < L_PAD) { if (acof[v] != l) { ZERO(ac[v]); ac[v].rest = 99; ol_[l].g = ol_[l].l = ol_[l].r = 0; } acof[v] = (signed char)l; slot_[l] = 5; got[l] = 1; } }
 		else if (s >= 800) { if (tex_ < 0) { tex_ = l; newtex = s - 800; slot_[l] = 4; got[l] = 1; } }
 		else if (s >= 700) { if (slots[3] < 0) { slots[3] = l; slot_[l] = 3; got[l] = 1; } }
 		else if (s >= 600) { const int m = s < 600 + NBV ? BV_[s - 600].mod : s - 630; int b = slots[0] < 0 ? 0 : slots[1] < 0 ? 1 : -1; if (b == 1) { const int s0 = (int)lp_[slots[0]][K_SND]; if ((s0 < 600 + NBV ? BV_[s0 - 600].mod : s0 - 630) == m) b = -1; } if (b >= 0) { slots[b] = l; slot_[l] = b; got[l] = 1; } }
-		else if (s >= 500) { if (slots[2] < 0) { slots[2] = l; slot_[l] = 2; got[l] = 1; } }
+		else if (s >= 500) { if (slots[2] < 0) { slots[2] = benchl = l; slot_[l] = 2; got[l] = 1; } }
 		else if (s == 401) got[l] = lq_set(LG_HAMMER, F_INST, 400);
 		else if (s == 400) { if (windl < 0 && (got[l] = lq_set(LG_WIND, F_INST, 400))) windl = l; }
-		else if (s >= 200) { const int light = s >= 230, own = s < 220; if ((light && light_) || (own && kit_ >= 0 && kit_ != s)) { lq_set(LG_OF[l], F_INST, -2); } else { got[l] = lq_set(LG_OF[l], F_INST, s); if (got[l]) { light_ |= light; if (own) kit_ = s; } } }
+		else if (s >= 200) { const int light = s >= 230, own = s < 220; if ((light && light_) || (own && kit_ >= 0 && kit_ != s)) { lq_set(LG_OF[l], F_INST, -2); } else { got[l] = lq_set(LG_OF[l], F_INST, s); if (got[l]) { light_ |= light; if (light && l < 2) lightl[l] = 1; if (own) kit_ = s; } } }
 		else if (s >= 100) { if (air_) lq_set(LG_OF[l], F_INST, -2); else { got[l] = lq_set(LG_OF[l], F_INST, s); air_ = 1; } }
 		else got[l] = lq_set(LG_OF[l], F_INST, s);
 		if (s >= 500 && got[l] < 1) lq_set(LG_OF[l], F_INST, -2);
 		if (s < 200) lq_set(LG_OF[l], F_REF, 0.7f); was[l] = s;
 	}
 	for (int b = 0; b < 4; b++) { const int l = slots[b]; if (l < 0) { wear(b, 0, 0); continue; } const int s = (int)X(K_SND); if (b < 2) wear(b, s < 600 + NBV ? BV_[s - 600].mod : s - 630, s < 600 + NBV ? BV_[s - 600].ck : 0); else if (b == 2) { kitk = s - 500; wear(2, BH_[kitk].mod, BH_[kitk].ck); turned_ = 0; kit_lanes(); } else wear(3, BA_[s - 700].mod, 0); }
-	if (newtex != texk) { texk = newtex; cx_tex_kind(texk, (u32)gp[G_SEED] + 5); }
+	hearing = oair > 3; if (newtex != texk) { texk = newtex; cx_tex_kind(texk, (u32)gp[G_SEED] + 5); }
 	if (bt.l >= 0 && (int)lp_[bt.l][K_TRICK] < 40) bt.l = -1; for (int l = 0; l < NL; l++) dials(l);
 }
 static struct { long next, until; int what, who, ek; float rep; } hd = {0, 0, 0, -1, -1, 0};      /* the hand on the echo */
@@ -689,8 +703,8 @@ static void one_tick(void)
 		if (l == L_PAD && pad_snd()) { pad_tick(); continue; } if (l >= L_PAD) { air_move(l, l - L_PAD); continue; }
 		if (l < 2 && t == 13) { d_tumble(l); continue; }
 		if (l < 2) { if (t >= 40) { if (!own_time(t - 40)) bench_rhythm(l, t - 40, st); continue; } if (!on_) continue; switch (t) { case 1: d_two(l, n); break; case 2: d_cells(l, n); break; case 3: d_march(l, n); break; case 4: d_clap(l, n); break; case 5: d_own(l, n); break; case 6: d_sparse(l, n); break; case 7: d_broken(l, n); break; case 8: d_dub(l, n); break; case 9: d_hats(l, n); break; case 10: d_holes(l, n); break; case 11: d_ticks(l, n); break; case 12: d_clamber(l, n); break; case 14: d_waltz(l, n); break; case 15: d_fill(l, n); break; } continue; }
-		if (t >= 40) { bench_tune(l, t - 40, st); continue; } if (t == 16 || t == 17) { t_own(l, t - 16); continue; } if (t == 9) { t_answer(l, n, st); continue; } if (!on_) continue;
-		switch (t) { case 1: t_arp(l, n, st); break; case 2: t_berlin(l, n, st); break; case 3: t_pair(l, n, st); break; case 4: t_ground(l, n, st); break; case 5: t_add(l, n, st); break; case 6: t_dungeon(l, n, st); break; case 7: t_roll(l, n, st); break; case 8: t_root(l, n, st); break; case 10: t_kilter(l, n, st); break; case 11: t_sink(l, n, st); break; case 12: t_stab(l, n, st); break; case 13: t_fall(l, n, st); break; case 18: t_waltz(l, n, st); break; case 19: t_skate(l, n, st); break; case 20: t_acid(l, n, st); break; case 22: t_between(l, n, st); break; }
+		if (t >= 40) { bench_tune(l, t - 40, st); continue; } if (t == 16 || t == 17) { t_own(l, t - 16); continue; } if (t == 9) { t_answer(l, n, st); continue; } if (t == 25) { t_behind(l); continue; } if (!on_) continue;
+		switch (t) { case 1: t_arp(l, n, st); break; case 2: t_berlin(l, n, st); break; case 3: t_pair(l, n, st); break; case 4: t_ground(l, n, st); break; case 5: t_add(l, n, st); break; case 6: t_dungeon(l, n, st); break; case 7: t_roll(l, n, st); break; case 8: t_root(l, n, st); break; case 10: t_kilter(l, n, st); break; case 11: t_sink(l, n, st); break; case 12: t_stab(l, n, st); break; case 13: t_fall(l, n, st); break; case 18: t_waltz(l, n, st); break; case 19: t_skate(l, n, st); break; case 20: t_acid(l, n, st); break; case 22: t_between(l, n, st); break; case 23: t_stairs(l, n, st); break; case 24: t_relay(l, n, st); break; case 26: t_tower(l, n, st); break; }
 	}
 	tk++; cleft--; cage++;
 }
@@ -704,7 +718,8 @@ static void emit(void)
 		onway *q = &Q[due[k]]; const int l = q->l, s = (int)X(K_SND), b = slot_[l]; float *o = &lt_ev[LT_EVW * e]; const int kind = q->kind; q->kind = -1; if (e >= LT_EVN - 1 || got[l] < 1) continue;
 		for (int j = 0; j < LT_EVW; j++) o[j] = 0; o[0] = (float)q->wait; o[2] = LG_OF[l];
 		if (kind == 2 && (b == 0 || b == 1)) { bput(q->wait, 0, b, q->b + 12 * (int)X(K_OCT), q->c, (float)cleft * tick_s() + 0.3f); continue; }
-		if (kind == 0) { if (b == 0 || b == 1) { bput(q->wait, 0, b, q->a, q->b, q->c); continue; } if (b == 5) { int v = 0; while (v < NAC - 1 && acof[v] != l) v++; bput(q->wait, 2, v, q->a, q->b, q->c); continue; } if (b >= 0) continue; o[1] = LE_ON; o[3] = q->a; o[4] = q->b; o[5] = q->c; o[7] = q->b; e++; }
+		if (kind == 2 && b == 8) { bput(q->wait, 4, l, q->b + 12 * (int)X(K_OCT), q->c, (float)cleft * tick_s() + 0.1f); continue; } if (kind == 3 && b == 8) continue;
+		if (kind == 0) { if (b == 0 || b == 1) { bput(q->wait, 0, b, q->a, q->b, q->c); continue; } if (b == 5) { int v = 0; while (v < NAC - 1 && acof[v] != l) v++; bput(q->wait, 2, v, q->a, q->b, q->c); continue; } if (b == 8) { bput(q->wait, 4, l, q->a, q->b, q->c); continue; } if (b >= 0) continue; o[1] = LE_ON; o[3] = q->a; o[4] = q->b; o[5] = q->c; o[7] = q->b; e++; }
 		else if (kind == 1) { static const uint8_t GM[6] = {36, 38, 37, 42, 46, 46}; if (b == 2) { bput(q->wait, 1, q->a, q->b, R(), 0); continue; } if (b == 6) { bput(q->wait, 3, l * 8 + q->a, q->b, R(), q->c); continue; } if (s == 401) { if (q->a > 1 && q->a < 5) continue; o[1] = LE_HAMMER; o[2] = LG_HAMMER; o[3] = q->a == 0 ? 46 : 69; o[4] = q->b * 0.9f; e++; continue; } o[1] = LE_GDRUM; o[3] = GM[q->a]; o[4] = q->b; e++; }
 		else if (kind == 2) { o[1] = LE_ON; o[3] = q->b + 12 * (int)X(K_OCT); o[4] = q->c; o[5] = 2.0e5f; o[6] = 500 + q->a; o[7] = q->c; e++; }
 		else { o[1] = LE_OFF; o[6] = 500 + q->a; e++; }
@@ -723,7 +738,7 @@ EXPORT float *cx_tick(void)
 	PAD_.gate += (PAD_.sw - PAD_.gate) * (PAD_.sw > PAD_.gate ? 0.10f : 0.07f); const float pad = PAD_.gate * PAD_.gate * pres[L_PAD]; float *c = lt_ctl;
 	for (int l = L_PAD; l < NL; l++) { const int w = l - L_PAD, b = slot_[l]; const float g = airg[w] * pres[l]; if (b == 7) { ol_[l].to = sl_own[l] * g; oa_dark = X(K_TONE) - 0.5f * X(K_HIGH) + (airc[w] - 0.5f - X(K_TONE)) * 0.6f - 0.3f * ol_[l].far; } else if (b == 3) { levT[3] = LVA[(int)G.mod[AIR]] * TO_GLAG * sl[3].gain_ * g; if (G.mod[AIR] >= 7 || X(K_V0 + (G.mod[AIR] == 4 ? 2 : 1)) >= 0) sl[3].bri = cl((0.62f + 0.5f * airc[w]) * (1 - 0.72f * X(K_HIGH)), 0.05f, 1); else if (G.mod[AIR] == 4) sl[3].p[2] = 0.05f + 0.42f * airc[w]; else sl[3].p[1] = cl(0.85f - 0.6f * airc[w], 0, 1); } else if (b == 4) { tnow = g > 0.02f ? 5.0f : 0.3f; cx_tex_level(0.35f + 0.65f * airc[w], g * sl[3].gain_); } }
 	if (texk < 0) tnow = 0; const int wi = windl == L_PAD ? 0 : 1; const float wg = windl >= 0 && !lp_[windl][K_OFF] ? airg[wi] * pres[windl] * 0.16f : 0;
-	if (slot_[L_PAD] == 0 || slot_[L_PAD] == 1) levT[slot_[L_PAD]] = lvb[slot_[L_PAD]] * pad;
+	if (slot_[L_PAD] == 8) ol_[L_PAD].to = sl_own[L_PAD] * pad; if (slot_[L_PAD] == 0 || slot_[L_PAD] == 1) levT[slot_[L_PAD]] = lvb[slot_[L_PAD]] * pad;
 	for (int m = 0; m < 10; m++, c += LC_N) { for (int k = 0; k < LC_N; k++) c[k] = 1; c[LC_PAD] = pad; c[LC_PAD_OPEN] = 3.5f; c[LC_PAD_TREM] = 0; c[LC_WIND] = wg; c[LC_WIND_HZ] = 170 * ex2(3.2f * airc[wi]); c[LC_WIND_LOW] = 0.8f; c[LC_WIND_BAND] = 0.45f; c[LC_SIREN] = 0; c[LC_SIREN_HZ] = 200; c[LC_OPEN] = c[LC_STIR] = 0; }
 	place_(); emit(); float *o = lq_tick(evn);
 	/* what it took */
@@ -760,7 +775,7 @@ EXPORT void cx_apply(void) { if (want_deal) { want_deal = 0; deal(); } }
 EXPORT void cx_start(void)
 {
 	const u32 seed = (u32)gp[G_SEED] * 2654435761u + 12345; if (want_deal) { want_deal = 0; deal(); } lq_init(seed | 1); glag_pre = gl_ext_pre; gl_ext_pre = my_pre;
-	dice = seed ^ 0x9E3779B9u; lab_seed(seed); clear(); own_clear(); ZERO(ol_); ZERO(hl_); ZERO(okpn); ZERO(okat); ZERO(ein); ZERO(eot); ewas = rwas = -1; ehand = 1; hd.next = hd.until = 0; hd.what = 0; hd.who = hd.ek = -1; hd.rep = 0; gl_echo_x(1); busy_ = 0; step16 = 0; okpan_[0] = okpan_[1] = 0; ZERO(M); ZERO(PAD_); ZERO(ear_); ZERO(CO); for (int i = 0; i < 128; i++) Q[i].kind = -1; for (int i = 0; i < 64; i++) BQ[i].kind = -1; ZERO(EV);
+	dice = seed ^ 0x9E3779B9u; lab_seed(seed); clear(); own_clear(); meld_clear(); ZERO(hear24); hearp_ = 0.2f; hear_w = 0; ZERO(lightd); ZERO(ol_); ZERO(hl_); ZERO(okpn); ZERO(okat); ZERO(ein); ZERO(eot); ewas = rwas = -1; ehand = 1; hd.next = hd.until = 0; hd.what = 0; hd.who = hd.ek = -1; hd.rep = 0; gl_echo_x(1); busy_ = 0; step16 = 0; okpan_[0] = okpan_[1] = 0; ZERO(M); ZERO(PAD_); ZERO(ear_); ZERO(CO); for (int i = 0; i < 128; i++) Q[i].kind = -1; for (int i = 0; i < 64; i++) BQ[i].kind = -1; ZERO(EV);
 	for (int l = 0; l < NL; l++) { M[l].chord = -1; pres[l] = 0; vu[l] = 0; want_[l] = 1; } tk = 0; now_t = 0; bms = 0; hush_until = half_stop = 0; mult = wantmult = 1; turn_[0] = turn_[1] = turned_ = 0; kickage = 9; cell_song = (int)(R() * 3.99f); cell_i = cell_left = 0; bt.l = br.l = -1; PAD_.again = 1; chords_seen = 0; for (int b = 0; b < 4; b++) pl_[b].pan = pl_[b].far = pl_[b].snd = 0, pl_[b].l = pl_[b].r = 1; placed = 1;
 	G.root = (signed char)(48 + ((int)gp[G_KEY] + 6) % 12 - 6); G.scale = (signed char)cl(gp[G_SCALE], 0, 17); go_chord(0); own_chord(); want_chords = 0; space_(); kit_lanes(); form_bar(0); for (int l = 0; l < NL; l++) { pres[l] = want_[l]; dials(l); } if (texk >= 0) cx_tex_kind(texk, seed);
 }

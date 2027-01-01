@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Harbor composer</title>
-<meta name="claude:search" content="A music composer for the SP-1 that plays three synth engines together: Glag, Quadrants and the Sound bench. Ten lines each take a sound and a trick. A person starts from a piece, such as a dusty attic, a washing machine, a murmur under a flute, an echo kit, a forest of 303 acid basslines or a roller rink that circles the head, or from starred parts pasted in. A touch pad plays the echo live. It estimates processor load and saves pieces. Also a sequencer, groovebox or generative music maker. Sea-blue bands, a rolling view of the notes.">
+<meta name="claude:search" content="A music composer for the SP-1 that plays three synth engines together: Glag, Quadrants and the Sound bench. Ten lines each take a sound and a trick. A person starts from a piece. Twelve mix synthesis methods: knocks that become notes, strings the drums shake, echoes played by other voices, a break that speaks chords. Others are an attic, a washing machine, a 303 forest, a roller rink. A touch pad plays the echo live. It estimates processor load and saves pieces. Also a sequencer, groovebox or generative music maker. Sea-blue bands, a rolling view of the notes.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <style>
@@ -72,9 +72,10 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,
 <h1>Harbor composer</h1>
 <p style="margin:0">Glag, Quadrants and the Sound bench play together here. Start from a piece, then give each line a sound and a trick.</p>
 <div id="starts">
-<div class="pre" id="pre" role="group" aria-label="New pieces"></div>
+<div class="pre" id="pre" role="group" aria-label="Twelve new pieces"></div>
 <p id="why" class="note" aria-live="polite"></p>
 <button id="topad" hidden style="margin-top:10px">Go to the echo pad</button>
+<details id="g-new"><summary><b>Six scenes</b><span>attic to roller rink</span></summary><div><div class="pre" id="pre5" role="group" aria-label="Six scenes"></div></div></details>
 <details id="g-tight"><summary><b>From Fifteen tight parts</b><span id="s-tight"></span></summary><div>
 <div class="pre" id="pre2" role="group" aria-label="The six mixes"></div>
 <div id="mystars" hidden><h3 style="margin-bottom:8px">Your stars</h3><div class="pre" id="pre3" role="group" aria-label="Your stars"></div><button id="tx" type="button" style="margin-top:8px">Take the stars off this page</button></div>
@@ -115,12 +116,13 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,
 <p class="note" id="where" style="margin:14px 0 0"></p>
 <h2 style="margin-top:38px">What to know</h2>
 <dl>
-<div><dt>How sure the load is</dt><dd>It adds up what each part measured on its own. For each engine alone, your SP-1 read up to 7% higher, so I add 6%. The new kits, noises and 303s were only measured on a model of the chip. All three engines in one firmware haven’t been tried yet.</dd></div>
-<div><dt>What can play at once</dt><dd>Four Glag voices or kits. Two Sound bench voices and one of its kits. Six 303s. One light pad, one light kit, one texture, one bench noise and one new noise. The list of sounds tells you when a place is taken.</dd></div>
+<div><dt>How sure the load is</dt><dd>It adds up what each part measured on its own. For each engine alone, your SP-1 read up to 7% higher, so I add 6%. What I built for this page, the new voices, kits, noises and 303s, was only measured on a model of the chip. All three engines in one firmware haven’t been tried yet.</dd></div>
+<div><dt>What can play at once</dt><dd>Four Glag voices or kits. Two Sound bench voices and one of its kits. Six 303s. One light pad, one light kit, one texture, one bench noise and one new noise. Ten notes of the new voices, on as many lines as you like. The list of sounds tells you when a place is taken.</dd></div>
+<div><dt>Two sounds that listen</dt><dd>“Strings the drums shake” and “Drums that speak chords” make nothing by themselves. They hear the drums and answer in the chord, even with the drums turned all the way down. With no drums they hear everything. One of Glag’s own kits shares its output with Glag’s voices, so then they hear those too.</dd></div>
 <div><dt>What a firmware would hold</dt><dd>Only the Sound bench parts your pieces use. The whole bench is too big to fit beside side C.</dd></div>
 <div><dt>The echo pad</dt><dd>It belongs to this page. A saved piece keeps its own echo, and the hand that plays it, but not what you do on the pad. On the SP-1 it could sit on a fader.</dd></div>
 <div><dt>What I left out</dt><dd>Creak and Whistlers, the ducks and the whistling. Toms too, even the ones in your own 102 drums.</dd></div>
-<div><dt>Not heard yet</dt><dd>I set the levels and checked the notes by measuring them. Nobody has listened to the six new pieces, or to the six mixes as they play here.</dd></div>
+<div><dt>Not heard yet</dt><dd>I set the levels and checked the notes by measuring them. Nobody has listened to the twelve new pieces at the top yet.</dd></div>
 </dl></div></div>
 <dialog id="pk" aria-labelledby="pt"><div id="ph"><div><h3 id="pt"></h3><div class="f" style="flex-wrap:nowrap"><button id="pp" class="go">Play</button><button id="px">Done</button></div></div>
 <div class="seg" role="group" aria-label="Which sounds" id="pf"><button data-v="mine">From your tracks</button><button data-v="all">Everything</button></div>

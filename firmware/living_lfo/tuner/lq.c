@@ -508,6 +508,7 @@ static void through(int q, int src, float dial, void (*mix)(float *, float *, fl
 }
 static int light_pad(void);
 static int light_kit(int from);
+float lq_drums[24]; int lq_drums_on;     /* (what the light kit added in this ms, for who asks: the composer) */
 static void pre(float *hl, float *hr, float *e, float *v, int n)
 {
 	(void)n;
@@ -517,10 +518,16 @@ static void pre(float *hl, float *hr, float *e, float *v, int n)
 		airs_mix(hl, hr, e, v);         /* (its table is drawn) */
 		te_there(&eq[0]);
 	}
+	if (lq_drums_on)
+		for (int i = 0; i < 24; i++)
+			lq_drums[i] = -hl[i] - hr[i];
 	if (drums_busy())
 		through(1, light_kit(0), light_kit(0) >= 0 && T[light_kit(0)].dyn > 0.01f ? eq[1].g / (T[light_kit(0)].dyn * mix_[light_kit(0)]) : 0.0f, drums_mix, hl, hr, e, v, &drum_seen);
 	else
 		te_there(&eq[1]);
+	if (lq_drums_on)
+		for (int i = 0; i < 24; i++)
+			lq_drums[i] += hl[i] + hr[i];
 	hx_mix(hl, hr, e, v);
 	if (ctl_now)
 		copies_mix(ctl_now, hl, hr, e, v);

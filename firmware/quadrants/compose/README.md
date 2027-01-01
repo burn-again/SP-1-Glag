@@ -9,12 +9,17 @@ A page that writes new pieces with the parts of Glag, Quadrants (side A) and the
 - `../../living_lfo/tuner/lq.c` plays Glag's voices, the tiny voices, light pads, kits, echo and rooms, and counts their load.
 - `cx_tex.c` brings side A's four textures.
 - `own.h` has the composer's own players: 303s (up to six), three small kits, and four noises (a shove, water in a drum, a murmur, skate wheels). All of them but the kits' noise run at 12 kHz. `ownt.h` has their tricks, what circles the head, near and far, and the hand on the echo. `ownc.h` has what they cost, as `own/cost.sh` measured it on the cycle model.
+- `meld.h` has six voices that go from one kind of synthesis to another inside a note, and two sounds that make nothing by themselves:
+  - a sine that feeds itself (noise that clears into a sine), knocks that double until they are a note or a note that falls apart into knocks, a bent cosine, six sines that lock together, a folded sine, and noise that narrows to a note. Ten notes in all, at 12 kHz, 1.4 to 3.3 points each while they sound.
+  - five strings tuned to the chord and a five-band vocoder that holds it. They hear the drums at their usual level, so they answer a kit that is turned down; `lq_drums` in `lq.c` is where the light drums are tapped. One of Glag's four-channel kits can't be told apart from the rest of Glag's output, so with those they hear that too, and with no kit they hear everything. 6.2 and 7.8 points.
 - `tight.js` turns a "TIGHT PARTS" list, as the page Fifteen tight parts copies it, into pieces. It needs `tight.json` (the settings those parts were heard in), which is not in this repository; without it the page can't read a list, and everything else works.
 - `cx.h` numbers the settings: 40 for the piece, then 24 for each line. The last four of the piece are the echo under a finger; they are never saved.
 
-Limits: four of Glag's channels, two bench voices of different kinds and one bench kit, one light pad, one light kit, one texture, one bench noise, six 303s, one of the four new noises.
+Limits: four of Glag's channels, two bench voices of different kinds and one bench kit, one light pad, one light kit, one texture, one bench noise, six 303s, ten notes of the voices in `meld.h`, one of the six new noises.
 
 ## The tricks
+
+Four came with the twelve pieces where methods meet. Two of them belong to several lines at once, and take their settings from the first line that has them: one tune handed from line to line, and a bell tower where neighbors change places every round. The others are stairs that never land, and an echo that another line plays.
 
 The new pieces brought: an acid line with loops of odd length, a waltz and a skating tune, notes that fill the pauses of the drums, clambering, a block in a drum, waltz drums, drums that leave room for the echo, a noise under the tune, and five of the bench's newer makers. A form (near and far), circling the head, a hand on the echo, the one-bit echo, the shift room and two effects.
 
@@ -30,6 +35,18 @@ In a firmware only the bench parts a piece uses would come along; the whole benc
 
 | 90 s of each | average | busiest half second | loudness |
 | --- | --- | --- | --- |
+| Singing skins | 43% | 49% | -22.4 LUFS |
+| Knocks become notes | 53% | 65% | -22.5 |
+| One tune on six machines | 54% | 64% | -23.9 |
+| Every echo is someone else | 55% | 67% | -21.5 |
+| Stairs that never land | 59% | 71% | -21.1 |
+| Fireflies agree | 56% | 67% | -20.4 |
+| Fog into glass | 63% | 74% | -21.9 |
+| Folding paper | 54% | 59% | -22.1 |
+| The break speaks chords | 49% | 52% | -20.6 |
+| A tune inside a tune | 55% | 59% | -22.2 |
+| Six odd bells | 58% | 64% | -21.0 |
+| Moth-eaten music box | 55% | 68% | -22.2 |
 | Liquid | 65% | 73% | -20.1 LUFS |
 | Power violence | 62% | 68% | -19.8 |
 | Dungeon | 62% | 70% | -20.2 |
@@ -51,7 +68,7 @@ In a firmware only the bench parts a piece uses would come along; the whole benc
 | One-bit dub | 45% | 48% | -24.6 |
 | Shifted break | 42% | 45% | -24.9 |
 
-(These with 5% added, as `presets.test.js` prints them.) No faulty samples in any. The eight older pieces come out the same, sample for sample, as before the new players were added.
+(These with 5% added, as `presets.test.js` prints them.) No faulty samples in any. The twenty older pieces come out the same, sample for sample, as before the voices in `meld.h` were added.
 
 ## Building
 
@@ -68,7 +85,7 @@ cd firmware/quadrants/compose && sh build.sh && node page.js
 | --- | --- |
 | `sounds.js` | every sound, and the tracks it comes from |
 | `tricks.js` | names, dials and their stops |
-| `presets.js` | the starting points: six new, six mixes from Fifteen tight parts, eight styles |
+| `presets.js` | the starting points: twelve where methods meet, six scenes, six mixes from Fifteen tight parts, eight styles |
 | `engine.js` | runs the engines, in the audio thread and in the worker that weighs a piece |
 | `measure.js`, `trims.js` | level and cost of each sound in each kind of place, to `trim.json` and `cost.json` |
 | `tricks.test.js`, `presets.test.js`, `pt.sh`, `peak.js` | key, repeats, levels, load, faulty samples |

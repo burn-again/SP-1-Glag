@@ -1,7 +1,8 @@
 // node look2.js PART: the paths look.js leaves out
 const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),path=require('path'),part=process.argv[2];
 (async()=>{
- fs.mkdirSync(__dirname+"/shots",{recursive:true});process.chdir(__dirname);const srv=http.createServer((q,r)=>{const f=path.join(__dirname,'site',q.url==='/'?'index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('.html')?'text/html':'text/javascript'});fs.createReadStream(f).pipe(r)}).listen(0);
+ fs.mkdirSync(__dirname+"/shots",{recursive:true});process.chdir(__dirname);
+ const srv=http.createServer((q,r)=>{const f=path.join(__dirname,'site',q.url==='/'?'index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':f.endsWith('.html')?'text/html':'text/javascript'});fs.createReadStream(f).pipe(r)}).listen(0);
  const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']}),c=await b.newContext({viewport:{width:360,height:740},colorScheme:'dark'}),p=await c.newPage(),err=[],url='http://127.0.0.1:'+srv.address().port+'/';
  p.setDefaultTimeout(8000);p.on('pageerror',e=>err.push('page: '+e.message));p.on('console',m=>m.type()==='error'&&!/fonts|ERR_/.test(m.text())&&err.push('console: '+m.text()));
  const T=s=>p.evaluate(s=>document.getElementById(s).innerText.replace(/\s*\n\s*/g,' | '),s),ready=async()=>{await p.waitForTimeout(500);await p.waitForFunction(()=>/%/.test(document.getElementById('big').textContent),null,{timeout:20000});await p.waitForTimeout(1300)};
@@ -14,7 +15,7 @@ const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),pat
  }
  if(part==='deal'){let o=[0,0,0],top=[];for(let i=0;i<28;i++){await p.click('#deal');await p.waitForTimeout(350);await p.waitForFunction(()=>true);await ready();const f=await T('fit');o[/should fit/.test(f)?0:/tight/.test(f)?1:2]++;top.push((await T('big'))+(/no place/.test(await T('parts'))?'!noplace':''))}console.log('deals: fit',o[0],'tight',o[1],'too much',o[2],top.join(' '))}
  if(part==='db'||part==='keep'){
-  await p.click('#p-forest');await ready();await p.fill('#nm','<b>One</b>');await p.click('#sv button');await p.fill('#nm','<b>One</b>');await p.click('#sv button');await p.waitForTimeout(300);console.log(await T('kept'),'|',await T('where'));
+  await p.evaluate(()=>document.getElementById('g-new').open=true);await p.click('#p-forest');await ready();await p.fill('#nm','<b>One</b>');await p.click('#sv button');await p.fill('#nm','<b>One</b>');await p.click('#sv button');await p.waitForTimeout(300);console.log(await T('kept'),'|',await T('where'));
   await p.click('#kept li:first-child [data-d]');console.log(await T('said'));await p.click('#ret');console.log(await T('said'));await p.click('#kept li:last-child [data-d]');const big=await T('big');
   await p.reload();await ready();console.log('after reload:',await T('kept'),'|',big,await T('big'),'|',await T('why'));
  }
@@ -28,7 +29,7 @@ const {chromium}=require('playwright'),http=require('http'),fs=require('fs'),pat
  }
  if(part==='echo'){
   // the pad: what the engine is told while a finger moves, and after it lets go; the page stays where it is
-  await p.click('#p-echo');await ready();await p.click('#topad');await p.waitForTimeout(700);console.log('idle:',await T('padsay'));await p.click('#go');await p.waitForTimeout(1500);console.log('playing:',await T('padsay'));
+  await p.evaluate(()=>document.getElementById('g-new').open=true);await p.click('#p-echo');await ready();await p.click('#topad');await p.waitForTimeout(700);console.log('idle:',await T('padsay'));await p.click('#go');await p.waitForTimeout(1500);console.log('playing:',await T('padsay'));
   const cdp=await c.newCDPSession(p),r=await p.evaluate(()=>{const q=document.getElementById('pad').getBoundingClientRect();return [q.left,q.top,q.width,q.height,scrollY]}),at=(x,y)=>[{x:r[0]+x*r[2],y:r[1]+y*r[3]}],ev=(type,t)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:t});
   await ev('touchStart',at(.1,.5));await p.waitForTimeout(150);console.log(await T('padsay'));for(const [x,y] of [[.3,.3],[.6,.1],[.95,.7],[.5,.95]]){await ev('touchMove',at(x,y));await p.waitForTimeout(200);console.log(' ',await T('padsay'))}await p.screenshot({path:'shots/pad.png'});await ev('touchEnd',[]);await p.waitForTimeout(100);console.log('let go:',await T('padsay'),'| scrolled',await p.evaluate(()=>scrollY)-r[4]);
   await p.click('#latch');await ev('touchStart',at(.3,.4));await ev('touchEnd',[]);console.log('stays:',await T('padsay'));await p.click('#latch');console.log('released:',await T('padsay'));

@@ -10,6 +10,7 @@ volatile uint32_t mark; volatile int32_t tag, units;
 #undef tk
 #define NL 10
 #include "../own.h"
+#include "../meld.h"
 static struct { float to, g, l, r, ech, rom, pan, far, snd, low, hp[2]; } ol_[NL];
 static float bo[4][N];
 #include "mix.h"
@@ -23,6 +24,8 @@ int main(void)
 	for (int k = 0; k < 4; k++) { ZERO(th_); ZERO(pf_); for (int i = 0; i < k; i++) th_[i].e = 1, th_[i].k = 0.999f, th_[i].y = 1, th_[i].c = 0.02f, th_[i].cb = 0.02f; AT_(3 + k, 12, ok_run()) }
 	for (int k = 0; k < 4; k++) { ZERO(th_); ZERO(pf_); for (int i = 0; i < k; i++) pf_[i].e = 1, pf_[i].k = 0.999f, pf_[i].hi = 0.3f, pf_[i].lo = 0.05f; AT_(7 + k, 12, nzok = 0; ok_run()) }
 	for (int a = 0; a < 4; a++) { ZERO(oa); ZERO(mu); shv.own = 1; if (!a) shove_(0.5f, 1, 0); for (int i = 0; i < 40; i++) { nzok = 0; OA_[a](); } AT_(11 + a, 200, nzok = 0; OA_[a]()) }
+	for (int k = 0; k < 6; k++) { ZERO(me_); mep[3][0] = 0.6f; mep[3][1] = 0.4f; mep[3][2] = 0.99f; mep[3][3] = 0.5f; me_on(3, k, 57, 0.8f, 9); AT_(50 + k, 200, nzok = 1; meused[3] = 1; me_run(0)) }
+	for (int i = 0; i < NH; i++) hear[i] = 0.1f * (i % 7 - 3); meld_clear(); for (int i = 0; i < 4; i++) oap[i] = 0.5f; for (int i = 0; i < 300; i++) oa_strings(); AT_(56, 100, oa_strings()) for (int i = 0; i < 20; i++) oa_vocoder(); AT_(57, 100, oa_vocoder())
 	AT_(15, 12, hbs = 1; mixh_(0, x, y)) AT_(17, 12, mixk_(0, x)) AT_(18, 12, hbs = 1; half_up()) ol_[0].low = 0.4f; AT_(16, 12, mixh_(0, x, y))
 	stepms = 150; G.root = 45; for (int m = 21; m < 23; m++) for (int k = 0; k < 4; k++) { wear_: G.mod[VOX] = m; clear(); for (int q = 0; q < 4; q++) P[VOX][q] = DEF[VOX][m][q]; EC[0].a = 1; EC[0].d = 0; EC[0].s = 1; EC[0].r = -0.01f; EC[0].gate = 9; use(0); dur_ = 9; for (int i = 0; i < k; i++) VT[m].play(50 + 5 * i, 0.8f); for (int i = 0; i < 20; i++) { ZERO(BU); VT[m].run(P[VOX]); } AT_(20 + (m - 21) * 4 + k, 24, VT[m].run(P[VOX])) }
 	for (int q = 0; q < 4; q++) P[HIT][q] = 0.45f; for (int j = 0; j < 4; j++) HT[6].play(j, 0.8f, 0); AT_(30, 24, HT[6].run(P[HIT]))

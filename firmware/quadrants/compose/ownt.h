@@ -2,7 +2,7 @@
  * More tricks: a waltz and its tune, an acid line, something for the pauses; clambering, tumbling, waltz drums, drums that leave the echo
  * its places; and what moves a whole piece: lines that circle the head, lines that come near and go far, and a hand on the echo. */
 static long clamber_ = -9999;
-static void own_chord(void) { mu_n = npc + 2 > 6 ? 6 : npc + 2; for (int k = 0; k < mu_n; k++) mu_pc[k] = (int)tone(k, 45); wsh.root = fold((float)G.root, 33); }
+static void own_chord(void) { ls_pc[0] = (int)tone(0, 33); ls_pc[1] = (int)tone(npc > 2 ? 2 : 1, 33); for (int k = 0; k < 3; k++) ls_pc[2 + k] = (int)tone(npc + k, 33); vc_pc[0] = (int)tone(0, 33); for (int k = 1; k < 4; k++) vc_pc[k] = (int)tone(k, 45); mu_n = npc + 2 > 6 ? 6 : npc + 2; for (int k = 0; k < mu_n; k++) mu_pc[k] = (int)tone(k, 45); wsh.root = fold((float)G.root, 33); }
 
 /* a waltz: the low note on one, the chord on two and three. Whoever plays the bass has the one */
 static void t_waltz(int l, int n, int st)
@@ -34,6 +34,37 @@ static void t_between(int l, int n, int st)
 {
 	const long last = struck_at[0] > struck_at[1] ? struck_at[0] : struck_at[1], since = tk - last; (void)n; if (since < 0 || M[l].next > tk) return; if (since < 18 + (int)(DL(1) * 126)) return; if (R() > 0.2f + 0.8f * DL(3)) { M[l].next = tk + 48; return; }
 	const int k = 1 + (int)(DL(0) * 5.4f), up_ = R() < 0.6f, from = (int)(R() * 2.99f); const float gap = (0.02f + 0.5f * DL(2) * DL(2)) * 48000; for (int i = 0; i < k; i++) play(l, tone(from + (up_ ? i : k - 1 - i), LOW_(l)), 0.62f - 0.05f * i, st * 6.0f, (int)(gap * i * (0.9f + 0.2f * R()))); M[l].next = tk + 192 + (long)(k * gap / 48000 / tick_s());
+}
+
+/* stairs that never land: every step is the same way, and in octaves. The ones far up and far down are hardly there, so nobody hears where they come in */
+static void t_stairs(int l, int n, int st)
+{
+	const int by = (int)(DL(1) * 2.99f), S_ = by == 1 ? npc : SC[cs_][0], most = DL(2) > 0.5f ? 3 : 2; (void)n; if (M[l].lap && R() < DL(3) * 0.7f) { M[l].lap = 0; return; } M[l].lap = 1;
+	const int q = (M[l].at++ * (by == 2 ? 3 : 1)) % S_, d = DL(0) < 0.5f ? S_ - 1 - q : q; const float lo = LOW_(l) - 16, m0 = by == 1 ? fold(tone(d, lo), lo) : fold(deg2m(d), lo); float w[4]; for (int j = 0; j < 4; j++) { const float x = (m0 + 12 * j - lo) * (1.0f / 48); w[j] = sin_u(tu(x * 0.5f)); }
+	for (int k = 0; k < most; k++) { int b = 0; for (int j = 1; j < 4; j++) if (w[j] > w[b]) b = j; if (w[b] > 0.15f) play(l, m0 + 12 * b, 0.72f * w[b] * w[b], st * 1.5f, k * 90); w[b] = 0; }
+}
+/* who plays a thing that several lines play together, one of them at a time; the first of them has the dials */
+static int crew_(int t, int *who) { int n = 0; for (int l = L_BASS; l < L_PAD; l++) if ((int)X(K_TRICK) == t && is_in(l)) who[n++] = l; return n; }
+/* one tune, handed on: everyone plays the next note of it, or the next few, each on a sound of their own. Eight bars of four phrases: said, said again, somewhere else, home */
+static void t_relay(int l, int n, int st)
+{
+	int who[6]; const int nc = crew_(24, who); if (!nc || who[0] != l) return; const int i = n & 15, p = n >> 4 & 3;
+	if (i == 0 && p == 0 && (!M[l].len || R() < 0.1f + DL(3) * 0.9f)) { M[l].len = 1; for (int q = 0; q < 2; q++) { static const int8_t AT_[9] = {0, 8, 4, 11, 6, 14, 3, 10, 12}; int8_t *s = &M[l].s[16 * q]; for (int k = 0; k < 16; k++) s[k] = -99; const int c = 3 + (int)(DL(0) * 5.4f); for (int k = 0; k < c; k++) s[AT_[k < 2 ? k : 2 + (k - 2 + (int)(R() * 3)) % 7]] = 0; int d = 2 * (int)(R() * 2.99f) + (q ? 3 : 0), last = 0; for (int k = 0; k < 16; k++) if (s[k] > -99) { s[k] = (int8_t)d; last = k; const float u = R(); d += u < 0.4f ? -1 : u < 0.72f ? 1 : u < 0.86f ? 2 : -3; if (d > 8) d -= 4; if (d < -2) d += 3; } s[last] = q ? 4 : 2; } }
+	if (!M[l].len) return; const int8_t *s = &M[l].s[p == 2 ? 16 : 0]; if (s[i] == -99) return; int len = 1; while (i + len < 16 && s[i + len] == -99) len++; const int end = i + len == 16; const int d = end && p == 3 ? 0 : end && p == 1 ? 1 : s[i];
+	static const uint8_t PER[4] = {1, 2, 4, 64}; const int e = (int)(DL(1) * 4.99f), c = M[l].at++; int a = e == 3 ? n >> 4 : e == 4 ? (int)((float)n / 64 + R()) : c / PER[e]; if (c == 0) M[l].lap = a; const int w = who[a % nc], nx = who[(a + 1) % nc]; if (len > 7) len = 7;
+	const float m = degm(d, 57), held = DL(2); play(w, m, i == 0 ? 0.72f : 0.58f, st * len * (0.55f + 0.9f * held), 0); if (nc > 1 && held > 0.05f && len > 1 && R() < held * 1.4f) play(nx, m, 0.3f + 0.2f * held, st * len * (0.5f + 0.9f * held), (int)(st * len * 0.45f * tick_s() * 48000));
+}
+/* whatever the tune plays, later: an echo that somebody else plays. Runs every tick */
+static void t_behind(int l)
+{
+	static const short BE_[7] = {36, 48, 72, 96, 144, 192, 288}; const long late = BE_[(int)(DL(0) * 6.99f)]; const int c = ear_.n < 16 ? ear_.n : 16; for (int i = 0; i < c; i++) if (ear_.at[i] + late == tk && R() < 0.1f + DL(1)) { float m = ear_.m[i]; if (DL(3) > 0.5f) m = nearest(m); play(l, m, ear_.v[i] * (1.05f - 0.65f * DL(2)), ear_.len[i], ear_.late[i]); }
+}
+/* as a tower rings: everybody has one note, they go from the top down, and every round neighbors change places */
+static void t_tower(int l, int n, int st)
+{
+	int who[6]; const int nc = crew_(26, who); (void)n; if (!nc || who[0] != l) return; if (M[l].len != nc) { M[l].len = nc; for (int k = 0; k < nc; k++) M[l].g[k] = (int8_t)k; M[l].at = M[l].lap = 0; }
+	if (M[l].at >= nc) { const int gap = M[l].lap & 1 ? 1 + (int)(DL(1) * 8.4f) : DL(1) > 0.6f ? 1 : 0; if (M[l].at < nc + gap) { M[l].at++; return; } M[l].at = 0; for (int k = M[l].lap & 1; k + 1 < nc; k += 2) { const int8_t x = M[l].g[k]; M[l].g[k] = M[l].g[k + 1]; M[l].g[k + 1] = x; } M[l].lap++; if (R() < DL(0) * 0.6f) { const int k = (int)(R() * (nc - 1.01f)); const int8_t x = M[l].g[k]; M[l].g[k] = M[l].g[k + 1]; M[l].g[k + 1] = x; } }
+	const int i = M[l].at++, b = M[l].g[i]; play(who[b], tone((nc - 1 - b) * (DL(3) > 0.5f ? 2 : 1), 50), i == 0 ? 0.7f : 0.54f, st * (0.9f + 9 * DL(2) * DL(2)), 0);
 }
 
 /* up in the attic: feet on boards, something heavy pushed aside, a pile that comes down, hands in a box; and in between somebody stands still and listens */
@@ -100,7 +131,7 @@ static void place_(void)
 			if (nf && !X(K_ALWAYS)) { float p = bars / LN_4[l] + 0.37f * l; p -= (int)p; float f = 0.5f - 0.5f * sin_u(tu(p) + 0x40000000u); f = f * f * (3 - 2 * f) * (0.25f + 0.75f * gp[G_FDEPTH]); if (f > far) far = f; }
 			const float snd = hd.who == l ? 0.25f + 0.65f * gp[G_HFAR] : 0; if (pan || far || snd) placed = 1;
 			if (b < 0) { const int g = l == windl ? LG_WIND : LG_OF[l]; lq_pan[g] = pan * 0.42f; lq_far[g] = far * 0.34f; lq_wet[g] = far * 0.3f; lq_near[g] = -0.55f * far; lq_snd[g] = snd; } else if (b < 4) { pl_[b].pan = pan * 0.85f; pl_[b].far = far; pl_[b].snd = snd; } else if (b > 4) { ol_[l].pan = pan * 0.85f; ol_[l].far = far; ol_[l].snd = snd; }
-			if (b == 5) { int v = 0; while (v < NAC - 1 && acof[v] != l) v++; acf[v] = far; }
+			if (b == 5) { int v = 0; while (v < NAC - 1 && acof[v] != l) v++; acf[v] = far; } if (b == 8) mefar[l] = far;
 		}
 	}
 	/* (as Glag has it: 0.45 to 0.85 of it comes back) */
