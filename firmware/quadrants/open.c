@@ -20,7 +20,7 @@ static struct {
 	float amt[8];                   /* each glue's strength, eased */
 	uint8_t by, by2;                /* the sliders the two glues are of */
 	float all, now[4];              /* how loud home is; and what each part is here */
-	float kit;                      /* the drums' gain on the way from Bells and skins */
+	float kit, arp;                 /* the drums' gain on the way from Bells and skins and from Cut-up kit, and there the notes' too */
 	uint8_t next;                   /* (one a tick) */
 	uint32_t k0, in;                /* the bar line a change began on, and the one after the last change */
 	uint8_t h, q, to, last;         /* home, when the trips were made; the part that is changing, or NO, and whose it will be; the last one */
@@ -138,15 +138,21 @@ static void lift(int arrive)
 }
 
 /* the drums on the way from Bells and skins, its own and even more so City pop's, get up to 9 dB louder than they are in their harbors, the lower F2 is and
- * the more there is of a harbor that plays harder: as measured, they come down by that, and home's bells stay as they are */
-static void skins(void)
+ * the more there is of a harbor that plays harder: as measured, they come down by that, and home's bells stay as they are. From Cut-up kit it is F3 up that
+ * does it, and F2 down, more so once F1 has brought notes, which get as loud as the drums: both come down. The next harbor's light
+ * drums are not too loud by themselves */
+static void skins(int arrive)
 {
-	float to = 1.0f;
-	if (open_.on && O.h == 12) {
-		const float dB = 5.0f * sea.hard + 9.0f * (1.0f - vw.x[1]);
-		to = exp2_((dB > 7.5f ? 7.5f : dB) * (-1.0f / 6.0206f));
-	}
-	O.kit += (to - O.kit) * 0.02f;
+	float dB = 0.0f;
+	const int cut = O.h == 5;
+	if (open_.on && !arrive && O.h == 12)
+		dB = 5.0f * sea.hard + 9.0f * (1.0f - vw.x[1]);
+	else if (open_.on && !arrive && cut && (vw.preset[1] < QD_HEAVY || sea.at[0] != 5))      /* (half of it: Glag's mixer squares a level; light drums come down by that half) */
+		dB = 0.5f * (4.7f * ramp01(vw.x[2], 0.0f, 0.45f) + (sea.at[0] == 5 ? 2.5f : 8.0f) * (1.0f - vw.x[1]));
+	const float to = exp2_((dB > (cut ? 4.5f : 7.5f) ? cut ? 4.5f : 7.5f : dB) * (-1.0f / 6.0206f));
+	const float d = to - O.kit, a = (cut ? to : 1.0f) - O.arp, k = arrive ? 0.004f : 0.02f;         /* (let go as slowly as lift() does, all through the four bars into a harbor) */
+	O.kit += d < 0.0005f && d > -0.0005f ? d : d * k;
+	O.arp += a < 0.0005f && a > -0.0005f ? a : a * k;
 }
 /* frozen between two harbors nothing is struck any more, and the pad alone is next to nothing: what rings is held, as the frozen chord does it, about
  * as loud as home (texs.c) */
@@ -216,7 +222,7 @@ void open_where(const float *v, const float *s)
 	open_.cut = open_.glue == O_REMIX || !on_ ? 1.0f : open_.glue2 == O_REMIX ? 0.4f + 0.6f * SECOND : 0.4f;
 	ice(out);
 	lift(out);
-	skins();
+	skins(out);
 	if (!on_)
 		return;
 	/* the groove comes before the drums, as gaps in the pad and accents in the notes; and stays when they have gone */
@@ -440,6 +446,8 @@ void open_patch(void)
 	const float *w = O.wave;
 	const float e = O.amt[O_ECHO], sl = O.amt[O_SLICE], fr = O.amt[O_FROZEN], v = O.amt[O_HELD], gr = O.amt[O_GRAINS], h = O.amt[O_HAZE];
 	const float two = sine(((vw.step - 1u) << 27) + (clock_ph >> 5));      /* two bars */
+	pt.ch[0][CP_LEVEL] *= O.arp;
+	pt.ch[1][CP_LEVEL] *= O.kit;
 	if (!open_.on && e + sl + fr + v + gr + h < 0.01f)
 		return;
 	/* the glues take in what plays: the echo's in waves, and with a ceiling, so that it swells and never runs away */
@@ -450,7 +458,6 @@ void open_patch(void)
 	pt.g[GP_DELAY] += 0.20f * e + 0.08f * sl;
 	if (open_.on) {
 		const int a = O.h;
-		pt.ch[1][CP_LEVEL] *= O.kit;
 		/* F1 up: the notes grow out of what rings. Down: longer, lower and fewer, until they are part of the pad */
 		const float n0 = O.t[0].at[0], p0 = O.p[0];
 		if (n0 < 1.0f && !has(a, 0)) {
@@ -570,7 +577,7 @@ void open_init(void)
 {
 	memset(&O, 0, sizeof O);
 	open_.tape = 0;
-	open_.lift = O.kit = 1.0f;
+	open_.lift = O.kit = O.arp = 1.0f;
 	clear();
 	for (int i = 0; i < 4; i++)
 		O.stir[i] = 0.35f;

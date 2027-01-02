@@ -53,7 +53,11 @@ of each kind at most: a texture (grains, tape haze, frozen chord) and a room or 
 - Side C (`lift_c()` in `sidec_open.h`): `sidec/lift.h` has, for every way and five points on it, how much it is short or over against home at the same time. Tide goes a
   little lower the more sliders are partway, and no longer clips on its way to wind.
 - The drums on the way from Bells and skins, its own and City pop's, play up to 9 dB louder there than in their harbors. They come down by up to 7.5 dB (`skins()`), the
-  more the lower F2 is; the bells stay as they are. The middle is then within 3 dB of home.
+  more the lower F2 is; the bells stay as they are. The middle is then mostly within 3 dB of home.
+- From Cut-up kit the drums get up to 8 dB louder on the way, with F3 up and F2 down, and the notes F1 brings (Parts taking turns') get as loud as they are. Both come down
+  by up to 9 dB, in the same function. Of 277 places on the way from it, 156 were more than 3 dB over home and the loudest 10; now they are between 4 dB under and
+  3.4 dB over. The next harbor's light drums are not too loud by themselves: without notes they stay as they are.
+- On arrival both let go over the four bars. Before, the drums from Bells and skins stepped up by 2 to 3 dB at the bar line.
 - Room tone on side C is its hammer. On F2's way to umbrella that is now the last to go; before, it went first and the place sank 13 to 17 dB under home after a minute.
 - Room tone's hum holds its notes for a chord when it plays with another harbor's chords. Before, they were struck and died away.
 - On side C, home's loudest part stays until arrival when the next harbor is one of side A's.
@@ -77,8 +81,7 @@ One for each slider, 47, 13, 89 and 31 seconds long, each changing the others a 
 eight bars at rest they settle to a third. F1's moves the notes by octaves and the filter; F2's turns the kit a step at a time, or drops it to half its speed;
 F3's makes notes longer and darker; F4's opens pauses, with a repeat, a swell or a frozen tail in them.
 
-After two minutes in a place, against home at the same time, two get more than 9 dB away from it: one from Cut-up kit is 10 dB louder (F1 47, F2 45, F3 50, F4 28; 8 dB
-while the limit was 66 and a part sat out there), one from tide 9 dB softer.
+After two minutes in a place, against home at the same time, one gets more than 9 dB away from it: from tide, 9 dB softer.
 
 ## Frozen in the middle
 
