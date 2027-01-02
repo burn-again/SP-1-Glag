@@ -18,7 +18,7 @@ If the chip has too much to do for half a second (84%), one player rests, and co
 ## Building
 
     west build -p always -b stem_player firmware/quadrants/compose/device/app -- -DBOARD_ROOT=$PWD/firmware/living_lfo/device
-    python3 firmware/living_lfo/device/tools/ci/check_image.py build --name composer-harbors
+    python3 firmware/living_lfo/device/tools/ci/check_image.py build --name harbors-sp1
 
 Linked without Zephyr and without the shell: 686 KB of flash and 220 KB of RAM, 20 KB of it code. On a model of the processor the sixteen pieces take 38 to 82% on average with the rocker in the middle. Not measured on an SP-1.
 
