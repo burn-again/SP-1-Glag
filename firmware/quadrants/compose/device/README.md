@@ -23,3 +23,12 @@ If the chip has too much to do for half a second (84%), one player rests, and co
 Linked without Zephyr and without the shell: 686 KB of flash and 220 KB of RAM, 20 KB of it code. On a model of the processor the sixteen pieces take 38 to 82% on average with the rocker in the middle. Not measured on an SP-1.
 
 The serial port prints a `HARBOR` line at each harbor and stop, and every ten seconds: the sliders, the load (average and longest block, percent) and how many players rest.
+
+## The tour
+
+With `-DHB_TOUR=1` the firmware sails itself through everything, once, in about 40 minutes (`app/src/hb_tour.h`): every harbor at all seven stops of the rocker, all 32 crossings with a rest in the middle, the middle of all four sliders, and the sliders thrown about. It writes a `TOUR` line for each of the 148 places (load, longest block, late blocks, level, peak, who played, who had to rest), a `HICCUP` line as soon as a block took longer than it lasts, and the whole table at the end and whenever a serial page connects.
+
+    west build -p always -b stem_player firmware/quadrants/compose/device/app -- -DBOARD_ROOT=$PWD/firmware/living_lfo/device -DHB_TOUR=1
+    python3 firmware/living_lfo/device/tools/ci/check_image.py build --name harbors-tour-sp1
+
+A hand on a slider or a button stops it where it is, and the sound is yours; it goes on two minutes after the last touch. "••" + PLAY turns it off, or on again from the start. The light next to PLAY blinks while it sails; all of them run around when it is done.

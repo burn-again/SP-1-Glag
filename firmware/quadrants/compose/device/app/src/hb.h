@@ -26,5 +26,6 @@ void hb_buttons(uint32_t down);
 void hb_glide(const float *to, float seconds);  /* the sliders move by themselves (the tour's); to = 0: back to where the hand has them */
 void hb_ask(int stop);                          /* a stop of the rocker */
 void hb_load(float load);                       /* after each block: the share of its time it took */
+void hb_all(void);                              /* nobody rests, until the load says so again (the tour's) */
 void hb_render(int16_t *b, int n, float fade);  /* n = 96: 2 ms of 48 kHz stereo */
 #endif

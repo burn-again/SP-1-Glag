@@ -594,6 +594,8 @@ void hb_load(float load)                /* half a second over 84%: another one r
 	hb_look.eased = rest_n;
 }
 
+void hb_all(void) { rest_n = calm_ = 0; }
+
 /* ---- all of it, 10 ms at a time ---- */
 static void control(int part)           /* part 0 to 4, one a block: the work spread over the ten ms */
 {

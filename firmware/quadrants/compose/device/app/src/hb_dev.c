@@ -8,6 +8,11 @@
 #include "glag_ui.h"
 #include "sp1_controls.h"
 #include "hb.h"
+#ifdef HB_TOUR                          /* the tour's firmware: hb_tour.h, and its table on the serial port */
+#include <zephyr/drivers/uart.h>
+#include "sp1_audio.h"
+#include "sp1_logbuf.h"
+#endif
 void gl_out_mono(int on);
 int gl_out_is_mono(void);
 
@@ -16,6 +21,66 @@ static volatile float want_f[4];
 static volatile uint32_t want_b, wakes;
 /* ---- audio writes, main reads: the load of each second ---- */
 static volatile uint32_t load_avg, load_top, load_at;
+
+#ifdef HB_TOUR
+static struct { float to[4], sec; int8_t stop; uint8_t back, all; } ask;
+static volatile uint32_t asks;
+static void tour_say(const float *to, float sec, int stop, int all)     /* (the audio thread outranks this one; no interrupt reads it) */
+{
+	k_sched_lock();
+	ask.back = !to;
+	for (int f = 0; f < 4; f++)
+		ask.to[f] = to ? to[f] : 0;
+	ask.sec = sec;
+	ask.stop = (int8_t)stop;
+	ask.all = (uint8_t)all;
+	asks++;
+	k_sched_unlock();
+}
+static void stacks(const struct k_thread *t, void *least)
+{
+	const char *n = k_thread_name_get((k_tid_t)t);
+	if (n && !strcmp(n, "audio"))
+		(void)k_thread_stack_space_get(t, (size_t *)least);
+	if (n && !strcmp(n, "main"))
+		(void)k_thread_stack_space_get(t, (size_t *)least + 1);
+}
+static void tour_end(void)
+{
+	struct sp1_audio_stats as;
+	size_t least[2] = {0, 0};
+	sp1_audio_stats(&as);
+	k_thread_foreach_unlocked(stacks, least);
+	printk("TOUR stream fail %u, restarts %u, lost %u/%u; stacks never used: audio %u B, main %u B\n", (unsigned)as.write_fails, (unsigned)as.restarts, (unsigned)as.tx_lost,
+	       (unsigned)as.tx_rebuilt, (unsigned)least[0], (unsigned)least[1]);
+}
+#define TOUR_PRINTF printk
+#define TOUR_LOCK k_sched_lock
+#define TOUR_UNLOCK k_sched_unlock
+#define TOUR_GO tour_say
+#define TOUR_VERSION "Composer harbors " APP_VERSION_STRING " (" HB_COMMIT ")"
+#include "hb_tour.h"
+/* a terminal has opened the port: after the banner and the stored log, the table */
+static void tour_port(uint32_t now)
+{
+	static const struct device *const cdc = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+	static uint32_t was, at;
+	static int soon;
+	uint32_t dtr = 0;
+	if (!device_is_ready(cdc) || uart_line_ctrl_get(cdc, UART_LINE_CTRL_DTR, &dtr))
+		return;
+	if (dtr && !was) {
+		at = now;
+		soon = 1;
+	}
+	was = dtr;
+	if (soon && now - at >= 300u && !sp1_logbuf_replaying()) {
+		soon = 0;
+		if (dtr)
+			tour_table();
+	}
+}
+#endif
 
 /* ---- the audio thread ---- */
 void ll_dev_render(int16_t *b, int n, float fade)
@@ -26,6 +91,17 @@ void ll_dev_render(int16_t *b, int n, float fade)
 	}
 	for (int f = 0; f < 4; f++)
 		hb_fader(f, want_f[f]);
+#ifdef HB_TOUR
+	static uint32_t asked;
+	if (asked != asks) {
+		asked = asks;
+		if (ask.all)
+			hb_all();
+		if (ask.stop < 9)
+			hb_ask(ask.stop);
+		hb_glide(ask.back ? 0 : ask.to, ask.sec);
+	}
+#endif
 	hb_buttons(want_b);
 	hb_render(b, n, fade);
 }
@@ -38,6 +114,9 @@ void ll_dev_load(float load)
 	if (!wakes)
 		return;
 	hb_load(load);
+#ifdef HB_TOUR
+	tour_load(load);
+#endif
 	sum += load;
 	top = load > top ? load : top;
 	if (++n < 500)
@@ -117,16 +196,33 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 	const uint16_t b = in->buttons;
 	for (int f = 0; f < 4; f++)
 		want_f[f] = in->fader[f];
-	want_b = ladder(now) | (b >> GB_FFWD & 1u ? BB_FFWD : 0u) | (b >> GB_RWD & 1u ? BB_RWD : 0u) | (b >> GB_FN & 1u ? BB_FN : 0u);
+	uint32_t down = ladder(now) | (b >> GB_FFWD & 1u ? BB_FFWD : 0u) | (b >> GB_RWD & 1u ? BB_RWD : 0u) | (b >> GB_FN & 1u ? BB_FN : 0u);
 	if (entering) {
 		entering = 0;
-		if (!wakes) {                   /* (the first time. After standby it goes on from where it was, and glides to where the sliders are now) */
+		const int first = !wakes;
+		if (first) {                   /* (the first time. After standby it goes on from where it was, and glides to where the sliders are now) */
 			hb_init(k_cycle_get_32() | 1u, in->fader);
 			printk("HARBORS " APP_VERSION_STRING " (" HB_COMMIT ")\n");
 			__atomic_store_n(&wakes, 1u, __ATOMIC_RELEASE);
 		}
+#ifdef HB_TOUR
+		for (int f = 0; first && f < 4; f++)
+			hb_look.s[f] = in->fader[f];    /* (it starts at the harbor they are at) */
+		tour_enter(now, first);
+#else
+		(void)first;
+#endif
 	}
+#ifdef HB_TOUR
+	down = tour_tick(now, in->fader, down);
+	tour_port(now);
+	sp1_logbuf_hold(true);                  /* (the table is kept here already: it would push the stored log out) */
+	tour_print();
+	sp1_logbuf_hold(false);
+	if (!TR.on || TR.over || TR.paused)
+#endif
 	say();
+	want_b = down;
 
 	/* the lights. Above T1 to T4: dim, a place is kept there; bright, the sound is at it; pulsing, on its way to it. All four flash as a harbor is entered.
 	 * The side: how far up each of the sound's four sliders is, F1 at the •• end; for a second after a tap of the rocker, its stop: from the PLAY end up, from
@@ -151,6 +247,15 @@ void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)
 		o->led_t[i] = (uint8_t)(dark ? t / 8 : t > 255 ? 255 : t);
 		o->led_p[i] = (uint8_t)(dark ? p / 8 : p > 255 ? 255 : p);
 	}
+#ifdef HB_TOUR
+	const int tl = tour_lights(now);
+	if (tl == 1 && (now & 1023u) < 512u)
+		o->led_p[3] = 255;              /* (the one next to PLAY blinks while the tour sails) */
+	for (int i = 0; tl == 2 && i < 4; i++) {
+		o->led_t[i] = (now >> 7 & 7u) == (uint32_t)i ? 255 : 0;
+		o->led_p[i] = (now >> 7 & 7u) == (uint32_t)(4 + i) ? 255 : 0;
+	}
+#endif
 	o->volume = o->fade = 1.0f;
 	o->save_slot = o->page = o->channel = o->piece = 0;
 	o->dist_type = o->dist_amt = o->dist_post = 0;
