@@ -187,8 +187,10 @@ static void say(void)
 	top = load_top > top ? load_top : top;
 	if (++secs < 10u)
 		return;
-	printk("HARBOR %d%d%d%d stop %d s %d %d %d %d load %u top %u resting %d peak %d\n", h >> 3 & 1, h >> 2 & 1, h >> 1 & 1, h & 1, hb_look.stop, (int)(hb_look.s[0] * 100.0f),
-	       (int)(hb_look.s[1] * 100.0f), (int)(hb_look.s[2] * 100.0f), (int)(hb_look.s[3] * 100.0f), (unsigned)(sum / n), (unsigned)top, hb_look.eased, (int)(hb_look.peak * 100.0f));
+	char with[72];
+	hb_glues(with, hb_look.glued < 0.1f ? 0 : (hb_look.glue < 0 ? 0 : 1u << hb_look.glue) | (hb_look.glue2 < 0 ? 0 : 1u << hb_look.glue2));
+	printk("HARBOR %d%d%d%d stop %d s %d %d %d %d load %u top %u resting %d peak %d glue %s\n", h >> 3 & 1, h >> 2 & 1, h >> 1 & 1, h & 1, hb_look.stop, (int)(hb_look.s[0] * 100.0f),
+	       (int)(hb_look.s[1] * 100.0f), (int)(hb_look.s[2] * 100.0f), (int)(hb_look.s[3] * 100.0f), (unsigned)(sum / n), (unsigned)top, hb_look.eased, (int)(hb_look.peak * 100.0f), with);
 	secs = sum = n = top = 0;
 }
 void glui_tick(uint32_t now, const gl_input *in, gl_ui_out *o)

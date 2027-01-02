@@ -18,6 +18,9 @@ typedef struct {
 	volatile float s[4];            /* the sliders, as the sound has them */
 	volatile float peak, level;     /* of the last block: the highest sample, and the mean square, 0 to 1 */
 	volatile float bpm;
+	volatile int8_t glue, glue2;    /* what holds it together on the way: 0 to 6, and 7 to 11 (hb.c); -1 none */
+	volatile uint8_t deals;         /* counts them */
+	volatile float glued;           /* how much of it, 0 to 1 */
 } hb_view;
 extern hb_view hb_look;
 void hb_init(uint32_t seed, const float *sliders);
@@ -26,6 +29,8 @@ void hb_buttons(uint32_t down);
 void hb_glide(const float *to, float seconds);  /* the sliders move by themselves (the tour's); to = 0: back to where the hand has them */
 void hb_ask(int stop);                          /* a stop of the rocker */
 void hb_load(float load);                       /* after each block: the share of its time it took */
+void hb_deal(void);                             /* other glues, now (the tour's) */
+int hb_glues(char *b, uint32_t which);          /* their names, one bit each, glue 0 first: 72 bytes at most. Returns how many */
 void hb_all(void);                              /* nobody rests, until the load says so again (the tour's) */
 void hb_render(int16_t *b, int n, float fade);  /* n = 96: 2 ms of 48 kHz stereo */
 #endif

@@ -4,7 +4,12 @@
  * Out on the water a piece turns into another a player at a time. Each slider has its own order in which it hands the ten lines over to the harbor it
  * points to (TH): F1 the notes first, F2 the drums, F3 the pad and the air, F4 the noise, the second kit and the bass. What both harbors have leans over as
  * the sliders go, and key, scale, chords and tempo stay the harbor's that was left, until another is reached with all four. Four slow waves push at all of
- * it, so that the middle doesn't stand still. */
+ * it, so that the middle doesn't stand still.
+ *
+ * And each time there is a glue, or two, dealt anew: every one of them has its turn before one comes back. Seven play with the sound of the last second
+ * (engine/quadrants/compose/glue.h): a frozen chord, a tape haze, grains, an echo slice, a remix, a beat backwards, coarse bits. Five are in how it is
+ * played: the echo swells, the room holds, octaves, a drone, gaps. They come on from an eighth of the way, are strongest halfway, and in the middle others
+ * take over every 24 seconds. The rocker has one too, while its pieces change, and so has the key. */
 #include <string.h>
 #include "hb.h"
 #include "cx.h"
@@ -12,6 +17,7 @@
 void cx_init(void); void cx_set(int i, float v); void cx_start(void); void cx_apply(void); void cx_plan(void); void cx_ms(int ms, int16_t *pcm); int cx_got(int l);
 float *cx_all(void); float *cx_of(int l); void cx_dials(int l); void cx_space(void); long cx_ticks(int *bar); float cx_in(int l); void gl_wet(float x);
 extern float cx_fade[NL], cx_dry;
+void cx_glue(int kind, float g, float gaps); int cx_glue_room(void); int cx_glue_idle(void);
 hb_view hb_look;
 
 enum { LIM = 74, CORNER = 6 };          /* the most points out on the water; and how near a corner is in it, hundredths */
@@ -76,6 +82,30 @@ static struct { int16_t src, want; uint8_t st, off, no; uint32_t t, since; } pl[
 static uint32_t lastswap;
 static uint8_t rest_n;                  /* how many of RESTS the chip has no time for */
 
+/* ---- the glue ---- */
+enum { G_FREEZES = 0, G_HAZE, G_GRAINS, G_SLICE, G_REMIX, G_BACK, G_BITS, G_SWELL = 7, G_HOLDS, G_OCTAVES, G_DRONE, G_GAPS, GLUES };
+static int8_t ga_ = -1, gb_ = -1;       /* of the first seven, and of the other five; -1 none */
+static float gs_;                       /* how much of it, 0 to 1 */
+static uint16_t bag_;                   /* who has had a turn */
+static uint32_t dealt_, pulse_, grs_;   /* when they were dealt; until when the rocker's goes on; chance */
+static uint8_t fresh_;                  /* others are wanted, once these are gone */
+static float chance(void) { grs_ = grs_ * 1664525u + 1013904223u; return (float)(grs_ >> 8) * (1.0f / 16777216.0f); }
+static int draw(int from, int to)       /* one that hasn't been, of from to to - 1 */
+{
+	uint16_t left = 0;
+	for (int i = from; i < to; i++)
+		left |= (uint16_t)(1u << i);
+	if (!(left & ~bag_))
+		bag_ &= (uint16_t)~left;
+	left &= (uint16_t)~bag_;
+	int n = (int)(chance() * 0.9999f * (float)__builtin_popcount(left)), i = from;
+	for (;; i++)
+		if (left >> i & 1 && !n--)
+			break;
+	bag_ |= (uint16_t)(1u << i);
+	return i;
+}
+
 /* ---- the whole: key, tempo, echo, room ---- */
 static int world = 0, turn_;            /* the place whose settings of the whole are on; 1 waiting for the end of the bar, 2 getting dry, 3 on the way to its tempo */
 static uint32_t turn_t;
@@ -93,6 +123,7 @@ static int step_for(int step, int src, int drums)
 		step = r > 0 ? UP[step] : DOWN[step];
 	return step;
 }
+static int step_slow(int step) { static const int8_t UP[13] = {2, 3, 5, 6, 7, 8, 9, 9, 10, 11, 11, 11, 12}; return UP[step]; }
 static int trick_for(int t, int l, int src)     /* (a break written at 60 is a drill at 170) */
 {
 	return l < 2 && t < 40 && gv(world, G_BPM) > 1.7f * gv(src, G_BPM) ? 6 : t;
@@ -108,6 +139,10 @@ static int room_for(int l, int s)       /* 1: yes; 0: who has its place is going
 {
 	const int k = kind(s);
 	int two = 0, r = 1;
+	if (s == 502 && ga_ >= 0) {             /* (this kit and those glues have one memory: the glue goes) */
+		fresh_ = 1;
+		return 0;
+	}
 	if (!k)
 		return 1;
 	for (int j = 0; j < NL; j++) {
@@ -178,6 +213,8 @@ static void world_on(int p)             /* the settings that don't lean, at the 
 	const float far = ab(l2(bpm1 / bpm0));
 	glide_len = far < 0.02f ? 0 : cl(960.0f / (0.5f * (bpm0 + bpm1)) * (far < 0.3f || !far_off ? 0.5f : 1), 2, far_off ? 12 : 6);
 	drumless = far > 0.42f;
+	if (far_off && !hb_look.water)          /* (in the new key nothing of the old one) */
+		pulse_ = ms10;
 	turn_ = 3;
 	turn_t = ms10;
 }
@@ -231,6 +268,8 @@ static void near_(void)
 static void plan(void)
 {
 	int on[NL], sum = HBP[world].base + (int)(6 * (m_[0] + m_[1] + m_[2] + m_[3])), n = 0, water = 0;
+	/* (the glue takes its part. What covers the others lets more of them rest) */
+	const int lim = 2 * LIM - (gs_ > 0.5f && ga_ >= 0 ? ga_ < G_SLICE ? 16 : 6 : 0);
 	for (int f = 0; f < 4; f++)
 		water |= x_[f] >= 0.01f * CORNER;
 	for (int l = 0; l < NL; l++) {
@@ -248,7 +287,7 @@ static void plan(void)
 	}
 	/* too much, out there: some rest, another one first every 40 seconds */
 	if (water)
-		for (int k = 0, from = (int)(ms10 / 4000u) % 6; k < 6 && sum > 2 * LIM && n > 3; k++) {
+		for (int k = 0, from = (int)(ms10 / 4000u) % 6; k < 6 && sum > lim && n > 3; k++) {
 			const int l = RESTS[(from + k) % 6];
 			if (on[l] >= 0)
 				sum -= HBP[on[l]].cost[l], on[l] = -1, n--;
@@ -267,6 +306,49 @@ static void plan(void)
 		pl[l].no = 0;
 	}
 	hb_look.water = (uint8_t)water;
+}
+/* ---- which glue, and how much: every 50 ms ---- */
+static int crumbs(void)                 /* the kit that needs the glue's memory: here, or asked for */
+{
+	for (int l = 0; l < 2; l++)
+		if ((int)cx_of(l)[K_SND] == 502 || snd_of(pl[l].want, l) == 502)
+			return 1;
+	return !cx_glue_room();
+}
+static void glue(void)
+{
+	float m = 0;
+	for (int f = 0; f < 4; f++)
+		m = m_[f] > m ? m_[f] : m;
+	const int now_ = (int32_t)(pulse_ - ms10) > 0;
+	float want = cl((m - 0.42f) * 2.4f, 0, 1);
+	if (now_ && want < 0.8f)
+		want = 0.8f;
+	if (ga_ >= 0 && crumbs())
+		fresh_ = 1;
+	if (ga_ < 0 && gb_ < 0) {
+		if (m > 0.02f || now_) {        /* (on the way out: the memory has to fill first) */
+			fresh_ = 0;
+			dealt_ = ms10;
+			if (!crumbs())
+				ga_ = (int8_t)draw(G_FREEZES, G_SWELL);
+			if (ga_ < 0 || chance() < 0.55f)
+				gb_ = (int8_t)draw(G_SWELL, GLUES);
+			hb_look.deals++;
+		}
+	} else if (m <= 0.02f && !now_)
+		fresh_ = 1;
+	else if (ms10 - dealt_ > 2400u && still_ > 300)
+		fresh_ = 1;
+	if (fresh_)
+		want = 0;
+	gs_ += cl(want - gs_, -0.06f, 0.05f);
+	if (fresh_ && gs_ <= 0 && (ga_ < 0 || cx_glue_idle()))
+		ga_ = gb_ = -1, fresh_ = 0;
+	cx_glue(ga_, gs_, gb_ == G_GAPS ? gs_ : 0);
+	hb_look.glue = ga_;
+	hb_look.glue2 = gb_;
+	hb_look.glued = gs_;
 }
 
 /* ---- a player goes, another comes ---- */
@@ -296,6 +378,24 @@ static void targets(int l, int p, float *v)
 	v[K_STEP] = (float)step_for((int)v[K_STEP], p, l < 2);
 	v[K_DB] += level_of(p) - whole_;              /* (as loud as in its own harbor) */
 	const float f1 = m_[0], f2 = m_[1], f3 = m_[2], f4 = m_[3];
+	if (gs_ > 0 && gb_ >= 0) {              /* the glues that are in how it is played */
+		const int tune = l > L_BASS && l < L_PAD;
+		if (gb_ == G_SWELL)
+			v[K_ECH] = cl(v[K_ECH] + (l == L_BASS ? 0.08f : 0.28f) * gs_, -1, 1);
+		else if (gb_ == G_HOLDS) {
+			v[K_ROM] = cl(v[K_ROM] + (l == L_BASS ? 0.05f : 0.25f) * gs_, -1, 1);
+			v[K_LEN] = tune ? cl(v[K_LEN] + 0.15f * gs_, 0, 1) : v[K_LEN];
+		} else if (gb_ == G_OCTAVES && tune && gs_ > 0.4f) {
+			const uint32_t h = (ms10 / 320u * 2654435761u ^ (uint32_t)l * 40503u) * 2246822519u;
+			if ((h >> 29) < 3u)
+				v[K_OCT] += v[K_OCT] >= 0 ? -1 : 1;
+			else if ((h >> 29) == 7u && l >= L_TUNE && v[K_OCT] <= 0)
+				v[K_OCT] += 1;
+		} else if (gb_ == G_DRONE && tune && gs_ > 0.4f) {
+			v[K_STEP] = (float)step_slow((int)v[K_STEP]);
+			v[K_LEN] = cl(v[K_LEN] + 0.35f * gs_, 0, 1);
+		}
+	}
 	if (f1 + f2 + f3 + f4 <= 0)
 		return;
 	static const uint8_t LEANS[6] = {K_HIGH, K_LOWC, K_TONE, K_LEN, K_ECH, K_ROM};
@@ -435,7 +535,10 @@ static void follow(int l)
 		return;
 	float v[LK], *now = cx_of(l);
 	targets(l, pl[l].src, v);
-	const int off = drumless && l < 2;
+	int mel = 0;
+	for (int j = 2; j < L_AIR; j++)
+		mel += pl[j].st == P_IN && pl[j].src >= 0;
+	const int off = l < 2 && (drumless || (gb_ == G_DRONE && gs_ > 0.5f && mel > 1));
 	if (off != pl[l].off) {
 		pl[l].off = (uint8_t)off;
 		now[K_OFF] = (float)off;
@@ -481,6 +584,13 @@ static void whole(void)
 		v[3] = cl(v[3] + 0.28f * f4 + 0.1f * m_[0], 0, 1);
 		v[4] = v[4] + 0.2f * f4 * (0.7f + 0.3f * lfo_[3]);
 		v[4] = v[4] > 0.8f && f4 > 0 ? (v[4] > 0.86f ? 0.86f : v[4]) : v[4];
+	}
+	if (gb_ == G_SWELL && now[G_ECHO] < 8.5f) {
+		v[3] = cl(v[3] + 0.22f * gs_, 0, 1);
+		v[4] = v[4] > 0.84f ? v[4] : cl(v[4] + 0.2f * gs_, 0, 0.84f);
+	} else if (gb_ == G_HOLDS) {
+		v[5] = cl(v[5] + 0.22f * gs_, 0, 1);
+		v[6] = cl(v[6] + 0.2f * gs_, 0, 1);
 	}
 	v[5] = cl(v[5] + 0.18f * f3 * (0.8f + 0.2f * lfo_[2]), 0, 1);
 	v[6] = cl(v[6] + 0.2f * f3, 0, 1);
@@ -532,6 +642,9 @@ static void to_stop(int r)
 		return;
 	stop_ = r;
 	lastswap = ms10 - 200u;
+	if (gs_ <= 0)
+		ga_ = gb_ = -1;                 /* (a new one, if none is heard) */
+	pulse_ = ms10 + 450u;
 }
 void hb_ask(int stop) { to_stop(stop); }
 void hb_fader(int f, float v) { hand_[f] = v; }
@@ -595,6 +708,22 @@ void hb_load(float load)                /* half a second over 84%: another one r
 }
 
 void hb_all(void) { rest_n = calm_ = 0; }
+void hb_deal(void) { fresh_ = 1; }
+int hb_glues(char *b, uint32_t which)
+{
+	static const char N[GLUES][8] = {"freeze", "haze", "grains", "slice", "remix", "reverse", "bits", "swell", "hold", "octaves", "drone", "gaps"};
+	int n = 0;
+	*b = 0;
+	for (int i = 0; i < GLUES; i++)
+		if (which >> i & 1) {
+			if (n++)
+				strcat(b, "+");
+			strcat(b, N[i]);
+		}
+	if (!n)
+		strcpy(b, "none");
+	return n;
+}
 
 /* ---- all of it, 10 ms at a time ---- */
 static void control(int part)           /* part 0 to 4, one a block: the work spread over the ten ms */
@@ -616,6 +745,7 @@ static void control(int part)           /* part 0 to 4, one a block: the work sp
 			for (int f = 0; f < 4; f++)
 				x_[f] = m_[f] = 0;
 			hb_look.enters++;
+			pulse_ = ms10 + 900u;   /* (what brought it here goes on until the key turns) */
 		}
 		turn();
 	} else if (part == 1) {
@@ -625,6 +755,8 @@ static void control(int part)           /* part 0 to 4, one a block: the work sp
 	} else if (part == 2) {
 		if (ms10 % 5u == 1)
 			whole();
+		if (ms10 % 5u == 3)
+			glue();
 	} else
 		follow((int)(ms10 % 5u) * 2 + part - 3);
 	if (part == 4) {
@@ -658,6 +790,12 @@ void hb_init(uint32_t seed, const float *sliders)
 	memset(pl, 0, sizeof pl);
 	memset(&hb_look, 0, sizeof hb_look);
 	rest_n = drumless = back_ = 0;
+	ga_ = gb_ = -1;
+	gs_ = 0;
+	bag_ = fresh_ = 0;
+	dealt_ = pulse_ = ms10;
+	grs_ = seed;
+	cx_glue(-1, 0, 0);
 	turn_ = stop_ = still_ = 0;
 	dry_ = cx_dry = 1;
 	home_ = 0;

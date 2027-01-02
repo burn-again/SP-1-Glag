@@ -4,6 +4,8 @@
  *   Place 129           the middle of all four sliders
  *   Places 130 to 145   the sixteen crossings that are left
  *   Places 146 to 148   the middle again, at rocker +2 and -2, and the sliders thrown about
+ * The glues are dealt at random everywhere, as they are by hand: on each way out, each time the rocker moves, and in the middles others every eight seconds.
+ * Each line says which were heard, and after the table comes what the ways under each of them took.
  * Then it prints the whole table and "the end", and is an instrument. It starts at the harbor the sliders are at.
  *
  * A hand on a slider or a button (not VOL) stops it where it is, and the sound is yours from there; it goes on two minutes after the last touch, with the
@@ -17,17 +19,17 @@
 #include "hb.h"
 enum { TOUR_ROWS = 148, TOUR_QUIET = 120000, TOUR_LAST = 30000 };       /* ms: how long a hand has it; the longest wait for a place to settle */
 enum { TK_STOP, TK_LEG, TK_MID, TK_THROW };
-/* avg, worst: tenths; behind: tenths of a ms; peak: hundredths; level: dB; at: how far over it was in the longest block, hundredths; in: who played in it */
-typedef struct { uint16_t avg, worst, in; uint8_t late, behind, peak, rest, at, done; int8_t level; } tour_row;
+/* glue: which were heard, a bit each; avg, worst: tenths; behind: tenths of a ms; peak: hundredths; level: dB; at: how far over it was in the longest block, hundredths; in: who played in it */
+typedef struct { uint16_t avg, worst, in; uint8_t late, behind, peak, rest, at, done; int8_t level; uint16_t glue; } tour_row;
 static tour_row tour_rows[TOUR_ROWS];
-static struct { float sum, worst, behind, most, level, peak; uint32_t n, late; uint16_t in; uint8_t at, rest; } tour_acc;
-static struct { float worst, most; uint16_t late, in; float s[4]; uint8_t home, lines; int8_t stop; uint32_t said; } tour_hic;
+static struct { float sum, worst, behind, most, level, peak; uint32_t n, late; uint16_t in, glue; uint8_t at, rest; } tour_acc;
+static struct { float worst, most; uint16_t late, in, glue; float s[4]; uint8_t home, lines; int8_t stop; uint32_t said; } tour_hic;
 static volatile int8_t tour_f = -1;     /* the slider that is on its way */
 static struct {
 	uint8_t on, over, phase, base, warm, paused, armed, fnplay, gap, throws, was_at;
 	int16_t step, print;
 	uint32_t since, good, quiet, end, began;
-	uint16_t hop;                   /* the longest block between places */
+	uint16_t hop, hopglue;          /* the longest block between places; and the glues there */
 	float avg[4], ref[4];
 	uint8_t away[4];
 } TR = {.on = 1, .print = -1};
@@ -62,14 +64,20 @@ static tour_place tour_at(int i)
 		p.kind = i == 147 ? TK_THROW : TK_MID;
 		p.from = p.to = TR.base;
 		p.stop = i == 145 ? 2 : i == 146 ? -2 : 0;
-		p.ms = i == 128 ? 25000 : 15000;
+		p.ms = i == 128 ? 33000 : i < 147 ? 25000 : 15000;
 	}
 	return p;
 }
 
 /* ---- the audio thread: after each block, the share of its time it took ---- */
+static uint16_t tour_glue(void)         /* the glues there are now */
+{
+	const int a = hb_look.glue, b = hb_look.glue2;
+	return (uint16_t)(hb_look.glued < 0.3f ? 0 : (a < 0 ? 0 : 1u << a) | (b < 0 ? 0 : 1u << b));
+}
 static void tour_load(float load)
 {
+	tour_acc.glue |= tour_glue();
 	tour_acc.sum += load;
 	if (load > tour_acc.worst) {
 		tour_acc.worst = load;
@@ -90,6 +98,7 @@ static void tour_load(float load)
 		if (load > tour_hic.worst) {
 			tour_hic.worst = load;
 			tour_hic.in = hb_look.in;
+			tour_hic.glue = tour_glue();
 			tour_hic.home = hb_look.home;
 			tour_hic.stop = hb_look.stop;
 			for (int f = 0; f < 4; f++)
@@ -117,6 +126,8 @@ static tour_row tour_take(void)
 	w.in = tour_acc.in;
 	w.at = tour_acc.at;
 	w.rest = tour_acc.rest;
+	w.glue = tour_acc.glue;
+	tour_acc.glue = 0;
 	tour_acc.sum = tour_acc.worst = tour_acc.most = tour_acc.level = tour_acc.peak = 0;
 	tour_acc.n = tour_acc.late = tour_acc.rest = 0;
 	TOUR_UNLOCK();
@@ -152,7 +163,7 @@ static void tour_line(int i)
 {
 	const tour_row *w = &tour_rows[i];
 	const tour_place p = tour_at(i);
-	char what[40], a[5], who[11];
+	char what[40], a[5], who[11], with[72];
 	tour_harbor(a, p.from);
 	strcpy(what, p.kind == TK_MID ? "the middle of everything" : p.kind == TK_THROW ? "sliders thrown about" : a);
 	if (p.kind == TK_LEG) {
@@ -162,10 +173,10 @@ static void tour_line(int i)
 		const char d[2] = {(char)('1' + p.f), 0};
 		strcat(what, d);
 	}
-	TOUR_PRINTF("TOUR %3d of %d  %-24s rocker %s  avg %2u.%u%%  max %2u.%u%%  late %u, behind %u.%u ms  level %d dB, peak 0.%02u  %s%s", i + 1, TOUR_ROWS, what, tour_stop(p.stop), w->avg / 10u, w->avg % 10u,
-	            w->worst / 10u, w->worst % 10u, w->late, w->behind / 10u, w->behind % 10u, w->level, w->peak > 99 ? 99 : w->peak, tour_who(who, w->in), p.kind == TK_LEG ? "" : "\n");
+	TOUR_PRINTF("TOUR %3d of %d  %-24s rocker %s  avg %2u.%u%%  max %2u.%u%%  late %u, behind %u.%u ms  level %d dB, peak 0.%02u  %s  glue %s%s", i + 1, TOUR_ROWS, what, tour_stop(p.stop), w->avg / 10u, w->avg % 10u,
+	            w->worst / 10u, w->worst % 10u, w->late, w->behind / 10u, w->behind % 10u, w->level, w->peak > 99 ? 99 : w->peak, tour_who(who, w->in), (hb_glues(with, w->glue), with), p.kind == TK_LEG ? "" : "\n");
 	if (p.kind == TK_LEG)
-		TOUR_PRINTF(" longest at F%d .%02u\n", p.f + 1, w->at > 99 ? 99 : w->at);
+		TOUR_PRINTF("  longest at F%d .%02u\n", p.f + 1, w->at > 99 ? 99 : w->at);
 	if (w->rest)
 		TOUR_PRINTF("TOUR   EASED: %u of them rested there, too much for the chip\n", w->rest);
 }
@@ -174,7 +185,7 @@ static void tour_hiccup(uint32_t now)   /* at once, one a second at most: where 
 	if (!tour_hic.late || now - tour_hic.said < 1000u)
 		return;
 	TOUR_LOCK();
-	const uint16_t late = tour_hic.late, in = tour_hic.in;
+	const uint16_t late = tour_hic.late, in = tour_hic.in, glue = tour_hic.glue;
 	const float worst = tour_hic.worst, most = tour_hic.most;
 	float s[4];
 	memcpy(s, tour_hic.s, sizeof s);
@@ -186,10 +197,11 @@ static void tour_hiccup(uint32_t now)   /* at once, one a second at most: where 
 	if (tour_hic.lines >= 120u)
 		return;
 	tour_hic.lines++;
-	char a[5], who[11];
+	char a[5], who[11], with[72];
+	hb_glues(with, glue);
 	const uint32_t w = tour_tenths(100.0f * worst), b = (uint32_t)(20.0f * most + 0.5f);
-	TOUR_PRINTF("TOUR   HICCUP by %s rocker %s, sliders .%02d .%02d .%02d .%02d: %u long blocks, longest %u.%u%%, behind %u.%u ms  %s\n", tour_harbor(a, home), tour_stop(stop), (int)(99.0f * s[0]), (int)(99.0f * s[1]),
-	            (int)(99.0f * s[2]), (int)(99.0f * s[3]), late, (unsigned)(w / 10u), (unsigned)(w % 10u), (unsigned)(b / 10u), (unsigned)(b % 10u), tour_who(who, in));
+	TOUR_PRINTF("TOUR   HICCUP by %s rocker %s, sliders .%02d .%02d .%02d .%02d: %u long blocks, longest %u.%u%%, behind %u.%u ms  %s  glue %s\n", tour_harbor(a, home), tour_stop(stop), (int)(99.0f * s[0]), (int)(99.0f * s[1]),
+	            (int)(99.0f * s[2]), (int)(99.0f * s[3]), late, (unsigned)(w / 10u), (unsigned)(w % 10u), (unsigned)(b / 10u), (unsigned)(b % 10u), tour_who(who, in), with);
 }
 static void tour_table(void) { TR.print = 0; TR.gap = 0; }
 /* the table, a line at a time: a burst would be lost on its way out. Every tick */
@@ -208,6 +220,24 @@ static void tour_print(void)
 		i++;
 	if (i < TOUR_ROWS) {
 		tour_line(i);
+		TR.print = (int16_t)(i + 1);
+		return;
+	}
+	if (i < TOUR_ROWS + 12) {               /* what the crossings and middles under each glue took */
+		uint32_t n = 0, sum = 0, late = 0, top = 0, where = 0;
+		for (int k = 0; k < TOUR_ROWS; k++)
+			if (tour_rows[k].done && tour_rows[k].glue >> (i - TOUR_ROWS) & 1 && tour_at(k).kind != TK_STOP) {
+				n++;
+				sum += tour_rows[k].avg;
+				late += tour_rows[k].late;
+				if (tour_rows[k].worst > top)
+					top = tour_rows[k].worst, where = (uint32_t)k + 1u;
+			}
+		char with[72];
+		hb_glues(with, 1u << (i - TOUR_ROWS));
+		if (n)
+			TOUR_PRINTF("TOUR glue %-8s on %2u ways and middles  avg %2u.%u%%  max %2u.%u%% (place %u)  late %u\n", with, (unsigned)n, (unsigned)(sum / n / 10u), (unsigned)(sum / n % 10u),
+			            (unsigned)(top / 10u), (unsigned)(top % 10u), (unsigned)where, (unsigned)late);
 		TR.print = (int16_t)(i + 1);
 		return;
 	}
@@ -300,12 +330,13 @@ static void tour_enter(uint32_t now, int first)         /* on, or on again after
 static void tour_kept(void)             /* T1 to T4 held: the place is written down too */
 {
 	if (hb_look.at && hb_look.at != TR.was_at && !hb_look.going) {
-		char a[5];
+		char a[5], with[72];
 		float s[4];
 		for (int f = 0; f < 4; f++)
 			s[f] = hb_look.s[f];
-		TOUR_PRINTF("TOUR   AT T%d: near %s rocker %s, sliders .%02d .%02d .%02d .%02d\n", hb_look.at, tour_harbor(a, hb_look.home), tour_stop(hb_look.stop), (int)(99.0f * s[0]), (int)(99.0f * s[1]), (int)(99.0f * s[2]),
-		            (int)(99.0f * s[3]));
+		hb_glues(with, tour_glue());
+		TOUR_PRINTF("TOUR   AT T%d: near %s rocker %s, sliders .%02d .%02d .%02d .%02d  glue %s\n", hb_look.at, tour_harbor(a, hb_look.home), tour_stop(hb_look.stop), (int)(99.0f * s[0]), (int)(99.0f * s[1]), (int)(99.0f * s[2]),
+		            (int)(99.0f * s[3]), with);
 	}
 	TR.was_at = hb_look.at;
 }
@@ -369,6 +400,8 @@ static uint32_t tour_tick(uint32_t now, const float *hand, uint32_t down)
 			return 0;
 		const tour_row w = tour_take();
 		TR.hop = w.worst > TR.hop ? w.worst : TR.hop;
+		TR.hopglue = p.kind == TK_STOP ? w.glue : 0;
+		TR.throws = 0;
 		TR.phase = 1;
 		TR.since = now;
 		tour_to(s, p.from);
@@ -401,6 +434,10 @@ static uint32_t tour_tick(uint32_t now, const float *hand, uint32_t down)
 			TR.hop = w.worst > TR.hop ? w.worst : TR.hop;
 			TR.phase = 2;
 		}
+		if (TR.phase == 2 && t >= 12000u + 8000u * (TR.throws + 1u)) {
+			TR.throws++;
+			hb_deal();              /* (others) */
+		}
 		done = t >= 12000u + p.ms;
 	} else {                                /* thrown: another corner every second and a half */
 		if (t >= 1500u * (TR.throws + 1u)) {
@@ -414,6 +451,7 @@ static uint32_t tour_tick(uint32_t now, const float *hand, uint32_t down)
 	if (!done)
 		return 0;
 	tour_rows[TR.step] = tour_take();
+	tour_rows[TR.step].glue |= TR.hopglue;
 	tour_f = -1;
 	tour_line(TR.step);
 	if (!(TR.step % 16))
