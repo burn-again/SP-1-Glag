@@ -15,18 +15,39 @@ Sixteen pieces written with the Harbor composer (`../`), one at each corner of t
 
 If the chip has too much to do for half a second (84%), one player rests, and comes back once it is calm.
 
+## The glues
+
+On every way out over open water, each time the rocker moves, and while a new harbor's key comes on, something holds the sound together. Which, is dealt at random: one of the first seven in the table, and about every other time one of the last five with it. Each has its turn before one comes back. They fade in from an eighth of the way, are strongest halfway, and whoever stays in the middle gets others every 24 seconds. At a harbor there is none: the piece is as it was written.
+
+| Glue | What it does |
+|---|---|
+| freeze | a chord held out of what just played |
+| haze | the same at half its speed, an octave down |
+| grains | small pieces of the last second, some an octave up or down |
+| slice | the start of every two beats, round and round |
+| remix | eighths from a little while ago, in another order |
+| reverse | a beat backwards, swelling |
+| bits | held samples and coarse steps, coarser as it gets louder |
+| swell | everybody into the echo |
+| hold | everybody into the room, which grows |
+| octaves | the tunes change octave now and then |
+| drone | the tunes at half their speed and longer, the drums out |
+| gaps | holes in the bar |
+
+The first seven (`engine/quadrants/compose/glue.h`) play with the last 1.4 seconds of the dry sound, in the memory of the Crumbs kit; where a piece has that kit itself (two harbors), there is one of the other five. Octaves are the only other pitches, so all of it stays in key. On the processor model the dearest takes 2 to 3 points; the player leaves 8 free for it and lets a part rest if need be.
+
 ## Building
 
     west build -p always -b stem_player firmware/quadrants/compose/device/app -- -DBOARD_ROOT=$PWD/firmware/living_lfo/device
     python3 firmware/living_lfo/device/tools/ci/check_image.py build --name harbors-sp1
 
-Linked without Zephyr and without the shell: 686 KB of flash and 220 KB of RAM, 20 KB of it code. On a model of the processor the sixteen pieces take 38 to 82% on average with the rocker in the middle. Not measured on an SP-1.
+Linked without Zephyr and without the shell: 695 KB of flash and 221 KB of RAM, 20 KB of it code. On a model of the processor the sixteen pieces take 38 to 82% on average with the rocker in the middle. Not measured on an SP-1.
 
-The serial port prints a `HARBOR` line at each harbor and stop, and every ten seconds: the sliders, the load (average and longest block, percent) and how many players rest.
+The serial port prints a `HARBOR` line at each harbor and stop, and every ten seconds: the sliders, the load (average and longest block, percent), how many players rest, and the glue there is.
 
 ## The tour
 
-With `-DHB_TOUR=1` the firmware sails itself through everything, once, in about 40 minutes (`app/src/hb_tour.h`): every harbor at all seven stops of the rocker, all 32 crossings with a rest in the middle, the middle of all four sliders, and the sliders thrown about. It writes a `TOUR` line for each of the 148 places (load, longest block, late blocks, level, peak, who played, who had to rest), a `HICCUP` line as soon as a block took longer than it lasts, and the whole table at the end and whenever a serial page connects.
+With `-DHB_TOUR=1` the firmware sails itself through everything, once, in about 41 minutes (`app/src/hb_tour.h`): every harbor at all seven stops of the rocker, all 32 crossings with a rest in the middle, the middle of all four sliders, and the sliders thrown about. The glues are dealt at random there too, others every eight seconds in the middles. It writes a `TOUR` line for each of the 148 places (load, longest block, late blocks, level, peak, who played, which glues, who had to rest), a `HICCUP` line as soon as a block took longer than it lasts, and the whole table at the end and whenever a serial page connects, with a line for each glue: on how many ways it was, and what they took.
 
     west build -p always -b stem_player firmware/quadrants/compose/device/app -- -DBOARD_ROOT=$PWD/firmware/living_lfo/device -DHB_TOUR=1
     python3 firmware/living_lfo/device/tools/ci/check_image.py build --name harbors-tour-sp1

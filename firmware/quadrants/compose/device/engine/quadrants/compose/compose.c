@@ -674,6 +674,9 @@ static void space_block(void)
 	{ static float w0 = 1; const float d = (cx_dry - w0) * (1.0f / N); if (w0 != 1 || cx_dry != 1) for (int i = 0; i < N; i++) { w0 += d; eot[0][i] *= w0; eot[1][i] *= w0; } w0 = cx_dry; }
 #endif
 }
+#ifdef CX_DEVICE
+#include "glue.h"
+#endif
 static void my_pre(float *hl, float *hr, float *e, float *v, int n)
 {
 	lq_drums_on = hearing && (lightl[0] || lightl[1]); glag_pre(hl, hr, e, v, n);
@@ -698,6 +701,9 @@ static void my_pre(float *hl, float *hr, float *e, float *v, int n)
 #endif
 	for (int i = 0; i < 24; i++) { hl[i] += bo[0][o + i]; hr[i] += bo[1][o + i]; e[i] += bo[2][o + i]; v[i] += bo[3][o + i]; }
 	cx_tex_ms(hl, hr, e, v);
+#ifdef CX_DEVICE
+	gu_ms(hl, hr, e, v, gl_out_is_mono());
+#endif
 	{ static float th; const float to = gp[G_LTHROW] > 0.5f ? (gp[G_ETYPE] > 0.5f ? 0.9f : 1.8f) * (0.3f + 0.7f * ehand) : 0, d = (to - th) * (1.0f / 24), e1 = ehand; static float e0 = 1; const float de = (e1 - e0) * (1.0f / 24); if (to || th > 1e-3f || e1 != 1 || e0 != 1) for (int i = 0; i < 24; i++) { th += d; e0 += de; e[i] = e[i] * e0 + (hl[i] + hr[i]) * th; } th = to; e0 = e1; }
 	if (sp) { const int e1 = gp[G_ETYPE] > 0.5f && gp[G_ECHO] < 8.5f, r1 = XR_ON; for (int i = 0; i < 24; i++) { ein[0][o + i] = e[i]; ein[1][o + i] = v[i]; if (e1) e[i] = 0; if (r1) v[i] = 0; hl[i] += eot[0][o + i]; hr[i] += eot[1][o + i]; } }
 }
@@ -819,7 +825,11 @@ static void bar_(void)
 static void one_tick(void)
 {
 	newchord = 0; if (tk % bar_ticks == 0) bar_(); if (half_stop && tk >= half_stop) { half_stop = 0; hush_until = (tk / bar_ticks + 1) * bar_ticks; }
-	if (cleft <= 0) go_chord(chi + 1); if (tk % 12 == 0) step16 = 1; if (newchord) own_chord(); hand_(); wsh.driven = 0; if (tk % 12 == 0) cx_tex_step((u32)(tk / 12), (int)(cage / 12), (int)(clen / 12), 12 * tick_s() * 1000);
+	if (cleft <= 0) go_chord(chi + 1); if (tk % 12 == 0) step16 = 1; if (newchord) own_chord(); hand_(); wsh.driven = 0; 
+#ifdef CX_DEVICE
+	if (tk % 12 == 0) gu_step((int)(tk / 12), at_ / 48);
+#endif
+	 if (tk % 12 == 0) cx_tex_step((u32)(tk / 12), (int)(cage / 12), (int)(clen / 12), 12 * tick_s() * 1000);
 	for (int l = 0; l < NL; l++) {
 		const int t = (int)X(K_TRICK), st = STEPT[(int)cl(X(K_STEP), 0, 12)], s = (int)X(K_SND), n = (int)(tk / st), on_ = tk % st == 0; if (s < 0 || got[l] < 1) continue; playing_for = l;
 		if (l == L_PAD && pad_snd()) { pad_tick(); continue; } if (l >= L_PAD) { air_move(l, l - L_PAD); continue; }
