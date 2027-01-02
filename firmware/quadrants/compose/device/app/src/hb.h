@@ -30,7 +30,7 @@ void hb_glide(const float *to, float seconds);  /* the sliders move by themselve
 void hb_ask(int stop);                          /* a stop of the rocker */
 void hb_load(float load);                       /* after each block: the share of its time it took */
 void hb_deal(void);                             /* other glues, now (the tour's) */
-int hb_glues(char *b, uint32_t which);          /* their names, one bit each, glue 0 first: 72 bytes at most. Returns how many */
+int hb_glues(char *b, uint32_t which);          /* their names, one bit each, glue 0 first: 74 bytes at most. Returns how many */
 void hb_all(void);                              /* nobody rests, until the load says so again (the tour's) */
 void hb_render(int16_t *b, int n, float fade);  /* n = 96: 2 ms of 48 kHz stereo */
 #endif

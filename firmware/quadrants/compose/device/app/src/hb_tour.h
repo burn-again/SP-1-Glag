@@ -163,7 +163,7 @@ static void tour_line(int i)
 {
 	const tour_row *w = &tour_rows[i];
 	const tour_place p = tour_at(i);
-	char what[40], a[5], who[11], with[72];
+	char what[40], a[5], who[11], with[76];
 	tour_harbor(a, p.from);
 	strcpy(what, p.kind == TK_MID ? "the middle of everything" : p.kind == TK_THROW ? "sliders thrown about" : a);
 	if (p.kind == TK_LEG) {
@@ -197,7 +197,7 @@ static void tour_hiccup(uint32_t now)   /* at once, one a second at most: where 
 	if (tour_hic.lines >= 120u)
 		return;
 	tour_hic.lines++;
-	char a[5], who[11], with[72];
+	char a[5], who[11], with[76];
 	hb_glues(with, glue);
 	const uint32_t w = tour_tenths(100.0f * worst), b = (uint32_t)(20.0f * most + 0.5f);
 	TOUR_PRINTF("TOUR   HICCUP by %s rocker %s, sliders .%02d .%02d .%02d .%02d: %u long blocks, longest %u.%u%%, behind %u.%u ms  %s  glue %s\n", tour_harbor(a, home), tour_stop(stop), (int)(99.0f * s[0]), (int)(99.0f * s[1]),
@@ -233,7 +233,7 @@ static void tour_print(void)
 				if (tour_rows[k].worst > top)
 					top = tour_rows[k].worst, where = (uint32_t)k + 1u;
 			}
-		char with[72];
+		char with[76];
 		hb_glues(with, 1u << (i - TOUR_ROWS));
 		if (n)
 			TOUR_PRINTF("TOUR glue %-8s on %2u ways and middles  avg %2u.%u%%  max %2u.%u%% (place %u)  late %u\n", with, (unsigned)n, (unsigned)(sum / n / 10u), (unsigned)(sum / n % 10u),
@@ -330,7 +330,7 @@ static void tour_enter(uint32_t now, int first)         /* on, or on again after
 static void tour_kept(void)             /* T1 to T4 held: the place is written down too */
 {
 	if (hb_look.at && hb_look.at != TR.was_at && !hb_look.going) {
-		char a[5], with[72];
+		char a[5], with[76];
 		float s[4];
 		for (int f = 0; f < 4; f++)
 			s[f] = hb_look.s[f];
